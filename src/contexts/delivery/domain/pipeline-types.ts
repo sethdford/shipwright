@@ -99,6 +99,14 @@ export type PipelineCommand =
   | { readonly kind: "status" }
   | { readonly kind: "abort" }
   | { readonly kind: "approve"; readonly stage: StageId; readonly runId?: string }
+  | {
+      /** To the waiting run of an issue, from any folder. */
+      readonly kind: "answer";
+      readonly answer: "approve" | "reject";
+      readonly issue: string;
+      readonly stage?: StageId;
+      readonly text?: string;
+    }
   | { readonly kind: "message"; readonly issue: string; readonly text: string }
   | { readonly kind: "resume"; readonly options: PipelineStartOptions }
   | { readonly kind: "start"; readonly options: PipelineStartOptions };

@@ -16,8 +16,8 @@ export interface CanarySloStatus {
   readonly failedSpans: number;
   readonly errorRatePct: number;
   readonly sloThresholdPct: number;
-  readonly status: "healthy" | "rollback_triggered";
-  readonly rollbackRecorded: boolean;
+  readonly status: "healthy" | "rollback_suggested";
+  readonly suggestionRecorded: boolean;
 }
 
 function spansFile(home: string): string {
@@ -83,14 +83,14 @@ export function evaluateCanarySlo(home: string, sloThresholdPct = 5): CanarySloS
     failedSpans,
     errorRatePct,
     sloThresholdPct,
-    status: tripped ? "rollback_triggered" : "healthy",
-    rollbackRecorded: false,
+    status: tripped ? "rollback_suggested" : "healthy",
+    suggestionRecorded: false,
   };
 }
 
 /**
- * Ingests OTLP/JSON traces into `~/.shipwright/otel-spans.json` and autonomously records a
- * `rollback_canary` governance action when the sliding error rate exceeds `sloThresholdPct`.
+ * Ingests OTLP/JSON traces into `~/.shipwright/otel-spans.json` and suggests a rollback when the
+ * sliding error rate exceeds `sloThresholdPct`. A person rolls back: Shipwright does not run the canary.
  */
 export function ingestOtlpTraces(
   home: string,
@@ -104,14 +104,15 @@ export function ingestOtlpTraces(
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(merged, null, 2), "utf8");
   const canary = evaluateCanarySlo(home, sloThresholdPct);
-  let rollbackRecorded = false;
-  if (canary.status === "rollback_triggered" && incoming.some((s) => s.status === "error")) {
+  let suggestionRecorded = false;
+  if (canary.status === "rollback_suggested" && incoming.some((s) => s.status === "error")) {
     recordHitlAction(home, {
       action: "rollback_canary",
-      reason: `Autonomous OTLP canary rollback: error rate ${canary.errorRatePct}% > ${sloThresholdPct}% SLO`,
+      reason: `Roll the canary back: error rate ${canary.errorRatePct}% > ${sloThresholdPct}% SLO`,
       actor: "otlp-canary-watcher",
+      status: "suggested",
     });
-    rollbackRecorded = true;
+    suggestionRecorded = true;
   }
-  return { accepted: incoming.length, canary: { ...canary, rollbackRecorded } };
+  return { accepted: incoming.length, canary: { ...canary, suggestionRecorded } };
 }

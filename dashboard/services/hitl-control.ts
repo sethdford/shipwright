@@ -11,7 +11,17 @@ export interface HitlActionRecord {
   readonly reason: string;
   readonly actor: string;
   readonly recordedAt: string;
-  readonly status: "recorded";
+  /** `suggested`: a monitor asks a person to do it. Nothing was done. */
+  readonly status: "done" | "refused" | "recorded" | "suggested";
+  /** What the action did, or why it did nothing. */
+  readonly outcome?: string;
+}
+
+export interface HitlRequest {
+  readonly action: HitlActionKind;
+  readonly issue?: number;
+  readonly reason: string;
+  readonly actor: string;
 }
 
 const VALID_ACTIONS = new Set<HitlActionKind>([
@@ -25,13 +35,7 @@ function hitlLogPath(home: string): string {
   return join(home, ".shipwright", "hitl-actions.jsonl");
 }
 
-export function validateHitlRequest(body: unknown): {
-  ok: true;
-  action: HitlActionKind;
-  issue?: number;
-  reason: string;
-  actor: string;
-} | { ok: false; error: string } {
+export function validateHitlRequest(body: unknown): ({ ok: true } & HitlRequest) | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "JSON body required" };
   const raw = body as Record<string, unknown>;
   const action = String(raw.action ?? "") as HitlActionKind;
@@ -53,7 +57,7 @@ export function validateHitlRequest(body: unknown): {
 
 export function recordHitlAction(
   home: string,
-  input: { action: HitlActionKind; issue?: number; reason: string; actor: string },
+  input: HitlRequest & Pick<HitlActionRecord, "status" | "outcome">,
 ): HitlActionRecord {
   const rec: HitlActionRecord = {
     id: `hitl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -62,7 +66,8 @@ export function recordHitlAction(
     reason: input.reason,
     actor: input.actor,
     recordedAt: new Date().toISOString(),
-    status: "recorded",
+    status: input.status,
+    ...(input.outcome ? { outcome: input.outcome } : {}),
   };
   const file = hitlLogPath(home);
   mkdirSync(dirname(file), { recursive: true });
@@ -106,7 +111,7 @@ function readRecentTraceFrames(home: string, events: readonly DaemonEvent[]): Tr
     frames.push({
       kind: "hitl",
       ts: h.recordedAt,
-      summary: `HITL ${h.action}${h.issue ? ` #${h.issue}` : ""}: ${h.reason}`,
+      summary: `HITL ${h.action}${h.issue ? ` #${h.issue}` : ""} (${h.status}): ${h.outcome ?? h.reason}`,
       data: h as unknown as Record<string, unknown>,
     });
   }

@@ -171,7 +171,7 @@ function wireApprovalActions(banner: HTMLElement, issue: number, stage: string):
     api
       .approveGate(issue, stage)
       .then(() => {
-        banner.innerHTML = '<div class="approval-approved">Approved. Agent will proceed.</div>';
+        banner.innerHTML = '<div class="approval-approved">Approved. The run goes on once the daemon picks it up.</div>';
         setTimeout(() => { banner.style.display = "none"; }, 3000);
       })
       .catch((e) => toast(`Approval failed: ${String(e)}`, "error"));
@@ -179,7 +179,7 @@ function wireApprovalActions(banner: HTMLElement, issue: number, stage: string):
   document.getElementById(`reject-${issue}`)?.addEventListener("click", async () => {
     const ok = await confirmDialog({
       title: `Reject #${issue} (${stage})?`,
-      body: "The run will stop at this gate and log the rejection to the audit trail.",
+      body: "The run ends here and nothing starts it again. A pull request that it opened stays open.",
       confirmLabel: "Reject run",
       cancelLabel: "Cancel",
       danger: true,
@@ -188,36 +188,28 @@ function wireApprovalActions(banner: HTMLElement, issue: number, stage: string):
     api
       .rejectGate(issue, stage, "Rejected from dashboard")
       .then(() => {
-        banner.innerHTML = '<div class="approval-rejected">Rejected. Agent will stop.</div>';
+        banner.innerHTML = '<div class="approval-rejected">Rejected. The run ends, and nothing starts it again.</div>';
         setTimeout(() => { banner.style.display = "none"; }, 3000);
       })
       .catch((e) => toast(`Rejection failed: ${String(e)}`, "error"));
   });
 }
 
-export function checkApprovalGate(issue: number, currentStage: string): void {
+export function checkApprovalGate(issue: number): void {
   const banner = document.getElementById(`approval-gate-${issue}`);
   if (!banner) return;
   api
     .fetchApprovalGates()
-    .then((config) => {
-      if (!config.enabled) { banner.style.display = "none"; return; }
-      const gatedStages = config.stages || [];
-      const pending = (config.pending || []).find((p) => p.issue === issue);
-      if (pending) {
-        banner.style.display = "";
-        banner.innerHTML =
-          `<div class="approval-gate-waiting"><span class="approval-icon">\u{1F6D1}</span>` +
-          `<span>Awaiting approval to proceed to <strong>${escapeHtml(pending.stage)}</strong></span>` +
-          `<div class="approval-actions"><button class="btn-primary btn-sm" id="approve-${issue}">Approve</button>` +
-          `<button class="btn-danger btn-sm" id="reject-${issue}">Reject</button></div></div>`;
-        wireApprovalActions(banner, issue, pending.stage);
-      } else if (gatedStages.includes(currentStage)) {
-        banner.style.display = "";
-        banner.innerHTML = `<div class="approval-gate-info"><span class="approval-icon">\u{1F512}</span><span>Approval gates are enabled for: ${gatedStages.map((s) => escapeHtml(s)).join(", ")}</span></div>`;
-      } else {
-        banner.style.display = "none";
-      }
+    .then(({ pending }) => {
+      const waiting = pending.find((p) => p.issue === issue);
+      banner.style.display = waiting ? "" : "none";
+      if (!waiting) return;
+      banner.innerHTML =
+        `<div class="approval-gate-waiting"><span class="approval-icon">\u{1F6D1}</span>` +
+        `<span>Awaiting approval to proceed to <strong>${escapeHtml(waiting.stage)}</strong></span>` +
+        `<div class="approval-actions"><button class="btn-primary btn-sm" id="approve-${issue}">Approve</button>` +
+        `<button class="btn-danger btn-sm" id="reject-${issue}">Reject</button></div></div>`;
+      wireApprovalActions(banner, issue, waiting.stage);
     })
     .catch(() => { banner.style.display = "none"; });
 }

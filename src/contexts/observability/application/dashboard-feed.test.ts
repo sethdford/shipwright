@@ -70,3 +70,16 @@ test("keeps the last usage-limit pause and leaves the polls out", async () => {
   expect(feed.usage_limit?.type).toBe("daemon.usage_limit_paused");
   expect(feed.events.map((e) => e.type)).not.toContain("daemon.poll");
 });
+
+test("lists the runs that wait for a person, until they go on", async () => {
+  const run = { run_id: "pipeline-1", issue: "7" };
+  const waits = [
+    event("pipeline.started", "2026-12-24T11:00:00Z", run),
+    event("stage.gate_waiting", "2026-12-24T11:05:00Z", { ...run, stage: "merge" }),
+  ];
+  expect((await feedOf(waits)).waiting).toEqual([
+    { issue: 7, title: "Add login", stage: "merge", requested_at: "2026-12-24T11:05:00Z" },
+  ]);
+  const goesOn = event("pipeline.started", "2026-12-24T11:10:00Z", run);
+  expect((await feedOf([...waits, goesOn])).waiting).toEqual([]);
+});

@@ -1,6 +1,7 @@
 # 0027. Shipwright v5.0: Neuro-Symbolic Proofs, Autonomous SRE, AI Lead, Immune System & Speculative Merge Train
 
 Status: accepted · Date: 2026-12-19
+Corrected by: [ADR-0076](0076-a-control-acts-on-the-run-or-says-that-it-cannot.md): nothing is rolled back or mitigated by itself
 
 ## Context
 

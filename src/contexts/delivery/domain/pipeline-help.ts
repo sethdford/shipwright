@@ -69,6 +69,8 @@ export function renderPipelineHelp(): string {
     "  status                  Show pipeline progress dashboard",
     "  abort                   Stop pipeline and mark aborted",
     "  approve <stage>         Deliver durable approval signal for a gated stage",
+    "  approve [stage] --issue <n>  The same for the waiting run of an issue, from any folder",
+    '  reject --issue <n> "…"  Stop the waiting run of an issue, and say why',
     '  message --issue <n> "…" Tell the open run of an issue something while it works',
     "  list                    Show available pipeline templates",
     "  show    <name>          Display pipeline stages",

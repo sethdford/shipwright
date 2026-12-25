@@ -138,6 +138,8 @@ export interface FleetState {
   usageLimit?: UsageLimitSnapshot;
   economics?: FactoryEconomics;
   team?: TeamState;
+  /** Runs that wait for a person to approve a stage. */
+  waiting?: readonly { issue: number; title: string; stage: string; requested_at: string }[];
 }
 
 export interface HealthResponse {

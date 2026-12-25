@@ -16,10 +16,10 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
 | **Verification Depth & Formal Proofs (Z3 `6/6` + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `6` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`) plus optional **Anthropic Rattle/AnTT** contract extraction and proof-cheating diff audits; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover-obligations.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
-| **AI-Led Planning, SRE, Immune System & Merge Train (v5.0)** | Closed-loop Level 5 factory: AI Architect/Lead DAG planner + CI spec-code drift guard (`shipwright lead` / `spec-sync`), universal OTLP/PagerDuty/CVE autonomous SRE mitigation + holdout repro synthesis (`shipwright sre`, `POST /api/sre/trigger`), prose-to-`ast-grep` architectural immune system (`shipwright immune`), speculative semantic merge queue + anti-gaming history-scrubbed sandboxes + Merkle transcript provenance (`shipwright merge-train`). Source: `src/contexts/planning/domain/ai-lead.ts`, `src/contexts/orchestration/domain/sre-incident.ts`, `src/contexts/governance/domain/immune-system.ts`, `src/contexts/delivery/domain/merge-train.ts`. | Single-PR chat agents without spec drift guards, SRE containment, architectural immune systems, or speculative merge queues. |
+| **AI-Led Planning, SRE, Immune System & Merge Train (v5.0)** | Closed-loop Level 5 factory: AI Architect/Lead DAG planner + CI spec-code drift guard (`shipwright lead` / `spec-sync`), OTLP/PagerDuty/CVE alerts with a suggested first step, a holdout repro and, if you want it, an issue for the fix (`shipwright sre`, `POST /api/sre/trigger`), prose-to-`ast-grep` architectural immune system (`shipwright immune`), speculative semantic merge queue + anti-gaming history-scrubbed sandboxes + Merkle transcript provenance (`shipwright merge-train`). Source: `src/contexts/planning/domain/ai-lead.ts`, `src/contexts/orchestration/domain/sre-incident.ts`, `src/contexts/governance/domain/immune-system.ts`, `src/contexts/delivery/domain/merge-train.ts`. | Single-PR chat agents without spec drift guards, SRE containment, architectural immune systems, or speculative merge queues. |
 | **Multi-Model Routing & Second Reviewer** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, a last review by another company's model when you set one up (`#8994`), and untrusted text kept apart behind a random marker (`#8995`). Source: `src/adapters/agent/other-providers.ts`, `src/adapters/agent/untrusted.ts`. | Typically locked to one vendor's model family. |
 | **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
-| **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v7` + `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/v7-zero-review.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
+| **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) that suggests a canary rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v7` + `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/v7-zero-review.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
 | **Agent Interoperability (MCP & A2A v1.0)** | Native JSON-RPC 2.0 MCP server (`shipwright mcp-server`), an A2A 1.0 server (`POST /a2a`, card at `/.well-known/agent-card.json`) and client, both tested with the official A2A kit. Source: `src/contexts/integrations/domain/mcp-server.ts`, `dashboard/services/a2a-tasks.ts`, `src/adapters/a2a/http-a2a-client.ts`. | Often closed proprietary APIs or chat-only interfaces. |
 | **Cost & Model ROI** | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations via `shipwright roi` and `/api/roi`. Source: `src/contexts/observability/domain/model-roi.ts`, `dashboard/routes/frontier.ts`. | Often seat-based or opaque credit billing without per-model rework attribution. |
 | **Gate Contract** | `shipwright gates check --retry N` exits 0 only on pass; every gate fails closed when a source is unreadable. Source: `src/cli/commands/gates.ts`, `docs/safety-runbook.md`. | Set by the vendor's platform. |
@@ -1246,6 +1246,20 @@ Binding to `0.0.0.0` exposes the dashboard on every network interface. Only do t
 
 An exposed dashboard needs **GitHub OAuth** and a fleet token (`SHIPWRIGHT_FLEET_TOKEN` or `SHIPWRIGHT_FLEET_TOKEN_FILE`). It refuses to start with `auth=none`, and it refuses PAT sign-in, because PAT sign-in trusts a typed GitHub username. PAT sign-in still works on loopback. Full rules: [docs/dashboard-exposure.md](https://github.com/sethdford/shipwright/blob/main/docs/dashboard-exposure.md).
 
+## Answer a run that waits for you
+
+**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change:
+
+| Button | What happens |
+| --- | --- |
+| Approve | The run goes on from the stage where it waits |
+| Request Changes | The run builds what you wrote, tests and reviews it, and waits for you again |
+| Reject, or Abort on a working run | The run ends and nothing starts it again. Its pull request stays open |
+| Kill Switch | Opens the emergency brake: no new work, and every running job is paused |
+| Rollback Canary | Only records your wish. Shipwright does not run your canary, so roll it back where you deploy |
+
+The buttons use `shipwright pipeline approve`, `message` and `reject`, and the daemon acts on them. See [ADR-0076](https://github.com/sethdford/shipwright/blob/main/docs/adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md).
+
 ## Roles and access
 
 Every state-changing request is checked on the server against the signed-in user's role before any handler runs. Hiding a button in the UI is only a convenience.
@@ -1253,7 +1267,7 @@ Every state-changing request is checked on the server against the signed-in user
 | Role | Can |
 | --- | --- |
 | `viewer` (default) | See everything |
-| `operator` | Also intervene in runs (abort, pause, resume, skip, message, claim), approve or reject gates, and start, stop, pause or resume the daemon |
+| `operator` | Also intervene in runs (abort, pause, resume, message, claim), approve or reject gates, and start, stop, pause or resume the daemon |
 | `admin` | Also configure machines, notifications and gates, and manage users, join tokens and invites |
 
 How a user gets a role, in order:
@@ -1273,7 +1287,7 @@ Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier 
 - **GitHub webhooks (`POST /api/webhook/github`)** — Checks the `X-Hub-Signature-256` signature and wakes the daemon, so that a labeled issue starts at once instead of at the next poll. See [Start at once with a webhook](/shipwright/guides/daemon/#start-at-once-with-a-webhook).
 - **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
 - **Self-Evolving Factory (MGM + SAGE)** — Interactive SVG Pareto Frontier scatter plot (`Cost / Merged PR` vs `First-Pass Yield %`, bubble radius = `Mutation Kill %`), MGM cross-lineage generation & slashed directive counts (`~/.shipwright/mgm-archive.json`), grounded 4-agent SAGE self-play rounds (`~/.shipwright/self-play-state.json`), and Temporal Code-Failure Graph skill recommendations.
-- **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge (`hold_stable` vs `trip_breaker_and_rollback`), and HITL pause/approve controls.
+- **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge, and the control panel (see below).
 - **A2A v1.0 Live Task Console & M3 Postgres** — Inspect the SHA-256 signed Agent Card digest, dispatch live `POST /a2a` JSON-RPC 2.0 `tasks/send` calls (requires `operator` role when auth is enabled), and monitor shared M3 PostgreSQL worker leases.
 
 See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/), [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright/guides/formal-verification/), [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/), [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/), and [Self-Evolving Factory & OTel Holdouts](/shipwright/guides/self-evolving-factory/).
@@ -2866,14 +2880,19 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 - the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
 
-Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, or approve it from the checkout where the run started:
+Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, answer it on the [dashboard](/shipwright/guides/dashboard/), or answer it in a terminal by the number of its issue:
 
 ```bash
-shipwright pipeline approve merge
-shipwright pipeline resume
+shipwright pipeline approve --issue 119
+shipwright pipeline message --issue 119 "Return UTC, not local time"
+shipwright pipeline reject --issue 119 "We no longer need this"
 ```
 
-When the daemon started the run and is still running, leave out the second command: it goes on by itself after the approval. It also does so when you merge the pull request on GitHub, and then finishes the issue.
+- `approve` lets the run go on, here with the merge.
+- `message` asks for a change. The run builds, tests and reviews again, updates its pull request and then waits for you again.
+- `reject` ends the run, and nothing starts it again. The pull request stays open.
+
+The daemon acts on the answer by itself. It also goes on when you merge the pull request on GitHub, and then finishes the issue. When no daemon is running, run `shipwright pipeline resume` in the checkout where the run started.
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
@@ -2914,8 +2933,7 @@ This saves time, not money. The change still follows the merge rule above, so a 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
 
 ```bash
-shipwright pipeline approve build
-shipwright pipeline resume
+shipwright pipeline approve build --issue 119
 ```
 
 On GitHub Actions the machine is gone by then. The workflow keeps the run for 30 days, and the comment on the issue has the command that approves the stage and goes on with it:
@@ -6480,7 +6498,8 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_FULCIO_CHAIN` | unset | PEM file path | | CA chain of a private Fulcio, issuing CA first, for `shipwright trust verify`. Unset: the public Sigstore chain (ADR-0044) |
 | `SHIPWRIGHT_PROOF`               | `auto`                                                           | `auto`, `on`, `off`          |                                   | Run-the-app proof engine control (ADR-0019)                                                    |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`    | `1`                                                              | `0`, `1`                     |                                   | Scrubs git history in disposable agent worktrees to prevent holdout leakage (ADR-0027)         |
-| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`| `5`                                                              | percent                      |                                   | Canary error-rate threshold (%) for `POST /api/otlp/v1/traces` auto-rollback                   |
+| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`| `5`                                                              | percent                      |                                   | Canary error-rate threshold (%) above which `POST /api/otlp/v1/traces` suggests a rollback                   |
+| `SHIPWRIGHT_SRE_ISSUES` | off | `on` | none | File each P0 or P1 alert sent to `POST /api/sre/trigger` once as an issue for the daemon, which spends money on the fix |
 | `SHIPWRIGHT_DASHBOARD_PORT`      | `8767`                                                           | port number                  | `--port`                          | Control Plane Studio dashboard HTTP port                                                       |
 | `DASHBOARD_REPO`                 | unset                                                            | `owner/name`                 |                                   | GitHub admins of this repo are dashboard admins                                                |
 | `SW_DASHBOARD_HOST`              | `127.0.0.1`                                                      | host                         | `--host`                          | Dashboard bind address                                                                         |
@@ -8472,7 +8491,7 @@ shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
 Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 
 ```text
-shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
+shipwright pipeline <start|resume|status|abort|approve|reject|message|list|show> [options]
 ```
 
 Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--parallel`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`

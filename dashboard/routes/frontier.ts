@@ -7,6 +7,7 @@ import { eventLogPath, readEventLog } from "../services/event-log.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
 import { loadFrontierScorecard } from "../services/frontier-versions.js";
+import { type HitlActs, performHitl } from "../services/hitl-acts.js";
 import {
   createTraceStreamResponse,
   listHitlActions,
@@ -26,7 +27,12 @@ export interface FrontierEnv {
   readEvents?(): readonly DaemonEvent[];
   /** The commands behind the skills of `POST /a2a`. */
   readonly a2a?: Pick<A2AEnv, "runTask" | "checkSpec" | "pollMs">;
+  /** What the control panel's buttons reach. */
+  readonly hitl?: HitlActs;
 }
+
+const noRuns = () => Promise.reject(new Error("no pipeline is connected"));
+const NO_ACTS: HitlActs = { answerRun: noRuns, brake: noRuns };
 
 const NO_COMMANDS = {
   runTask: () => Promise.reject(new Error("no pipeline is connected")),
@@ -73,13 +79,19 @@ async function handleFrontierPost(
   }
   if (pathname === "/api/frontier/hitl") {
     const parsed = validateHitlRequest(await readJsonBody(req));
-    return parsed.ok ? jsonResponse(recordHitlAction(env.home, parsed), 201) : jsonResponse({ error: parsed.error }, 400);
+    if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
+    const outcome = await performHitl(parsed, env.hitl ?? NO_ACTS);
+    return jsonResponse(recordHitlAction(env.home, { ...parsed, ...outcome }), outcome.status === "refused" ? 409 : 201);
   }
   if (pathname === "/api/otlp/v1/traces") {
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
     return jsonResponse(ingestOtlpTraces(env.home, await readJsonBody(req), slo), 202);
   }
-  if (pathname === "/api/sre/trigger") return jsonResponse(triggerSreIncident(env.home, await readJsonBody(req)), 202);
+  if (pathname === "/api/sre/trigger") {
+    const files = process.env.SHIPWRIGHT_SRE_ISSUES === "on";
+    const incident = await triggerSreIncident(env.home, await readJsonBody(req), files ? (env.a2a?.runTask ?? null) : null);
+    return jsonResponse(incident, 202);
+  }
   return null;
 }
 

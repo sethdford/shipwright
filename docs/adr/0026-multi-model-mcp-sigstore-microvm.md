@@ -1,6 +1,7 @@
 # 0026. Multi-Model Routing, Native MCP Server, Keyless Sigstore, OTLP Canary Rollback, and MicroVM Sandboxes
 
 Status: accepted · Date: 2026-12-18
+Corrected by: [ADR-0076](0076-a-control-acts-on-the-run-or-says-that-it-cannot.md): nothing is rolled back or mitigated by itself
 
 ## Context
 

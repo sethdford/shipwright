@@ -211,14 +211,19 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 - the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
 
-Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, or approve it from the checkout where the run started:
+Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, answer it on the [dashboard](/shipwright/guides/dashboard/), or answer it in a terminal by the number of its issue:
 
 ```bash
-shipwright pipeline approve merge
-shipwright pipeline resume
+shipwright pipeline approve --issue 119
+shipwright pipeline message --issue 119 "Return UTC, not local time"
+shipwright pipeline reject --issue 119 "We no longer need this"
 ```
 
-When the daemon started the run and is still running, leave out the second command: it goes on by itself after the approval. It also does so when you merge the pull request on GitHub, and then finishes the issue.
+- `approve` lets the run go on, here with the merge.
+- `message` asks for a change. The run builds, tests and reviews again, updates its pull request and then waits for you again.
+- `reject` ends the run, and nothing starts it again. The pull request stays open.
+
+The daemon acts on the answer by itself. It also goes on when you merge the pull request on GitHub, and then finishes the issue. When no daemon is running, run `shipwright pipeline resume` in the checkout where the run started.
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
@@ -259,8 +264,7 @@ This saves time, not money. The change still follows the merge rule above, so a 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
 
 ```bash
-shipwright pipeline approve build
-shipwright pipeline resume
+shipwright pipeline approve build --issue 119
 ```
 
 On GitHub Actions the machine is gone by then. The workflow keeps the run for 30 days, and the comment on the issue has the command that approves the stage and goes on with it:

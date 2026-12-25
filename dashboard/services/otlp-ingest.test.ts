@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { handleFrontierRoute } from "../routes/frontier.js";
 import { listHitlActions } from "./hitl-control.js";
 
-describe("OTLP/HTTP ingest collector and autonomous canary SLO rollback", () => {
-  it("ingests OTLP resourceSpans and automatically triggers rollback_canary on SLO burn", async () => {
+describe("OTLP/HTTP ingest collector and the canary SLO", () => {
+  it("ingests OTLP resourceSpans and suggests a rollback on SLO burn", async () => {
     const home = mkdtempSync(join(tmpdir(), "sw-otlp-test-"));
     try {
       const otlpBody = {
@@ -33,21 +33,21 @@ describe("OTLP/HTTP ingest collector and autonomous canary SLO rollback", () => 
       expect(res?.status).toBe(202);
       const data = (await res?.json()) as {
         accepted: number;
-        canary: { errorRatePct: number; status: string; rollbackRecorded: boolean };
+        canary: { errorRatePct: number; status: string; suggestionRecorded: boolean };
       };
       expect(data.accepted).toBe(2);
       expect(data.canary.errorRatePct).toBe(50);
-      expect(data.canary.status).toBe("rollback_triggered");
-      expect(data.canary.rollbackRecorded).toBe(true);
+      expect(data.canary.status).toBe("rollback_suggested");
+      expect(data.canary.suggestionRecorded).toBe(true);
 
       const hitl = listHitlActions(home);
-      expect(hitl.some((a) => a.action === "rollback_canary" && a.actor === "otlp-canary-watcher")).toBe(true);
+      expect(hitl.some((a) => a.action === "rollback_canary" && a.actor === "otlp-canary-watcher" && a.status === "suggested")).toBe(true);
 
       const statusReq = new Request("http://127.0.0.1:8787/api/otlp/canary-status");
       const statusRes = await handleFrontierRoute(statusReq, new URL(statusReq.url), { home });
       expect(statusRes?.status).toBe(200);
       const status = (await statusRes?.json()) as { status: string; totalSpans: number };
-      expect(status.status).toBe("rollback_triggered");
+      expect(status.status).toBe("rollback_suggested");
       expect(status.totalSpans).toBe(2);
     } finally {
       rmSync(home, { recursive: true, force: true });
