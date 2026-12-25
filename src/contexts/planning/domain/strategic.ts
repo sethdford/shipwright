@@ -28,14 +28,17 @@ export function weakness(p: Proposal, repoFiles: ReadonlySet<string>): string | 
   return null;
 }
 
-export const renderProposal = (p: Proposal): string =>
-  [
+export function renderProposal(p: Proposal): string {
+  const criteria = p.acceptance.map((line) => `- [ ] ${line}`);
+  const files = p.files.map((file) => `- \`${file}\``);
+  return [
     p.problem,
     `**Strategy:** ${p.strategy}`,
-    `## Acceptance criteria\n${p.acceptance.map((line) => `- [ ] ${line}`).join("\n")}`,
-    `## Files\n${p.files.map((file) => `- \`${file}\``).join("\n")}`,
-    `Proposed by \`shipwright strategic run\`. Add the label \`shipwright\` to have it built.`,
+    ["## Acceptance criteria", ...criteria].join("\n"),
+    ["## Files", ...files].join("\n"),
+    "Proposed by `shipwright strategic run`. Add the label `shipwright` to have it built.",
   ].join("\n\n");
+}
 
 export type Outcome = "shipped" | "dropped" | "open";
 export const outcomeOf = (issue: Pick<SplitIssue, "open" | "completed">): Outcome => {
