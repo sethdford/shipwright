@@ -8,6 +8,7 @@ import {
   slippingEngineer,
 } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
+import { loopWithAgents, nothingOnGitHub } from "./loop-agents";
 import type { ModelCall, ModelTurn } from "./model-server";
 import { bothMerged, startTwoAtOnce } from "./own-checkouts";
 import { buildInParallel, shippedInOne, workerEngineer } from "./parallel-build";
@@ -328,6 +329,17 @@ export const SCENARIOS: readonly Scenario[] = [
     beside: buildInParallel,
     expect: shippedInOne,
     over: (w) => w.github.store.listPulls("all").some((p) => p.state === "merged"),
+    deadlineS: 300,
+  },
+  {
+    name: "loop-agents",
+    shows:
+      "`loop --agents` cuts a goal into parts, builds them side by side in copies, and lands the result",
+    world: { respond: workerEngineer },
+    issues: [],
+    beside: loopWithAgents,
+    expect: nothingOnGitHub,
+    over: () => true,
     deadlineS: 300,
   },
   {

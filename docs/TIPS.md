@@ -352,7 +352,7 @@ When running multiple agents or pipelines concurrently, use worktree isolation t
 
 ```bash
 shipwright pipeline start --issue 42 --worktree
-shipwright loop "Refactor auth" --agents 2 --worktree
+shipwright loop "Refactor auth" --agents 2
 ```
 
 ### Keep docs in sync
@@ -367,7 +367,7 @@ shipwright docs sync   # Regenerate all stale sections
 Use a DoD file with `shipwright loop` to prevent premature completion:
 
 ```bash
-shipwright loop "Add RBAC" --quality-gates --definition-of-done dod.md
+shipwright loop "Add RBAC" --definition-of-done dod.md
 ```
 
 Template at `docs/definition-of-done.example.md`.

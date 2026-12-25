@@ -105,9 +105,11 @@ shipwright loop "<goal>" [flags]
 | `--test-cmd <cmd>`            | Test command for verification         | auto-detected |
 | `--audit`                     | Self-reflection after each iteration  | off           |
 | `--audit-agent`               | Dedicated auditor agent               | off           |
-| `--quality-gates`             | Run tests as gates between iterations | off           |
 | `--definition-of-done <file>` | Completion checklist                  | none          |
-| `--agents <n>`                | Number of agents                      | 1             |
+| `--agents <n>`                | Agents that build parts of the goal at once | 1       |
+| `--roles <a,b>`               | What to divide the work by, one agent for each | none |
+| `--worktree`                  | Work in a copy; the accepted result lands in your folder | off |
+| `--fallback-model <model>`    | Used while the main model is busy     | `sonnet`      |
 | `--max-iterations <n>`        | Maximum iterations                    | 20            |
 | `--model <model>`             | Claude model (or set `SW_MODEL`)      | `opus`        |
 | `--resume`                    | Resume interrupted loop               | —             |
@@ -116,7 +118,7 @@ shipwright loop "<goal>" [flags]
 
 ```bash
 shipwright loop "Build user auth with JWT" --test-cmd "npm test"
-shipwright loop "Refactor API" --agents 3 --audit --quality-gates
+shipwright loop "Refactor API" --agents 3 --audit
 shipwright loop "Build checkout" --definition-of-done requirements.md
 shipwright loop --resume
 ```

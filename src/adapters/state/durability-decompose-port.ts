@@ -52,8 +52,12 @@ export class DurabilityDecomposePort implements DecomposePort {
     return ok({ title, body });
   }
 
-  async repoFiles(): Promise<readonly string[]> {
-    const res = await runOrFail(this.runner, { argv: ["git", "ls-files"], timeoutMs: 15_000 });
+  async repoFiles(folder = process.cwd()): Promise<readonly string[]> {
+    const res = await runOrFail(this.runner, {
+      argv: ["git", "ls-files"],
+      cwd: folder,
+      timeoutMs: 15_000,
+    });
     return res.exitCode === 0 ? res.stdout.split("\n").filter(Boolean) : [];
   }
 

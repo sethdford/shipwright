@@ -26,5 +26,5 @@ Diagnose why a Skipper agent is stuck or failing.
 8. Suggest remediation:
    - For stuck agents: `shipwright cleanup --force`
    - For error loops: check the specific error pattern and fix
-   - For context exhaustion: restart with `--max-restarts`
+   - For context exhaustion: start it again with `--resume`
    - For resource issues: reduce `max_parallel` in daemon config

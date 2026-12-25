@@ -1,4 +1,4 @@
-/** Pure F1 learning summary for `shipwright cost show`: trend, finished runs, templates, models by stage. */
+/** Pure F1 learning summary for `shipwright cost show`: trend, runs, templates, models, improvement. */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { RunSummary } from "../../../shared/kernel/run-summary";
 import type { CostRecord } from "./cost";
@@ -22,6 +22,27 @@ export interface ModelStageStat {
   readonly costUsd: number;
 }
 
+/** One time window; `successRate` and `costPerRunUsd` are null when `runs` is 0. */
+export interface WindowStat {
+  readonly runs: number;
+  readonly successRate: number | null;
+  readonly costPerRunUsd: number | null;
+}
+
+/** Recent minus prior, for two windows that both have runs. */
+export interface WindowChange {
+  readonly runs: number;
+  readonly successRate: number;
+  readonly costPerRunUsd: number;
+}
+
+/** `change` is null when either window has no runs. */
+export interface Improvement {
+  readonly recent: WindowStat;
+  readonly prior: WindowStat;
+  readonly change: WindowChange | null;
+}
+
 export interface LearningSummary {
   /** The last `TREND_WINDOW` finished runs, oldest first; `arrow` is null with fewer than two. */
   readonly trend: { readonly runs: readonly FinishedStatus[]; readonly arrow: TrendArrow | null };
@@ -32,6 +53,7 @@ export interface LearningSummary {
   readonly templates: readonly TemplateStat[];
   /** By stage name, then highest cost first, then model name. */
   readonly modelsByStage: readonly ModelStageStat[];
+  readonly improvement: Improvement;
 }
 
 export const TREND_WINDOW = 10;
@@ -96,10 +118,56 @@ export function modelsByStage(entries: readonly CostRecord[]): ModelStageStat[] 
 
 const round4 = (n: number): number => Math.round(n * 10000) / 10000;
 
-/** `runs` is oldest first, as `summarizeRuns` gives it; `entries` is the whole cost ledger. */
+const DAY_MS = 86_400_000;
+
+/** Finished runs started, and cost entries stamped, in the half-open window [fromMs, toMs). */
+function windowStat(
+  finished: readonly RunSummary[],
+  entries: readonly CostRecord[],
+  fromMs: number,
+  toMs: number,
+): WindowStat {
+  const inside = (ms: number) => ms >= fromMs && ms < toMs;
+  const runs = finished.filter((r) => inside(Date.parse(r.startedAt)));
+  if (runs.length === 0) return { runs: 0, successRate: null, costPerRunUsd: null };
+  const cost = entries.filter((e) => inside(e.tsEpoch * 1000)).reduce((s, e) => s + e.costUsd, 0);
+  const wins = runs.filter((r) => r.status === "success").length;
+  return {
+    runs: runs.length,
+    successRate: round4(wins / runs.length),
+    costPerRunUsd: round4(cost / runs.length),
+  };
+}
+
+/** Recent is [now − 7d, now), prior is [now − 37d, now − 7d); a run exactly at `nowMs` is in neither. */
+export function improvement(
+  finished: readonly RunSummary[],
+  entries: readonly CostRecord[],
+  nowMs: number,
+): Improvement {
+  const recent = windowStat(finished, entries, nowMs - 7 * DAY_MS, nowMs);
+  const prior = windowStat(finished, entries, nowMs - 37 * DAY_MS, nowMs - 7 * DAY_MS);
+  const { successRate: rRate, costPerRunUsd: rCost } = recent;
+  const { successRate: pRate, costPerRunUsd: pCost } = prior;
+  if (rRate === null || rCost === null || pRate === null || pCost === null) {
+    return { recent, prior, change: null };
+  }
+  const change = {
+    runs: recent.runs - prior.runs,
+    successRate: round4(rRate - pRate),
+    costPerRunUsd: round4(rCost - pCost),
+  };
+  return { recent, prior, change };
+}
+
+/**
+ * `runs` is oldest first, as `summarizeRuns` gives it; `entries` is the whole cost ledger; `nowMs` is
+ * the injected clock for the improvement windows (callers pass `store.now()`).
+ */
 export function summarizeLearning(
   runs: readonly RunSummary[],
   entries: readonly CostRecord[] = [],
+  nowMs = 0,
 ): LearningSummary {
   const finished = runs.filter((r) => isFinished(r.status));
   const statuses = finished.map((r) => r.status as FinishedStatus);
@@ -111,6 +179,7 @@ export function summarizeLearning(
     firstRunDate: first ? (/^\d{4}-\d{2}-\d{2}/.exec(first.startedAt)?.[0] ?? null) : null,
     templates: templateStats(finished),
     modelsByStage: modelsByStage(entries),
+    improvement: improvement(finished, entries, nowMs),
   };
 }
 
@@ -126,8 +195,19 @@ export function learningJson(l: LearningSummary): Record<string, unknown> {
       calls: m.calls,
       cost_usd: m.costUsd,
     })),
+    improvement: {
+      recent: windowJson(l.improvement.recent),
+      prior: windowJson(l.improvement.prior),
+      change: l.improvement.change ? windowJson(l.improvement.change) : null,
+    },
   };
 }
+
+const windowJson = (w: WindowStat) => ({
+  runs: w.runs,
+  success_rate: w.successRate,
+  cost_per_run_usd: w.costPerRunUsd,
+});
 
 export function renderLearningLines(l: LearningSummary): string[] {
   const marks = l.trend.runs.map((s) => (s === "success" ? "✓" : "✗")).join("");
@@ -144,6 +224,7 @@ export function renderLearningLines(l: LearningSummary): string[] {
     `    Finished runs:  ${count}`,
     ...templateLines(l.templates),
     ...modelLines(l.modelsByStage),
+    ...improvementLines(l.improvement),
   ];
 }
 
@@ -169,5 +250,29 @@ function modelLines(rows: readonly ModelStageStat[]): string[] {
       (r, i) =>
         `      ${(rows[i - 1]?.stage === r.stage ? "" : r.stage).padEnd(stageWidth)}  ${r.model.padEnd(modelWidth)}  ${String(r.calls).padStart(3)} ${r.calls === 1 ? "call " : "calls"}  $${r.costUsd.toFixed(2)}`,
     ),
+  ];
+}
+
+const plural = (n: number): string => (Math.abs(n) === 1 ? "run" : "runs");
+
+function windowLine(label: string, w: WindowStat): string {
+  if (w.successRate === null || w.costPerRunUsd === null) return `      ${label}  no runs`;
+  return `      ${label}  ${String(Math.round(w.successRate * 100)).padStart(3)}%  (${w.runs} ${plural(w.runs)})  $${w.costPerRunUsd.toFixed(2)}/run`;
+}
+
+function improvementLines(i: Improvement): string[] {
+  const lines = [
+    "    Improvement:    last 7 days vs the 30 days before",
+    windowLine("Last 7 days:  ", i.recent),
+    windowLine("Prior 30 days:", i.prior),
+  ];
+  const c = i.change;
+  if (!c) return lines;
+  const sign = (n: number) => (n < 0 ? "-" : "+");
+  const pts = Math.round(c.successRate * 100);
+  const usd = `${sign(c.costPerRunUsd)}$${Math.abs(c.costPerRunUsd).toFixed(2)}`;
+  return [
+    ...lines,
+    `      Change:         ${sign(pts)}${Math.abs(pts)} pts  ${sign(c.runs)}${Math.abs(c.runs)} ${plural(c.runs)}  ${usd}/run`,
   ];
 }

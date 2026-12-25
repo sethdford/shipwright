@@ -9,6 +9,7 @@ export {
   verifyRed,
 } from "./application/acceptance";
 export { runDecompose } from "./application/decompose";
+export { cutGoal, type GoalCut } from "./application/decompose-analysis";
 export {
   type GreenReport,
   type IntegrityMode,

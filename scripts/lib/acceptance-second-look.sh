@@ -70,6 +70,8 @@ _acceptance_prove_and_lock() {
     local log="${ARTIFACTS_DIR}/acceptance-red.log"
     local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
     _acceptance_rules_check "$manifest" > "$log" || return 1
+    # Tests that are only long are kept on the last attempt: a long pull request is better than none.
+    [[ -z "$requirements" ]] || _acceptance_size_check "$manifest" > "$log" || return 1
     [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
     out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
     if [[ "$rc" -eq 0 && -n "$requirements" ]]; then

@@ -9,7 +9,7 @@ import type { LoopPorts } from "../loop-ports";
 
 export const LOOP_LEASE_MS = 300_000;
 
-async function resolveGoal(
+export async function resolveGoal(
   opts: LoopOptions,
   ports: LoopPorts,
 ): Promise<Result<string, AdapterError>> {

@@ -34,7 +34,7 @@ export interface MergeVerdict {
   readonly reasons: readonly string[];
   /** What the proved rule was asked; missing when the evidence was refused before that. */
   readonly facts?: MergeFacts;
-  /** Questions from comparing words of the request with the change: listed on the PR, never a hold (ADR-0075). */
+  /** Questions from comparing words of the request with the change: listed on the PR, never a hold (ADR-0076). */
   readonly questions?: readonly string[];
 }
 
@@ -234,11 +234,11 @@ async function decide(state: PipelineState, pr: number, headSha: string, ctx: St
   return null;
 }
 
-/** The comment that lists the word check's questions on a PR that merges anyway (ADR-0075). */
+/** The comment that lists the word check's questions on a PR that merges anyway (ADR-0076). */
 export function questionsComment(headSha: string, questions: readonly string[]): string {
   const inert = (s: string) => s.replace(/[`\r\n]/g, " ").slice(0, 300);
   return [
-    "**Merging by itself.** Every check that holds a merge passed. A check that compares the words of the request with the change asks these questions; they do not hold the merge (ADR-0075):",
+    "**Merging by itself.** Every check that holds a merge passed. A check that compares the words of the request with the change asks these questions; they do not hold the merge (ADR-0076):",
     "",
     "```text",
     ...questions.slice(0, 10).map((q) => `- ${inert(q)}`),
