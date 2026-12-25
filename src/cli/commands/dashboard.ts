@@ -6,17 +6,23 @@ import type { Command, CommandContext } from "../command";
 /** Enough for the numbers of each tier; every run leaves two. */
 const NEWEST_ROUTING_RECORDS = 2000;
 
+/** What `read` gives; nothing when it, or the store under it, can't be read. */
+const ifReadable = <T>(read: () => Promise<T>): Promise<T | undefined> =>
+  Promise.resolve()
+    .then(read)
+    .catch(() => undefined);
+
 /** A part that can't be read is left out, so the page still shows the runs. */
 async function keptBeside(ctx: CommandContext): Promise<object> {
   const [memory, routing, model] = await Promise.all([
-    memoryView(ctx.memory()),
-    ctx.routing().log.read(),
-    ctx.verifier().store.load(),
+    ifReadable(() => memoryView(ctx.memory())),
+    ifReadable(() => ctx.routing().log.read()),
+    ifReadable(() => ctx.verifier().store.load()),
   ]);
   return {
-    memory,
-    ...(routing.ok ? { routing: routing.value.slice(-NEWEST_ROUTING_RECORDS) } : {}),
-    ...(model.ok ? { verifier_model: model.value } : {}),
+    ...(memory ? { memory } : {}),
+    ...(routing?.ok ? { routing: routing.value.slice(-NEWEST_ROUTING_RECORDS) } : {}),
+    ...(model?.ok ? { verifier_model: model.value } : {}),
   };
 }
 
