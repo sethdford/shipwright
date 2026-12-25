@@ -1,9 +1,15 @@
-/** A2A v1.0 JSON-RPC 2.0 Task Lifecycle Engine for `POST /a2a` (F12-compliant dashboard service). */
+/**
+ * `POST /a2a`: tasks from other agents, as JSON-RPC 2.0. A question that this factory can answer at
+ * once is answered here. A task for the pipeline goes to `shipwright a2a task`, which files it as an
+ * issue and reads its state from GitHub and from the runs.
+ */
 import { randomUUID } from "node:crypto";
 import type { DaemonEvent } from "../types/index.js";
-import { buildDashboardAgentCard, loadModelRoiSummary } from "./frontier.js";
+import { buildDashboardAgentCard, loadModelRoiSummary, PIPELINE_SKILL } from "./frontier.js";
 
-export type A2ATaskState = "submitted" | "working" | "completed" | "canceled" | "failed";
+const END_STATES = new Set(["completed", "canceled", "failed", "input-required"]);
+const MAX_ANSWERS = 200;
+const POLL_MS = 5_000;
 
 export interface A2ATaskArtifact {
   readonly name: string;
@@ -14,164 +20,186 @@ export interface A2ATaskArtifact {
 export interface A2ATaskRecord {
   readonly id: string;
   readonly skill: string;
-  readonly state: A2ATaskState;
+  readonly state: string;
+  readonly message?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly inputText: string;
   readonly artifacts: readonly A2ATaskArtifact[];
 }
 
-interface JsonRpcRequest {
-  readonly jsonrpc?: string;
-  readonly id?: string | number | null;
-  readonly method?: string;
-  readonly params?: Record<string, unknown>;
+interface Fault {
+  readonly code: number;
+  readonly message: string;
 }
-
-const taskStore = new Map<string, A2ATaskRecord>();
-
-export function clearA2ATasks(): void {
-  taskStore.clear();
-}
+type Answer = { readonly result: A2ATaskRecord } | { readonly error: Fault };
+type Params = Readonly<Record<string, unknown>>;
 
 export interface A2AEnv {
   readonly origin: string;
   readonly version?: string;
+  /** The most the caller pays for a task (`X-Shipwright-Max-Budget-Usd`). */
+  readonly budgetUsd?: string | null;
+  readonly pollMs?: number;
   readEvents(): readonly DaemonEvent[];
+  /** Runs `shipwright a2a task …`. */
+  runTask(argv: readonly string[]): Promise<string>;
+  /** Runs `shipwright spec-check` on a text. */
+  checkSpec(text: string): Promise<string>;
 }
 
-function extractText(params: Record<string, unknown>): string {
-  const msg = params.message as { parts?: Array<{ text?: string }> } | undefined;
-  if (Array.isArray(msg?.parts)) {
-    return msg.parts.map((p) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim();
-  }
-  return typeof params.text === "string" ? params.text.trim() : "";
+/** What was answered at once, so that `tasks/get` finds it again. */
+const answered = new Map<string, A2ATaskRecord>();
+
+export function clearA2ATasks(): void {
+  answered.clear();
 }
 
-function executeSkill(
-  skill: string,
-  inputText: string,
-  env: A2AEnv,
-): { state: A2ATaskState; artifacts: A2ATaskArtifact[] } {
-  if (skill === "model-roi") {
-    const days = Number.parseInt(inputText.match(/\d+/)?.[0] ?? "30", 10) || 30;
-    return {
-      state: "completed",
-      artifacts: [
-        { name: "model-roi-report", mimeType: "application/json", data: loadModelRoiSummary(env.readEvents(), days) },
-      ],
-    };
+const fault = (code: number, message: string): Answer => ({ error: { code, message } });
+const asText = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+function extractText(params: Params): string {
+  const parts = (params.message as { parts?: unknown } | undefined)?.parts;
+  if (!Array.isArray(parts)) return asText(params.text);
+  return parts.map((p: { text?: unknown } | null) => asText(p?.text)).join("\n").trim();
+}
+
+type Skill = (text: string, env: A2AEnv) => Promise<unknown>;
+
+const reportDays = (text: string): number => Number.parseInt(/\d+/.exec(text)?.[0] ?? "", 10) || 30;
+
+const AT_ONCE: Readonly<Record<string, Skill>> = {
+  "model-roi": async (text, env) => loadModelRoiSummary(env.readEvents(), reportDays(text)),
+  "agent-card": async (_, env) => buildDashboardAgentCard(env.origin, env.version),
+  "spec-check": async (text, env) => JSON.parse(await env.checkSpec(text)),
+};
+
+async function answerAtOnce(id: string, skill: string, text: string, run: Skill, env: A2AEnv): Promise<Answer> {
+  if (skill === "spec-check" && text === "") return fault(-32602, "the message has no text to check");
+  const at = new Date().toISOString();
+  const artifacts = [{ name: skill, mimeType: "application/json", data: await run(text, env) }];
+  const result = { id, skill, state: "completed", createdAt: at, updatedAt: at, inputText: text, artifacts };
+  const [oldest] = answered.keys();
+  if (answered.size >= MAX_ANSWERS && oldest !== undefined) answered.delete(oldest);
+  answered.set(id, result);
+  return { result };
+}
+
+const pipelineTask = async (env: A2AEnv, argv: readonly string[]): Promise<Answer> =>
+  JSON.parse(await env.runTask(argv)) as Answer;
+
+async function send(params: Params, env: A2AEnv): Promise<Answer> {
+  const id = asText(params.id) || randomUUID();
+  const skill = asText(params.skill) || PIPELINE_SKILL;
+  const text = extractText(params);
+  const run = Object.hasOwn(AT_ONCE, skill) ? AT_ONCE[skill] : undefined;
+  if (run) return answerAtOnce(id, skill, text, run, env);
+  if (skill !== PIPELINE_SKILL) {
+    const known = [PIPELINE_SKILL, ...Object.keys(AT_ONCE)].join(", ");
+    return fault(-32602, `Unknown skill: ${skill.slice(0, 80)}. This agent has ${known}`);
   }
-  if (skill === "agent-card") {
-    return {
-      state: "completed",
-      artifacts: [
-        {
-          name: "agent-card",
-          mimeType: "application/json",
-          data: buildDashboardAgentCard(env.origin, env.version),
-        },
-      ],
-    };
+  const budget = env.budgetUsd ? [`--budget=${env.budgetUsd}`] : [];
+  if (env.budgetUsd && !/^\d+(\.\d+)?$/.test(env.budgetUsd)) {
+    return fault(-32602, "X-Shipwright-Max-Budget-Usd is not an amount");
   }
+  return pipelineTask(env, ["accept", `--id=${id}`, `--text=${text}`, ...budget]);
+}
+
+async function find(method: "show" | "cancel", params: Params, env: A2AEnv): Promise<Answer> {
+  const id = asText(params.id);
+  const done = answered.get(id);
+  if (done && method === "cancel") return fault(-32002, `Task ${id} cannot be canceled, it is completed`);
+  if (done) return { result: done };
+  return id ? pipelineTask(env, [method, `--id=${id}`]) : fault(-32602, "params.id is missing");
+}
+
+interface Rpc {
+  readonly id: string | number | null;
+  readonly method: string;
+  readonly params: Params;
+}
+
+function readRpc(body: unknown): Rpc | null {
+  if (!body || typeof body !== "object") return null;
+  const { id, method, params } = body as Record<string, unknown>;
   return {
-    state: "submitted",
-    artifacts: [
-      {
-        name: "task-receipt",
-        mimeType: "application/json",
-        data: { queued: true, skill, note: "Accepted into Shipwright A2A task ledger." },
-      },
-    ],
+    id: typeof id === "string" || typeof id === "number" ? id : null,
+    method: String(method),
+    params: params && typeof params === "object" ? (params as Params) : {},
   };
 }
 
-function handleTasksSend(
-  params: Record<string, unknown>,
-  env: A2AEnv,
-): A2ATaskRecord {
-  const id = typeof params.id === "string" && params.id.trim() ? params.id.trim() : randomUUID();
-  const skill = typeof params.skill === "string" && params.skill.trim() ? params.skill.trim() : "autonomous-pipeline";
-  const inputText = extractText(params);
-  const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  const { state, artifacts } = executeSkill(skill, inputText, env);
-  const rec: A2ATaskRecord = { id, skill, state, createdAt: now, updatedAt: now, inputText, artifacts };
-  taskStore.set(id, rec);
-  return rec;
+function route({ method, params }: Rpc, env: A2AEnv): Promise<Answer> | Answer {
+  if (method === "tasks/send" || method === "tasks/sendSubscribe") return send(params, env);
+  if (method === "tasks/get") return find("show", params, env);
+  if (method === "tasks/cancel") return find("cancel", params, env);
+  return fault(-32601, `Method not found: ${method.slice(0, 80)}`);
 }
 
-function handleTaskLookup(
-  id: string | number | null,
-  params: Record<string, unknown>,
-  cancel: boolean,
-): { status: number; payload: Record<string, unknown> } {
-  const tid = typeof params.id === "string" ? params.id : "";
-  const found = taskStore.get(tid);
-  if (!found) {
-    return { status: 404, payload: { jsonrpc: "2.0", id, error: { code: -32001, message: `Task not found: ${tid}` } } };
+async function answer(rpc: Rpc, env: A2AEnv): Promise<Answer> {
+  try {
+    return await route(rpc, env);
+  } catch (e) {
+    return fault(-32603, e instanceof Error ? e.message : String(e));
   }
-  if (!cancel) return { status: 200, payload: { jsonrpc: "2.0", id, result: found } };
-  const canceled: A2ATaskRecord = {
-    ...found,
-    state: "canceled",
-    updatedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-  };
-  taskStore.set(tid, canceled);
-  return { status: 200, payload: { jsonrpc: "2.0", id, result: canceled } };
 }
 
-export function dispatchA2ARpc(
+const HTTP_STATUS: Readonly<Record<number, number>> = { [-32001]: 404, [-32002]: 409, [-32000]: 409, [-32603]: 502 };
+const statusOf = (a: Answer): number => ("error" in a ? (HTTP_STATUS[a.error.code] ?? 400) : 200);
+const envelope = (id: Rpc["id"], a: Answer) => ({ jsonrpc: "2.0", id, ...a });
+
+export async function dispatchA2ARpc(
   body: unknown,
   env: A2AEnv,
-): { status: number; payload: Record<string, unknown> } {
-  if (!body || typeof body !== "object") {
-    return {
-      status: 400,
-      payload: { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid JSON-RPC request" } },
-    };
-  }
-  const req = body as JsonRpcRequest;
-  const id = req.id ?? null;
-  const params = (req.params && typeof req.params === "object" ? req.params : {}) as Record<string, unknown>;
-
-  if (req.method === "tasks/send") {
-    return { status: 200, payload: { jsonrpc: "2.0", id, result: handleTasksSend(params, env) } };
-  }
-  if (req.method === "tasks/get") return handleTaskLookup(id, params, false);
-  if (req.method === "tasks/cancel") return handleTaskLookup(id, params, true);
-  return {
-    status: 400,
-    payload: { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${String(req.method)}` } },
-  };
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const rpc = readRpc(body);
+  const said = rpc ? await answer(rpc, env) : fault(-32600, "Invalid JSON-RPC request");
+  return { status: statusOf(said), payload: envelope(rpc?.id ?? null, said) };
 }
 
-/** Handles `tasks/sendSubscribe` returning a real A2A v1.0 SSE stream (submitted -> working -> final). */
-export function createA2AStreamResponse(
+/** Tells each change of a task until it has ended or waits for a person. */
+async function follow(rpc: Rpc, first: A2ATaskRecord, env: A2AEnv, tell: (raw: string) => void, gone: AbortSignal) {
+  const emit = (event: string, result: unknown) =>
+    tell(`event: ${event}\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result })}\n\n`);
+  let task = first;
+  let told = "";
+  while (!gone.aborted) {
+    const final = END_STATES.has(task.state);
+    const { id, state, message } = task;
+    if (`${state} ${message}` !== told) emit("task.status", { id, state, message, final });
+    told = `${state} ${message}`;
+    if (final) return emit("task.artifact", { ...task, final: true });
+    await new Promise((done) => setTimeout(done, env.pollMs ?? POLL_MS));
+    // A comment, so that neither side takes a long build for a lost connection.
+    tell(": still here\n\n");
+    const next = await answer({ ...rpc, method: "tasks/get", params: { id } }, env);
+    if ("result" in next) task = next.result;
+  }
+}
+
+/** `tasks/sendSubscribe`: the same task as `tasks/send`, with its states as they come (SSE). */
+export async function createA2AStreamResponse(
   body: unknown,
   env: A2AEnv,
   extraHeaders: Record<string, string> = {},
-): Response {
-  const req = (body && typeof body === "object" ? body : {}) as JsonRpcRequest;
-  const id = req.id ?? null;
-  const params = (req.params && typeof req.params === "object" ? req.params : {}) as Record<string, unknown>;
-  const task = handleTasksSend(params, env);
+): Promise<Response> {
+  const rpc = readRpc(body) ?? { id: null, method: "", params: {} };
+  const said = await answer(rpc, env);
+  if ("error" in said) return Response.json(envelope(rpc.id, said), { status: statusOf(said), headers: extraHeaders });
   const enc = new TextEncoder();
+  const gone = new AbortController();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const emit = (event: string, data: unknown) => {
-        controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      const tell = (raw: string) => {
+        if (!gone.signal.aborted) controller.enqueue(enc.encode(raw));
       };
-      emit("task.status", { jsonrpc: "2.0", id, result: { id: task.id, state: "submitted", final: false } });
-      emit("task.status", { jsonrpc: "2.0", id, result: { id: task.id, state: "working", final: false } });
-      emit("task.artifact", { jsonrpc: "2.0", id, result: { ...task, final: true } });
-      controller.close();
+      follow(rpc, said.result, env, tell, gone.signal)
+        .then(() => gone.signal.aborted || controller.close())
+        .catch((e: unknown) => controller.error(e));
     },
+    cancel: () => gone.abort(),
   });
   return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-store",
-      ...extraHeaders,
-    },
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-store", ...extraHeaders },
   });
 }

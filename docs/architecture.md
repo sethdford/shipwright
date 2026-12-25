@@ -62,7 +62,7 @@ commands you can run today. `bun run arch` enforces the boundaries.
 
 | Path                              | Holds                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------- |
-| `src/shared/kernel/`              | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports, and the pure helpers that several contexts use (ADR-0071) |
+| `src/shared/kernel/`              | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports, and the pure helpers that several contexts use (ADR-0072) |
 | `src/contexts/<ctx>/domain/`      | Pure logic: entities, state machines, policies                                           |
 | `src/contexts/<ctx>/application/` | Use cases; depend on domain and ports only                                               |
 | `src/contexts/<ctx>/index.ts`     | The context's public API; the only file others import                                    |
@@ -342,7 +342,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
 - [0069 One size for one issue](adr/0069-one-size-for-one-issue.md)
 - [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
-- [0071 One implementation for a shared job](adr/0071-one-implementation-for-a-shared-job.md)
+- [0071 A task of another agent is an issue](adr/0071-a-task-of-another-agent-is-an-issue.md)
+- [0072 One implementation for a shared job](adr/0072-one-implementation-for-a-shared-job.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).
