@@ -1,7 +1,7 @@
 # Merge record
 
 Of 27 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
-Made from public GitHub data on 2026-12-25 16:25 UTC. 1 issue(s) running now are not counted yet.
+Made from public GitHub data on 2026-12-25 17:24 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
@@ -32,7 +32,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9339](https://github.com/sethdford/shipwright/issues/9339) cost show: print the average, trend and daily budget that the guide promises (as [#9344](https://github.com/sethdford/shipwright/issues/9344), [#9345](https://github.com/sethdford/shipwright/issues/9345)) | 2026-12-25 | Running now |  |  | [2](https://github.com/sethdford/shipwright/actions/runs/51808181899) | 39 |  |
+| [#9339](https://github.com/sethdford/shipwright/issues/9339) cost show: print the average, trend and daily budget that the guide promises (as [#9344](https://github.com/sethdford/shipwright/issues/9344), [#9345](https://github.com/sethdford/shipwright/issues/9345), [#9346](https://github.com/sethdford/shipwright/issues/9346), [#9347](https://github.com/sethdford/shipwright/issues/9347)) | 2026-12-25 | Running now |  |  | [4](https://github.com/sethdford/shipwright/actions/runs/51821092049) | 122 |  |
 | [#9320](https://github.com/sethdford/shipwright/issues/9320) retro: build stops runs: … still running after 10 min; waiting on 1 child process(es) or agent call(s): | 2026-12-25 | Merged with no help |  | [#9323](https://github.com/sethdford/shipwright/pull/9323) | [1](https://github.com/sethdford/shipwright/actions/runs/51778926678) | 39 | $2.96 |
 | [#9321](https://github.com/sethdford/shipwright/issues/9321) retro: build stops runs: no acceptance test could be proven red for the right reason | 2026-12-25 | Opened a PR; not merged | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | [#9324](https://github.com/sethdford/shipwright/pull/9324) | [1](https://github.com/sethdford/shipwright/actions/runs/51778900313) | 42 | $4.12 |
 | [#9247](https://github.com/sethdford/shipwright/issues/9247) cost record: a token count that isn't a number is saved as 0 | 2026-12-25 | Opened a PR; a person merged it | The change touches a high-risk file | [#9305](https://github.com/sethdford/shipwright/pull/9305) | [1](https://github.com/sethdford/shipwright/actions/runs/51731572879) | 32 | $2.30 |
