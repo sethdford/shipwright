@@ -89,7 +89,7 @@ function newsReader(readEvents: () => DaemonEvent[]): () => DaemonEvent[] {
 type Alert = Readonly<{ type: string; severity: string; message: string; issue?: number }>;
 
 /** Each call answers with the alerts that were not there at the call before it. */
-function alertReader(readAlerts: () => readonly Alert[]): () => readonly Alert[] {
+function alertReader(readAlerts: () => readonly Alert[] = () => []): () => readonly Alert[] {
   let known = new Set<string>();
   return () => {
     const now = new Map(readAlerts().map((alert) => [`${alert.type}:${alert.issue ?? ""}`, alert]));
@@ -104,14 +104,16 @@ function sendAlerts(config: NotificationConfig, alerts: readonly Alert[]): void 
   for (const { type, ...alert } of alerts) void dispatchWebhooks(config, "alert", { alert: type, ...alert, ts });
 }
 
-export function createNotificationService(opts: {
+interface NotificationSources {
   home: string;
   readEvents: () => DaemonEvent[];
   refresh: () => Promise<void>;
   readFileOr: (p: string, fb: string) => string;
   /** What needs a look now; each alert is told once until it is over. */
   readAlerts?: () => readonly Alert[];
-}): NotificationService {
+}
+
+export function createNotificationService(opts: NotificationSources): NotificationService {
   const dir = join(opts.home, ".shipwright");
   const filePath = join(dir, "notifications.json");
   let notified = new Set<string>();
@@ -128,7 +130,7 @@ export function createNotificationService(opts: {
   };
 
   const newEvents = newsReader(opts.readEvents);
-  const newAlerts = alertReader(opts.readAlerts ?? (() => []));
+  const newAlerts = alertReader(opts.readAlerts);
   const checkAndNotifyNewEvents = () => notifyFreshEvents(newEvents(), sendNotifications);
 
   return {
