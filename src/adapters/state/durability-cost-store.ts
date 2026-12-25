@@ -11,7 +11,7 @@ import {
   type RawBudgetState,
 } from "../../contexts/intelligence";
 import type { Durability, JournalEntry } from "../../shared/kernel/durability";
-import { type RunSummary, summarizeRuns } from "../../shared/kernel/run-summary";
+import type { RunEvent } from "../../shared/kernel/run-history";
 import { readJsonFile } from "../files";
 import { RunHistoryReader } from "./run-history-reader";
 import { withStateLease } from "./state-lease";
@@ -223,8 +223,8 @@ export class DurabilityCostStore implements CostStore {
     return readLegacyContextEvents(join(this.legacyDir, "events.jsonl"));
   }
 
-  async readRunSummaries(): Promise<readonly RunSummary[]> {
-    return summarizeRuns(await this.history.events());
+  async readRunHistory(): Promise<readonly RunEvent[]> {
+    return this.history.events();
   }
 
   now(): Date {

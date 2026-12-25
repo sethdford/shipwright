@@ -84,3 +84,17 @@ describe("cost show learning section", () => {
     expect(j.learning.trend.arrow).toBeNull();
   });
 });
+
+test("cost show counts the runs on GitHub, whose ledger is gone with the runner", async () => {
+  env = createTestEnv();
+  const run = { ts: "2026-12-16T10:00:00Z", duration_s: 600, gh_run_id: "51" };
+  seed(env.home, [
+    { ...run, type: "pipeline.completed", issue: 1, result: "success", cost_usd: 2.5 },
+    { ...run, type: "pipeline.waiting", issue: 2, cost_usd: 4 },
+    { ...run, type: "pipeline.completed", issue: 3, cost_usd: 9, ts: "2026-11-01T10:00:00Z" },
+  ]);
+  const { out } = await show(["show", "--json"]);
+  const j = JSON.parse(out);
+  expect([j.total_cost_usd, j.entries]).toEqual([6.5, 2]);
+  expect(j.by_issue.map((i: { issue: string }) => i.issue)).toEqual(["1", "2"]);
+});
