@@ -17,6 +17,7 @@ import {
   summarizeCosts,
   summarizeOutcomes,
 } from "../domain/cost-render";
+import { costTrend } from "../domain/cost-trend";
 import { githubRunCosts } from "../domain/github-spend";
 import { summarizeLearning } from "../domain/learning-summary";
 import type { CostStore } from "../ports";
@@ -106,10 +107,16 @@ async function handleShow(
   ]);
   const entries = [...ledger, ...githubRunCosts(history, ledger)];
   const nowMs = store.now().getTime();
-  const summary = summarizeCosts(entries, req.periodDays, Math.floor(nowMs / 1000));
+  const nowSec = Math.floor(nowMs / 1000);
+  const summary = summarizeCosts(entries, req.periodDays, nowSec);
+  const trend = costTrend(entries, req.periodDays, nowSec);
   const eff = summarizeContextEfficiency(ctxEvents);
   const learning = summarizeLearning(summarizeRuns(history), entries, nowMs);
-  return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
+  return {
+    exitCode: 0,
+    stdout: renderCostDashboard(summary, eff, req, learning, trend),
+    stderr: "",
+  };
 }
 
 async function handleRecordOutcome(
