@@ -20,6 +20,8 @@ export const MORE_GITHUB: readonly Stop[] = [
   { argv: ["intake", "check", "--title", "Add sub"], says: /0 of 25 open auto-patrol issues/ },
   { argv: "steward inspect --pr 3", says: /1 passed, 0 failed[\s\S]*next: done/ },
   { argv: "triage analyze 1", says: /"type": "bug"/ },
+  // Nobody is signed in to Claude here, so the word rules decide, and it says so.
+  { argv: "triage analyze --ai 1", says: /"source": "rules",\s+"reasoning": "No answer: / },
   { argv: "triage label 1", says: /Applied label: type:bug/ },
   { argv: "triage team 1", says: /"pipeline_template": "cost-aware"/ },
   { argv: "triage prioritize", says: /Output: 2 issues ranked/ },
@@ -36,6 +38,7 @@ export const MORE_GITHUB: readonly Stop[] = [
   { argv: "predict risk --issue 1", says: /"level":"low"/ },
   { argv: "pr status", says: /#3 .*feat: subtract .*PENDING +SUCCESS/ },
   { argv: "pr review 3", code: 1, says: /No review of PR #3: / },
+  { argv: "oversight review --pr 3", code: 1, says: /PR #3\. Review rev-\w+: pending/ },
   { argv: "pr review 9", code: 1, says: /Failed to fetch PR #9: PR #9 not found/ },
   { argv: "pr merge 3", code: 1, says: /Auto-merge is disabled/ },
   { argv: "pr cleanup", says: /No stale PRs/ },

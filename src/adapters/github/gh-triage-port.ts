@@ -10,8 +10,10 @@ import {
   idempotencyKey,
 } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
-import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { type Err, err, ok, type Result } from "../../shared/kernel/result";
+import { gateUntrustedInput } from "../agent/untrusted";
+import { commandAgent } from "../delivery/command-agent";
 import { withStateLease } from "../state/state-lease";
 
 const TRIAGE_EVENTS_RUN = "planning:triage:events";
@@ -57,6 +59,15 @@ export class GhTriagePort implements TriagePort {
     private readonly durability: Durability,
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
+
+  get agent(): Pick<AgentRunner, "decide"> {
+    return commandAgent(this.env, this.runner, this.durability, "triage");
+  }
+
+  refusal({ title, body, labels }: TriageIssue): string | null {
+    const gate = gateUntrustedInput([title, body], labels);
+    return gate.allowed ? null : (gate.reason ?? "refused");
+  }
 
   unavailableReason(): string | null {
     const noGh = this.env.NO_GITHUB;

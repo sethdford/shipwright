@@ -132,7 +132,7 @@ async function resolveChallengeDiff(
     stderr: "",
     timedOut: false,
   }));
-  return r.exitCode === 0 ? r.stdout : "";
+  return r.exitCode === 0 ? r.stdout : null;
 }
 
 export async function runSpecChallenge(
@@ -153,7 +153,7 @@ export async function runSpecChallenge(
   }
   const diffText = await resolveChallengeDiff(ws, diffFile, demo);
   if (diffText === null) {
-    io.err(`Diff file not found: ${diffFile}\n`);
+    io.err(diffFile ? `Diff file not found: ${diffFile}\n` : "git cannot show the changes\n");
     return 2;
   }
   const report = detectSpecSatisficing(specText, diffText);

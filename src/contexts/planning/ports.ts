@@ -1,5 +1,6 @@
 import type { AdapterError, AgentRunner, ProcessResult } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { TriageIssue } from "./domain/triage";
 
 /**
  * The repository the acceptance tests live in. Paths are repository-relative; the adapter
@@ -64,6 +65,9 @@ export interface DecomposePort {
 
 /** Port for `shipwright triage` issue lookup, fenced labeling, optional recruit interop, and events. */
 export interface TriagePort {
+  readonly agent: Pick<AgentRunner, "decide">;
+  /** Why no model may read this issue. Null when it may. */
+  refusal(issue: TriageIssue): string | null;
   /** Returns null when GitHub CLI access is enabled and available, or an explanation string otherwise. */
   unavailableReason(): string | null;
   viewIssue(issue: string): Promise<
