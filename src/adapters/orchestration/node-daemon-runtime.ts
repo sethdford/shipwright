@@ -199,7 +199,7 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
 
   async killTmuxSession(sessionName: string): Promise<void> {
     await runOrFail(this.runner, {
-      argv: [...this.tmuxPrefix(), "kill-session", "-t", sessionName],
+      argv: [...this.tmuxPrefix(), "kill-session", "-t", `=${sessionName}`],
       timeoutMs: 5_000,
     });
   }

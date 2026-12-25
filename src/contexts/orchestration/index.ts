@@ -84,6 +84,8 @@ export type {
 } from "./domain/daemon-triage";
 export * from "./domain/dst-sim";
 export type { FixRunOptions } from "./domain/fix";
+export { FLEET_STATE_FILE, parseFleetState, type WorkerPool } from "./domain/fleet";
+export type { PoolDemand } from "./domain/fleet-pool";
 export type { PullSummary } from "./domain/flow";
 export {
   describeIntake,
