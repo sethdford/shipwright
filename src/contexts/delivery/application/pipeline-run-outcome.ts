@@ -53,6 +53,23 @@ function waitingEvent(
  */
 export const RUN_OUTCOME_ARTIFACT = ".claude/pipeline-artifacts/run-outcome.json";
 
+/** The outcome as a file in the checkout, for the workflow that collects the runs on GitHub. */
+async function writeOutcome(
+  { final, data, at }: { final: PipelineState; data: Record<string, unknown>; at: string },
+  ports: PipelinePorts,
+  repoRoot: string,
+): Promise<void> {
+  const line = JSON.stringify({
+    ts: at.replace(/\.\d{3}Z$/, "Z"),
+    type: final.status === "waiting_approval" ? "pipeline.waiting" : "pipeline.completed",
+    ...data,
+    // Only here: in the journal the ledger's own rows already hold the tokens.
+    input_tokens: final.inputTokens,
+    output_tokens: final.outputTokens,
+  });
+  await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
+}
+
 export async function emitDoraCompletionEvent(
   final: PipelineState,
   startedAt: string,
@@ -67,17 +84,7 @@ export async function emitDoraCompletionEvent(
     : completionEvent(final, startedAt, nowMs);
   const data = { ...facts, ...(repo ? { repo } : {}) };
   const at = new Date(nowMs).toISOString();
-  if (repoRoot) {
-    const line = JSON.stringify({
-      ts: at.replace(/\.\d{3}Z$/, "Z"),
-      type: waits ? "pipeline.waiting" : "pipeline.completed",
-      ...data,
-      // Only here: in the journal the ledger's own rows already hold the tokens.
-      input_tokens: final.inputTokens,
-      output_tokens: final.outputTokens,
-    });
-    await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
-  }
+  if (repoRoot) await writeOutcome({ final, data, at }, ports, repoRoot);
   if (waits) return;
   const claimed = await claimStream(ports.durability, {
     stream: DORA_EVENTS_STREAM,
