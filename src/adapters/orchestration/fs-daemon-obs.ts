@@ -62,7 +62,8 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   constructor(
     private readonly stateDir: string,
     private readonly legacyDir: string,
-    private readonly scriptDir: string,
+    /** The scripts of the project that the daemon works on. */
+    private readonly projectScripts: string,
     private readonly history: RunHistoryReader,
   ) {}
 
@@ -204,8 +205,8 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   }
 
   async readScriptNames(): Promise<readonly string[]> {
-    if (!existsSync(this.scriptDir)) return [];
-    return readdirSync(this.scriptDir).filter((f) => f.startsWith("sw-") && f.endsWith(".sh"));
+    if (!existsSync(this.projectScripts)) return [];
+    return readdirSync(this.projectScripts).filter((f) => f.startsWith("sw-") && f.endsWith(".sh"));
   }
 
   async readRecurringFailures(): Promise<readonly RecurringFailureEntry[]> {

@@ -9,6 +9,10 @@ import type { DaemonEvent } from "../domain/daemon-metrics";
 export const DAEMON_EVENTS_STREAM = "daemon:events";
 export const DAEMON_CONTROL_STREAM = "daemon:control";
 export const DAEMON_ISSUE_POOL = "daemon:issues";
+/** Issues with a label of the priority lane: they start before every other issue. */
+export const DAEMON_PRIORITY_POOL = "daemon:priority";
+export const issuePool = (priorityLane: boolean): string =>
+  priorityLane ? DAEMON_PRIORITY_POOL : DAEMON_ISSUE_POOL;
 /** Runs that a person let go on: they finish work instead of adding to what waits for a review. */
 export const DAEMON_APPROVED_POOL = "daemon:approved";
 

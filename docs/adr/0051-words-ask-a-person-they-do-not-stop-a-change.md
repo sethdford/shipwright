@@ -1,6 +1,6 @@
 # 0051. A finding that only compares words asks a person, it does not stop a change
 
-Status: accepted
+Status: accepted; decision 2 superseded for the merge stage by [ADR-0077](0077-word-questions-do-not-hold-a-merge.md)
 Date: 2026-12-22
 Extends: [ADR-0037](0037-proof-carrying-causal-singularity-v12.md), [ADR-0047](0047-merge-follows-the-proved-rule.md)
 

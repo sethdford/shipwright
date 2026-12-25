@@ -348,6 +348,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0074 Speak A2A 1.0 as it is written](adr/0074-speak-a2a-1-0-as-it-is-written.md)
 - [0075 A loop can work in a copy, with several agents](adr/0075-a-loop-can-work-in-a-copy-with-several-agents.md)
 - [0076 A control acts on the run, or says that it cannot](adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md)
+- [0077 The questions from comparing words do not hold a merge](adr/0077-word-questions-do-not-hold-a-merge.md)
+- [0078 Test gaps are closed before the review](adr/0078-test-gaps-are-closed-before-the-review.md)
 - [0079 The second reader reports acceptance tests that reject a correct change](adr/0079-the-second-reader-reports-tests-that-are-too-strict.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and

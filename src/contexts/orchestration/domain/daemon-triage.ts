@@ -44,7 +44,6 @@ export interface TemplateSelectionInput {
   readonly labels: readonly string[];
   readonly templateMap: Readonly<Record<string, string>>;
   readonly quality?: QualityMemory | null;
-  readonly recentCfrPct?: number | null;
   readonly weights?: Readonly<Record<string, TemplateWeight>>;
 }
 
@@ -128,6 +127,18 @@ export function sortByPriority<T extends { readonly labels: readonly string[] }>
   return [...issues].sort((a, b) => rank(a.labels) - rank(b.labels));
 }
 
+/**
+ * An issue that somebody else has, or that a person must let in first (docs/safety-runbook.md).
+ * `auto_watch` lets in what a patrol filed.
+ */
+export function isHeld(
+  labels: readonly string[],
+  patrol: { readonly label: string; readonly autoWatch: boolean },
+): boolean {
+  const held = ["in-progress", "shipwright-stuck", ...(patrol.autoWatch ? [] : [patrol.label])];
+  return labels.some((l) => held.includes(l));
+}
+
 /** True when any label matches the configured priority-lane labels. */
 export function isPriorityLaneIssue(
   labels: readonly string[],
@@ -174,11 +185,6 @@ function templateForQuality({ quality }: TemplateSelectionInput): string | null 
   return quality.avgScore < 60 ? "full" : null;
 }
 
-/** More checks when many recent changes failed. */
-function templateForFailures({ recentCfrPct }: TemplateSelectionInput): string | null {
-  return typeof recentCfrPct === "number" && recentCfrPct > 40 ? "enterprise" : null;
-}
-
 /**
  * The template for an issue: the person's `template_map`, then what recent work asks for, then what
  * did best before, then the default. The triage score says how pressing an issue is,
@@ -189,7 +195,6 @@ export function selectPipelineTemplate(input: TemplateSelectionInput): string {
   return (
     matchTemplateMap(input.labels, input.templateMap) ||
     templateForQuality(input) ||
-    templateForFailures(input) ||
     learnedTemplate(input) ||
     input.defaultTemplate
   );

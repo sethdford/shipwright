@@ -86,12 +86,19 @@ type State = "open" | "closed" | "all";
 const stateOf = (argv: readonly string[]) => (flagValue(argv, "--state") ?? "open") as State;
 const limitOf = (argv: readonly string[]) => Number(flagValue(argv, "--limit") ?? "30");
 
+/** Like `gh`: a label must exist, to be taken off too; adding and removing succeed or fail apart. */
 function editIssue(twin: GithubTwin, argv: readonly string[]): ProcessResult {
   const num = Number(argv[3]);
-  if (!twin.store.getIssue(num)) return failProc(`issue #${num} not found`);
-  for (const label of flagValues(argv, "--add-label")) twin.store.addIssueLabel(num, label);
-  for (const label of flagValues(argv, "--remove-label")) twin.store.removeIssueLabel(num, label);
-  return okProc("");
+  const { store } = twin;
+  if (!store.getIssue(num)) return failProc(`issue #${num} not found`);
+  const missing = (names: readonly string[]) => names.find((name) => !store.hasLabel(name));
+  const add = flagValues(argv, "--add-label");
+  const remove = flagValues(argv, "--remove-label");
+  if (!missing(add)) for (const label of add) store.addIssueLabel(num, label);
+  if (!missing(remove)) for (const label of remove) store.removeIssueLabel(num, label);
+  const unknown = missing(add) ?? missing(remove);
+  if (unknown === undefined) return okProc("");
+  return failProc(`failed to update ${REPO_URL}/issues/${num}: '${unknown}' not found`);
 }
 
 function issueCommand(twin: GithubTwin, argv: readonly string[]): ProcessResult | null {
@@ -118,6 +125,8 @@ function createPull(twin: GithubTwin, git: FakeGitRemote, argv: readonly string[
   if (twin.store.listPulls("open").some((p) => p.headRef === headRef)) {
     return failProc(`a pull request for branch "${headRef}" already exists`);
   }
+  const unknown = flagValues(argv, "--label").find((name) => !twin.store.hasLabel(name));
+  if (unknown !== undefined) return failProc(`could not add label: '${unknown}' not found`);
   const pull = twin.store.createPull({
     title: flagValue(argv, "--title") ?? "",
     body: flagValue(argv, "--body") ?? "",

@@ -7,11 +7,12 @@ import { claimAndDispatchOne, createWorkerLoopState, pollAndEnqueueIssues } from
 
 const HOUR_MS = 3_600_000;
 
-async function runningIssue(progressBased = true) {
+async function runningIssue(progressBased = true, staleTimeoutS = 100 * HOUR_MS) {
   const { ports, controls } = createFakeDaemonPorts();
   const health = {
     ...DEFAULT_DAEMON_CONFIG.health,
-    ...{ hardLimitS: 0, staleChecksBeforeWarn: 2, staleChecksBeforeKill: 3, progressBased },
+    ...{ hardLimitS: 0, staleChecksBeforeWarn: 2, staleChecksBeforeKill: 3 },
+    ...{ progressBased, staleTimeoutS },
   };
   const config = { ...DEFAULT_DAEMON_CONFIG, health };
   const github = { noGithub: false };
@@ -70,4 +71,10 @@ test("health.progress_based: false switches the check off", async () => {
   const { check, log } = await runningIssue(false);
   for (const _ of Array(6)) expect(await check("a")).toBe(0);
   expect(log).toEqual([]);
+});
+
+test("health.stale_timeout_s warns by the clock too, however slowly the checks come", async () => {
+  const { check, log } = await runningIssue(true, 1800);
+  for (const _ of Array(3)) await check("a");
+  expect(log).toEqual(["#7: no output and no change for 60 min"]);
 });

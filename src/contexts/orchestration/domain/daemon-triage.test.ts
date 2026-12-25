@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   extractIssueDependencies,
+  isHeld,
   isPriorityLaneIssue,
   scoreIssue,
   selectPipelineTemplate,
@@ -82,13 +83,19 @@ describe("daemon-triage", () => {
     expect(selectPipelineTemplate({ ...hotfix, autoTemplate: false })).toBe("autonomous");
   });
 
+  test("an issue that waits for a person is not picked up, unless auto_watch lets patrols in", () => {
+    const patrol = { label: "auto-patrol", autoWatch: false };
+    expect(isHeld(["shipwright", "bug"], patrol)).toBe(false);
+    for (const label of ["in-progress", "shipwright-stuck", "auto-patrol"])
+      expect(isHeld(["shipwright", label], patrol)).toBe(true);
+    expect(isHeld(["shipwright", "auto-patrol"], { ...patrol, autoWatch: true })).toBe(false);
+  });
+
   test("bad recent work brings more checks, good recent work never fewer", () => {
     const choose = (more: object) => selectPipelineTemplate({ ...base, ...more });
     expect(choose({ quality: { avgScore: 90, criticalFindings: 1 } })).toBe("enterprise");
     expect(choose({ quality: { avgScore: 50, criticalFindings: 0 } })).toBe("full");
-    expect(choose({ recentCfrPct: 45 })).toBe("enterprise");
     expect(choose({ quality: { avgScore: 95, criticalFindings: 0 } })).toBe("autonomous");
-    expect(choose({ recentCfrPct: 2 })).toBe("autonomous");
   });
 
   test("an urgent security issue is not sent through a pipeline without a review", () => {

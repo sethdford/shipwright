@@ -18,7 +18,7 @@ import { detectUsageLimit, type UsageLimitHit } from "../domain/usage-limit";
 import { resumeTime } from "../domain/usage-limit-pause";
 import { endStoppedRun, escalateFailure } from "./daemon-escalate";
 import { finishIssue, leaveWaiting } from "./daemon-finish";
-import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { appendDaemonEvent, issuePool } from "./daemon-journal";
 import { stopReason } from "./daemon-life";
 import { stoppedOrder } from "./daemon-orders";
 import { noteUsageLimitHit } from "./daemon-usage-limit";
@@ -34,7 +34,7 @@ async function scheduleRetry(
 ): Promise<void> {
   await ports.durability.queue.complete(worker.fence, "failed");
   await ports.durability.queue.enqueue({
-    pool: DAEMON_ISSUE_POOL,
+    pool: issuePool(worker.priorityLane),
     runId: `issue-${worker.issue}`,
     dedupeKey: `issue:${worker.issue}:attempt:${worker.retryAttempt + 1}`,
     ...(delayMs > 0 ? { notBefore: nowMs + delayMs } : {}),
@@ -42,6 +42,7 @@ async function scheduleRetry(
       issue: worker.issue,
       title: worker.title,
       template: worker.template,
+      priorityLane: worker.priorityLane,
       retryAttempt: worker.retryAttempt + 1,
       attempts: history,
     },
@@ -127,7 +128,7 @@ async function handleFailureExit(
     const delayMs = Math.max(decision.delayMs, resumeMs);
     await scheduleRetry(ports, worker, history, delayMs, nowMs);
   } else {
-    await escalateFailure(ports, config, worker, cls, decision.reason, opts.noGithub);
+    await escalateFailure(ports, config, worker, cls, decision.reason, opts.noGithub, logTail);
   }
   const hit = limit ? { ...limit, issue: worker.issue } : null;
   await afterFailure(ports, config, state, cls, hit, opts);

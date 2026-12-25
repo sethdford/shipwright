@@ -1,4 +1,5 @@
 import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
+import { redact } from "../../quality";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { appendDaemonEvent } from "./daemon-journal";
@@ -19,6 +20,19 @@ export const dispatchKey = (step: string, d: DispatchRef) =>
   idempotencyKey(step, String(d.issue), String(d.retryAttempt), d.fence.workId);
 
 /**
+ * The end of the run's log, folded. It holds what the agent and the tests printed, so secrets go,
+ * and neither a code fence nor one of Shipwright's own markers in it can mean anything.
+ */
+export function logBlock(log: string, lines: number): string {
+  const kept = lines > 0 ? log.trim().split("\n").slice(-lines).join("\n") : "";
+  if (kept === "") return "";
+  const inert = redact(kept)
+    .replace(/`{3,}/g, "~~~")
+    .replace(/<!--|SHIPWRIGHT-/g, "[marker]");
+  return `\n\n<details><summary>The end of its log</summary>\n\n\`\`\`text\n${inert}\n\`\`\`\n\n</details>`;
+}
+
+/**
  * Final failure (docs/safety-runbook.md): the issue loses the watch label, so the next poll does
  * not queue it again with a fresh retry count, and a person relabels it to run it again.
  */
@@ -29,6 +43,7 @@ export async function escalateFailure(
   cls: string,
   reason: string,
   noGithub: boolean,
+  log = "",
 ): Promise<void> {
   if (!noGithub) {
     await ports.githubWriter.updateIssueLabels(
@@ -44,7 +59,7 @@ export async function escalateFailure(
       dispatch.fence,
       dispatchKey("daemon-fail-comment", dispatch),
       dispatch.issue,
-      `Shipwright daemon failed on issue #${dispatch.issue} (${cls}): ${reason}\n\nTo run it again, add the \`${config.watchLabel}\` label.`,
+      `Shipwright daemon failed on issue #${dispatch.issue} (${cls}): ${reason}\n\nTo run it again, add the \`${config.watchLabel}\` label.${logBlock(log, config.onFailure.commentLogLines)}`,
     );
   }
   await ports.durability.queue.complete(dispatch.fence, "failed");
