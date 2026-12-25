@@ -427,6 +427,18 @@ Scaling factors (takes the minimum):
 - **Budget**: remaining daily budget / `estimated_cost_per_job_usd`
 - **Queue**: current demand (active + queued issues)
 
+## Oversight Board
+
+`shipwright oversight review --pr <N>` and `shipwright oversight gate --diff <file>` have a board of reviewers read a change and vote. Each member is Claude with that member's role. The gate exits with 0 only when the board approved; a member that can't be reached does not vote. The settings are in `~/.shipwright/oversight/`, and `shipwright oversight members` makes them.
+
+| File           | Field                 | Default                               | Description                                                                 |
+| -------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `members.json` | `id`, `role`          | security, architecture, reliability   | The reviewers, and what each one looks at                                   |
+| `members.json` | `weight`              | `1.5`, `1.2`, `1.0`                   | How much a member's vote counts                                             |
+| `config.json`  | `quorum`              | `2`                                   | How many members have to vote. With fewer the verdict is `pending`          |
+| `config.json`  | `approval_threshold`  | `0.67`                                | The share of the voting weight that approves or rejects, more than `0.5`    |
+| `config.json`  | `auto_escalate_tier2` | `true`                                | When neither side has that share, a senior reviewer decides                 |
+
 ## Worker Pool Configuration
 
 For fleet operations, distribute workers across multiple repositories.

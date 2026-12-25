@@ -3,24 +3,58 @@
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
 
-export interface OversightMember {
-  readonly id: string;
-  readonly role: string;
-  readonly weight: number;
+import { z } from "zod";
+import { readFlags } from "../../../shared/kernel/flags";
+import type { OversightVote } from "./oversight-vote";
+
+const Members = z
+  .array(
+    z.object({ id: z.string().min(1), role: z.string().min(1), weight: z.number().positive() }),
+  )
+  .min(1);
+export type OversightMember = z.infer<typeof Members>[number];
+
+const Config = z.object({
+  /** How many members have to vote. */
+  quorum: z.number().int().min(1),
+  /** The share of the votes' weight that decides. */
+  approval_threshold: z.number().gt(0.5).max(1),
+  /** Whether a senior reviewer decides when the board is split. */
+  auto_escalate_tier2: z.boolean(),
+});
+export type OversightConfig = z.infer<typeof Config>;
+
+export type OversightVerdict = "pending" | "approved" | "rejected" | "deadlock";
+
+export interface Board {
+  readonly members: readonly OversightMember[];
+  readonly config: OversightConfig;
 }
 
-export interface OversightConfig {
-  readonly quorum: number;
-  readonly approval_threshold: number;
-  readonly auto_escalate_tier2: boolean;
+/** The board as its two files describe it, or what is wrong with them. */
+export function readBoard(members: string, config: string): Board | string {
+  try {
+    const board = {
+      members: Members.parse(JSON.parse(members)),
+      config: Config.parse(JSON.parse(config)),
+    };
+    const most = board.members.length;
+    return board.config.quorum > most ? `quorum is more than the ${most} members` : board;
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) return "members.json or config.json is no valid JSON";
+    return error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join("; ");
+  }
 }
 
 export interface OversightReviewRecord {
   readonly id: string;
   readonly pr: string;
   readonly description: string;
-  readonly status: "pending" | "approved" | "rejected";
+  readonly status: OversightVerdict;
   readonly created_at: string;
+  readonly votes?: readonly OversightVote[];
+  /** Why the board could not decide, or how a split was settled. */
+  readonly note?: string;
 }
 
 export const DEFAULT_OVERSIGHT_MEMBERS: readonly OversightMember[] = [
@@ -45,11 +79,15 @@ export function renderOversightHelp(): string {
     "COMMANDS:",
     "  members                             List or initialize oversight board members",
     "  config show                         Show or initialize board quorum config",
-    "  review --pr <N> --description <T>   Submit a PR for board oversight review",
-    "  gate --diff <file> [options]        Evaluate pipeline review/merge gate verdict",
+    "  review --pr <N> [--description <T>] Have every member read a pull request and vote",
+    "  gate --diff <file> [options]        The same for a diff in a file; exits 0 only when approved",
     "  stats                               Show oversight board review statistics",
     "  history                             Show completed oversight review history",
     "  help                                Show this help message",
+    "",
+    "Each member is Claude with that member's role. A verdict needs `quorum` votes and the share",
+    "`approval_threshold` of their weight. When neither side has it, a senior reviewer decides if",
+    "`auto_escalate_tier2` is true. Settings: ~/.shipwright/oversight/{members,config}.json",
   ].join("\n");
 }
 
@@ -76,41 +114,26 @@ export function parseGateArgs(args: readonly string[]): OversightGateInput {
   return { diffFile, description, rejectIf };
 }
 
-export function buildGateRecord(
-  input: OversightGateInput,
-  id: string,
-  nowIso: string,
-): OversightReviewRecord {
-  const status = input.rejectIf.trim().length > 0 ? "rejected" : "approved";
-  return {
-    id,
-    pr: "0",
-    description: input.description || `Gate review for ${input.diffFile}`,
-    status,
-    created_at: nowIso,
-  };
+export interface ReviewRequest {
+  readonly pr: string;
+  readonly description: string;
 }
 
-export function parseReviewSubmission(
-  args: readonly string[],
-  id: string,
-  nowIso: string,
-): OversightReviewRecord | null {
-  let pr = "";
-  let description = "";
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--pr" && args[i + 1]) pr = String(args[++i]);
-    else if (a === "--description" && args[i + 1]) description = String(args[++i]);
-  }
-  if (!pr && !description) return null;
-  return {
-    id,
-    pr: pr || "0",
-    description: description || `Review for PR #${pr}`,
-    status: "pending",
-    created_at: nowIso,
-  };
+export function parseReviewArgs(args: readonly string[]): ReviewRequest | null {
+  const flags = readFlags(args, ["--pr", "--description"]);
+  const pr = flags.value("--pr") ?? "";
+  if (!/^[1-9]\d*$/.test(pr)) return null;
+  return { pr, description: flags.value("--description") || `Review for PR #${pr}` };
+}
+
+const MARK = { true: "✓", false: "✗" } as const;
+
+export function renderVerdict({ id, status, votes = [], note }: OversightReviewRecord): string {
+  return [
+    `Review ${id}: ${status}`,
+    ...votes.map((v) => `  ${MARK[`${v.approve}`]} ${v.member}: ${v.reason}`),
+    ...(note ? [`  ${note}`] : []),
+  ].join("\n");
 }
 
 export function renderOversightMembers(members: readonly OversightMember[]): string {
@@ -121,13 +144,14 @@ export function renderOversightMembers(members: readonly OversightMember[]): str
 }
 
 export function renderOversightStats(reviews: readonly OversightReviewRecord[]): string {
-  const approved = reviews.filter((r) => r.status === "approved").length;
-  const pending = reviews.filter((r) => r.status === "pending").length;
+  const count = (status: OversightVerdict) => reviews.filter((r) => r.status === status).length;
   return [
     "Oversight Board Statistics:",
     `  Total Reviews: ${reviews.length}`,
-    `  Approved:      ${approved}`,
-    `  Pending:       ${pending}`,
+    `  Approved:      ${count("approved")}`,
+    `  Rejected:      ${count("rejected")}`,
+    `  Split:         ${count("deadlock")}`,
+    `  Pending:       ${count("pending")}`,
   ].join("\n");
 }
 
