@@ -172,9 +172,18 @@ function parseNonNegNumber(raw: string | undefined, fallback = 0): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-function parseNonNegInt(raw: string | undefined, fallback = 0): number {
-  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
-  return Number.parseInt(raw.trim(), 10);
+function parseTokenCount(raw: string | undefined, label: string): Result<number, string> {
+  const text = raw?.trim() ?? "";
+  if (/^\d+$/.test(text)) return ok(Number.parseInt(text, 10));
+  return err(`Invalid ${label} token count: '${raw ?? ""}' (must be a whole number, 0 or more)`);
+}
+
+function parseTokenCounts(rest: readonly string[]) {
+  const inputTokens = parseTokenCount(rest[0], "input");
+  const outputTokens = parseTokenCount(rest[1], "output");
+  if (!inputTokens.ok) return inputTokens;
+  if (!outputTokens.ok) return outputTokens;
+  return ok({ inputTokens: inputTokens.value, outputTokens: outputTokens.value });
 }
 
 function parsePeriodDays(raw: string | undefined): Result<number, string> {
@@ -238,16 +247,17 @@ function parseUpdatePricingArgs(rest: readonly string[]): Result<CostCommandRequ
   });
 }
 
-function parseRecordArgs(rest: readonly string[]): CostCommandRequest {
+function parseRecordArgs(rest: readonly string[]): Result<CostCommandRequest, string> {
+  const counts = parseTokenCounts(rest);
+  if (!counts.ok) return counts;
   const reported =
     rest[5] && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rest[5]) && Number(rest[5]) > 0
       ? Number(rest[5])
       : undefined;
   const pr = rest[6] && /^\d+$/.test(rest[6]) ? Number.parseInt(rest[6], 10) : undefined;
-  return {
+  return ok({
     kind: "record",
-    inputTokens: parseNonNegInt(rest[0], 0),
-    outputTokens: parseNonNegInt(rest[1], 0),
+    ...counts.value,
     model: rest[2] || "sonnet",
     stage: rest[3] || "unknown",
     issue: rest[4] || "",
@@ -255,7 +265,7 @@ function parseRecordArgs(rest: readonly string[]): CostCommandRequest {
     ...(pr !== undefined ? { pr } : {}),
     ...(rest[7] ? { pipelineId: rest[7] } : {}),
     ...(rest[8] ? { repo: rest[8] } : {}),
-  };
+  });
 }
 
 export function parseCostArgs(argv: readonly string[]): Result<CostCommandRequest, string> {
@@ -264,7 +274,7 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
   if (sub === "help" || sub === "--help" || sub === "-h") return ok({ kind: "help" });
   if (sub === "show") return parseShowArgs(rest);
   if (sub === "budget") return parseBudgetArgs(rest);
-  if (sub === "record") return ok(parseRecordArgs(rest));
+  if (sub === "record") return parseRecordArgs(rest);
   if (sub === "record-outcome") {
     return ok({
       kind: "record-outcome",
@@ -276,12 +286,9 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
     });
   }
   if (sub === "calculate") {
-    return ok({
-      kind: "calculate",
-      inputTokens: parseNonNegInt(rest[0], 0),
-      outputTokens: parseNonNegInt(rest[1], 0),
-      model: rest[2] || "sonnet",
-    });
+    const counts = parseTokenCounts(rest);
+    if (!counts.ok) return counts;
+    return ok({ kind: "calculate", ...counts.value, model: rest[2] || "sonnet" });
   }
   if (sub === "remaining-budget") return ok({ kind: "remaining-budget" });
   if (sub === "check-budget")

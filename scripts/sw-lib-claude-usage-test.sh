@@ -112,9 +112,9 @@ summary=$("$SCRIPT_DIR/sw" cost show --json)
 assert_json_key "without a reported USD the sonnet rate (3 USD/M) is estimated" "$summary" ".by_model.sonnet" "3"
 assert_json_key "two entries recorded" "$summary" ".entries" "2"
 
-"$SCRIPT_DIR/sw" cost record "" "n/a" sonnet pipeline 44 0 >/dev/null 2>&1
+"$SCRIPT_DIR/sw" cost record "" "n/a" sonnet pipeline 44 0 >/dev/null 2>&1 || true
 summary=$("$SCRIPT_DIR/sw" cost show --json)
-assert_json_key "non-numeric tokens still write an entry" "$summary" ".entries" "3"
+assert_json_key "non-numeric tokens are rejected and write no entry" "$summary" ".entries" "2"
 
 echo ""
 print_test_results
