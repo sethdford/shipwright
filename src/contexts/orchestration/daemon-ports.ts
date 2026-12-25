@@ -58,6 +58,8 @@ export interface DaemonIssueSource {
     limit: number,
   ): Promise<Result<readonly DaemonIssue[], AdapterError>>;
   isIssueClosed(issueNum: number): Promise<Result<boolean, AdapterError>>;
+  /** Whether the issue is still open and still has the watch label. */
+  isIssueWanted(issueNum: number, watchLabel: string): Promise<Result<boolean, AdapterError>>;
   isPrMerged(pr: number): Promise<Result<boolean, AdapterError>>;
   findDraftPrForIssue(issueNum: number): Promise<Result<number | null, AdapterError>>;
 }

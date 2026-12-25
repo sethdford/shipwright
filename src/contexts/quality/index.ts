@@ -123,7 +123,6 @@ export {
 export { DEFAULT_RERUN_MARKER } from "./domain/review-rerun";
 export * from "./domain/sarif";
 export * from "./domain/satisfix";
-export * from "./domain/schwarz-repair";
 export type { ScoreRecord } from "./domain/score-log";
 export type {
   PullCommit,
@@ -134,7 +133,6 @@ export * from "./domain/spec-lock";
 export * from "./domain/supply-chain";
 export * from "./domain/supply-chain-release";
 export * from "./domain/swe-fuzz";
-export * from "./domain/symbolic-explorer";
 export * from "./domain/tcb-kernel";
 export * from "./domain/verifier-audit";
 export { PRIOR_MODEL } from "./domain/verifier-model";

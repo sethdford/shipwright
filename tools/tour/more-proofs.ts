@@ -50,7 +50,7 @@ export const MORE_SPECS: readonly Stop[] = [
     says: /FAIL/,
     needs: z3,
   },
-  { argv: "migrate apply", code: 2, says: /NOT CHECKED/ },
+  { argv: "migrate apply", code: 2, says: /apply is not built yet, so nothing was done/ },
   {
     argv: "shadow mine --traces samples/traces.json --out samples/i.json --json",
     says: /endpoint/,

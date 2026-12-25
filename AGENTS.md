@@ -18,7 +18,7 @@ A change is done when `bun run check` passes. Failure messages name the rule and
 - `src/contexts/<ctx>/application` — use cases; depend on ports only.
 - `src/contexts/<ctx>/index.ts` — the only file other code may import from a context.
 - `src/shared/kernel` — `Result`, the shared and durability ports, and the pure helpers that several contexts use
-  (options, counters, the event log, Z3, leases, hashes). Look here first: a copy of a function fails the check (ADR-0070).
+  (options, counters, the event log, Z3, leases, hashes). Look here first: a copy of a function fails the check (ADR-0071).
 - `src/adapters` — the only code that touches processes, files, network, env, tmux or Claude.
 - `src/cli` — thin commands; `src/main.ts` wires adapters into use cases.
 

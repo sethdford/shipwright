@@ -213,7 +213,7 @@ export async function runMigrateCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]",
+      "Usage: shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|demo> [--json]",
     );
     return 0;
   }

@@ -88,7 +88,7 @@ shipwright prove --cve src/security/sandbox-path.ts --json
 
 ## 5. Optional Anthropic Rattle / AnTT Backend (ADR-0028)
 
-Shipwright also supports Anthropic's Rattle/AnTT verification language behind a process-isolated TypeScript JSON-IPC bridge (`--backend auto|z3|rattle`), including proof-cheating diff audits (`--audit-diff`) that reject `proved = False` or weakened `#[total]` contracts.
+Shipwright also supports Anthropic's Rattle/AnTT verification language (`--backend auto|z3|rattle`), including proof-cheating diff audits (`--audit-diff`) that reject `proved = False` or weakened `#[total]` contracts.
 
 ```bash
 shipwright prove --backend rattle --file spec/rattle/shipwright_invariants/src/lib.rt --contracts-only --json
