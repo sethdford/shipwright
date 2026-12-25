@@ -146,6 +146,10 @@ export const MORE_VERIFIED: readonly Stop[] = [
   { argv: "trust verify samples/att.json", says: /./ },
   { argv: "trust verify none.json", code: 1, says: /Could not read/ },
   { argv: "a2a discover http://10.0.0.1", code: 1, says: /use https/ },
+  { argv: "a2a get http://127.0.0.1:1 --allow-loopback", code: 1, says: /--task-id <id> is/ },
+  { argv: "a2a cancel http://127.0.0.1:1 --task-id t --allow-loopback", code: 1, says: /connect/ },
+  { argv: "a2a task show --id nobody", says: /Task not found: nobody/ },
+  { argv: "a2a task accept --id t --text Hi --budget 1", says: /may cost up to \$12/ },
   {
     argv: "a2a send http://127.0.0.1:1 --skill x --text hi --allow-loopback",
     code: 1,

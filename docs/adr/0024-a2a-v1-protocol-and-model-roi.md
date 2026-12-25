@@ -1,6 +1,6 @@
 # 0024. Linux Foundation A2A v1.0 Protocol and Per-Model ROI Attribution
 
-Status: accepted · Date: 2026-12-18
+Status: accepted, task lifecycle superseded by [ADR-0071](0071-a-task-of-another-agent-is-an-issue.md) · Date: 2026-12-18
 
 ## Context
 

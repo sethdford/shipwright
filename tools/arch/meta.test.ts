@@ -392,6 +392,7 @@ const SUBPROCESS_GUARDS_EXPORTS = [
   "SHIPWRIGHT_PATH_RE",
   "SSH_HOST_RE",
   "SSH_USER_RE",
+  "a2aCommands",
   "checkRemoteDaemonHealth",
   "discoverGitRepoRoot",
   "fetchGithubIssueSummary",

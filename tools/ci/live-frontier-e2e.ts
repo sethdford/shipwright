@@ -80,9 +80,9 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
         "send",
         baseUrl,
         "--skill",
-        "deliver",
+        "spec-check",
         "--text",
-        "Live E2E task",
+        "The parser must reject an empty file with exit code 2.",
         "--task-id",
         "e2e-task-1",
         "--fence",
@@ -95,9 +95,10 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
     );
     assert(sent.code === 0, `a2a send failed: ${sent.err}`);
     const sentJson = JSON.parse(sent.out) as {
-      result?: { id?: string; status?: { state?: string } };
+      result?: { id?: string; state?: string };
     };
-    assert(sentJson.result?.id === "e2e-task-1", `unexpected a2a send: ${sent.out}`);
+    const { id, state } = sentJson.result ?? {};
+    assert(id === "e2e-task-1" && state === "completed", `unexpected a2a send: ${sent.out}`);
 
     // 3. Live CLI `shipwright a2a stream` -> real dashboard `tasks/sendSubscribe` SSE
     const streamed = await runSw(
@@ -106,9 +107,9 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
         "stream",
         baseUrl,
         "--skill",
-        "deliver",
+        "spec-check",
         "--text",
-        "Live E2E SSE",
+        "The parser must reject an empty file with exit code 2.",
         "--task-id",
         "e2e-stream-1",
         "--allow-loopback",

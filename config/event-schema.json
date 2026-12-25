@@ -3396,6 +3396,27 @@
       "required": [],
       "optional": []
     },
+    "a2a.accepted": {
+      "required": [
+        "id",
+        "issue",
+        "text",
+        "createdAt"
+      ],
+      "optional": []
+    },
+    "a2a.canceled": {
+      "required": [
+        "id"
+      ],
+      "optional": []
+    },
+    "a2a.received": {
+      "required": [
+        "issue"
+      ],
+      "optional": []
+    },
     "webhook.received": {
       "required": [
         "event",

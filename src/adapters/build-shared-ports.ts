@@ -186,7 +186,7 @@ function buildWaveCPorts(
     hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
     testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
-    a2a: once(() => new HttpA2APort()),
+    a2a: once(() => new HttpA2APort({ token: env.SHIPWRIGHT_A2A_TOKEN })),
     twin: once(() => new LocalTwinRuntime(env)),
     browserProbe: once(() => new FetchBrowserHttpProbe()),
     ledger: buildLedgerFactory(env),
