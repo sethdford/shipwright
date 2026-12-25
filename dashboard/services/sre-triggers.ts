@@ -8,19 +8,17 @@ export interface SreTriggerRecord {
   readonly severity: "P0" | "P1" | "P2";
   readonly service: string;
   readonly title: string;
+  /** What a person could do first. Shipwright does not do it. */
   readonly mitigationAction: string;
   readonly idempotencyKey: string;
-  readonly status: "mitigated" | "healed" | "monitoring";
-  readonly remediationQueued?: boolean;
+  readonly status: "open" | "monitoring";
+  /** The issue that asks Shipwright for the fix, or why there is none. */
+  readonly fix: string;
   readonly receivedAt: string;
 }
 
 function incidentsPath(home: string): string {
   return join(home, ".shipwright", "sre-incidents.json");
-}
-
-function remediationQueuePath(home: string): string {
-  return join(home, ".shipwright", "sre-remediation-queue.json");
 }
 
 function hashTag(input: string): string {
@@ -53,7 +51,7 @@ export function listSreIncidents(home: string): SreTriggerRecord[] {
   }
 }
 
-function buildTriggerRecord(raw: unknown): SreTriggerRecord {
+function buildTriggerRecord(raw: unknown): Omit<SreTriggerRecord, "fix"> {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const source = classifySource(obj);
   const service =
@@ -86,41 +84,40 @@ function buildTriggerRecord(raw: unknown): SreTriggerRecord {
     title,
     mitigationAction,
     idempotencyKey: `sre:${fp}:${severity}`,
-    status: mitigationAction === "monitor" ? "monitoring" : "mitigated",
+    status: mitigationAction === "monitor" ? "monitoring" : "open",
     receivedAt: new Date().toISOString(),
   };
 }
 
-function enqueueSreRemediation(home: string, record: SreTriggerRecord): boolean {
-  if (record.severity !== "P0" && record.severity !== "P1") return false;
-  const qPath = remediationQueuePath(home);
-  let queue: Array<{ idempotencyKey: string; incidentId: string; service: string; title: string; severity: string; queuedAt: string }> = [];
-  if (existsSync(qPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(qPath, "utf8"));
-      if (Array.isArray(parsed)) queue = parsed;
-    } catch {
-      queue = [];
-    }
+/** Runs `shipwright a2a task …`, which files a task as an issue for the daemon (ADR-0071). */
+export type RunTask = (argv: readonly string[]) => Promise<string>;
+
+/** The same incident has the same task id, so it is filed once. */
+async function askForFix(record: Omit<SreTriggerRecord, "fix">, runTask: RunTask | null): Promise<string> {
+  if (record.severity === "P2") return "none: P2 is only watched";
+  if (!runTask) return "none: SHIPWRIGHT_SRE_ISSUES is off";
+  const text = [
+    `${record.title} (${record.service})`,
+    `A ${record.source} alert of severity ${record.severity} came in at ${record.receivedAt}.`,
+    "Find the cause in this repository and fix it, with a test that fails without the fix.",
+  ].join("\n\n");
+  const id = record.idempotencyKey.replaceAll(":", "-");
+  try {
+    const answer = JSON.parse(await runTask(["accept", `--id=${id}`, `--text=${text}`])) as {
+      result?: { state: string; artifacts: { name: string; data: { number?: number } }[] };
+      error?: { message: string };
+    };
+    if (!answer.result) return `none: ${answer.error?.message ?? "refused"}`;
+    const { state, artifacts } = answer.result;
+    return `issue #${artifacts.find((a) => a.name === "issue")?.data.number} (${state})`;
+  } catch (error) {
+    return `none: ${error instanceof Error ? error.message : String(error)}`;
   }
-  if (queue.some((item) => item.idempotencyKey === record.idempotencyKey)) return true;
-  queue.unshift({
-    idempotencyKey: record.idempotencyKey,
-    incidentId: record.id,
-    service: record.service,
-    title: record.title,
-    severity: record.severity,
-    queuedAt: record.receivedAt,
-  });
-  mkdirSync(dirname(qPath), { recursive: true });
-  writeFileSync(qPath, `${JSON.stringify(queue.slice(0, 100), null, 2)}\n`);
-  return true;
 }
 
-export function triggerSreIncident(home: string, raw: unknown): SreTriggerRecord {
+export async function triggerSreIncident(home: string, raw: unknown, runTask: RunTask | null = null): Promise<SreTriggerRecord> {
   const base = buildTriggerRecord(raw);
-  const remediationQueued = enqueueSreRemediation(home, base);
-  const record: SreTriggerRecord = { ...base, remediationQueued };
+  const record: SreTriggerRecord = { ...base, fix: await askForFix(base, runTask) };
   const next = [record, ...listSreIncidents(home)].slice(0, 100);
   const file = incidentsPath(home);
   mkdirSync(dirname(file), { recursive: true });
@@ -128,8 +125,9 @@ export function triggerSreIncident(home: string, raw: unknown): SreTriggerRecord
   if (record.mitigationAction === "rollback_canary" || record.mitigationAction === "pause_pool") {
     recordHitlAction(home, {
       action: record.mitigationAction === "rollback_canary" ? "rollback_canary" : "kill_switch",
-      reason: `Autonomous SRE ${record.mitigationAction}: ${record.title}`,
+      reason: `${record.severity} incident: ${record.title}`,
       actor: "shipwright-sre",
+      status: "suggested",
     });
   }
   return record;

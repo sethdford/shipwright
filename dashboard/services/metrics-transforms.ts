@@ -33,6 +33,15 @@ function countReworkRuns(events: readonly DaemonEvent[], total: number): number 
   return Math.min(total, issuesWithRework.size);
 }
 
+/** How many runs a person answered, corrected or stopped, or had to look at before they went on. */
+function runsWithPerson(events: readonly DaemonEvent[]): number {
+  const helped = events.filter(
+    (e) => e.type === "stage.gate_waiting" || e.type === "pipeline.human_message" || e.type === "intervention"
+      || (e.type === "daemon.reap" && e.result === "rejected"),
+  );
+  return new Set(helped.map((e) => e.issue || e.run_id || e.ts)).size;
+}
+
 /** Computes DORA 5th metric (Rework Rate) + DX Core 4 / Uber factory economics from events & spend. */
 export function computeFactoryEconomics(
   events: readonly DaemonEvent[],
@@ -45,9 +54,7 @@ export function computeFactoryEconomics(
   const reworkPct = total > 0 ? Math.round((reworkRuns / total) * 1000) / 10 : 0;
   const firstPassPct = total > 0 ? Math.round((Math.max(0, shipped - reworkRuns) / total) * 1000) / 10 : 0;
   const spawns = events.filter((e) => e.type === "daemon.spawn").length;
-  const interventions = events.filter(
-    (e) => e.type === "intervention" || e.type === "daemon.pause" || e.type === "emergency.brake",
-  ).length;
+  const interventions = runsWithPerson(events);
   const denom = Math.max(total, spawns);
   const autonomyPct =
     denom > 0 ? Math.max(0, Math.min(100, Math.round(((denom - interventions) / denom) * 1000) / 10)) : 100;

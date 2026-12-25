@@ -37,15 +37,20 @@ async function drive(s: Scenario, world: World, output: string[]) {
     await daemon.exited;
     daemon = startDaemon(world, output);
   }
+  const wrong: string[] = [];
   if (s.person) {
     const { when, does } = s.person;
-    if (!(await until(() => when(world), deadline))) output.push("nothing waited for the person");
+    if (!(await until(() => when(world), deadline))) wrong.push("nothing waited for the person");
     const code = await does(world).exited;
-    if (code !== 0) output.push(`what the person did failed with exit code ${code}`);
+    if (code !== 0) wrong.push(`what the person did failed with exit code ${code}`);
   }
-  const beside = s.beside?.(world, () => s.over(world) || Date.now() > deadline);
-  const finished = await until(() => s.over(world), deadline);
-  output.push(...((await beside) ?? []));
+  const beside = s
+    .beside?.(world, () => s.over(world) || Date.now() > deadline)
+    .then((problems) => wrong.push(...problems));
+  // Once something went wrong beside the daemon, the end may never come.
+  await until(() => s.over(world) || wrong.length > 0, deadline);
+  const finished = s.over(world);
+  await beside;
   await Bun.sleep(SETTLE_MS);
   const crashed = daemon.exitCode;
   const stop = world.shipwright("daemon", "stop");
@@ -53,6 +58,7 @@ async function drive(s: Scenario, world: World, output: string[]) {
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
   const problems = [
+    ...wrong,
     ...(finished ? [] : [`not finished after ${s.deadlineS} s`]),
     ...(crashed === null ? [] : [`the daemon ended by itself with exit code ${crashed}`]),
   ];

@@ -339,7 +339,7 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     await expectWait({ diff: "no hunks" }, "no line of the change");
   });
 
-  test("lists the questions the words raise on the PR, and merges anyway (ADR-0076)", async () => {
+  test("lists the questions the words raise on the PR, and merges anyway (ADR-0077)", async () => {
     const charges = DIFF.replace("return a > b && b === 1;", "return charge(a) > b;");
     const { ctx, seen } = world({ diff: charges });
     const asked = state({ goal: "Charge the card", issueBody: "In a batch." });

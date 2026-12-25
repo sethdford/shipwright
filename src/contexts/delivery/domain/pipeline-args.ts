@@ -224,6 +224,26 @@ function parseFlags(
   return ok(o);
 }
 
+/** What a person says to a run: `approve`, `reject` and `message`. */
+function personCommand(
+  sub: "approve" | "reject" | "message",
+  { positional, issueNumber: issue }: MutableStart,
+): Result<PipelineCommand, string> {
+  if (sub === "approve") {
+    if (positional ? !VALID_STAGES.has(positional) : !issue) {
+      return err(`Unknown stage to approve: ${positional || "(missing)"}`);
+    }
+    const stage = positional as StageId;
+    if (!issue) return ok({ kind: "approve", stage });
+    return ok({ kind: "answer", answer: sub, issue, ...(positional ? { stage } : {}) });
+  }
+  if (!issue || (sub === "message" && !positional)) {
+    return err(`Usage: shipwright pipeline ${sub} --issue <number> "<text>"`);
+  }
+  if (sub === "message") return ok({ kind: "message", issue, text: positional });
+  return ok({ kind: "answer", answer: sub, issue, ...(positional ? { text: positional } : {}) });
+}
+
 /** Pure parser for `shipwright pipeline <subcommand> [options]`. */
 export function parsePipelineArgs(
   args: readonly string[],
@@ -246,17 +266,10 @@ export function parsePipelineArgs(
       return ok({ kind: "status" });
     case "abort":
       return ok({ kind: "abort" });
-    case "approve": {
-      if (!VALID_STAGES.has(o.positional)) {
-        return err(`Unknown stage to approve: ${o.positional || "(missing)"}`);
-      }
-      return ok({ kind: "approve", stage: o.positional as StageId });
-    }
+    case "approve":
+    case "reject":
     case "message":
-      if (!o.issueNumber || !o.positional) {
-        return err('Usage: shipwright pipeline message --issue <number> "<text>"');
-      }
-      return ok({ kind: "message", issue: o.issueNumber, text: o.positional });
+      return personCommand(sub, o);
     case "resume":
       return ok({ kind: "resume", options: o });
     case "start":

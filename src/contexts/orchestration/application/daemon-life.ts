@@ -2,6 +2,7 @@ import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { checkLife } from "../domain/life-sign";
 import { appendDaemonEvent } from "./daemon-journal";
+import { stoppedOrder } from "./daemon-orders";
 import type { ActiveWorker, WorkerLoopState } from "./daemon-worker";
 
 const minutes = (ms: number): number => Math.round(ms / 60_000);
@@ -52,10 +53,12 @@ export async function stopReason(
   const known = state.stopping.get(worker.issue);
   if (known) return known;
   const { hardLimitS } = config.health;
+  const tooLong = hardLimitS > 0 && run.durSec > hardLimitS;
   const why =
-    hardLimitS > 0 && run.durSec > hardLimitS
+    (await stoppedOrder(ports, worker.issue)) ??
+    (tooLong
       ? `Stopped after ${hardLimitS} s (health.hard_limit_s)`
-      : await quietTooLong(ports, config, state, worker, run.onLog);
+      : await quietTooLong(ports, config, state, worker, run.onLog));
   if (why) state.stopping.set(worker.issue, why);
   return why;
 }

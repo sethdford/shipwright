@@ -23,7 +23,7 @@ export interface AutonomyV5Scorecard {
   readonly durabilityBackend: string;
   readonly canarySloStatus: string;
   readonly sreIncidentsTotal: number;
-  readonly sreMitigatedCount: number;
+  readonly sreFixIssuesCount: number;
   readonly hitlActionsCount: number;
   readonly pillars: readonly AutonomyPillar[];
 }
@@ -114,12 +114,12 @@ function readGuardTelemetry(swDir: string): { total: number; blocked: number; bf
 
 function buildV5Pillars(
   incidentCount: number,
-  mitigatedCount: number,
+  fixIssues: number,
   canaryStatus: string,
 ): AutonomyPillar[] {
   return [
     pillar("formal-proofs", "Neuro-Symbolic Z3 Proofs", "shipwright prove --preset all", "Durability fencing, budget-cap & trust-tier SMT-LIB2 theorems", "ready"),
-    pillar("autonomous-sre", "Autonomous SRE & OTLP", "shipwright sre heal", `${incidentCount} trigger(s), ${mitigatedCount} mitigated, canary=${canaryStatus}`, incidentCount > 0 ? "active" : "ready"),
+    pillar("autonomous-sre", "Autonomous SRE & OTLP", "shipwright sre heal", `${incidentCount} trigger(s), ${fixIssues} with an issue for the fix, canary=${canaryStatus}`, incidentCount > 0 ? "active" : "ready"),
     pillar("ai-lead-spec-sync", "AI Lead & Spec-Sync", "shipwright lead / spec-sync", "Grounded ExecutableSpecDag + CI bidirectional drift gate", "ready"),
     pillar("architectural-immune", "Architectural Immune System", "shipwright immune entropy", "Prose-to-ast-grep rule compiler + entropy refactor planner", "ready"),
     pillar("merge-train-merkle", "Merge Train & Merkle Proofs", "shipwright merge-train", "Speculative conflict waves + anti-gaming sandbox + Merkle receipts", "ready"),
@@ -128,11 +128,11 @@ function buildV5Pillars(
 
 export function loadAutonomyV5Scorecard(home: string): AutonomyV5Scorecard {
   const incidents = listSreIncidents(home);
-  const mitigated = incidents.filter((i) => i.status === "mitigated" || i.status === "healed").length;
+  const fixing = incidents.filter((i) => i.fix.startsWith("issue #")).length;
   const hitl = listHitlActions(home);
   const canary = evaluateCanarySlo(home, 5);
   const durability = describeDurabilityBackend(join(home, ".shipwright", "durability.db"));
-  const pillars = buildV5Pillars(incidents.length, mitigated, canary.status);
+  const pillars = buildV5Pillars(incidents.length, fixing, canary.status);
   return {
     schema: 1,
     version: "5.0",
@@ -141,7 +141,7 @@ export function loadAutonomyV5Scorecard(home: string): AutonomyV5Scorecard {
     durabilityBackend: durability.mode,
     canarySloStatus: canary.status,
     sreIncidentsTotal: incidents.length,
-    sreMitigatedCount: mitigated,
+    sreFixIssuesCount: fixing,
     hitlActionsCount: hitl.length,
     pillars,
   };

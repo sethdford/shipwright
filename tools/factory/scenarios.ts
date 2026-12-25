@@ -7,6 +7,14 @@ import {
   objectingEngineer,
   slippingEngineer,
 } from "./bad-engineers";
+import {
+  abortOnDashboard,
+  answerOnDashboard,
+  changingEngineer,
+  rejectOnDashboard,
+  stoppedForGood,
+  toldOfStop,
+} from "./dashboard-answers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import { loopWithAgents, nothingOnGitHub } from "./loop-agents";
 import type { ModelCall, ModelTurn } from "./model-server";
@@ -231,6 +239,40 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 300,
+  },
+  {
+    name: "dashboard-answers",
+    shows:
+      "a person asks for a change on the dashboard, sees it built, and approves the merge there",
+    world: { respond: changingEngineer },
+    issues: named("multiply"),
+    beside: answerOnDashboard,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "dashboard-rejects",
+    shows: "a run that a person rejects on the dashboard ends, and nothing starts it again",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    beside: rejectOnDashboard,
+    expect: stoppedForGood,
+    over: toldOfStop,
+    deadlineS: 240,
+  },
+  {
+    name: "dashboard-aborts",
+    shows: "a run that a person aborts while it builds stops at once, and nothing starts it again",
+    world: { respond: goodEngineer },
+    issues: reaches,
+    beside: abortOnDashboard,
+    expect: (e) => [
+      ...stoppedForGood(e),
+      ...(e.spawns.length === 1 ? [] : [`the run was started ${e.spawns.length} times`]),
+    ],
+    over: toldOfStop,
+    deadlineS: 180,
   },
   {
     name: "run-budget",

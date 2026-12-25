@@ -2,11 +2,11 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
-import { computeAutoScale } from "../domain/daemon-health";
 import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM, onMachine } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
+import { rescale } from "./daemon-scale";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
 import { takeWakes } from "./daemon-wake";
@@ -64,32 +64,6 @@ async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): Promise<
     if (await ports.runtime.hasShutdownFlag()) return;
     if (await takeWakes(ports)) return;
   }
-}
-
-async function rescale(
-  ports: DaemonPorts,
-  config: DaemonConfig,
-  state: WorkerLoopState,
-): Promise<void> {
-  if (!config.autoScale) return;
-  const res = await ports.runtime.systemResources();
-  state.effectiveParallel = computeAutoScale({
-    prevMax: state.effectiveParallel,
-    minWorkers: config.minWorkers,
-    maxWorkers: config.maxWorkers,
-    cpuCores: res.cpuCores,
-    loadAvg1m: res.loadAvg1m,
-    availMemGb: res.availMemGb,
-    workerMemGb: config.workerMemGb,
-    remainingBudgetUsd: null,
-    estCostPerJobUsd: config.estCostPerJobUsd,
-    queueDepth: config.maxWorkers,
-    activeCount: state.active.size,
-    avgVitalsHealth: null,
-    fleetMaxParallel: null,
-    adaptiveGradual: false,
-    targetParallelSuccessRatePct: 100,
-  });
 }
 
 async function runSingleCycle(

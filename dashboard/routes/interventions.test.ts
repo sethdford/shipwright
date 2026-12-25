@@ -15,7 +15,7 @@ function makeDeps(home: string, worktreeRepo: string): InterventionsRouteDeps {
     activeJob: () => ({ issue: 42, pid: 9999 }),
     runBulkIntervention: vi.fn(async () => []),
     runActions: vi.fn(async () => [{ issue: 42, ok: true, signalled: [9999], failed: [] } as never]),
-    sendRunMessage: vi.fn(async () => {}),
+    answerRun: vi.fn(async () => {}),
     treeOk: () => true,
     runEmergencyBrake: vi.fn(async () => ({ ok: true })),
     startLocalDaemon: vi.fn(),
@@ -53,18 +53,34 @@ describe("handleInterventionsAndDaemonRoute (#8721)", () => {
     const deps = makeDeps("/nowhere", "/nowhere");
     const res = await send(deps, "check edge case");
     expect(res?.status).toBe(200);
-    expect(deps.sendRunMessage).toHaveBeenCalledWith(42, "check edge case");
+    expect(deps.answerRun).toHaveBeenCalledWith("message", 42, "check edge case");
   });
 
   it("does not say that a message was sent when nobody would read it", async () => {
-    const sendRunMessage = vi.fn(async () => {
+    const answerRun = vi.fn(async () => {
       throw new Error("No run of issue #42 is open");
     });
-    const deps = { ...makeDeps("/nowhere", "/nowhere"), sendRunMessage };
+    const deps = { ...makeDeps("/nowhere", "/nowhere"), answerRun };
     const res = await send(deps, "too late");
     expect(res?.status).toBe(500);
     expect(await res?.json()).toEqual({ error: "Error: No run of issue #42 is open" });
     expect((await send(deps, "  "))?.status).toBe(400);
     expect(deps.appendAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("tells the daemon that a stopped run must not start again, before it stops the process", async () => {
+    const order: string[] = [];
+    const deps: InterventionsRouteDeps = {
+      ...makeDeps("/nowhere", "/nowhere"),
+      answerRun: async (verb, issue) => void order.push(`${verb} ${issue}`),
+      runActions: async () => {
+        order.push("stop");
+        return [{ pid: 9999, signalled: [9999], failed: [] }];
+      },
+    };
+    const path = "/api/intervention/42/abort";
+    const req = new Request(`http://127.0.0.1:8767${path}`, { method: "POST" });
+    expect((await handleInterventionsAndDaemonRoute(req, path, deps))?.status).toBe(200);
+    expect(order).toEqual(["reject 42", "stop"]);
   });
 });

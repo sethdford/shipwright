@@ -155,6 +155,41 @@ describe("PipelinesView", () => {
     expect(tbody?.innerHTML).toContain("FAILED");
   });
 
+  it("shows a run that waits for a person as waiting, not as done", async () => {
+    const { pipelinesView } = await import("./pipelines");
+    pipelinesView.init();
+    const data = emptyFleetState();
+    data.pipelines = [];
+    data.waiting = [{ issue: 52, title: "Add dates", stage: "merge", requested_at: new Date().toISOString() }];
+    data.events = [
+      { type: "stage.completed", issue: 52 },
+      { type: "stage.completed", issue: 53 },
+      { type: "pipeline.completed", issue: 54, result: "failure" },
+    ];
+    pipelinesView.render(data);
+    const rows = [...document.querySelectorAll("#pipeline-table-body tr")].map((r) => r.textContent ?? "");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("#52Add datesWAITING");
+    expect(rows[1]).toContain("#54FAILED");
+  });
+
+  it("offers to approve the stage where the run waits", async () => {
+    const api = await import("../core/api");
+    const pending = [{ issue: 52, stage: "merge", requested_at: "2026-12-25T10:00:00Z" }];
+    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ enabled: false, stages: [], pending });
+    const { checkApprovalGate } = await import("./pipelines-detail");
+    const banner = document.createElement("div");
+    banner.id = "approval-gate-52";
+    document.body.appendChild(banner);
+    checkApprovalGate(52);
+    await vi.waitFor(() => expect(banner.querySelector("#approve-52")).not.toBeNull());
+    expect(banner.textContent).toContain("Awaiting approval to proceed to merge");
+    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ enabled: false, stages: [], pending: [] });
+    checkApprovalGate(52);
+    await vi.waitFor(() => expect(banner.style.display).toBe("none"));
+    banner.remove();
+  });
+
   it("filters by status when pipelineFilter is set", async () => {
     const { pipelinesView } = await import("./pipelines");
     store.set("pipelineFilter", "active");

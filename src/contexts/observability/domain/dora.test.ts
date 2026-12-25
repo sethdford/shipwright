@@ -86,7 +86,7 @@ describe("dora domain", () => {
         selfHealCycles: 0,
       },
       { type: "build.iteration", tsEpoch: now - 1900, iterationNum: 2 },
-      { type: "build.iteration", tsEpoch: now - 1850, iterationNum: 4 },
+      { type: "loop.completed", tsEpoch: now - 1850, iterationNum: 4 },
       { type: "intelligence.cache_hit", tsEpoch: now - 1000 },
       { type: "intelligence.cache_miss", tsEpoch: now - 900 },
       { type: "intelligence.prediction", tsEpoch: now - 800, result: "accurate" },
@@ -103,6 +103,7 @@ describe("dora domain", () => {
     const dx = computeDxMetrics(events);
     expect(dx.totalRuns).toBe(3);
     expect(dx.avgIterations).toBe(3);
+    expect(computeDxMetrics([]).avgIterations).toBeNull();
     expect(dx.costPerIssue).toBe(1.66);
 
     const first = (result: string, issueId = "9") =>
