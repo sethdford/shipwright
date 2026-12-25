@@ -18,8 +18,14 @@ async function until(holds: () => boolean, deadline: number): Promise<boolean> {
   return holds();
 }
 
-function startDaemon(world: World, output: string[]): Daemon {
-  const daemon = world.shipwright("daemon", "start");
+const DAEMON = { start: ["daemon", "start"], stop: ["daemon", "stop"] };
+
+function startDaemon(
+  world: World,
+  output: string[],
+  command: readonly string[] = DAEMON.start,
+): Daemon {
+  const daemon = world.shipwright(...command);
   for (const stream of [daemon.stdout, daemon.stderr]) {
     void new Response(stream).text().then((text) => output.push(text));
   }
@@ -29,7 +35,8 @@ function startDaemon(world: World, output: string[]): Daemon {
 /** Runs the daemon to the end of the scenario; returns why that went wrong, if it did. */
 async function drive(s: Scenario, world: World, output: string[]) {
   const deadline = Date.now() + s.deadlineS * 1000;
-  let daemon = startDaemon(world, output);
+  const { start, stop: end } = s.commands ?? DAEMON;
+  let daemon = startDaemon(world, output, start);
   if (s.crashWhen) {
     const { crashWhen } = s;
     if (!(await until(() => crashWhen(world), deadline))) output.push("the crash never came");
@@ -52,8 +59,9 @@ async function drive(s: Scenario, world: World, output: string[]) {
   const finished = s.over(world);
   await beside;
   await Bun.sleep(SETTLE_MS);
-  const crashed = daemon.exitCode;
-  const stop = world.shipwright("daemon", "stop");
+  // A command that starts daemons in the background has done its part.
+  const crashed = s.commands && daemon.exitCode === 0 ? null : daemon.exitCode;
+  const stop = world.shipwright(...end);
   await stop.exited;
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");

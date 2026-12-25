@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { DaemonPorts, SafetyPorts } from "../../contexts/orchestration";
+import { type DaemonPorts, repoScoped, type SafetyPorts } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
 import { lessonRepo } from "../delivery/run-lessons";
 import { sharesDurability } from "../durability/open-durability";
@@ -8,12 +8,30 @@ import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { RunHistoryReader } from "../state/run-history-reader";
+import { daemonRunDir } from "./daemon-worktree";
 import { FetchDaemonNotifier } from "./fetch-daemon-notifier";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
 import { NodeDaemonRuntime } from "./node-daemon-runtime";
 import { ProcessDaemonWorker } from "./process-daemon-worker";
+
+const observer = (
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+  runner: BunProcessRunner,
+  repo: string,
+) => {
+  const { home, stateDir } = resolvePaths(env);
+  return new FsDaemonObservabilityReader(
+    stateDir,
+    join(home, ".shipwright"),
+    join(cwd, "scripts"),
+    RunHistoryReader.fromEnv(env),
+    () => lessonRepo(runner, cwd),
+    repo,
+  );
+};
 
 /** Wires durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
 export function buildDaemonPorts(
@@ -22,32 +40,28 @@ export function buildDaemonPorts(
   repoRoot: string,
   durability: Durability,
   safety: SafetyPorts,
+  repo = "",
 ): DaemonPorts {
   const paths = resolvePaths(env);
-  const legacyDir = join(paths.home, ".shipwright");
+  const store = repo ? repoScoped(durability, repo) : durability;
   const scriptDir = join(repoRoot, "scripts");
   const runner = new BunProcessRunner();
   return {
-    durability,
+    durability: store,
     safety,
+    ...(repo ? { repo } : {}),
     githubWriter: new GhGithubWriter(runner, durability.sideEffects),
     configStore: new FsDaemonConfigStore(cwd),
     runtime: new NodeDaemonRuntime(
       runner,
-      paths.stateDir,
+      daemonRunDir(paths.stateDir, repo),
       cwd,
       scriptDir,
       env.SHIPWRIGHT_TMUX_SOCKET,
     ),
     issues: new GhDaemonIssueSource(runner),
-    workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env),
-    obs: new FsDaemonObservabilityReader(
-      paths.stateDir,
-      legacyDir,
-      join(cwd, "scripts"),
-      RunHistoryReader.fromEnv(env),
-      () => lessonRepo(runner, cwd),
-    ),
+    workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env, repo),
+    obs: observer(env, cwd, runner, repo),
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",

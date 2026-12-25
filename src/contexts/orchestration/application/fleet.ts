@@ -73,11 +73,13 @@ async function startOneRepo(
   const userPath = `${repoPath}/.claude/daemon-config.json`;
   port.writeTextAtomic(managedPath, buildManagedDaemonConfigJson(repo, config.defaults));
   const cfgFlag = port.fileExists(userPath) ? userPath : managedPath;
-  await port.tmuxStartDaemonSession(session, repoPath, cfgFlag);
+  const ofRepo = await port.repoName(repoPath);
+  await port.tmuxStartDaemonSession(session, repoPath, cfgFlag, ofRepo);
   const name = repoBasename(repoPath);
   io.out(`▸ Starting ${name} → tmux session ${session}`);
   return {
     path: repoPath,
+    repo: ofRepo,
     session,
     template: repo.template ?? config.defaults.pipeline_template,
     max_parallel: repo.max_parallel ?? config.defaults.max_parallel,
@@ -224,9 +226,9 @@ async function cmdFleetStatus(
     return 0;
   }
   printFleetStatusMeta(port, io, configPath, state?.rebalancer_pid);
-  const snap = await port.readDaemonSnapshot();
   const rows: FleetStatusRow[] = [];
   for (const [repo, info] of entries) {
+    const snap = await port.readDaemonSnapshot(info.repo);
     rows.push({ repo, running: await port.tmuxHasSession(info.session), ...snap });
   }
   io.out(renderFleetStatusTable(rows));

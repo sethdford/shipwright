@@ -44,14 +44,20 @@ export class RunHistoryReader {
     return mergeHistories(this.logEvents(), toRunEvents(await this.rows.journal()));
   }
 
-  async daemon(): Promise<DaemonHistory> {
-    return daemonHistory(await this.events());
+  /** With `repo` only of the daemon that works for that repository next to others. */
+  async daemon(repo?: string): Promise<DaemonHistory> {
+    const events = await this.events();
+    return daemonHistory(repo ? events.filter((event) => event.repo === repo) : events);
   }
 
-  /** The issues that wait for a free worker: nobody holds a lease on them. */
-  async queuedIssues(): Promise<readonly number[]> {
+  /**
+   * The issues that wait for a free worker: nobody holds a lease on them. With `repo` only those
+   * of the daemon that works for that repository next to others.
+   */
+  async queuedIssues(repo?: string): Promise<readonly number[]> {
     const waiting = await this.rows.waitingIssues(Date.now());
-    return waiting.map((payload) => Number(payload.issue)).filter(Number.isFinite);
+    const wanted = repo ? waiting.filter((payload) => payload.repo === repo) : waiting;
+    return wanted.map((payload) => Number(payload.issue)).filter(Number.isFinite);
   }
 
   private logEvents(): readonly RunEvent[] {

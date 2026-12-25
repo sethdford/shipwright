@@ -16,7 +16,12 @@ import type {
 } from "../domain/daemon-render";
 import { foldUsageLimit, type UsageLimitView } from "../domain/usage-limit-pause";
 import { describeHold, FREED_EVENT, HELD_EVENT } from "./daemon-hold";
-import { DAEMON_CONTROL_STREAM, DAEMON_EVENTS_STREAM, onMachine } from "./daemon-journal";
+import {
+  DAEMON_CONTROL_STREAM,
+  DAEMON_EVENTS_STREAM,
+  daemonSession,
+  onMachine,
+} from "./daemon-journal";
 
 /** Loads `.claude/daemon-config.json` (or custom path), falling back to defaults if absent. */
 export async function loadDaemonConfig(
@@ -173,7 +178,7 @@ export async function runDaemonStop(
   }
   await ports.runtime.removePid();
   await ports.runtime.removeShutdownFlag();
-  await ports.runtime.killTmuxSession("sw-daemon");
+  await ports.runtime.killTmuxSession(daemonSession(ports));
   return ok({ message: "Daemon stopped" });
 }
 

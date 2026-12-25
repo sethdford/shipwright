@@ -12,15 +12,17 @@ const SHOWN_EVENTS = new Set([
   "daemon.poll",
 ]);
 
+const named = ({ issue, repo }: DaemonJob) => ({ issue, ...(repo ? { repo } : {}) });
+
 const toJob = (job: DaemonJob) => ({
-  issue: job.issue,
+  ...named(job),
   title: job.title,
   started_at: job.startedAt,
   ...(job.pid === undefined ? {} : { pid: job.pid }),
 });
 
 const toCompletion = ({ job, event }: DaemonHistory["ended"][number]) => ({
-  issue: job.issue,
+  ...named(job),
   result: event.result ?? "unknown",
   duration: typeof event.duration === "string" ? event.duration : undefined,
   completed_at: event.ts,

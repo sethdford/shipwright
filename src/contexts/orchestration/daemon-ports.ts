@@ -163,6 +163,8 @@ export interface DaemonPorts {
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
+  /** The repository, for a daemon that works next to those of other repositories (ADR-0079). */
+  readonly repo?: string;
   /** This machine's name when machines share the store; empty when the store is this machine's own. */
   readonly machine: string;
 }
