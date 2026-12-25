@@ -1260,6 +1260,17 @@ An exposed dashboard needs **GitHub OAuth** and a fleet token (`SHIPWRIGHT_FLEET
 
 The buttons use `shipwright pipeline approve`, `message` and `reject`, and the daemon acts on them. See [ADR-0076](https://github.com/sethdford/shipwright/blob/main/docs/adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md).
 
+### Get told
+
+Under **Notifications**, add the URL of a webhook and choose what it hears. It also gets the news while nobody has the page open.
+
+| Event | When |
+| --- | --- |
+| `pipeline.completed`, `pipeline.failed` | A run ended |
+| `pipeline.waiting` | A run stopped and needs your answer |
+| `stage.failed` | A stage failed; the run may still repair it (only with **All**) |
+| `alert` | Something needs a look: a stage that has not moved for 30 minutes, a budget above 80%, a long queue, more than 3 failures in an hour. Each is told once until it is over |
+
 ## Roles and access
 
 Every state-changing request is checked on the server against the signed-in user's role before any handler runs. Hiding a button in the UI is only a convenience.

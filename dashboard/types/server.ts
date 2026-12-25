@@ -193,7 +193,7 @@ export interface TimelineEntry {
     stage: string;
     start: string;
     end: string | null;
-    status: "complete" | "running" | "failed";
+    status: "complete" | "running" | "waiting" | "failed";
   }>;
 }
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CORS_HEADERS } from "./middleware/constants.js";
-import { handleAlertsAndPredictionsRoute } from "./routes/alerts.js";
+import { currentAlerts, handleAlertsAndPredictionsRoute } from "./routes/alerts.js";
 import { handleAnalyticsMetricsRoute } from "./routes/analytics.js";
 import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleGatesAndDaemonRoute } from "./routes/gates.js";
@@ -75,7 +75,7 @@ const feed = createFeedReader({
   report: (problem) => console.error(`✗ dashboard: could not read the runs, so the page shows what it had: ${problem}`),
 });
 const fleet = createFleetStateService({ home: HOME, db, feed, machinesStore, teamStore, githubPat: GITHUB_PAT, dashboardRepo: DASHBOARD_REPO });
-const notifier = createNotificationService({ home: HOME, readEvents: fleet.readEvents, refresh: feed.refresh, readFileOr: fleet.readFileOr });
+const notifier = createNotificationService({ home: HOME, readEvents: fleet.readEvents, refresh: feed.refresh, readFileOr: fleet.readFileOr, readAlerts: () => currentAlerts(fleet) });
 const oauth = createGitHubOAuth({
   clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, dashboardRepo: DASHBOARD_REPO,
   githubPat: GITHUB_PAT, allowedPermissions: ["admin", "write"], guard: GUARD, authMode: AUTH_MODE, sessionStore: sessions,
@@ -196,10 +196,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
     ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents })
     ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })
-    ?? handleAlertsAndPredictionsRoute(req, pathname, {
-      heartbeatDir: fleet.heartbeatDir, readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState,
-      getCostInfo: fleet.getCostInfo, getFleetState: fleet.getFleetState, getMetricsHistory: fleet.getMetricsHistory,
-    });
+    ?? handleAlertsAndPredictionsRoute(req, pathname, fleet);
 }
 
 async function handleAdminRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {

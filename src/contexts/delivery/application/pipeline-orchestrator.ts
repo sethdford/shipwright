@@ -51,6 +51,14 @@ interface OrchestratorEnv {
   readonly logs: string[];
 }
 
+/** Adds one line to the run's history. */
+const note = (env: OrchestratorEnv, type: string, data: Readonly<Record<string, unknown>>) =>
+  env.ports.durability.journal.append(env.fence, {
+    type,
+    at: new Date(env.ports.now()).toISOString(),
+    data,
+  });
+
 async function persistState(state: PipelineState, env: OrchestratorEnv): Promise<void> {
   const md = renderPipelineStateMarkdown(
     state,
@@ -77,11 +85,8 @@ async function handleApprovalEffect(
   }
   await explainSpentBudget(state, stage, env);
   env.emit(`  ⏸ Stage ${stage} waiting for approval signal: ${signalName}`);
-  await env.ports.durability.journal.append(env.fence, {
-    type: "stage.gate_waiting",
-    at: new Date(env.ports.now()).toISOString(),
-    data: { stage, signal: signalName, ...(state.prUrl ? { pr_url: state.prUrl } : {}) },
-  });
+  const pr = state.prUrl ? { pr_url: state.prUrl } : {};
+  await note(env, "stage.gate_waiting", { stage, signal: signalName, ...pr });
   await persistState(state, env);
   return state;
 }
@@ -101,10 +106,10 @@ async function recordStageFailure(
   if (error.agentFailure === "auth") env.emit(ACCOUNT_REFUSED);
   if (error.agentFailure === "usage_limit") env.emit(usageLimitLine(error.message, "  "));
   env.logs.push(`### ${stage}: failed (${error.message})`);
-  await env.ports.durability.journal.append(env.fence, {
-    type: "stage.failed",
-    at: new Date(env.ports.now()).toISOString(),
-    data: { stage, error: error.message, costUsd: error.usage?.costUsd ?? 0 },
+  await note(env, "stage.failed", {
+    stage,
+    error: error.message,
+    costUsd: error.usage?.costUsd ?? 0,
   });
   const { usage = {}, agentFailure, nothingToRepair } = error;
   const paid = { ...state, ...addUsage(state, usage), agentFailure };
@@ -125,16 +130,11 @@ async function recordStageResult(
   res: Awaited<ReturnType<typeof executePipelineStage>>,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
-  const nowIso = new Date(env.ports.now()).toISOString();
   if (!res.ok) return recordStageFailure(state, stage, res.error, env);
   const out = res.value;
   env.logs.push(`### ${stage}: complete`);
-  await env.ports.durability.journal.append(env.fence, {
-    type: "stage.completed",
-    at: nowIso,
-    data: { stage, costUsd: out.costUsd ?? 0 },
-  });
-  await env.ports.progressMarker?.record("progressing", nowIso);
+  await note(env, "stage.completed", { stage, costUsd: out.costUsd ?? 0 });
+  await env.ports.progressMarker?.record("progressing", new Date(env.ports.now()).toISOString());
   const updates: Partial<PipelineState> = {
     ...(out.updates ?? {}),
     ...addUsage(state, out),
@@ -175,6 +175,7 @@ async function runStageEffect(
     return applyEffects(held.state, held.effects, env);
   }
   env.emit(`▸ Stage: ${stage}`);
+  await note(env, "stage.started", { stage });
   await persistState(state, env);
   // An approval that is already there counts before the merge rule runs its slow checks again.
   const early =
@@ -204,21 +205,12 @@ async function applyEffects(
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
   for (const eff of effects) {
-    const nowIso = new Date(env.ports.now()).toISOString();
     if (eff.type === "skip_stage") {
       env.emit(`  ○ Stage ${eff.stage} skipped (intelligence: ${eff.reason})`);
-      await env.ports.durability.journal.append(env.fence, {
-        type: "stage.skipped",
-        at: nowIso,
-        data: { stage: eff.stage, reason: eff.reason },
-      });
+      await note(env, "stage.skipped", { stage: eff.stage, reason: eff.reason });
     } else if (eff.type === "self_heal") {
       env.emit(`  ▸ Self-healing cycle ${eff.cycle}/${state.maxSelfHeal}: returning to build`);
-      await env.ports.durability.journal.append(env.fence, {
-        type: "pipeline.self_heal",
-        at: nowIso,
-        data: { cycle: eff.cycle, error: eff.error },
-      });
+      await note(env, "pipeline.self_heal", { cycle: eff.cycle, error: eff.error });
     } else if (eff.type === "await_signal") {
       return handleApprovalEffect(state, eff.stage, eff.signalName, env);
     } else if (eff.type === "finish") {

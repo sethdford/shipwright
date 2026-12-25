@@ -72,7 +72,7 @@ export function renderDxMetrics(dx: DxMetrics, hasEvents: boolean): string {
   return [
     ...header,
     `  First-Time Pass Rate     ${dx.ftpRate.toFixed(1).padStart(6)} %`,
-    `  Avg Iterations to Pass   ${dx.avgIterations.toFixed(2).padStart(6)}`,
+    `  Avg Iterations to Pass   ${(dx.avgIterations?.toFixed(2) ?? "no data").padStart(6)}`,
     `  Cost per Issue          $${dx.costPerIssue.toFixed(2)}`,
     `  Total Pipeline Runs      ${String(dx.totalRuns).padStart(6)}`,
     "",

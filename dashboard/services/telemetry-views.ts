@@ -7,7 +7,7 @@ export interface TimelineSegment {
   stage: string;
   start: string;
   end: string | null;
-  status: "complete" | "running" | "failed";
+  status: "complete" | "running" | "waiting" | "failed";
 }
 
 export interface TimelineEntry {
@@ -119,31 +119,29 @@ export function computeMetricsHistory(
   };
 }
 
-function closeRunningSegment(
-  segments: TimelineEntry["segments"],
-  stage: string | undefined,
-  ts: string,
-  status: "complete" | "failed",
-): void {
-  for (let i = segments.length - 1; i >= 0; i--) {
-    if (segments[i].stage === stage && segments[i].status === "running") {
-      segments[i].end = ts;
-      segments[i].status = status;
-      break;
-    }
-  }
+type Segment = TimelineEntry["segments"][number];
+
+/** What an event says about the stage that was open until then, or null when it goes on. */
+function endOfStage(e: DaemonEvent): Segment["status"] | null {
+  if (/^stage\./.test(e.type)) return e.type === "stage.failed" ? "failed" : "complete";
+  // The run is over, also when it was stopped in the middle of a stage.
+  const over = e.type === "pipeline.completed" || (e.type === "daemon.reap" && e.result !== "waiting");
+  if (!over) return e.type === "pipeline.started" ? "failed" : null;
+  return e.result === "success" ? "complete" : "failed";
 }
 
 function buildSegmentsForIssue(evts: readonly DaemonEvent[]): TimelineEntry["segments"] {
-  const segments: TimelineEntry["segments"] = [];
+  const segments: Segment[] = [];
   for (const e of evts) {
-    if (e.type === "stage.started") {
-      segments.push({ stage: e.stage || "", start: e.ts, end: null, status: "running" });
-    } else if (e.type === "stage.completed") {
-      closeRunningSegment(segments, e.stage, e.ts, "complete");
-    } else if (e.type === "stage.failed") {
-      closeRunningSegment(segments, e.stage, e.ts, "failed");
+    const open = segments.at(-1);
+    const status = endOfStage(e);
+    if (open && open.end === null && status) {
+      open.end = e.ts;
+      open.status = open.status === "waiting" && status === "complete" ? "waiting" : status;
     }
+    const next = { stage: e.stage || "", start: e.ts, end: null };
+    if (e.type === "stage.started") segments.push({ ...next, status: "running" });
+    else if (e.type === "stage.gate_waiting") segments.push({ ...next, status: "waiting" });
   }
   return segments;
 }

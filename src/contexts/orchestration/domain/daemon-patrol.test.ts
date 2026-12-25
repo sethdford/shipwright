@@ -64,11 +64,13 @@ describe("daemon-patrol", () => {
     const now = 1_760_000_000;
     const events: DaemonEvent[] = [
       { type: "daemon.retry_exhausted", tsEpoch: now - 500, issue: 42 },
-      { type: "daemon.retry_exhausted", tsEpoch: now - 400, issue: 99 },
+      { type: "daemon.reap", decision: "escalate", tsEpoch: now - 400, issue: 99 },
+      { type: "daemon.reap", decision: "retry", tsEpoch: now - 300, issue: 7 },
     ];
     const finding = evaluateRetryExhaustion(events, 2, now, ["auto-patrol"]);
     expect(finding).not.toBeNull();
     expect(finding?.body).toContain("#42");
     expect(finding?.body).toContain("#99");
+    expect(finding?.body).not.toContain("#7");
   });
 });
