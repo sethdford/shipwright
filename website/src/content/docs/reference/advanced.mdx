@@ -147,7 +147,7 @@ Health checks verify:
 
 ### Integration with Daemon
 
-When remote machines are registered, the daemon can distribute pipeline jobs across them. The fleet rebalancer monitors load and reassigns work to underutilized machines.
+The registry is for checking your machines; the daemon does not send jobs to them. To let machines share the work, set the same `SHIPWRIGHT_DATABASE_URL` on each and start a daemon there: they then take issues from one queue.
 
 ### Integration with Doctor
 

@@ -12,6 +12,7 @@ import {
   type DaemonPorts,
   type DaemonRuntimePort,
   type DaemonWorkerPort,
+  type FleetPool,
   type JobPollResult,
   type LegacyDaemonState,
   type OrgRepos,
@@ -77,6 +78,7 @@ export interface FakeDaemonControls {
   readonly githubWriter: RecordingDaemonGithubWriter;
   readonly spawned: SpawnPipelineSpec[];
   org: OrgRepos;
+  pool: FleetPool;
   readonly cleanedWorktrees: string[];
   readonly lifeMarks: Map<number, string>;
   readonly killedTmux: string[];
@@ -225,6 +227,7 @@ function makeInitialControls(
       cloned: async () => [],
       open: async (repo) => err({ kind: "failed", message: `no repository ${repo}` }),
     },
+    pool: { settings: async () => null, demand: async () => [] },
     cleanedWorktrees: [],
     lifeMarks: new Map(),
     killedTmux: [],
@@ -281,6 +284,7 @@ export function createFakeDaemonPorts(
       cloned: (org) => controls.org.cloned(org),
       open: (repo) => controls.org.open(repo),
     },
+    pool: { settings: () => controls.pool.settings(), demand: () => controls.pool.demand() },
     now: () => controls.nowMs,
     testMode: opts.testMode ?? false,
     machine: opts.machine ?? "",

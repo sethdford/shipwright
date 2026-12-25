@@ -711,6 +711,7 @@
         "from",
         "max_by_budget",
         "max_by_cpu",
+        "max_by_fleet",
         "max_by_mem",
         "to"
       ]

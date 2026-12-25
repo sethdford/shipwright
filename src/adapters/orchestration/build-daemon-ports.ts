@@ -15,6 +15,7 @@ import { daemonRunDir } from "./daemon-worktree";
 import { FetchDaemonNotifier } from "./fetch-daemon-notifier";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
+import { FsFleetPool } from "./fs-fleet-pool";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
 import { GhOrgRepos } from "./gh-org-repos";
 import { NodeDaemonRuntime } from "./node-daemon-runtime";
@@ -71,6 +72,7 @@ export function buildDaemonPorts(
     workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env, repo),
     obs: observer(env, cwd, runner, repo),
     org: new GhOrgRepos(runner, paths.stateDir, portsIn),
+    pool: new FsFleetPool(paths.home, repo, RunHistoryReader.fromEnv(env)),
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",

@@ -9,6 +9,7 @@ import type { World } from "./world";
 
 export const OTHER = "acme/web";
 const WAIT_MS = 60_000;
+const POOL = 3;
 
 const isDone = (labels: readonly string[]): boolean =>
   labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed");
@@ -20,12 +21,44 @@ export const bothSettled = (w: World): boolean =>
   settled(w.github) && settled(w.seenIn(OTHER).github);
 
 /** A person who writes down both folders for `fleet`. */
-export function listInFleet(work: string): void {
+export function listInFleet(work: string, more: object = {}): void {
   const repos = [work, join(dirname(work), "web")].map((path) => ({ path }));
   const defaults = { watch_label: "shipwright" };
   const file = join(work, ".claude", "fleet-config.json");
-  writeFileSync(file, JSON.stringify({ repos, defaults }));
+  writeFileSync(file, JSON.stringify({ repos, defaults, ...more }));
 }
+
+/** The same with one number of workers for both. */
+export function shareWorkers(work: string): void {
+  const worker_pool = { enabled: true, total_workers: POOL, rebalance_interval_seconds: 1 };
+  listInFleet(work, { worker_pool });
+}
+
+/** The most pipelines that ran at once, in `repo` or in all repositories. */
+function mostAtOnce(w: World, repo?: string): number {
+  let [now, most] = [0, 0];
+  for (const { stream, type, data } of readJournal(w.state)) {
+    // A run's own stream says the same once more.
+    if (stream !== "daemon:events" || (repo && data.repo !== repo)) continue;
+    if (type === "daemon.spawn") now += 1;
+    if (type === "daemon.reap") now -= 1;
+    most = Math.max(most, now);
+  }
+  return most;
+}
+
+/** The repository with two issues gets two of the three workers, and nobody gets a fourth. */
+export const sharesWorkers =
+  (feature: Feature) =>
+  async (w: World, over: () => boolean): Promise<readonly string[]> => {
+    const problems = await shipsInOther(feature)(w, over);
+    const [here, all] = [mostAtOnce(w, "acme/calc"), mostAtOnce(w)];
+    return [
+      ...problems,
+      ...(here === 2 ? [] : [`${here} issues of acme/calc were built at once, not 2`]),
+      ...(all <= POOL ? [] : [`${all} pipelines ran at once with ${POOL} workers`]),
+    ];
+  };
 
 /** When a daemon started the pipeline of issue #1, and when it ended, by repository. */
 function timesOf(w: World, repo: string) {

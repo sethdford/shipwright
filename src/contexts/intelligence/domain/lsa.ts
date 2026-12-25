@@ -1,4 +1,4 @@
-import { tokenize } from "./bm25";
+import { tokenize } from "../../../shared/kernel/bm25";
 import {
   type Columns,
   dot,

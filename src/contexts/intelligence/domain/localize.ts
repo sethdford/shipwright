@@ -1,4 +1,4 @@
-import { type Bm25Index, buildBm25, searchBm25, tokenize } from "./bm25";
+import { type Bm25Index, buildBm25, searchBm25, tokenize } from "../../../shared/kernel/bm25";
 import type { RepoGraph } from "./graph";
 import type { SymbolDef } from "./model";
 import { rankFiles } from "./rank";
