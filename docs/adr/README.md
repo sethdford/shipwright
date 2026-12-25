@@ -93,6 +93,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0077](0077-word-questions-do-not-hold-a-merge.md) | The questions from comparing the words of a request with the change are listed on the pull request and no longer hold its merge | accepted | Delivery |
 | [0078](0078-learning-reads-the-run-history.md) | What the daemon learns is computed from the run history of the repository when it is needed; a slow stage is told | accepted | Learning, Orchestration |
 | [0079](0079-daemons-of-several-repositories-share-a-store.md) | Daemons of several repositories work side by side on one store: names carry the repository, the budget and the brake are shared | accepted | Orchestration |
+| [0080](0080-one-daemon-for-an-organization.md) | One daemon finds, clones and builds the repositories of an organization, with one limit for all | accepted | Orchestration |
 
 ## How the records fit together
 

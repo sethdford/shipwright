@@ -27,12 +27,10 @@ export interface DaemonConfig {
   readonly slackWebhook: string;
   readonly health: {
     readonly staleTimeoutS: number;
-    readonly heartbeatTimeoutS: number;
     readonly progressBased: boolean;
     readonly staleChecksBeforeWarn: number;
     readonly staleChecksBeforeKill: number;
     readonly hardLimitS: number;
-    readonly checkpointEnabled: boolean;
   };
   readonly priorityLabels: readonly string[];
   readonly alerts: {
@@ -73,7 +71,6 @@ export interface DaemonConfig {
   readonly minWorkers: number;
   readonly workerMemGb: number;
   readonly estCostPerJobUsd: number;
-  readonly dashboardUrl: string;
   readonly adaptiveThresholds: boolean;
 }
 
@@ -93,12 +90,10 @@ export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   slackWebhook: "",
   health: {
     staleTimeoutS: 1800,
-    heartbeatTimeoutS: 120,
     progressBased: true,
     staleChecksBeforeWarn: 20,
     staleChecksBeforeKill: 120,
     hardLimitS: 21600,
-    checkpointEnabled: true,
   },
   priorityLabels: ["urgent", "p0", "high", "p1", "normal", "p2", "low", "p3"],
   alerts: { degradationWindow: 5, cfrThreshold: 30, successThreshold: 50 },
@@ -133,7 +128,6 @@ export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   minWorkers: 1,
   workerMemGb: 4,
   estCostPerJobUsd: 5.0,
-  dashboardUrl: "http://localhost:8767",
   adaptiveThresholds: false,
 };
 
@@ -190,12 +184,10 @@ function mergeNestedConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<Daemo
     slackWebhook: raw.notifications?.slack_webhook ?? d.slackWebhook,
     health: {
       staleTimeoutS: raw.health?.stale_timeout_s ?? d.health.staleTimeoutS,
-      heartbeatTimeoutS: raw.health?.heartbeat_timeout_s ?? d.health.heartbeatTimeoutS,
       progressBased: raw.health?.progress_based ?? d.health.progressBased,
       staleChecksBeforeWarn: raw.health?.stale_checks_before_warn ?? d.health.staleChecksBeforeWarn,
       staleChecksBeforeKill: raw.health?.stale_checks_before_kill ?? d.health.staleChecksBeforeKill,
       hardLimitS: raw.health?.hard_limit_s ?? d.health.hardLimitS,
-      checkpointEnabled: raw.health?.checkpoint_enabled ?? d.health.checkpointEnabled,
     },
     alerts: {
       degradationWindow: raw.alerts?.degradation_window ?? d.alerts.degradationWindow,
@@ -232,7 +224,6 @@ function mergePatrolAndScale(raw: RawDaemonConfig, d: DaemonConfig): Partial<Dae
     minWorkers: raw.min_workers ?? d.minWorkers,
     workerMemGb: raw.worker_mem_gb ?? d.workerMemGb,
     estCostPerJobUsd: raw.estimated_cost_per_job_usd ?? d.estCostPerJobUsd,
-    dashboardUrl: raw.dashboard_url ?? d.dashboardUrl,
     adaptiveThresholds: raw.intelligence?.adaptive_enabled === true,
   };
 }

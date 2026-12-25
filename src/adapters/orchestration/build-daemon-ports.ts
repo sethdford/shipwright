@@ -2,24 +2,28 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { type DaemonPorts, repoScoped, type SafetyPorts } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
+import type { ProcessRunner } from "../../shared/kernel/ports";
 import { lessonRepo } from "../delivery/run-lessons";
 import { sharesDurability } from "../durability/open-durability";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { inFolder } from "../process/in-folder";
 import { RunHistoryReader } from "../state/run-history-reader";
+import { buildSafetyPorts } from "./build-safety-ports";
 import { daemonRunDir } from "./daemon-worktree";
 import { FetchDaemonNotifier } from "./fetch-daemon-notifier";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
+import { GhOrgRepos } from "./gh-org-repos";
 import { NodeDaemonRuntime } from "./node-daemon-runtime";
 import { ProcessDaemonWorker } from "./process-daemon-worker";
 
 const observer = (
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
-  runner: BunProcessRunner,
+  runner: ProcessRunner,
   repo: string,
 ) => {
   const { home, stateDir } = resolvePaths(env);
@@ -45,7 +49,11 @@ export function buildDaemonPorts(
   const paths = resolvePaths(env);
   const store = repo ? repoScoped(durability, repo) : durability;
   const scriptDir = join(repoRoot, "scripts");
-  const runner = new BunProcessRunner();
+  const runner = inFolder(new BunProcessRunner(), cwd);
+  const portsIn = (name: string, clone: string) => {
+    const own = buildSafetyPorts(env, durability, clone);
+    return buildDaemonPorts(env, clone, repoRoot, durability, own, name);
+  };
   return {
     durability: store,
     safety,
@@ -62,6 +70,7 @@ export function buildDaemonPorts(
     issues: new GhDaemonIssueSource(runner),
     workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env, repo),
     obs: observer(env, cwd, runner, repo),
+    org: new GhOrgRepos(runner, paths.stateDir, portsIn),
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",

@@ -351,6 +351,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0077 The questions from comparing words do not hold a merge](adr/0077-word-questions-do-not-hold-a-merge.md)
 - [0078 Learning reads the run history](adr/0078-learning-reads-the-run-history.md)
 - [0079 Daemons of several repositories share a store](adr/0079-daemons-of-several-repositories-share-a-store.md)
+- [0080 One daemon works for the repositories of an organization](adr/0080-one-daemon-for-an-organization.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -28,12 +28,10 @@ export const RawDaemonConfigSchema = z.looseObject({
   health: z
     .object({
       stale_timeout_s: z.number().int().positive().optional(),
-      heartbeat_timeout_s: z.number().int().positive().optional(),
       progress_based: z.boolean().optional(),
       stale_checks_before_warn: z.number().int().positive().optional(),
       stale_checks_before_kill: z.number().int().positive().optional(),
       hard_limit_s: z.number().int().nonnegative().optional(),
-      checkpoint_enabled: z.boolean().optional(),
     })
     .optional(),
   priority_labels: z.string().optional(),
@@ -87,7 +85,6 @@ export const RawDaemonConfigSchema = z.looseObject({
   min_workers: z.number().int().positive().optional(),
   worker_mem_gb: z.number().positive().optional(),
   estimated_cost_per_job_usd: z.number().positive().optional(),
-  dashboard_url: z.string().nullable().optional(),
   intelligence: z
     .object({ adaptive_enabled: z.union([z.boolean(), z.literal("auto")]).optional() })
     .optional(),

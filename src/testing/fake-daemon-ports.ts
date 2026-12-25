@@ -14,6 +14,7 @@ import {
   type DaemonWorkerPort,
   type JobPollResult,
   type LegacyDaemonState,
+  type OrgRepos,
   type PreflightReport,
   type RecurringFailureEntry,
   readDaemonJournalEvents,
@@ -23,7 +24,7 @@ import {
 } from "../contexts/orchestration";
 import type { Durability, FenceToken, IdempotencyKey } from "../shared/kernel/durability";
 import type { AdapterError } from "../shared/kernel/ports";
-import { ok, type Result } from "../shared/kernel/result";
+import { err, ok, type Result } from "../shared/kernel/result";
 import { fakeSafetyPorts, NOW } from "./fake-safety-ports";
 import { createInMemoryDurability } from "./in-memory-durability";
 
@@ -75,6 +76,7 @@ export interface FakeDaemonControls {
   readonly durability: Durability;
   readonly githubWriter: RecordingDaemonGithubWriter;
   readonly spawned: SpawnPipelineSpec[];
+  org: OrgRepos;
   readonly cleanedWorktrees: string[];
   readonly lifeMarks: Map<number, string>;
   readonly killedTmux: string[];
@@ -218,6 +220,11 @@ function makeInitialControls(
     durability,
     githubWriter,
     spawned: [],
+    org: {
+      withWork: async () => ok([]),
+      cloned: async () => [],
+      open: async (repo) => err({ kind: "failed", message: `no repository ${repo}` }),
+    },
     cleanedWorktrees: [],
     lifeMarks: new Map(),
     killedTmux: [],
@@ -269,6 +276,11 @@ export function createFakeDaemonPorts(
     issues,
     workers: makeFakeWorkers(controls),
     obs: makeFakeObs(controls),
+    org: {
+      withWork: (org, label) => controls.org.withWork(org, label),
+      cloned: (org) => controls.org.cloned(org),
+      open: (repo) => controls.org.open(repo),
+    },
     now: () => controls.nowMs,
     testMode: opts.testMode ?? false,
     machine: opts.machine ?? "",
