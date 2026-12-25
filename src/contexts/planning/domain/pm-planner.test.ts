@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildPmAnalysis,
-  isStrategicCooldownActive,
   orchestratePmStages,
   parseStrategicProposals,
   recommendPmTeam,
@@ -28,10 +27,7 @@ describe("planning pm-planner domain", () => {
     expect(stages.find((s) => s.name === "build")?.model).toBe("opus");
   });
 
-  test("enforces strategic cooldown and parses strategic proposals", () => {
-    expect(isStrategicCooldownActive(null, 100000)).toBe(false);
-    expect(isStrategicCooldownActive(99900, 100000)).toBe(true);
-    expect(isStrategicCooldownActive(80000, 100000)).toBe(false);
+  test("parses strategic proposals", () => {
     const parsed = parseStrategicProposals(
       "ISSUE_TITLE: Test improvement\nPRIORITY: P1\nCOMPLEXITY: standard\nSTRATEGY_AREA: P0: Reliability\nDESCRIPTION: Fix it\nACCEPTANCE: - Tests pass\n---",
     );

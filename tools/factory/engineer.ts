@@ -14,11 +14,13 @@ export type Role =
   | "attack"
   | "confirm"
   | "split"
+  | "strategy"
   | "unknown";
 
 const ROLES: readonly (readonly [Role, RegExp])[] = [
   ["attack", /You are an adversarial tester/],
   ["confirm", /TEST: VALID/],
+  ["strategy", /^## Strategy\n/m],
   ["split", /^## (?:Issue|Goal)\n[\s\S]*\n## Files\n/m],
   ["objection", /You decide a dispute about acceptance tests/],
   ["second look", /TESTS: FAIR/],

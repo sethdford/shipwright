@@ -105,6 +105,13 @@ async function writePccArtifacts(
   return pcc;
 }
 
+/** The run history says that this commit has a sealed receipt. */
+async function noteSeal(commit: string, ctx: StageContext): Promise<void> {
+  const at = new Date(ctx.ports.now()).toISOString();
+  const data = { commit, by: "pipeline" };
+  await ctx.ports.durability.journal.append(ctx.fence, { type: "trust.attested", at, data });
+}
+
 async function writeReceiptArtifacts(
   l: Awaited<ReturnType<typeof loadPrContext>>,
   state: PipelineState,
@@ -133,6 +140,7 @@ async function writeReceiptArtifacts(
     write,
     ctx.emit,
   );
+  if (ctx.ports.receiptKeys && receipt.digests?.receiptSha256) await noteSeal(commitSha, ctx);
   const rejected = pcc.evidence.contradicted.length > 0;
   const blockReason =
     v12.blockReason ?? (rejected ? `Proof-carrying change BLOCKED: ${pcc.summary}` : undefined);

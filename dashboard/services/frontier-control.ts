@@ -3,8 +3,7 @@
  * Aggregates live P0 (SLSA/in-toto Trust), P2 (Redteam & MCP Pinning),
  * P3 (A2A v1.0 Signed Card), and P4 (Pareto Evolution, Temporal Failure Graph, OTel SLO).
  */
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "./frontier.js";
 
@@ -64,6 +63,8 @@ export interface FrontierControlSummary {
 }
 
 interface RawEvent {
+  count?: number;
+  violations?: number;
   type?: string;
   file?: string;
   stage?: string;
@@ -82,32 +83,17 @@ function readJsonSafe(path: string): unknown {
   }
 }
 
-function countReceiptsAndPins(home: string): { receipts: number; pins: number; drift: number } {
-  const sw = join(home, ".shipwright");
-  let receipts = 0;
-  const receiptsDir = join(sw, "attestations");
-  if (existsSync(receiptsDir)) {
-    try {
-      receipts = readdirSync(receiptsDir).filter((f) => f.endsWith(".json")).length;
-    } catch {
-      receipts = 0;
-    }
-  }
-  const lock = readJsonSafe(join(sw, "mcp-pins.json")) as {
-    entries?: Record<string, { sha256?: string; path?: string }>;
-  } | null;
-  let pins = 0;
-  let drift = 0;
-  if (lock?.entries) {
-    for (const entry of Object.values(lock.entries)) {
-      pins += 1;
-      if (entry.path && existsSync(entry.path) && entry.sha256) {
-        const cur = createHash("sha256").update(readFileSync(entry.path)).digest("hex");
-        if (cur !== entry.sha256) drift += 1;
-      }
-    }
-  }
-  return { receipts, pins, drift };
+/** From the run history: `redteam pin` and `redteam verify-pins`, and every receipt that was sealed. */
+function trustFacts(events: readonly RawEvent[]): { receipts: number; pins: number; drift: number } {
+  const last = (type: string) => events.map((e) => e.type).lastIndexOf(type);
+  const pinned = last("redteam.supply_chain_pinned");
+  const verified = last("redteam.supply_chain_verified");
+  return {
+    receipts: events.filter((e) => e.type === "trust.attested").length,
+    pins: events[pinned]?.count ?? 0,
+    // New pins make an older check worthless.
+    drift: verified > pinned ? (events[verified]?.violations ?? 0) : 0,
+  };
 }
 
 function computePareto(points: readonly Omit<FrontierParetoPoint, "paretoOptimal">[]): FrontierParetoPoint[] {
@@ -220,7 +206,7 @@ export function loadFrontierControlSummary(
   now = new Date(),
 ): FrontierControlSummary {
   const roi = loadModelRoiSummary(events, 30, now);
-  const { receipts, pins, drift } = countReceiptsAndPins(home);
+  const { receipts, pins, drift } = trustFacts(events);
   const card = buildDashboardAgentCard(origin, version);
   return {
     schema: 1,
