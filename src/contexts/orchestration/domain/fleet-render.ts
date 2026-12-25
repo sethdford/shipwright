@@ -47,8 +47,7 @@ const FLEET_HELP_BODY = [
   '      "pipeline_template": "autonomous",',
   '      "max_parallel": 2,',
   '      "model": "opus"',
-  "    },",
-  '    "shared_events": true',
+  "    }",
   "  }",
   "",
 ];

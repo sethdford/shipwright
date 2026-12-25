@@ -122,8 +122,6 @@ Two settings under `intelligence` in `.claude/daemon-config.json` do something:
 - `adaptive_enabled` (off): `true` makes the number of parallel jobs follow how well the last runs went.
 - `architecture_enabled` (`false`): `true` turns on `shipwright architecture`.
 
-`daemon init` still writes others: `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They belonged to the older bash modules and **have no effect**.
-
 ## Intelligence Core
 
 `shipwright intelligence` says how big and how risky an issue is. `triage`, `pm`, the daemon's queue and the pipeline's router use the same answer.
@@ -307,7 +305,7 @@ Lists the failures of a stage that several issues met in the last 30 days. A run
 
 The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
+The older adversarial review and developer simulation modules were retired with the bash pipeline.
 
 ## Architecture Enforcer
 

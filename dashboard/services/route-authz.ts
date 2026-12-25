@@ -72,8 +72,6 @@ export const MUTATING_ROUTES: readonly RouteRule[] = [
   rule("DELETE", /^\/api\/machines\/[^/]+$/, "configure"),
   rule("POST", /^\/api\/notifications\/(config|webhook|test)$/, "configure"),
   rule("DELETE", /^\/api\/notifications\/webhook$/, "configure"),
-  rule("POST", /^\/api\/approval-gates$/, "configure"),
-  rule("POST", /^\/api\/quality-gates$/, "configure"),
   rule("POST", /^\/api\/otlp\/v1\/traces$/, "configure"),
   // Fleet worker presence and CI webhooks: workers use the fleet token. A browser session
   // never needs these, so a session caller must be an admin.

@@ -334,9 +334,7 @@ Monitors pipeline success rates and alerts on quality declines.
   "self_optimize": true,
   "optimize_interval": 10,
   "intelligence": {
-    "enabled": true,
-    "optimization_enabled": true,
-    "prediction_enabled": true
+    "adaptive_enabled": true
   },
   "priority_lane": true,
   "priority_lane_labels": "hotfix,incident,p0,urgent",
@@ -379,7 +377,7 @@ Monitors pipeline success rates and alerts on quality declines.
 | `intelligence.adaptive_enabled`     | `false`  | `true` makes the number of parallel jobs follow how well the last runs went                          |
 | `intelligence.architecture_enabled` | `false`  | Turns on `shipwright architecture`                                                                    |
 
-`daemon init` still writes `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They have no effect: what Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
+What Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
 
 ## Context Engineering Configuration
 
@@ -444,8 +442,7 @@ The fleet configuration file at `.claude/fleet-config.json` manages multi-repo d
     "pipeline_template": "autonomous",
     "max_parallel": 2,
     "model": "opus"
-  },
-  "shared_events": true
+  }
 }
 ```
 
@@ -469,7 +466,6 @@ Each entry in the `repos` array can override the fleet defaults:
 | `defaults.pipeline_template` | `"autonomous"`     | Default pipeline template        |
 | `defaults.max_parallel`      | `2`                | Default max concurrent pipelines |
 | `defaults.model`             | `"opus"`           | Default Claude model             |
-| `shared_events`              | `true`             | Share events.jsonl across repos  |
 
 ## Deploy Configuration
 

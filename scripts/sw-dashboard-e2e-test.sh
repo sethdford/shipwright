@@ -446,13 +446,7 @@ test_notification_config() {
 test_approval_gates() {
     local body
     body=$(curl -sf "$BASE_URL/api/approval-gates" 2>/dev/null)
-    echo "$body" | grep >/dev/null 'enabled' 2>/dev/null
-}
-
-test_quality_gates() {
-    local body
-    body=$(curl -sf "$BASE_URL/api/quality-gates" 2>/dev/null)
-    echo "$body" | grep >/dev/null 'rules' 2>/dev/null
+    echo "$body" | grep >/dev/null 'pending' 2>/dev/null
 }
 
 test_pipeline_diff() {
@@ -556,8 +550,7 @@ run_test "GET /api/linear/status returns JSON" test_linear_status
 run_test "GET /api/queue/detailed returns items" test_queue_detailed
 run_test "GET /api/memory/global returns learnings" test_memory_global
 run_test "GET /api/notifications/config returns config" test_notification_config
-run_test "GET /api/approval-gates returns config" test_approval_gates
-run_test "GET /api/quality-gates returns rules" test_quality_gates
+run_test "GET /api/approval-gates returns the waiting runs" test_approval_gates
 run_test "GET /api/pipeline/142/diff returns diff" test_pipeline_diff
 run_test "GET /api/pipeline/142/files returns files" test_pipeline_files
 run_test "GET /api/pipeline/142/reasoning returns reasoning" test_pipeline_reasoning

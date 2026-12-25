@@ -145,23 +145,18 @@ export function renderGitHubStatus(issue: IssueRef): void {
     .catch(() => { container.innerHTML = ""; });
 }
 
-export function loadQualityGates(issue: IssueRef): void {
-  const panel = document.getElementById(`quality-gate-${issue}`);
+/** What the run measured: a line for each number that its tools wrote down. */
+export function loadQuality(issue: IssueRef): void {
+  const panel = document.getElementById(`quality-${issue}`);
   if (!panel) return;
   api
     .fetchPipelineQuality(issue)
-    .then((data) => {
-      const results = data.results || [];
-      if (!results.length) { panel.style.display = "none"; return; }
-      panel.style.display = "";
-      const allPassed = results.every((r) => r.passed);
-      const rows = results
-        .map((r) => {
-          const valStr = r.value !== null && r.value !== undefined ? String(r.value) : "N/A";
-          return `<div class="quality-gate-rule ${r.passed ? "gate-pass" : "gate-fail"}"><span class="gate-status">${r.passed ? "\u2713" : "\u2717"}</span><span class="gate-name">${escapeHtml(r.name.replace(/_/g, " "))}</span><span class="gate-threshold">${r.operator} ${r.threshold}</span><span class="gate-value">Current: ${escapeHtml(valStr)}</span></div>`;
-        })
-        .join("");
-      panel.innerHTML = `<div class="quality-gate-header"><span class="quality-icon">${allPassed ? "\u2705" : "\u26A0\uFE0F"}</span><span class="quality-title">Quality Gates${allPassed ? " - All Passing" : ""}</span></div><div class="quality-gate-rules">${rows}</div>`;
+    .then(({ quality }) => {
+      const rows = Object.entries(quality)
+        .filter(([, value]) => value !== null)
+        .map(([name, value]) => `<div class="quality-row"><span>${escapeHtml(name.replace(/_/g, " "))}</span><span>${escapeHtml(String(value))}</span></div>`);
+      panel.style.display = rows.length > 0 ? "" : "none";
+      panel.innerHTML = `<div class="quality-title">Measured</div>${rows.join("")}`;
     })
     .catch(() => { panel.style.display = "none"; });
 }

@@ -383,21 +383,10 @@ test_notifications_config() {
 test_approval_gates() {
     local resp
     resp=$(curl -s "$BASE/api/approval-gates" 2>/dev/null)
-    if echo "$resp" | grep >/dev/null 'enabled\|stages'; then
-        assert_pass "GET /api/approval-gates returns config"
+    if echo "$resp" | grep >/dev/null 'pending'; then
+        assert_pass "GET /api/approval-gates returns the waiting runs"
     else
-        assert_fail "GET /api/approval-gates returns config" "Got: $resp"
-    fi
-}
-
-# 23. Quality gates config
-test_quality_gates() {
-    local resp
-    resp=$(curl -s "$BASE/api/quality-gates" 2>/dev/null)
-    if echo "$resp" | grep >/dev/null 'enabled\|rules'; then
-        assert_pass "GET /api/quality-gates returns config"
-    else
-        assert_fail "GET /api/quality-gates returns config" "Got: $resp"
+        assert_fail "GET /api/approval-gates returns the waiting runs" "Got: $resp"
     fi
 }
 
@@ -470,17 +459,6 @@ test_webhook_lifecycle() {
         fi
     else
         assert_fail "Webhook add + remove lifecycle works" "Add failed: $add_resp"
-    fi
-}
-
-# 30. Update approval gate config
-test_approval_gate_update() {
-    local resp
-    resp=$(curl -s -X POST -H "Content-Type: application/json" -d '{"enabled":true,"stages":["deploy"]}' "$BASE/api/approval-gates" 2>/dev/null)
-    if echo "$resp" | grep >/dev/null 'ok'; then
-        assert_pass "POST /api/approval-gates updates config"
-    else
-        assert_fail "POST /api/approval-gates updates config" "Got: $resp"
     fi
 }
 
@@ -688,14 +666,12 @@ echo -e "\n${BOLD}6. Control Endpoints${RESET}"
 test_intervention_pause
 test_emergency_brake
 test_webhook_lifecycle
-test_approval_gate_update
 test_claim_lifecycle
 test_notification_test
 
 echo -e "\n${BOLD}7. Feature Endpoints${RESET}"
 test_notifications_config
 test_approval_gates
-test_quality_gates
 test_audit_log
 test_rbac
 test_db_health

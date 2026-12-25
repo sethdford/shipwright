@@ -143,23 +143,6 @@ export function isValidJson(raw: string): boolean {
   }
 }
 
-export function parseDaemonIntelligence(raw: string): { intel: string; composer: string } {
-  try {
-    const obj = JSON.parse(raw) as {
-      intelligence?: { enabled?: unknown; composer_enabled?: unknown };
-    };
-    const intel =
-      obj.intelligence?.enabled !== undefined ? String(obj.intelligence.enabled) : "auto";
-    const composer =
-      obj.intelligence?.composer_enabled !== undefined
-        ? String(obj.intelligence.composer_enabled)
-        : "auto";
-    return { intel, composer };
-  } catch {
-    return { intel: "auto", composer: "auto" };
-  }
-}
-
 export function parseAdaptiveSamples(raw: string): number {
   try {
     const obj = JSON.parse(raw) as { models?: Array<{ samples?: unknown }> };

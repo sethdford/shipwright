@@ -97,7 +97,7 @@ describe("route classification (enumeration)", () => {
   const routes = enumerateMutatingRoutes();
 
   it("finds the server's mutating routes", () => {
-    expect(routes.length).toBeGreaterThanOrEqual(30);
+    expect(routes.length).toBeGreaterThanOrEqual(29);
   });
 
   it.each(routes.map((r) => [`${r.method} ${r.path}`, r]))(

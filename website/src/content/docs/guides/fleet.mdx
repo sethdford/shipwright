@@ -52,8 +52,7 @@ After running `shipwright fleet init`, a config file is created at `.claude/flee
     "pipeline_template": "autonomous",
     "max_parallel": 2,
     "model": "opus"
-  },
-  "shared_events": true
+  }
 }
 ```
 
@@ -149,7 +148,6 @@ Team members or worker machines join with an invite token. The token is never pa
 
 - **Auto-detection** — `fleet init` scans sibling directories for git repos, so run it from a directory alongside your projects.
 - **Existing configs respected** — If a repo already has a `daemon-config.json`, the fleet won't overwrite it.
-- **Shared events** — When `shared_events` is `true`, all repos write to the same events log, enabling cross-repo DORA aggregation.
 - **One daemon** — `shipwright daemon status --repo owner/name` (also `stop`, `logs` and `metrics`) is about the daemon of one repository. `shipwright daemon start --repo owner/name` starts one by hand, next to the others. Two daemons can't work in the same checkout; the second one says so and ends.
 - **Answering a run** — `shipwright pipeline approve --issue owner/name#5` names the repository. Inside its folder `--issue 5` is enough.
 - **tmux sessions** — Each repo gets a tmux session named `shipwright-fleet-<repo>`. Attach with `tmux attach -t shipwright-fleet-api` to debug.
