@@ -728,25 +728,18 @@ The budget resets daily at midnight UTC.
 `shipwright cost show` displays a summary with spending totals, token counts, and trend analysis. Runs on GitHub count too, once their run history is on this computer (the `events.jsonl` that Shipwright keeps on the `shipwright-data` branch); a history line names no model, so these runs show the model `unknown`. The block below is an example layout with illustrative numbers:
 
 ```
-━━━ Cost Intelligence ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Period: last 7 day(s)
-
-  SPENDING SUMMARY
-    Total cost          $42.18
-    Avg per pipeline    $3.52
-    Max single pipeline $8.91
-    Entries             12
-
+  Shipwright Cost Intelligence (Last 7 days)
+  ══════════════════════════════════════════
+  SPENDING
+    Total spend:    $42.18
+    Avg per entry:  $3.52
+    Highest entry:  $6.50
+    Budget:         [████████████░░░░░░░░] 62% ($31.05 / $50.00)
+    Trend:          ↓ 15% (decreasing)
+    Entries:        12
   TOKENS
-    Input tokens        1,240,000
-    Output tokens       380,000
-
-  TREND
-    ↓ 15% (decreasing)
-
-  DAILY BUDGET
-    ████████████░░░░░░░░ 62%
-    $31.05 / $50.00
+    Input tokens:   1,240,000
+    Output tokens:  380,000
 ```
 
 ## Trend Analysis
@@ -758,6 +751,8 @@ The dashboard compares spending in the first and second halves of the period to 
 | `↑ N% (increasing)` | Spending grew by more than 10%    |
 | `↓ N% (decreasing)` | Spending dropped by more than 10% |
 | `→ stable`          | Change within 10%                 |
+| `↑ increasing (no spending in the first half)` | Spending only in the second half |
+| `→ stable (no spending in the first half)` | No spending in either half |
 
 ## Cost Optimization Tips
 
@@ -2142,6 +2137,16 @@ shipwright predict prevent test
 ```
 
 Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
+
+## Work From Your Strategy
+
+```bash
+shipwright strategic run          # Claude proposes up to 3 issues (at most $1)
+shipwright strategic run --file   # the same, and files them
+shipwright strategic outcomes     # which ones were shipped, dropped or are still open
+```
+
+Claude reads `STRATEGY.md` in your repository, its files and latest commits, the open issues and what became of earlier proposals. A proposal that names no existing file, or does not say when it is done, is left out. Filed issues get the label `strategic`, at most six are open at once, and `--file` rests for four hours after each cycle. **None is built until you add the label `shipwright`.**
 
 ## Independent Review
 
@@ -8875,12 +8880,12 @@ EXIT CODES
 
 ## `strategic`
 
-Autonomous strategic roadmap planner and outcome tracker
+Proposes the next issues from STRATEGY.md, and tells what became of them
 
 Aliases: `strategy`
 
 ```text
-shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
+shipwright strategic <run [--file]|status|outcomes|context|prompt|cooldown|parse|help>
 ```
 
 ## `stream`

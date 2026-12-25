@@ -89,15 +89,6 @@ export function orchestratePmStages({ model }: PmIssueAnalysis): PmStagePlan[] {
   ];
 }
 
-export function isStrategicCooldownActive(
-  lastCycleEpoch: number | null,
-  nowEpoch: number,
-  cooldownSeconds = 14400,
-): boolean {
-  if (lastCycleEpoch === null) return false;
-  return nowEpoch - lastCycleEpoch < cooldownSeconds;
-}
-
 export function parseStrategicProposals(response: string): StrategicParsedIssue[] {
   const blocks = response
     .split(/^---$/m)

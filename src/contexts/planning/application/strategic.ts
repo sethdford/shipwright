@@ -1,8 +1,13 @@
-/**
- * Port of `scripts/sw-strategic.sh` (F2 — uses WorkspaceStore port only).
- */
+/** `shipwright strategic`: proposes the next issues from the strategy, and tells what became of them. */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { isStrategicCooldownActive, parseStrategicProposals } from "../domain/pm-planner";
+import { cut } from "../../../shared/kernel/text";
+import { parseStrategicProposals } from "../domain/pm-planner";
+import { isCoolingDown, type Outcome, outcomeOf } from "../domain/strategic";
+import type { StrategicPorts } from "../strategic-ports";
+import { cyclesIn, lastCycleS, successRate } from "./strategic-facts";
+import { runStrategicCycle } from "./strategic-run";
+
+const MAX_STRATEGY = 30_000;
 
 export interface StrategicIO {
   out(line: string): void;
@@ -15,8 +20,10 @@ const HELP_TEXT = [
   "Usage: shipwright strategic <command>",
   "",
   "Commands:",
-  "  status      Show strategic agent status and cooldown",
-  "  outcomes    Show tracked strategic issue outcomes",
+  "  run         Have Claude propose up to 3 issues from STRATEGY.md (at most $1)",
+  "    --file    Also file them, with the label `strategic`; none is built until a person adds `shipwright`",
+  "  status      Show the last cycle and the cooldown of 4 hours",
+  "  outcomes    Show what became of the issues that were filed",
   "  context     Gather codebase and pipeline metrics context",
   "  prompt      Render strategic analysis prompt",
   "  cooldown    Check if strategic cooldown allows running",
@@ -24,50 +31,39 @@ const HELP_TEXT = [
   "  help        Show this help message",
 ].join("\n");
 
-async function lastCycleEpoch(ws: WorkspaceStore): Promise<number | null> {
-  const cycles = (await ws.runEvents()).filter((e) => e.type === "strategic.cycle_complete");
-  const last = cycles.at(-1);
-  return typeof last?.ts_epoch === "number" ? last.ts_epoch : null;
-}
+const nowS = (): number => Math.floor(Date.now() / 1000);
 
 async function handleStatus(ws: WorkspaceStore, io: StrategicIO): Promise<number> {
-  const evs = await ws.runEvents();
-  const cycles = evs.filter((e) => e.type === "strategic.cycle_complete");
-  const created = evs.filter((e) => e.type === "strategic.issue_created");
-  const last = cycles.at(-1);
-  const active = isStrategicCooldownActive(last?.ts_epoch ?? null, Math.floor(Date.now() / 1000));
+  const events = await ws.runEvents();
+  const cycles = cyclesIn(events);
+  const created = events.filter((e) => e.type === "strategic.issue_created");
   io.out(
     [
       "Strategic Agent Status",
-      `  Last run:      ${last?.ts ?? "never"}`,
+      `  Last run:      ${cycles.at(-1)?.ts ?? "never"}`,
       `  Total cycles:  ${cycles.length}`,
       `  Total created: ${created.length}`,
-      `  Cooldown:      ${active ? "active" : "ready"}`,
+      `  Cooldown:      ${isCoolingDown(lastCycleS(events), nowS()) ? "active" : "ready"}`,
     ].join("\n"),
   );
   return 0;
 }
 
-async function handleOutcomes(ws: WorkspaceStore, io: StrategicIO): Promise<number> {
-  const raw = await ws.readText(`${ws.home}/.shipwright/strategic/outcomes.jsonl`);
-  if (!raw?.trim()) {
-    io.out("Strategic Outcomes\n  No outcomes recorded yet.");
+async function handleOutcomes(ports: StrategicPorts, io: StrategicIO): Promise<number> {
+  const filed = await ports.filed();
+  if (!filed.ok) {
+    io.err(`strategic outcomes: ${filed.error.message}`);
+    return 1;
+  }
+  io.out("Strategic Outcomes");
+  if (filed.value.length === 0) {
+    io.out("  No issue was filed yet.");
     return 0;
   }
-  const rows = raw
-    .trim()
-    .split("\n")
-    .map((l) => {
-      try {
-        return JSON.parse(l) as { outcome?: string; title?: string };
-      } catch {
-        return null;
-      }
-    })
-    .filter((x): x is { outcome?: string; title?: string } => x !== null);
-  const shipped = rows.filter((r) => r.outcome === "shipped").length;
-  const closed = rows.filter((r) => r.outcome === "closed_unshipped").length;
-  io.out(`Strategic Outcomes\n  Shipped: ${shipped}\n  Closed unshipped: ${closed}`);
+  const ended = filed.value.map((issue) => ({ issue, outcome: outcomeOf(issue) }));
+  const count = (outcome: Outcome) => ended.filter((e) => e.outcome === outcome).length;
+  io.out(`  Shipped: ${count("shipped")}, dropped: ${count("dropped")}, open: ${count("open")}`);
+  for (const { issue, outcome } of ended) io.out(`  #${issue.number} ${outcome}: ${issue.title}`);
   return 0;
 }
 
@@ -79,16 +75,13 @@ async function handleContextAndPrompt(
   const scripts = await ws.listDir(`${ws.cwd}/scripts`);
   const shFiles = scripts.filter((f) => f.endsWith(".sh") && !f.endsWith("-test.sh"));
   const testFiles = scripts.filter((f) => f.endsWith("-test.sh"));
-  const runs = (await ws.runEvents()).filter((e) => e.type === "pipeline.completed");
-  const succeeded = runs.filter((e) => e.result === "success").length;
-  const rate =
-    runs.length === 0 ? "unknown (no runs)" : `${Math.round((succeeded / runs.length) * 100)}%`;
+  const events = await ws.runEvents();
   const ctxText = [
     `TOTAL_SCRIPTS=${shFiles.length}`,
     `TOTAL_TESTS=${testFiles.length}`,
     `UNTESTED_COUNT=${Math.max(0, shFiles.length - testFiles.length)}`,
-    `SUCCESS_RATE=${rate}`,
-    `PIPELINES_COMPLETED=${runs.length}`,
+    `SUCCESS_RATE=${successRate(events)}`,
+    `PIPELINES_COMPLETED=${events.filter((e) => e.type === "pipeline.completed").length}`,
   ].join("\n");
   if (sub === "context") {
     io.out(ctxText);
@@ -99,7 +92,7 @@ async function handleContextAndPrompt(
   io.out(
     [
       "# Strategy",
-      strategy.slice(0, 400),
+      cut(strategy, MAX_STRATEGY),
       "## Current Codebase",
       ctxText,
       "## Rules",
@@ -113,6 +106,7 @@ export async function runStrategic(
   args: readonly string[],
   ws: WorkspaceStore,
   io: StrategicIO,
+  ports: () => StrategicPorts,
 ): Promise<number> {
   const sub = args[0] ?? "help";
   if (sub === "help" || sub === "--help" || sub === "-h") {
@@ -120,13 +114,11 @@ export async function runStrategic(
     return 0;
   }
   if (sub === "status") return handleStatus(ws, io);
-  if (sub === "outcomes") return handleOutcomes(ws, io);
+  if (sub === "outcomes") return handleOutcomes(ports(), io);
+  if (sub === "run") return runStrategicCycle(args.includes("--file"), ws, ports(), io, nowS());
   if (sub === "context" || sub === "prompt") return handleContextAndPrompt(sub, ws, io);
   if (sub === "cooldown") {
-    const blocked = isStrategicCooldownActive(
-      await lastCycleEpoch(ws),
-      Math.floor(Date.now() / 1000),
-    );
+    const blocked = isCoolingDown(lastCycleS(await ws.runEvents()), nowS());
     io.out(blocked ? "cooldown_active" : "ready");
     return blocked ? 1 : 0;
   }

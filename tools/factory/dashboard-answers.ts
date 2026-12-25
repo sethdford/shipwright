@@ -81,17 +81,19 @@ async function agentProblems(base: string): Promise<readonly string[]> {
 /** The run's page and the Quality page show what the run wrote down. */
 async function detailProblems(base: string): Promise<readonly string[]> {
   const get = async (path: string) => (await fetch(`${base}/api/${path}`)).json();
-  const [reasons, tests, printed, quality] = await Promise.all([
+  const [reasons, tests, printed, quality, control] = await Promise.all([
     get("pipeline/1/reasoning"),
     get("pipeline/1/quality"),
     get("artifacts/1/tests"),
     get("quality"),
+    get("frontier/summary"),
   ]);
   const shown: readonly (readonly [string, boolean])[] = [
     ["why the router sized the run", reasons.reasoning.some((r: Json) => r.stage === "routing")],
     ["how many tests passed", tests.quality.tests_passing > 0],
     ["what the tests printed", /pass/.test(printed.content)],
     ["the router's decision", quality.router.decisions > 0],
+    ["the sealed receipt", control.trust.verifiedReceipts > 0],
   ];
   return shown.filter(([, ok]) => !ok).map(([what]) => `the dashboard does not show ${what}`);
 }

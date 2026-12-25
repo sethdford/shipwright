@@ -143,16 +143,6 @@ export function isValidJson(raw: string): boolean {
   }
 }
 
-export function parseAdaptiveSamples(raw: string): number {
-  try {
-    const obj = JSON.parse(raw) as { models?: Array<{ samples?: unknown }> };
-    if (!Array.isArray(obj.models)) return 0;
-    return obj.models.reduce((sum, m) => sum + (typeof m.samples === "number" ? m.samples : 0), 0);
-  } catch {
-    return 0;
-  }
-}
-
 export function parseTrackerConfig(raw: string): {
   readonly provider: string;
   readonly linearKey: string;

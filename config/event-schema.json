@@ -3208,8 +3208,7 @@
     "strategic.issue_created": {
       "required": [],
       "optional": [
-        "complexity",
-        "priority",
+        "issue",
         "title"
       ]
     },
@@ -3325,6 +3324,15 @@
         "github_issue",
         "issue",
         "provider"
+      ]
+    },
+    "trust.attested": {
+      "required": [],
+      "optional": [
+        "alg",
+        "by",
+        "commit",
+        "keyid"
       ]
     },
     "triage_analyzed": {

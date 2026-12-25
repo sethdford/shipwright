@@ -301,6 +301,16 @@ shipwright predict prevent test
 
 Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
 
+## Work From Your Strategy
+
+```bash
+shipwright strategic run          # Claude proposes up to 3 issues (at most $1)
+shipwright strategic run --file   # the same, and files them
+shipwright strategic outcomes     # which ones were shipped, dropped or are still open
+```
+
+Claude reads `STRATEGY.md` in your repository, its files and latest commits, the open issues and what became of earlier proposals. A proposal that names no existing file, or does not say when it is done, is left out. Filed issues get the label `strategic`, at most six are open at once, and `--file` rests for four hours after each cycle. **None is built until you add the label `shipwright`.**
+
 ## Independent Review
 
 The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).

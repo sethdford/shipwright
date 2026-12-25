@@ -5,7 +5,6 @@ import {
   evaluateTerm,
   evaluateTerminalProgram,
   evaluateTmuxVersion,
-  parseAdaptiveSamples,
   parseDoctorArgs,
   parseHeartbeatCounts,
   parseTrackerConfig,
@@ -53,7 +52,6 @@ describe("doctor domain", () => {
     expect(() => JSON.parse(DEFAULT_DAEMON_CONFIG_JSON)).not.toThrow();
     expect(() => JSON.parse(DEFAULT_SETTINGS_JSON)).not.toThrow();
     expect(() => JSON.parse(DEFAULT_BUDGET_JSON)).not.toThrow();
-    expect(parseAdaptiveSamples('{"models":[{"samples":4},{"samples":6}]}')).toBe(10);
     expect(parseTrackerConfig('{"provider":"linear","linear":{"api_key":"k"}}')?.provider).toBe(
       "linear",
     );
