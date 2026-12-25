@@ -2,7 +2,7 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T15:24:09.051Z",
+  "generatedAt": "2026-12-25T16:25:18.578Z",
   "running": 1,
   "all": {
     "tried": 27,
@@ -155,13 +155,15 @@
       "pr": null,
       "firstRunAt": "2026-12-25T14:50:40Z",
       "runIds": [
-        51802460778
+        51802460778,
+        51808181899
       ],
       "handRestarts": 0,
-      "runMinutes": 2,
+      "runMinutes": 39,
       "costUsd": null,
       "pieces": [
-        9344
+        9344,
+        9345
       ]
     },
     {
