@@ -2,6 +2,7 @@
  * Shipwright v9.0 Pillar 3 (`ExpGraph` Anti-Inflation Code-Invalidated Experience Graph):
  * F2 application handler for `shipwright memory graph (--demo | --file <graph.json>) [--json]`.
  */
+import { updateCounters } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   detectConflictingLessons,
@@ -55,23 +56,6 @@ const DEMO_GRAPH = {
   currentBlobsByFile: { "src/auth.ts": "sha-new", "src/app.ts": "sha-live" },
 };
 
-async function recordExpGraphTelemetry(ws: WorkspaceStore, nodeCount: number): Promise<void> {
-  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
-  let prev: Record<string, unknown> = {};
-  try {
-    const raw = await ws.readText(path);
-    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    prev = {};
-  }
-  const next = {
-    ...prev,
-    expGraphNodes: Math.max(Number(prev.expGraphNodes ?? 0) || 0, nodeCount),
-    lastUpdatedAt: new Date().toISOString(),
-  };
-  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
-}
-
 async function loadGraphInput(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -113,7 +97,9 @@ export async function runExpGraphCommand(
   const inv = invalidateStaleExperienceNodes(loaded.nodes, loaded.currentBlobsByFile);
   const conflicts = detectConflictingLessons(inv.nodes);
   const verdicts = inv.nodes.map((n) => evaluateAntiInflationWeight(n));
-  await recordExpGraphTelemetry(ws, inv.nodes.length);
+  await updateCounters(ws, "v9", (soFar) => ({
+    expGraphNodes: Math.max(soFar("expGraphNodes"), inv.nodes.length),
+  }));
   const payload = {
     schema: 1,
     totalNodes: inv.nodes.length,

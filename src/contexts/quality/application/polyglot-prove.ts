@@ -2,7 +2,9 @@
  * F2 application handler for `shipwright prove --polyglot <file>` and `--sarif <path>`
  * (`SpecGuard Pro` from `sethdford/ai-research`).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3 } from "../../../shared/kernel/solver";
 import type { FormalProofCertificate } from "../domain/formal-prover";
 import {
   detectPolyglotLanguage,
@@ -20,9 +22,7 @@ export interface PolyglotProveIO {
 }
 
 async function synthesizeLiveMallocWitness(ws: WorkspaceStore): Promise<string | undefined> {
-  const res = await ws
-    .run(["z3", "-smt2", "-in"], { stdin: Z3_BITVEC64_MALLOC_SMT2, timeoutMs: 10_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
+  const res = await runZ3(ws, Z3_BITVEC64_MALLOC_SMT2, 10_000);
   return parseBitVecMallocWitness(res.stdout);
 }
 

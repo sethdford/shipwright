@@ -5,8 +5,11 @@
  * catching cascading retry storms, auth downgrades, and worst-case SLO breaches.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
@@ -22,37 +25,9 @@ export interface ComposeCliIO {
 }
 
 async function runZ3Status(ws: WorkspaceStore, smt2: string): Promise<"unsat" | "sat" | "error"> {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  const first = res.stdout.trim().split("\n")[0]?.trim() ?? "";
-  if (first === "unsat" || first === "sat") return first;
-  return "error";
-}
-
-async function bumpV18ComposeTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v18-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.compositionsProved =
-    (typeof cur.compositionsProved === "number" ? cur.compositionsProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  const val = idx >= 0 ? args[idx + 1] : undefined;
-  return val && !val.startsWith("--") ? val : undefined;
+  const res = await runZ3(ws, smt2);
+  const answer = solverAnswer(res.stdout);
+  return answer === "unknown" ? "error" : answer;
 }
 
 function emitComposeError(io: ComposeCliIO, json: boolean, msg: string): number {
@@ -79,7 +54,7 @@ async function verifyTopologyFile(
       analysis.sloSatisfied &&
       analysis.retryStormSafe &&
       z3Unsat;
-    if (passed) await bumpV18ComposeTelemetry(ws);
+    if (passed) await addCounts(ws, "v18", { compositionsProved: 1 });
     const report = {
       schema: "compose-verify-1",
       file,
@@ -145,7 +120,7 @@ export async function runComposeCommand(
   }
   const sub = args.find((a) => !a.startsWith("-"));
   if (sub === "verify" || args.includes("--file")) {
-    const file = flagVal(args, "--file");
+    const file = optionValue(args, "--file");
     if (!file)
       return emitComposeError(
         io,

@@ -11,17 +11,16 @@
 
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { optionValue } from "../../../shared/kernel/flags";
+import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { provesUnsat } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
-import {
-  complianceSha256Hex,
-  generateRfc6962ConsistencyProof,
-  resolveZkProverBinary,
-  verifyRfc6962ConsistencyProof,
-} from "../../governance";
-import { evaluateRuntimeDrift, resolveRuntimeGuardBinary } from "../../orchestration";
+import { generateRfc6962ConsistencyProof, verifyRfc6962ConsistencyProof } from "../../governance";
+import { evaluateRuntimeDrift } from "../../orchestration";
 import {
   type AutopilotReceipt,
   type AutopilotStages,
@@ -35,13 +34,6 @@ export interface AutopilotCliIO {
   err(line: string): void;
 }
 
-async function runZ3Unsat(ws: WorkspaceStore, smt2: string): Promise<boolean> {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  return (res.stdout.trim().split("\n")[0]?.trim() ?? "") === "unsat";
-}
-
 async function checkShadowMigration(ws: WorkspaceStore, runId: string): Promise<boolean> {
   const mig = auditMigrationPlan({
     id: `autopilot-${runId}`,
@@ -50,7 +42,7 @@ async function checkShadowMigration(ws: WorkspaceStore, runId: string): Promise<
     downSql: "ALTER TABLE orders DROP COLUMN currency;",
     dualVersionCompatible: true,
   });
-  return mig.safe && (await runZ3Unsat(ws, mig.smt2));
+  return mig.safe && (await provesUnsat(ws, mig.smt2));
 }
 
 async function runShadowAndFencedRollback(
@@ -92,21 +84,9 @@ async function runShadowAndFencedRollback(
 }
 
 async function runNativeProvers(ws: WorkspaceStore) {
-  const [rtBin, zkBin] = await Promise.all([
-    resolveRuntimeGuardBinary(ws),
-    resolveZkProverBinary(ws),
-  ]);
   const [rtRun, zkRun] = await Promise.all([
-    rtBin
-      ? ws
-          .run([rtBin, "--self-test"], { timeoutMs: 15_000 })
-          .catch(() => ({ exitCode: 2, stdout: "", stderr: "", timedOut: false }))
-      : Promise.resolve({ exitCode: 127, stdout: "", stderr: "", timedOut: false }),
-    zkBin
-      ? ws
-          .run([zkBin, "--self-test"], { timeoutMs: 25_000 })
-          .catch(() => ({ exitCode: 2, stdout: "", stderr: "", timedOut: false }))
-      : Promise.resolve({ exitCode: 127, stdout: "", stderr: "", timedOut: false }),
+    runNative(ws, "runtime-guard-rs", ["--self-test"]),
+    runNative(ws, "zk-prover-rs", ["--self-test"], 25_000),
   ]);
   const parsePass = (out: string): Record<string, unknown> => {
     try {
@@ -125,11 +105,6 @@ async function runNativeProvers(ws: WorkspaceStore) {
   };
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 async function verifyReceiptFile(
   file: string,
   ws: WorkspaceStore,
@@ -145,7 +120,7 @@ async function verifyReceiptFile(
   }
   try {
     const receipt = JSON.parse(raw) as AutopilotReceipt;
-    const integrity = verifyAutopilotReceipt(receipt, complianceSha256Hex);
+    const integrity = verifyAutopilotReceipt(receipt, sha256Hex);
     const digest = integrity.verified ? receipt.receiptDigest : "";
     const seal = await checkReceiptSeal(ws.receiptKeys, "autopilot", digest, receipt?.seal);
     const res = withSealCheck(integrity, seal);
@@ -189,7 +164,7 @@ async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) 
   const [shadowFenced, nativeRes, z3RollbackSafe] = await Promise.all([
     runShadowAndFencedRollback(ws, durability, runId),
     runNativeProvers(ws),
-    runZ3Unsat(ws, drift.rollbackSmt2),
+    provesUnsat(ws, drift.rollbackSmt2),
   ]);
   const logEntries = [
     `autopilot:${runId}:baseline`,
@@ -214,7 +189,7 @@ async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) 
       zkCircuitConservationProved: nativeRes.zkCircuitConservationProved,
     },
   };
-  return createAutopilotReceipt(receipt, complianceSha256Hex);
+  return createAutopilotReceipt(receipt, sha256Hex);
 }
 
 function describeLoop(passed: boolean, s: AutopilotStages): string {
@@ -234,7 +209,7 @@ export async function runAutopilotCommand(
     );
     return 0;
   }
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) return verifyReceiptFile(file, ws, json, io);
   const refused = refuseWithoutInput(
     args,
@@ -254,9 +229,9 @@ async function runAutopilotDemo(
 ): Promise<number> {
   const json = args.includes("--json");
   const receipt = await executeAutopilotLoop(ws, durability);
-  const verified = verifyAutopilotReceipt(receipt, complianceSha256Hex);
+  const verified = verifyAutopilotReceipt(receipt, sha256Hex);
   const passed = verified.verified;
-  const outPath = flagVal(args, "--out");
+  const outPath = optionValue(args, "--out");
   // The loop runs on a built-in sample service, so its receipt is never sealed.
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(receipt, null, 2)}\n`).catch(() => {});

@@ -1,4 +1,5 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
+import { oneLine } from "../../../shared/kernel/text";
 
 /**
  * Pure F1 Cross-Attempt Shared Blackboard for Parallel & Adaptive Agent Teams
@@ -51,11 +52,6 @@ export function extractPatchFilePaths(patch: string): readonly string[] {
   return [...seen].sort(byCodeUnit).slice(0, 12);
 }
 
-function cleanLine(raw: string): string {
-  const flat = raw.replace(/\s+/g, " ").trim();
-  return flat.length <= MAX_SUMMARY_CHARS ? flat : `${flat.slice(0, MAX_SUMMARY_CHARS - 1)}…`;
-}
-
 function addFact(
   facts: BlackboardFact[],
   attemptId: string,
@@ -63,7 +59,7 @@ function addFact(
   summary: string,
   files: readonly string[],
 ): void {
-  const cleaned = cleanLine(summary);
+  const cleaned = oneLine(summary, MAX_SUMMARY_CHARS);
   if (!cleaned) return;
   if (facts.some((f) => f.kind === kind && f.summary === cleaned)) return;
   facts.push({ id: `bb-${facts.length + 1}`, attemptId, kind, summary: cleaned, files });

@@ -5,8 +5,11 @@
  * across real OpenAPI JSON, JSON Schema, or Protobuf (.proto) contracts.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   auditContractEvolution,
@@ -74,38 +77,12 @@ const DEMO_BREAKING_HEAD: ServiceContract = {
   ],
 };
 
-async function bumpV17ContractTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.contractsProved = (typeof cur.contractsProved === "number" ? cur.contractsProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function runZ3Verdict(ws: WorkspaceStore, smt2: string) {
-  const r = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
-  const first = r.stdout.trim().split("\n")[0]?.trim() ?? "";
+  const r = await runZ3(ws, smt2);
+  const first = solverAnswer(r.stdout);
   if (first === "unsat") return { proved: true, verdict: "PROVED_UNSAT" as const };
   if (first === "sat") return { proved: false, verdict: "COUNTEREXAMPLE_SAT" as const };
   return { proved: false, verdict: "ERROR" as const };
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  const val = idx >= 0 ? args[idx + 1] : undefined;
-  return val && !val.startsWith("--") ? val : undefined;
 }
 
 function emitContractFail(io: ContractCliIO, json: boolean, msg: string): number {
@@ -150,7 +127,7 @@ async function runContractFiles(
   const { audit } = audited;
   const z3 = await runZ3Verdict(ws, audit.smt2);
   const passed = audit.structurallyCompatible && z3.proved;
-  if (passed) await bumpV17ContractTelemetry(ws);
+  if (passed) await addCounts(ws, "v17", { contractsProved: 1 });
   const report = {
     schema: "contract-prover-report-1",
     mode: "file",
@@ -210,8 +187,8 @@ export async function runContractCommand(
   }
   const sub = args.find((a) => !a.startsWith("-"));
   if (sub === "verify" || args.includes("--base") || args.includes("--head")) {
-    const baseFile = flagVal(args, "--base");
-    const headFile = flagVal(args, "--head");
+    const baseFile = optionValue(args, "--base");
+    const headFile = optionValue(args, "--head");
     if (!baseFile || !headFile) {
       return emitContractFail(io, json, "verify requires both --base <old> and --head <new>");
     }

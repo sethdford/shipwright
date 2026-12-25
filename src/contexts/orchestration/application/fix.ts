@@ -1,5 +1,6 @@
 /** Application use cases for `shipwright fix`. */
-import { trimEndChars } from "../../../shared/kernel/text";
+import { eventLine } from "../../../shared/kernel/event-log";
+import { formatDuration, trimEndChars } from "../../../shared/kernel/text";
 import {
   expandTilde,
   extractPrUrl,
@@ -7,8 +8,6 @@ import {
   type FixRunOptions,
   type FixSessionState,
   fixStatusIcon,
-  formatFixDuration,
-  formatFixEventJsonl,
   parseFixArgs,
   parseFixState,
   parseReposFile,
@@ -34,7 +33,7 @@ interface FixRunCtx {
 const basename = (p: string) => trimEndChars(p, "/").split("/").at(-1) || p;
 
 const emit = (port: FixPort, type: string, fields: Readonly<Record<string, string | number>>) =>
-  port.emitEventLine(type, fields, formatFixEventJsonl(port.nowIso(), type, fields));
+  port.emitEventLine(type, fields, eventLine(port.nowIso(), type, fields));
 
 function cmdFixStatus(port: FixPort, io: FixIO): number {
   const files = port.listSessionStateFiles();
@@ -118,7 +117,7 @@ async function runOneRepo(rc: FixRunCtx, entry: FixRepoState): Promise<boolean> 
   const res = await port.runRepoPipeline(entry.path, initial.branch, opts);
   port.writeRepoLog(`${logDir}/${entry.name}.log`, res.logOutput);
   const prUrl = res.ok ? extractPrUrl(res.logOutput) : "-";
-  const dur = formatFixDuration(res.durationSecs);
+  const dur = formatDuration(res.durationSecs);
   const status = res.ok ? "pass" : "fail";
   if (res.ok) io.out(`✓   ${entry.name}: pass`);
   else io.err(`✗   ${entry.name}: fail`);
@@ -150,7 +149,7 @@ async function finalizeFixSession(
     serializeFixState({
       ...initial,
       status: finalStatus,
-      total_duration: formatFixDuration(totalDur),
+      total_duration: formatDuration(totalDur),
       repos: repoStates,
     }),
   );

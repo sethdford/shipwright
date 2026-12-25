@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import { normalizeBudgetView } from "../services/metrics-transforms.js";
+import { writeJson } from "../services/write-json.js";
 
 export interface GatesRouteDeps {
   home: string;
@@ -22,20 +23,6 @@ const DEFAULT_QUALITY_GATES = {
     { name: "type_errors", operator: "<=", threshold: 0, unit: "errors" },
   ],
 };
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
-}
-
-function writeAtomicJson(dir: string, filePath: string, data: unknown): void {
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const tmp = `${filePath}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2));
-  renameSync(tmp, filePath);
-}
 
 function readApprovalConfig(home: string, readFileOr: (p: string, f: string) => string) {
   const configPath = join(home, ".shipwright", "approval-gates.json");
@@ -76,7 +63,7 @@ async function handleApprovalDecision(
       { approved, stage: body.stage, ...(approved ? {} : { reason: body.reason }), approver: actor, timestamp: new Date().toISOString() },
       deps.findWorktreeBase,
     );
-    writeAtomicJson(join(deps.home, ".shipwright"), configPath, current);
+    writeJson(configPath, current);
     deps.appendAuditLog(approved ? "approval" : "rejection", {
       issue: issueNum, stage: body.stage, ...(approved ? {} : { reason: body.reason }), approver: actor,
     });
@@ -177,7 +164,7 @@ async function handleApprovalRoutes(req: Request, pathname: string, deps: GatesR
       const { configPath, current } = readApprovalConfig(deps.home, deps.readFileOr);
       if (body.enabled !== undefined) current.enabled = body.enabled;
       if (body.stages) current.stages = body.stages;
-      writeAtomicJson(join(deps.home, ".shipwright"), configPath, current);
+      writeJson(configPath, current);
       return jsonRes({ ok: true, config: current });
     } catch (err) {
       return jsonRes({ error: String(err) }, 400);
@@ -203,7 +190,7 @@ export async function handleGatesAndDaemonRoute(
   if (pathname === "/api/quality-gates" && req.method === "POST") {
     try {
       const body = (await req.json()) as Record<string, unknown>;
-      writeAtomicJson(join(deps.home, ".shipwright"), join(deps.home, ".shipwright", "quality-gates.json"), body);
+      writeJson(join(deps.home, ".shipwright", "quality-gates.json"), body);
       return jsonRes({ ok: true });
     } catch (err) {
       return jsonRes({ error: String(err) }, 400);

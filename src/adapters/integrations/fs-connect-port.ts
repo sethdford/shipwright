@@ -1,4 +1,5 @@
 /** OS/FS adapter for `shipwright connect` (PID management, team config, detached heartbeat). */
+
 import { spawn } from "node:child_process";
 import {
   appendFileSync,
@@ -23,6 +24,7 @@ import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { daemonHistory, summarizeRuns } from "../../shared/kernel/run-summary";
 import { resolvePaths } from "../paths";
+import { childEnv as envForChild } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 import {
@@ -30,7 +32,6 @@ import {
   curlSendHeartbeat,
   curlVerifyInvite,
   readOptionalFile,
-  toStringEnv,
 } from "./connect-http";
 
 const CONNECT_EVENTS_RUN_ID = "connect-events";
@@ -50,7 +51,7 @@ export class FsConnectPort implements ConnectPort {
   ) {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
-    this.childEnv = toStringEnv(env);
+    this.childEnv = envForChild(env);
     this.history = RunHistoryReader.fromEnv(env);
   }
 

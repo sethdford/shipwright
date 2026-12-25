@@ -1,11 +1,11 @@
 /** Application use cases for `shipwright fleet`. */
+import { eventLine } from "../../../shared/kernel/event-log";
 import {
   buildInitFleetConfigJson,
   buildManagedDaemonConfigJson,
   type FleetConfig,
   type FleetRepoConfig,
   type FleetRepoState,
-  formatFleetEventJsonl,
   parseFleetArgs,
   parseFleetConfig,
   parseFleetState,
@@ -22,7 +22,7 @@ import type { FleetIO, FleetPort } from "../fleet-ports";
 import { showFleetMetrics } from "./fleet-metrics-report";
 
 const emit = (port: FleetPort, type: string, fields: Readonly<Record<string, string | number>>) =>
-  port.emitEventLine(type, fields, formatFleetEventJsonl(port.nowIso(), type, fields));
+  port.emitEventLine(type, fields, eventLine(port.nowIso(), type, fields));
 
 function loadValidConfig(
   port: FleetPort,

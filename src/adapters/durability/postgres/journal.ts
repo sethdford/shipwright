@@ -6,7 +6,7 @@ import type {
 } from "../../../shared/kernel/durability";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { requireLivePgFence } from "./queue";
-import { asPgDurabilityError, type PgClient, runPgTx } from "./schema";
+import { asPgDurabilityError, jsonColumn, type PgClient, runPgTx } from "./schema";
 
 type R<T> = Promise<Result<T, DurabilityError>>;
 
@@ -17,14 +17,6 @@ interface PgJournalRow {
   readonly type: string;
   readonly at: string;
   readonly data: string | Readonly<Record<string, unknown>>;
-}
-
-function parseData(
-  value: string | Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> {
-  return typeof value === "string"
-    ? (JSON.parse(value) as Readonly<Record<string, unknown>>)
-    : value;
 }
 
 export class PostgresRunJournal implements RunJournal {
@@ -67,7 +59,7 @@ export class PostgresRunJournal implements RunJournal {
           seq: Number(r.seq),
           type: r.type,
           at: r.at,
-          data: parseData(r.data),
+          data: jsonColumn(r.data),
         })),
       );
     } catch (error) {

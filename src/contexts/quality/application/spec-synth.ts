@@ -3,7 +3,9 @@
  * Runs live Z3 on AST-synthesized SMT-LIB2 obligations with SpecGuard anti-vacuity
  * verification (preconditions must be satisfiable before accepting `unsat`).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import {
   type FormalObligation,
   type FormalProofVerdict,
@@ -24,8 +26,8 @@ async function checkPreconditionVacuity(
 ): Promise<FormalProofVerdict | null> {
   const satCheck = buildPreconditionSatCheck(ob.smtLib2);
   if (!satCheck) return null;
-  const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: satCheck, timeoutMs: 15_000 });
-  if (proc.stdout.trimStart().startsWith("unsat")) {
+  const proc = await runZ3(ws, satCheck);
+  if (solverAnswer(proc.stdout) === "unsat") {
     return {
       id: ob.id,
       name: ob.name,
@@ -44,7 +46,7 @@ async function runSingleSolverStep(
 ): Promise<FormalProofVerdict> {
   const vacuous = await checkPreconditionVacuity(ob, ws);
   if (vacuous) return vacuous;
-  const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: ob.smtLib2, timeoutMs: 15_000 });
+  const proc = await runZ3(ws, ob.smtLib2);
   const parsed = parseZ3Output(proc.stdout);
   return {
     id: ob.id,

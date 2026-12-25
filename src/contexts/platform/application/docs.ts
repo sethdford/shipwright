@@ -54,10 +54,7 @@ async function generateSectionBody(
   }
   if (id === "test-suites") return renderTestSuitesTable(scripts);
   if (id === "feature-flags") {
-    const policy =
-      (await ws.readText(`${root}/.claude/daemon-config.json`)) ??
-      (await ws.readText(`${root}/config/policy.json`));
-    return renderFeatureFlagsTable(policy);
+    return renderFeatureFlagsTable(await ws.readText(`${root}/.claude/daemon-config.json`));
   }
   return null;
 }

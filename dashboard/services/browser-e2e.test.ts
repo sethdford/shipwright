@@ -4,53 +4,12 @@
 // no 2-second HTTP storm, zero console/page/HTTP errors, and zero external CDN requests.
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createHttpServer, type Server } from "node:http";
-import { type AddressInfo, createServer as createNetServer } from "node:net";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { Server } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const CHROME_CANDIDATES = [
-  process.env.SHIPWRIGHT_PROOF_CHROMIUM,
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-  "/usr/bin/google-chrome",
-  "/usr/bin/google-chrome-stable",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-].filter((p): p is string => Boolean(p));
-
-const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".json": "application/json",
-  ".png": "image/png",
-};
-
-function freePort(): Promise<number> {
-  return new Promise((res, rej) => {
-    const s = createNetServer();
-    s.once("error", rej);
-    s.listen(0, "127.0.0.1", () => {
-      const p = (s.address() as AddressInfo).port;
-      s.close(() => res(p));
-    });
-  });
-}
-
-async function launchBrowser(): Promise<import("playwright-core").Browser | null> {
-  try {
-    const pw = await import("playwright-core");
-    const sys = CHROME_CANDIDATES.find((p) => existsSync(p));
-    if (sys) return await pw.chromium.launch({ headless: true, executablePath: sys });
-    return await pw.chromium.launch({ headless: true });
-  } catch {
-    return null;
-  }
-}
+import { launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
 
 function seedHome(home: string): void {
   const sw = join(home, ".shipwright");
@@ -97,44 +56,6 @@ function seedHome(home: string): void {
   }));
 }
 
-function startStaticSite(root: string): Promise<{ server: Server; url: string }> {
-  return new Promise((res) => {
-    const server = createHttpServer((req, reply) => {
-      const raw = (req.url || "/").split("?")[0];
-      const clean = raw.replace(/^\/shipwright(\/|$)/, "/");
-      let file = join(root, clean === "/" ? "index.html" : clean);
-      if (existsSync(join(file, "index.html"))) file = join(file, "index.html");
-      if (!existsSync(file)) {
-        reply.writeHead(404);
-        reply.end("not found");
-        return;
-      }
-      reply.writeHead(200, { "Content-Type": MIME[extname(file)] || "application/octet-stream" });
-      reply.end(readFileSync(file));
-    });
-    server.listen(0, "127.0.0.1", () => {
-      const port = (server.address() as AddressInfo).port;
-      res({ server, url: `http://127.0.0.1:${port}/shipwright/` });
-    });
-  });
-}
-
-async function startDashboard(home: string): Promise<{ proc: ChildProcess; url: string }> {
-  const port = await freePort();
-  const proc = spawn("bun", [join(__dirname, "..", "server.ts")], {
-    env: { PATH: process.env.PATH, HOME: home, SHIPWRIGHT_DASHBOARD_PORT: String(port) },
-    stdio: "ignore",
-  });
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 80; i++) {
-    try {
-      if ((await fetch(`${url}/api/health`)).ok) return { proc, url };
-    } catch { /* waiting */ }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error("dashboard server failed to start for browser E2E");
-}
-
 describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
   const home = mkdtempSync(join(tmpdir(), "sw-browser-e2e-"));
   let browser: import("playwright-core").Browser | null = null;
@@ -152,7 +73,9 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
       execFileSync("bun", ["run", "dashboard:prod"], { cwd: repoRoot });
     }
     seedHome(home);
-    const dash = await startDashboard(home);
+    const dash = await startDashboard(home, (env) =>
+      spawn("bun", [join(__dirname, "..", "server.ts")], { env, stdio: "ignore" }),
+    );
     dashProc = dash.proc;
     dashUrl = dash.url;
     const distDir = resolve(repoRoot, "website", "dist");

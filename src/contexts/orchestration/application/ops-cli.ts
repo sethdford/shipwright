@@ -6,10 +6,13 @@
  * shows on the side-effect ledger that a repeated or stale write would be refused.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { parseIncomingAlertWebhook } from "../domain/alert-webhooks";
 import {
@@ -27,29 +30,8 @@ export interface OpsCliIO {
 }
 
 async function runZ3Check(ws: WorkspaceStore, smt2: string): Promise<OpsZ3ProofResult> {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+  const res = await runZ3(ws, smt2);
   return parseZ3OpsVerdict(res.exitCode, res.stdout, res.stderr);
-}
-
-async function bumpV16OpsTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.opsRemediationsProved =
-    (typeof cur.opsRemediationsProved === "number" ? cur.opsRemediationsProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function verifyFencedSideEffects(
@@ -109,11 +91,6 @@ async function runDemoOpsVerification(ws: WorkspaceStore, durability: Durability
   return { plan, safeProof, breachProof, fenced };
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 const INVALID_ALERT =
   "pass a readable --file alert.json, or --target with --observed, --threshold and --replicas";
 
@@ -121,7 +98,7 @@ async function loadCustomAlert(
   args: readonly string[],
   ws: WorkspaceStore,
 ): Promise<OpsAlertSignal | null> {
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) {
     const raw = await ws.readText(file).catch(() => null);
     if (!raw) return null;
@@ -131,14 +108,16 @@ async function loadCustomAlert(
       return null;
     }
   }
-  const target = flagVal(args, "--target");
-  const numbers = ["--observed", "--threshold", "--replicas"].map((f) => Number(flagVal(args, f)));
+  const target = optionValue(args, "--target");
+  const numbers = ["--observed", "--threshold", "--replicas"].map((f) =>
+    Number(optionValue(args, f)),
+  );
   const [observed = NaN, threshold = NaN, currentReplicas = NaN] = numbers;
   if (!target || !numbers.every(Number.isFinite)) return null;
   return {
     service: target,
-    namespace: flagVal(args, "--namespace") ?? "production",
-    metric: (flagVal(args, "--metric") as OpsAlertSignal["metric"]) ?? "p99_latency_ms",
+    namespace: optionValue(args, "--namespace") ?? "production",
+    metric: (optionValue(args, "--metric") as OpsAlertSignal["metric"]) ?? "p99_latency_ms",
     observed,
     threshold,
     currentReplicas,
@@ -160,7 +139,7 @@ async function runCustomOpsCheck(
   const plan = planRemediationFromAlert(alert, DEFAULT_OPS_POLICY);
   const safeProof = await runZ3Check(ws, plan.smt2);
   const passed = plan.allowed && safeProof.proved;
-  if (passed) await bumpV16OpsTelemetry(ws);
+  if (passed) await addCounts(ws, "v16", { opsRemediationsProved: 1 });
   const report = {
     schema: "ops-remediation-report-1",
     mode: "verify",
@@ -222,7 +201,7 @@ export async function runOpsCommand(
     );
     return 0;
   }
-  if (flagVal(args, "--file") || flagVal(args, "--target")) {
+  if (optionValue(args, "--file") || optionValue(args, "--target")) {
     const alert = await loadCustomAlert(args, ws);
     if (!alert) {
       io.out(

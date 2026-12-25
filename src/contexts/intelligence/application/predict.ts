@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-predictive.sh` (F2 — uses WorkspaceStore port only).
  */
+import { recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { detectDurationAnomaly, updateEmaBaseline } from "../domain/decision-engine";
 import { riskOfIssue } from "../domain/issue-risk";
@@ -21,19 +22,6 @@ const HELP_TEXT = [
 
 function baselinePath(ws: WorkspaceStore): string {
   return `${ws.home}/.shipwright/predictive-baselines.json`;
-}
-
-async function emitEvent(
-  ws: WorkspaceStore,
-  type: string,
-  data: Record<string, unknown>,
-): Promise<void> {
-  const file = ws.env.EVENTS_FILE ?? `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(file)) ?? "";
-  await ws.writeText(
-    file,
-    `${prev}${JSON.stringify({ type, ...data, ts: new Date().toISOString() })}\n`,
-  );
 }
 
 async function loadBaselines(ws: WorkspaceStore): Promise<Record<string, number>> {
@@ -63,7 +51,7 @@ async function handleAnomaly(
   const base = args[3] ? Number(args[3]) : (baselines[metric] ?? null);
   const res = detectDurationAnomaly(value, base);
   if (res.status === "critical") {
-    await emitEvent(ws, "predictive.anomaly_critical", { metric, ...res });
+    await recordEvent(ws, "predictive.anomaly_critical", { metric, ...res });
   }
   io.out(JSON.stringify(res));
   return 0;
@@ -108,7 +96,7 @@ async function handleRisk(
     return 1;
   }
   const res = riskOfIssue(read);
-  await emitEvent(ws, "predictive.risk_assessed", {
+  await recordEvent(ws, "predictive.risk_assessed", {
     risk_score: res.risk_score,
     level: res.level,
   });

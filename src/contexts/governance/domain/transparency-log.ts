@@ -8,7 +8,7 @@
  *  2. Consistency: tree `oldSize` (`oldRoot`) is a strict append-only prefix of
  *     `newSize` (`newRoot`) — making silent history rewrites or split-views impossible.
  */
-import { complianceSha256BytesHex, complianceSha256Hex } from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 
 export interface Rfc6962InclusionProof {
   readonly schema: "rfc6962-inclusion-v1";
@@ -49,7 +49,7 @@ export function rfc6962LeafHash(entry: string): string {
   const buf = new Uint8Array(1 + payload.length);
   buf[0] = 0x00;
   buf.set(payload, 1);
-  return complianceSha256BytesHex(buf);
+  return sha256Hex(buf);
 }
 
 /** Exact RFC 6962 §2.1 interior hash: SHA-256(0x01 || left(32 bytes) || right(32 bytes)). */
@@ -58,7 +58,7 @@ export function rfc6962NodeHash(left: string, right: string): string {
   buf[0] = 0x01;
   buf.set(hexTo32Bytes(left), 1);
   buf.set(hexTo32Bytes(right), 33);
-  return complianceSha256BytesHex(buf);
+  return sha256Hex(buf);
 }
 
 function largestPow2LessThan(n: number): number {
@@ -74,7 +74,7 @@ export function computeRfc6962SubtreeHash(
   end = leafHashes.length,
 ): string {
   const n = end - start;
-  if (n <= 0) return complianceSha256Hex("");
+  if (n <= 0) return sha256Hex("");
   if (n === 1) return leafHashes[start] ?? "";
   const k = largestPow2LessThan(n);
   const left = computeRfc6962SubtreeHash(leafHashes, start, start + k);

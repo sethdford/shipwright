@@ -13,6 +13,7 @@ function createMockWorkspace(alivePids: ReadonlySet<string> = new Set()) {
     packageRoot: "/pkg",
     env: {},
     runEvents: async () => [],
+    appendText: async () => {},
     async readText(p) {
       return files.get(p) ?? null;
     },

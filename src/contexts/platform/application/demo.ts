@@ -2,6 +2,7 @@
  * F2 application use case for `shipwright demo` — executes 6 real, non-mocked v6.0
  * verification stages via `WorkspaceStore` (zero API keys required, zero repo mutation).
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   buildDemoReport,
@@ -10,6 +11,7 @@ import {
   parseDemoArgs,
   renderDemoReport,
 } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 import {
   stagePccKernel,
   stageProgressiveCanary,
@@ -77,30 +79,11 @@ async function resolveCliArgv(
   return ["shipwright", ...subArgs];
 }
 
-async function timedStage(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  const { passed, detail } = await fn();
-  return { id, title, passed, durationMs: Math.max(1, Date.now() - start), detail };
-}
-
-function parseJsonSafe(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 async function stageZ3Prove(ws: WorkspaceStore): Promise<DemoStageResult> {
   return timedStage("z3", "Live Z3 SMT Formal Prover (6/6 incl. PCC-001)", async () => {
     const argv = await resolveCliArgv(ws, ["prove", "--json"]);
     const res = await ws.run(argv, { timeoutMs: 25_000 });
-    const data = parseJsonSafe(res.stdout);
+    const data = parseObject(res.stdout);
     const proved = Number(data.proved ?? 0);
     const passed = res.exitCode === 0 && data.verdict === "proved" && proved >= 6;
     return {
@@ -117,7 +100,7 @@ async function stagePatchGuardCve(ws: WorkspaceStore): Promise<DemoStageResult> 
     try {
       const argv = await resolveCliArgv(ws, ["prove", "--cve", samplePath, "--json"]);
       const res = await ws.run(argv, { timeoutMs: 25_000 });
-      const data = parseJsonSafe(res.stdout);
+      const data = parseObject(res.stdout);
       const exploits = Number(data.exploitsFound ?? 0);
       const blocked = res.exitCode === 2 && data.passed === false && exploits >= 1;
       return {
@@ -142,7 +125,7 @@ async function stageRefineAct(ws: WorkspaceStore): Promise<DemoStageResult> {
       "--json",
     ]);
     const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseJsonSafe(res.stdout);
+    const data = parseObject(res.stdout);
     const passed = res.exitCode === 2;
     return {
       passed,
@@ -163,7 +146,7 @@ async function stageBftVeto(ws: WorkspaceStore): Promise<DemoStageResult> {
       "--json",
     ]);
     const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseJsonSafe(res.stdout);
+    const data = parseObject(res.stdout);
     const passed = res.exitCode === 2;
     return {
       passed,
@@ -189,7 +172,7 @@ async function stageDimFactory(ws: WorkspaceStore): Promise<DemoStageResult> {
       "--json",
     ]);
     const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseJsonSafe(res.stdout);
+    const data = parseObject(res.stdout);
     const passed = res.exitCode === 0;
     return {
       passed,
@@ -207,8 +190,8 @@ async function stageInterop(ws: WorkspaceStore): Promise<DemoStageResult> {
     const mcpRes = await ws.run(await resolveCliArgv(ws, ["mcp-server", "--describe"]), {
       timeoutMs: 15_000,
     });
-    const card = parseJsonSafe(cardRes.stdout);
-    const mcp = parseJsonSafe(mcpRes.stdout);
+    const card = parseObject(cardRes.stdout);
+    const mcp = parseObject(mcpRes.stdout);
     const toolCount = Array.isArray(mcp.tools) ? mcp.tools.length : 0;
     const passed =
       cardRes.exitCode === 0 &&

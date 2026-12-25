@@ -1,5 +1,6 @@
 /** Application use case for `shipwright guard` — RefineAct Runtime Action Verifier (F2). */
 
+import { optionValue } from "../../../shared/kernel/flags";
 import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import {
@@ -44,11 +45,6 @@ const HELP_TEXT = [
   "  2  Action(s) DENIED, ESCALATED, VETOED, REJECTED, or COUNTEREXAMPLE_FOUND",
 ].join("\n");
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 async function appendGuardAudit(
   ws: WorkspaceStore | undefined,
   entry: Record<string, unknown>,
@@ -71,9 +67,9 @@ async function handleCheck(
   io: GuardIO,
   ws?: WorkspaceStore,
 ): Promise<number> {
-  const rawKind = flagVal(args, "--kind") ?? "write";
+  const rawKind = optionValue(args, "--kind") ?? "write";
   const kind = AGENT_ACTION_KINDS.find((k) => k === rawKind);
-  const target = flagVal(args, "--target") ?? "";
+  const target = optionValue(args, "--target") ?? "";
   if (!target) {
     io.err("✗ guard check requires --target <path>");
     return 1;
@@ -82,8 +78,8 @@ async function handleCheck(
     io.err(`✗ guard check: unknown --kind "${rawKind}" (use ${AGENT_ACTION_KINDS.join(", ")})`);
     return 1;
   }
-  const lines = Number(flagVal(args, "--lines") ?? "0");
-  const contentPreview = flagVal(args, "--content");
+  const lines = Number(optionValue(args, "--lines") ?? "0");
+  const contentPreview = optionValue(args, "--content");
   const verdict = verifyAgentAction({
     kind,
     target,
@@ -113,7 +109,7 @@ async function handleSimulate(
   io: GuardIO,
   ws?: WorkspaceStore,
 ): Promise<number> {
-  const tracePath = flagVal(args, "--trace");
+  const tracePath = optionValue(args, "--trace");
   if (!tracePath) {
     io.err("✗ guard simulate requires --trace <actions.json>");
     return 1;
@@ -151,7 +147,7 @@ function flagValues(args: readonly string[], flag: string): string[] {
 }
 
 function numFlag(args: readonly string[], flag: string, fallback: number): number {
-  const v = Number(flagVal(args, flag));
+  const v = Number(optionValue(args, flag));
   return Number.isFinite(v) ? v : fallback;
 }
 

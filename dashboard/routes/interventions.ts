@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import type { RunAction, runActions } from "../services/run-interventions.js";
 
 type TreeSignalResult = Awaited<ReturnType<typeof runActions>>[number];
@@ -28,13 +28,6 @@ export interface InterventionsRouteDeps {
   signalPid: (pid: unknown, signal: "SIGTERM") => void;
   auditActor: (req: Request) => string;
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
-}
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 async function handleBulk(req: Request, deps: InterventionsRouteDeps): Promise<Response> {

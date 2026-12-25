@@ -93,10 +93,25 @@ expect_fail "open refuses a directory that is not a checkout" test_sandbox_open 
 assert_eq "a failed open leaves nothing behind" "0" "$(sandboxes_left)"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-print_test_section "test_sandbox_run"
+print_test_section "a command in the sandbox"
 # ═══════════════════════════════════════════════════════════════════════════════
 
-out=$(ANTHROPIC_API_KEY=leak test_sandbox_run "$T/trusted" 'pwd -P; echo "key=${ANTHROPIC_API_KEY:-none}"; echo junk > planted.txt; git config core.hooksPath /tmp/evil 2>/dev/null; true')
+# gate_run CMD [args...]: CMD as a script behind the test gate, as a configured test command runs.
+gate_run() {
+    printf '%s\n' "$1" > "$T/gate-cmd.sh"
+    shift
+    sw_test_gate_env bash "$T/gate-cmd.sh" "$@"
+}
+# sandbox_run CHECKOUT CMD: opens a sandbox, runs CMD in its jail, closes it.
+sandbox_run() {
+    local sb rc=0
+    sb=$(test_sandbox_open "$1") || return 1
+    (cd "$sb" && export SW_TEST_JAIL="$sb" && gate_run "$2") || rc=$?
+    test_sandbox_close "$sb"
+    return "$rc"
+}
+
+out=$(ANTHROPIC_API_KEY=leak sandbox_run "$T/trusted" 'pwd -P; echo "key=${ANTHROPIC_API_KEY:-none}"; echo junk > planted.txt; git config core.hooksPath /tmp/evil 2>/dev/null; true')
 case "$(printf '%s\n' "$out" | head -1)" in
     "$T/trusted") assert_fail "the command runs in a sandbox, not the checkout" ;;
     */sw-test-sandbox.*/repo) assert_pass "the command runs in a sandbox, not the checkout" ;;
@@ -106,18 +121,11 @@ assert_contains "credentials are stripped" "$out" "key=none"
 expect_fail "files it writes do not reach the checkout" test -e "$T/trusted/planted.txt"
 assert_eq "the checkout's git config is untouched" "" "$(git -C "$T/trusted" config --get core.hooksPath || true)"
 assert_eq "the sandbox is removed afterwards" "0" "$(sandboxes_left)"
-rc=0; test_sandbox_run "$T/trusted" 'exit 3' || rc=$?
+rc=0; sandbox_run "$T/trusted" 'exit 3' || rc=$?
 assert_eq "the exit status comes back" "3" "$rc"
-rc=0; test_sandbox_run "$T/notgit" 'touch "$PWD/ran"' 2>/dev/null || rc=$?
+rc=0; sandbox_run "$T/notgit" 'touch "$PWD/ran"' 2>/dev/null || rc=$?
 assert_eq "an unpreparable sandbox fails closed" "1" "$rc"
 expect_fail "and the command does not run" test -e "$T/notgit/ran"
-out=$(SW_TEST_SANDBOX=off test_sandbox_run "$T/trusted" 'pwd -P')
-assert_eq "SW_TEST_SANDBOX=off runs in the checkout" "$T/trusted" "$out"
-
-# sw_test_gate_run passes arguments as data, never as shell text.
-out=$(sw_test_gate_run 'printf "%s|" "$1"' 'a b; touch '"$T"'/injected')
-assert_eq "sw_test_gate_run passes args as \$1" "a b; touch $T/injected|" "$out"
-expect_fail "an argument is never run as a command" test -e "$T/injected"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "the OS write jail"
@@ -129,13 +137,13 @@ assert_eq "a jail that is not a sandbox refuses" "126" "$rc"
 KIND=$(_test_sandbox_jail_kind)
 SB=$(test_sandbox_open "$T/trusted" 2>/dev/null)
 if [[ "$KIND" != "none" ]]; then
-    rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" sw_test_gate_run 'echo x > "$1"' "$T/trusted/escaped.txt") 2>/dev/null || rc=$?
+    rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" gate_run 'echo x > "$1"' "$T/trusted/escaped.txt") 2>/dev/null || rc=$?
     expect_fail "jailed ($KIND): writing into the checkout fails" test -e "$T/trusted/escaped.txt"
-    rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" sw_test_gate_run 'echo x > inside.txt && echo y > "$TMPDIR/t.txt"') || rc=$?
+    rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" gate_run 'echo x > inside.txt && echo y > "$TMPDIR/t.txt"') || rc=$?
     assert_eq "jailed ($KIND): writing in the sandbox and TMPDIR works" "0" "$rc"
     # A fresh account: no ~/.cache yet, and Go stops when it cannot make its build cache there.
     mkdir -p "$T/fresh-home"
-    rc=0; (cd "$SB" && export HOME="$T/fresh-home" && SW_TEST_JAIL="$SB" sw_test_gate_run 'case "$(uname -s)" in Darwin) exit 0 ;; esac; mkdir "$HOME/.cache/go-build"') || rc=$?
+    rc=0; (cd "$SB" && export HOME="$T/fresh-home" && SW_TEST_JAIL="$SB" gate_run 'case "$(uname -s)" in Darwin) exit 0 ;; esac; mkdir "$HOME/.cache/go-build"') || rc=$?
     assert_eq "jailed ($KIND): a build cache can be made in a fresh home" "0" "$rc"
     # The executable form used by `shipwright acceptance` is jailed the same way.
     (cd "$SB" && SW_TEST_JAIL="$SB" bash "$SCRIPT_DIR/lib/test-gate-exec.sh" bash -c 'echo x > "$1"' _ "$T/trusted/escaped2.txt") 2>/dev/null || true
@@ -151,12 +159,12 @@ test_sandbox_close "$SB"
 
 # Mode clone: the sandbox without the jail (a write outside it goes through).
 SB=$(test_sandbox_open "$T/trusted" 2>/dev/null)
-rc=0; (cd "$SB" && SW_TEST_SANDBOX=clone SW_TEST_JAIL="$SB" sw_test_gate_run 'echo x > "$1"' "$T/clone-wrote.txt") || rc=$?
+rc=0; (cd "$SB" && SW_TEST_SANDBOX=clone SW_TEST_JAIL="$SB" gate_run 'echo x > "$1"' "$T/clone-wrote.txt") || rc=$?
 expect_ok "SW_TEST_SANDBOX=clone runs without the jail" test -e "$T/clone-wrote.txt"
 test_sandbox_close "$SB"
 
 # Forced fallback, whatever this machine has.
-rc=0; (cd "$T/trusted" && _TEST_SANDBOX_KIND=none SW_TEST_SANDBOX=jail test_sandbox_run "$T/trusted" 'true') 2>/dev/null || rc=$?
+rc=0; (cd "$T/trusted" && _TEST_SANDBOX_KIND=none SW_TEST_SANDBOX=jail sandbox_run "$T/trusted" 'true') 2>/dev/null || rc=$?
 assert_eq "mode jail fails closed when no jail can start" "126" "$rc"
 
 print_test_results

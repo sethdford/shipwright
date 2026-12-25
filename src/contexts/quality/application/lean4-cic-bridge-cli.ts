@@ -8,6 +8,7 @@
  * exported `#DEF`/`#THM` in `dual-kernel-rs --cic-check` (zero hand-crafted fixtures).
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import { auditLeanExportStream } from "../domain/dual-kernel-lean-export";
@@ -29,38 +30,10 @@ export interface Lean4CicBridgeReport {
   readonly violations: readonly string[];
 }
 
-async function bumpV15BridgeTelemetry(ws: WorkspaceStore, theorems: number): Promise<void> {
-  if (!ws.home || theorems <= 0) return;
-  const now = new Date().toISOString();
-  const path = `${ws.home}/.shipwright/v15-telemetry.json`;
-  const cur = await readTelemetryObj(ws, path);
-  const prevB = typeof cur.lean4CicBridgesVerified === "number" ? cur.lean4CicBridgesVerified : 0;
-  const prevT =
-    typeof cur.lean4CicTheoremsRechecked === "number" ? cur.lean4CicTheoremsRechecked : 0;
-  cur.lean4CicBridgesVerified = prevB + 1;
-  cur.lean4CicTheoremsRechecked = prevT + theorems;
-  cur.lastUpdatedAt = now;
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-
-  const v14Path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const v14 = await readTelemetryObj(ws, v14Path);
-  v14.cicProofsChecked = (typeof v14.cicProofsChecked === "number" ? v14.cicProofsChecked : 0) + 1;
-  v14.lastUpdatedAt = now;
-  await ws.writeText(v14Path, `${JSON.stringify(v14, null, 2)}\n`).catch(() => {});
-}
-
-async function readTelemetryObj(
-  ws: WorkspaceStore,
-  path: string,
-): Promise<Record<string, unknown>> {
-  const raw = await ws.readText(path).catch(() => null);
-  if (!raw) return {};
-  try {
-    const p = JSON.parse(raw) as unknown;
-    return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
+async function countBridge(ws: WorkspaceStore, theorems: number): Promise<void> {
+  if (theorems <= 0) return;
+  await addCounts(ws, "v15", { lean4CicBridgesVerified: 1, lean4CicTheoremsRechecked: theorems });
+  await addCounts(ws, "v14", { cicProofsChecked: 1 });
 }
 
 async function resolveScratchDir(ws: WorkspaceStore): Promise<{ dir: string; cleanup: boolean }> {
@@ -199,7 +172,7 @@ export async function runLean4CicBridge(
   const scratch = await resolveScratchDir(ws);
   try {
     const report = await runBridgePipeline(ws, dualBin, scratch.dir, leanVersion);
-    if (report.passed) await bumpV15BridgeTelemetry(ws, report.theoremsVerified);
+    if (report.passed) await countBridge(ws, report.theoremsVerified);
     io.out(
       json
         ? JSON.stringify(report, null, 2)

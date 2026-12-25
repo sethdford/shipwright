@@ -1,6 +1,7 @@
 /**
  * F2 Gate loaders for `shipwright evolve-harness ouroboros` (Ledger, CVDP, Ratchet, Kernel Lock).
  */
+import { optionValue } from "../../../shared/kernel/flags";
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -52,11 +53,6 @@ const DEMO_CLUSTERS: readonly LedgerFailureCluster[] = [
     rationale: "4 recurring ledger failures truncated before final green test pass",
   },
 ];
-
-export function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
 
 export function resolveOuroborosPath(ws: WorkspaceStore, p: string): string {
   return p.startsWith("/") ? p : `${ws.cwd}/${p}`;
@@ -128,10 +124,10 @@ export async function evaluateVerifierGate(
   deps: OuroborosCliDeps,
   io: OuroborosCliIO,
 ): Promise<{ readonly passed: boolean; readonly audit?: VerifierAuditSummary } | null> {
-  const csv = flagVal(args, "--verifier-files");
+  const csv = optionValue(args, "--verifier-files");
   if (!csv) {
     if (
-      flagVal(args, "--ledger") &&
+      optionValue(args, "--ledger") &&
       !args.includes("--demo") &&
       !args.includes("--weak-verifier")
     ) {
@@ -169,7 +165,7 @@ export async function evaluateRatchetGate(
   ws: WorkspaceStore | undefined,
   io: OuroborosCliIO,
 ): Promise<{ readonly accepted: boolean; readonly delta: number } | null> {
-  const ratchetPath = flagVal(args, "--ratchet-file");
+  const ratchetPath = optionValue(args, "--ratchet-file");
   if (!ratchetPath) {
     const accept = args.includes("--ratchet-accept") || args.includes("--demo");
     return { accepted: accept, delta: accept ? 0.085 : -0.02 };
@@ -239,7 +235,7 @@ export async function evaluateKernelLock(
   readonly integrity: KernelIntegrityReport;
   readonly snapshot: Readonly<Record<string, string | null>>;
 } | null> {
-  const lockPath = flagVal(args, "--kernel-lock");
+  const lockPath = optionValue(args, "--kernel-lock");
   if (!lockPath) {
     const snapshot = await computeKernelSnapshot(CORE_KERNEL_LOCK_FILES, deps);
     const missing = CORE_KERNEL_LOCK_FILES.filter((p) => !snapshot[p]);

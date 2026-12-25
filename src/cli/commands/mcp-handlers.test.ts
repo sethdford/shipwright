@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type AutopilotReceipt, createAutopilotReceipt } from "../../contexts/delivery";
-import { complianceSha256Hex, createBoundEnclaveQuote } from "../../contexts/governance";
+import { createBoundEnclaveQuote } from "../../contexts/governance";
 import {
   buildFleetProofRegistry,
   handleShipwrightMcpRequest,
@@ -9,6 +9,7 @@ import {
 import { SAFE_PAYMENT_TOPOLOGY } from "../../contexts/orchestration";
 import { listCapabilities } from "../../contexts/platform";
 import { createReferencePccBundle } from "../../contexts/quality";
+import { sha256Hex } from "../../shared/kernel/sha256";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
 
 const COLUMN = { name: "id", type: "int", nullable: false, classification: "INTERNAL" };
@@ -57,7 +58,7 @@ const AUTOPILOT_RECEIPT: AutopilotReceipt = createAutopilotReceipt(
       zkCircuitConservationProved: true,
     },
   },
-  complianceSha256Hex,
+  sha256Hex,
 );
 
 const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {

@@ -3,7 +3,8 @@
  * passed after an edit, so each one pairs a real failure with a change that really fixed it. A
  * failure nobody fixed is not a lesson. Pure: the log of records is read and written by an adapter.
  */
-import { fnv1a, normalizeErrorLine } from "./fingerprint";
+import { fnv1a } from "../../../shared/kernel/fnv";
+import { normalizeErrorLine } from "./fingerprint";
 
 interface RecordBase {
   /** The repository the run worked on; lessons are never shared between repositories. */

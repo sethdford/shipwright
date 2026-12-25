@@ -2,32 +2,15 @@
  * Shipwright v7.0 live demo stages (Pillars 1, 2, 5, 6) for `shipwright demo`.
  * Executes real CLI commands via `WorkspaceStore` (F2: zero direct I/O).
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { DemoStageResult } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 
 export type CliResolver = (
   ws: WorkspaceStore,
   subArgs: readonly string[],
 ) => Promise<readonly string[]>;
-
-async function timedStage(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  const { passed, detail } = await fn();
-  return { id, title, passed, durationMs: Math.max(1, Date.now() - start), detail };
-}
-
-function parseJsonSafe(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 export async function stageSpecCompilerZ3(
   ws: WorkspaceStore,
@@ -43,7 +26,7 @@ export async function stageSpecCompilerZ3(
       const res = await ws.run(await resolveArgv(ws, ["spec", "check", "--file", p, "--json"]), {
         timeoutMs: 20_000,
       });
-      const data = parseJsonSafe(res.stdout);
+      const data = parseObject(res.stdout);
       const core = Array.isArray(data.contradictingReqIds) ? data.contradictingReqIds : [];
       const passed = res.exitCode === 2 && data.satisfiable === false && core.length >= 2;
       return {
@@ -81,7 +64,7 @@ export async function stageSatisfix100(
         await resolveArgv(ws, ["satisfix", "verify", "--spec", sp, "--evidence", ev, "--json"]),
         { timeoutMs: 15_000 },
       );
-      const data = parseJsonSafe(res.stdout);
+      const data = parseObject(res.stdout);
       const passed = res.exitCode === 0 && data.verdict === "COMPLETE" && data.coveragePct === 100;
       return {
         passed,
@@ -107,7 +90,7 @@ export async function stagePccKernel(
       const res = await ws.run(await resolveArgv(ws, ["pcc", "verify", "--bundle", bp, "--json"]), {
         timeoutMs: 15_000,
       });
-      const data = parseJsonSafe(res.stdout);
+      const data = parseObject(res.stdout);
       const passed =
         res.exitCode === 0 &&
         data.verdict === "ALLOW_ZERO_HUMAN_MERGE" &&
@@ -157,8 +140,8 @@ export async function stageProgressiveCanary(
   return timedStage("canary", "v7 Progressive Canary & Auto-Invariant Rollback", async () => {
     const okRes = await ws.run(await resolveArgv(ws, CANARY_OK_ARGS), { timeoutMs: 15_000 });
     const badRes = await ws.run(await resolveArgv(ws, CANARY_BAD_ARGS), { timeoutMs: 15_000 });
-    const okData = parseJsonSafe(okRes.stdout);
-    const badData = parseJsonSafe(badRes.stdout);
+    const okData = parseObject(okRes.stdout);
+    const badData = parseObject(badRes.stdout);
     const passed =
       okRes.exitCode === 0 &&
       okData.action === "advance" &&

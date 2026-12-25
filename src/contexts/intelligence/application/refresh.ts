@@ -1,13 +1,13 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { isTestPath } from "../../../shared/kernel/test-path";
 import { extractFacts } from "../domain/extract";
 import { contentHash } from "../domain/hash";
 import {
   EXTRACTOR_VERSION,
   type FileEntry,
   indexable,
-  isTestPath,
   MODEL_SCHEMA,
   type RepoModel,
 } from "../domain/model";

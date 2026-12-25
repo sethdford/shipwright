@@ -1,4 +1,5 @@
 /** `shipwright prove --backend rattle`: Rattle/AnTT builds, and the audit of a diff for faked proofs. */
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   auditRattleDiffIntegrity,
@@ -12,11 +13,6 @@ import {
 export interface ProveIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-export function flagValue(args: readonly string[], name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
 }
 
 function renderRattleSummary(cert: RattleCertificate, json: boolean, io: ProveIO): void {
@@ -34,7 +30,7 @@ async function evaluateRattleToolchain(
   args: readonly string[],
   ws: WorkspaceStore,
 ): Promise<{ version: string; verdict: RattleRunVerdict }> {
-  const target = flagValue(args, "--target");
+  const target = optionValue(args, "--target");
   if (args.includes("--contracts-only")) {
     return {
       version: "contracts-static",
@@ -63,14 +59,14 @@ export async function runRattleProve(
   ws: WorkspaceStore,
   io: ProveIO,
 ): Promise<number> {
-  const file = flagValue(args, "--file");
+  const file = optionValue(args, "--file");
   const source = file ? await ws.readText(file) : null;
   if (file && source === null) {
     io.err(`✗ Cannot read Rattle file: ${file}`);
     return 1;
   }
   const parsed = parseRattleContracts(source ?? "", file ?? "target");
-  const diffPath = flagValue(args, "--audit-diff");
+  const diffPath = optionValue(args, "--audit-diff");
   const diffText = diffPath ? await ws.readText(diffPath) : null;
   if (diffPath && diffText === null) {
     io.err(`✗ Cannot read diff file: ${diffPath}`);
@@ -85,7 +81,7 @@ export async function runRattleProve(
         }
       : await evaluateRattleToolchain(args, ws);
   const cert = buildRattleCertificate(parsed, verdict, version);
-  const outPath = flagValue(args, "--out");
+  const outPath = optionValue(args, "--out");
   if (outPath) await ws.writeText(outPath, `${JSON.stringify(cert, null, 2)}\n`);
   renderRattleSummary(cert, args.includes("--json"), io);
   if (cert.status === "proved") return 0;

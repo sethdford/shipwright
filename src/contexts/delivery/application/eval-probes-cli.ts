@@ -5,6 +5,7 @@
  * `debruijnAstChecks` on unrelated `--files` runs.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import { compareDecisionSurfaceAst } from "../domain/debruijn-ast";
@@ -33,33 +34,6 @@ const DEMO_CLEAN_MODULE = `export function verifyFence(token: number, expected: 
   if (token !== expected) throw new Error("stale fence");
   return true;
 }`;
-
-async function bumpV13ProbesTelemetry(
-  ws: WorkspaceStore | undefined,
-  astChecks: number,
-  probesPassed: number,
-): Promise<void> {
-  if (!ws?.home || (astChecks <= 0 && probesPassed <= 0)) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevAst = typeof cur.debruijnAstChecks === "number" ? cur.debruijnAstChecks : 0;
-  const prevProbes = typeof cur.invariantProbesPassed === "number" ? cur.invariantProbesPassed : 0;
-  cur.debruijnAstChecks = prevAst + astChecks;
-  cur.invariantProbesPassed = prevProbes + probesPassed;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
 
 function runDemoAstCheck() {
   const benign = compareDecisionSurfaceAst(DEMO_BEFORE, DEMO_AFTER_BENIGN);
@@ -93,7 +67,10 @@ export async function runEvalProbesCli(
   const probes = evaluateInvariantProbes(loaded);
   const astResult = opts.demo ? runDemoAstCheck() : null;
   const passed = probes.passed && (astResult ? astResult.passed : true);
-  await bumpV13ProbesTelemetry(ws, astResult ? 2 : 0, probes.passed ? probes.probesRun : 0);
+  await addCounts(ws, "v13", {
+    debruijnAstChecks: astResult ? 2 : 0,
+    invariantProbesPassed: probes.passed ? probes.probesRun : 0,
+  });
   const payload = {
     schema: "eval-probes-1",
     passed,

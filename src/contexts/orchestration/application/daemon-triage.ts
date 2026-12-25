@@ -20,7 +20,8 @@ export interface TriageResult {
   readonly output: string;
 }
 
-async function isBlockedIssue(ports: DaemonPorts, issue: DaemonIssue): Promise<boolean> {
+/** True while an issue that this one names as a dependency is open, or can't be read. */
+export async function isBlockedIssue(ports: DaemonPorts, issue: DaemonIssue): Promise<boolean> {
   const deps = extractIssueDependencies(`${issue.title} ${issue.body}`);
   for (const dep of deps) {
     const closed = await ports.issues.isIssueClosed(dep);

@@ -1,4 +1,4 @@
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import {
   buildCostBreakdownResponse,
   buildDoraTrendResponse,
@@ -22,13 +22,6 @@ export interface TelemetryDeps {
   dbQueryCostsToday: () => Record<string, unknown>;
   dbQueryHeartbeats: () => unknown[];
   getDb: () => TelemetryDbConn | null;
-}
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 function eventCost(e: DaemonEvent, pricing: Record<string, { input: number; output: number }>): number {

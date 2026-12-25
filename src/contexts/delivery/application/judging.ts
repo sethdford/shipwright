@@ -1,7 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import type { Result } from "../../../shared/kernel/result";
+import { isTestPath } from "../../../shared/kernel/test-path";
 import type { Cell, TestMatrix } from "../domain/cross-tests";
-import { isTestPath } from "../domain/cross-tests";
 import { finalizeRubric, type Rubric, renderRubric, scoreRubric } from "../domain/rubric";
 import { blindLabels } from "../domain/selection";
 import type { CommandOutcome, DeliveryPorts, Snapshot, Workspace } from "../ports";

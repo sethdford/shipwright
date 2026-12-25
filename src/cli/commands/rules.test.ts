@@ -11,6 +11,7 @@ describe("shipwright rules CLI (RuleEvolve v10.0)", () => {
         cwd: env.home,
         env: {},
         runEvents: async () => [],
+        appendText: async () => {},
         readText: async () => null,
         writeText: async () => {},
         exists: async () => false,

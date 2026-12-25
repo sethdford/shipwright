@@ -19,3 +19,11 @@ export function packageVersion(fallback: string): string {
   const { version } = readJsonObject(join(root, "package.json"));
   return typeof version === "string" && version.length > 0 ? version : fallback;
 }
+
+export function readFileOr(path: string, fallback: string): string {
+  try {
+    return existsSync(path) ? readFileSync(path, "utf8") : fallback;
+  } catch {
+    return fallback;
+  }
+}

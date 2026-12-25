@@ -7,8 +7,10 @@
  * binary hardening (`binary-verifier-rs`) + hermetic seccomp-bpf build isolation
  * (`sandbox-rs`) into an offline-verifiable post-quantum release receipt.
  */
+
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import { machineSha256Hex } from "./machine-receipt";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { signWots, wotsProblems } from "../../../shared/kernel/wots";
 
 export interface SbomPackage {
   readonly name: string;
@@ -67,23 +69,6 @@ export interface SupplyChainVerifyResult {
 const NONZERO_SHA = /^(?!0{64}$)[0-9a-f]{64}$/;
 const FLOATING_VER = /^(\*|latest|next|canary|>=|>|\^0\.0\.0)/i;
 
-function wotsChain(start: string, steps: number, idx: number): string {
-  let cur = start;
-  for (let s = 0; s < steps; s++) cur = machineSha256Hex(`sc-wots:${idx}:${cur}`);
-  return cur;
-}
-
-function digestDigits(digestHex: string): readonly number[] {
-  const digits: number[] = [];
-  let csum = 0;
-  for (let i = 0; i < 64; i++) {
-    const nib = Number.parseInt(digestHex[i] ?? "0", 16);
-    digits.push(nib);
-    csum += 15 - nib;
-  }
-  return [...digits, (csum >>> 8) & 0xf, (csum >>> 4) & 0xf, csum & 0xf];
-}
-
 function checkSbomPackages(
   sorted: readonly SbomPackage[],
   lockfileDigests: Readonly<Record<string, string>>,
@@ -130,7 +115,7 @@ export function auditSbomAndLockfile(
   return {
     safe: violations.length === 0,
     packageCount: sorted.length,
-    sbomSha256: machineSha256Hex(`cyclonedx-sbom-v1\n${canonicalSbom}`),
+    sbomSha256: sha256Hex(`cyclonedx-sbom-v1\n${canonicalSbom}`),
     reachableCriticalOrHighCves: reachableHigh,
     violations,
   };
@@ -138,7 +123,7 @@ export function auditSbomAndLockfile(
 
 /** Deterministic SHA-256 digest over supply-chain release claims. */
 export function computeSupplyChainClaimsDigest(c: SupplyChainReleaseClaims): string {
-  return machineSha256Hex(
+  return sha256Hex(
     [
       "supply-chain-receipt-v1",
       c.releaseTag,
@@ -179,44 +164,14 @@ export function signSupplyChainReceipt(
   issuedAt = new Date().toISOString(),
 ): SignedSupplyChainReceipt {
   const canonicalDigest = computeSupplyChainClaimsDigest(claims);
-  const digits = digestDigits(canonicalDigest);
-  const pubChains: string[] = [];
-  const sigChains: string[] = [];
-  for (let i = 0; i < 67; i++) {
-    const sk = machineSha256Hex(`sc-sk:${seed}:${i}`);
-    pubChains.push(wotsChain(sk, 15, i));
-    sigChains.push(wotsChain(sk, digits[i] ?? 0, i));
-  }
   return {
     schema: "supply-chain-receipt-v1",
     algorithm: "WOTS-SHA256-w16",
     issuedAt,
     claims,
     canonicalDigest,
-    wotsPublicKeyHex: machineSha256Hex(pubChains.join(":")),
-    wotsPublicKeyChains: pubChains,
-    wotsSignatureChains: sigChains,
+    ...signWots("sc", canonicalDigest, seed),
   };
-}
-
-function verifySupplyWots(receipt: SignedSupplyChainReceipt, digest: string): readonly string[] {
-  const pub = receipt.wotsPublicKeyChains;
-  const sig = receipt.wotsSignatureChains;
-  if (!Array.isArray(pub) || !Array.isArray(sig) || pub.length !== 67 || sig.length !== 67) {
-    return ["WOTS-SHA256-w16 requires 67 public and signature chains."];
-  }
-  const errs: string[] = [];
-  if (machineSha256Hex(pub.join(":")) !== receipt.wotsPublicKeyHex) {
-    errs.push("wotsPublicKeyHex mismatch.");
-  }
-  const digits = digestDigits(digest);
-  for (let i = 0; i < 67; i++) {
-    if (wotsChain(sig[i] ?? "", 15 - (digits[i] ?? 0), i) !== pub[i]) {
-      errs.push(`WOTS-SHA256-w16 chain #${i} verification failed.`);
-      break;
-    }
-  }
-  return errs;
 }
 
 /** Integrity only; the caller must also check the seal (ADR-0044). */
@@ -240,7 +195,7 @@ export function verifySupplyChainReceipt(
   if (!recomputed || receipt.canonicalDigest !== recomputed) {
     violations.push("canonicalDigest mismatch (tampered supply-chain claims).");
   }
-  violations.push(...verifySupplyWots(receipt, recomputed));
+  violations.push(...wotsProblems("sc", receipt, recomputed));
   const verified = violations.length === 0;
   return {
     verified,

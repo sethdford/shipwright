@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { formatDuration } from "../../../shared/kernel/text";
 import {
   analyzeContextEfficiency,
   computeIterationModel,
@@ -6,18 +7,13 @@ import {
   parsePipelineStateOutcome,
   renderOptimizeReport,
 } from "./optimize";
-import {
-  analyzeSprintEvents,
-  formatRetroDuration,
-  generateImprovementActions,
-  renderRetroSummary,
-} from "./retro";
+import { analyzeSprintEvents, generateImprovementActions, renderRetroSummary } from "./retro";
 
 describe("retro domain", () => {
   test("formats durations across hours, minutes, and seconds", () => {
-    expect(formatRetroDuration(3661)).toBe("1h 1m 1s");
-    expect(formatRetroDuration(125)).toBe("2m 5s");
-    expect(formatRetroDuration(45)).toBe("45s");
+    expect(formatDuration(3661)).toBe("1h 1m 1s");
+    expect(formatDuration(125)).toBe("2m 5s");
+    expect(formatDuration(45)).toBe("45s");
   });
 
   test("analyzes sprint outcomes and generates targeted improvement actions", () => {

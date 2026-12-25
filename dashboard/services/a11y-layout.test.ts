@@ -2,30 +2,12 @@
 // WCAG 2.1 AA accessibility, responsive reflow, keyboard navigation, and performance
 // budget verification across the live Dashboard and built Website (#8704).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer as createHttpServer, type Server } from "node:http";
-import { type AddressInfo, createServer as createNetServer } from "node:net";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import type { Server } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const CHROME_CANDIDATES = [
-  process.env.SHIPWRIGHT_PROOF_CHROMIUM,
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-  "/usr/bin/google-chrome",
-  "/usr/bin/google-chrome-stable",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-].filter((p): p is string => Boolean(p));
-
-const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".json": "application/json",
-};
+import { launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
 
 interface A11yAuditReport {
   readonly lang: string;
@@ -39,29 +21,6 @@ interface A11yAuditReport {
   readonly positiveTabIndexCount: number;
   readonly horizontalOverflowPx: number;
   readonly domContentLoadedMs: number;
-}
-
-function freePort(): Promise<number> {
-  return new Promise((res, rej) => {
-    const s = createNetServer();
-    s.once("error", rej);
-    s.listen(0, "127.0.0.1", () => {
-      const p = (s.address() as AddressInfo).port;
-      s.close(() => res(p));
-    });
-  });
-}
-
-async function launchBrowser(): Promise<import("playwright-core").Browser | null> {
-  try {
-    const pw = await import("playwright-core");
-    const sys = CHROME_CANDIDATES.find((p) => existsSync(p));
-    return sys
-      ? await pw.chromium.launch({ headless: true, executablePath: sys })
-      : await pw.chromium.launch({ headless: true });
-  } catch {
-    return null;
-  }
 }
 
 async function runPageA11yAudit(page: import("playwright-core").Page): Promise<A11yAuditReport> {
@@ -123,43 +82,17 @@ describe("Web T7: WCAG 2.1 AA Accessibility, Reflow & Performance Gate (#8704)",
     if (!browser) return;
     homeDir = mkdtempSync(join(tmpdir(), "sw-a11y-"));
     mkdirSync(join(homeDir, ".shipwright"), { recursive: true });
-    const dashPort = await freePort();
-    dashUrl = `http://127.0.0.1:${dashPort}`;
-    dashProc = spawn("bun", [join(repoRoot, "dashboard", "server.ts")], {
-      cwd: repoRoot,
-      env: { ...process.env, HOME: homeDir, SHIPWRIGHT_DASHBOARD_PORT: String(dashPort) },
-      stdio: "ignore",
-    });
-    for (let i = 0; i < 60; i++) {
-      try {
-        if ((await fetch(`${dashUrl}/api/health`)).ok) break;
-      } catch {
-        // wait until listening
-      }
-      await new Promise((r) => setTimeout(r, 100));
-    }
-
+    const dash = await startDashboard(homeDir, (env) =>
+      spawn("bun", [join(__dirname, "..", "server.ts")], { env, stdio: "ignore" }),
+    );
+    dashProc = dash.proc;
+    dashUrl = dash.url;
     const distDir = join(repoRoot, "website", "dist");
     hasBuiltDist = existsSync(join(distDir, "index.html"));
-    const siteRoot = distDir;
-    const sitePort = await freePort();
-    siteUrl = `http://127.0.0.1:${sitePort}/shipwright/`;
-    siteServer = createHttpServer((req, res) => {
-      const raw = (req.url || "/").split("?")[0] ?? "/";
-      let rel = raw.startsWith("/shipwright/") ? raw.slice("/shipwright/".length) : raw.replace(/^\/+/, "");
-      if (!rel || rel.endsWith("/")) rel += "index.html";
-      let file = join(siteRoot, rel);
-      if (!existsSync(file) && existsSync(join(siteRoot, rel, "index.html"))) file = join(siteRoot, rel, "index.html");
-      if (!existsSync(file)) {
-        res.writeHead(404);
-        res.end("Not Found");
-        return;
-      }
-      res.writeHead(200, { "Content-Type": MIME[extname(file)] || "application/octet-stream" });
-      res.end(readFileSync(file));
-    });
-    await new Promise<void>((r) => siteServer?.listen(sitePort, "127.0.0.1", () => r()));
-  }, 30000);
+    const site = await startStaticSite(distDir);
+    siteServer = site.server;
+    siteUrl = site.url;
+  }, 90000);
 
   afterAll(async () => {
     if (browser) await browser.close();

@@ -1,5 +1,7 @@
 /** Pure seeded Deterministic Simulation Testing (DST) schedule generator & invariant checker (F1). */
 
+import { seededRandom } from "../../../shared/kernel/numbers";
+
 export type DstOp =
   | { readonly kind: "enqueue"; readonly runId: string; readonly dedupeKey: string }
   | { readonly kind: "claim"; readonly workerId: string; readonly leaseMs: number }
@@ -32,21 +34,10 @@ export interface DstAuditResult {
   readonly violations: readonly string[];
 }
 
-/** Deterministic 32-bit Mulberry32 PRNG for reproducible chaos simulations. */
-export function createSeededRng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const WORKERS = ["worker-a", "worker-b", "worker-c"] as const;
 
 export function generateChaosSchedule(seed: number, stepCount = 40): DstOp[] {
-  const rand = createSeededRng(seed);
+  const rand = seededRandom(seed);
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)] as T;
   const ops: DstOp[] = [
     { kind: "enqueue", runId: `run-${seed}-0`, dedupeKey: `job-${seed}-0` },

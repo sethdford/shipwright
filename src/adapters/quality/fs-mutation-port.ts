@@ -1,10 +1,12 @@
 /** Filesystem + git + process adapter implementing `MutationPort`. */
+
 import { readFileSync, writeFileSync } from "node:fs";
 import type { MutationPort, MutationReport, MutationTestResult } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import { err, ok } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { BunProcessRunner } from "../process/bun-process-runner";
-import { toAdapterError, withStateLease } from "../state/state-lease";
+import { withStateLease } from "../state/state-lease";
 
 export class FsMutationPort implements MutationPort {
   private readonly runner = new BunProcessRunner({ reapGroup: true });
@@ -71,7 +73,7 @@ export class FsMutationPort implements MutationPort {
           verdict: report.verdict,
         },
       });
-      return res.ok ? ok(undefined) : err(toAdapterError(res.error));
+      return res.ok ? ok(undefined) : err(durabilityFailure(res.error));
     });
   }
 }

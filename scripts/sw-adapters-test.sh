@@ -18,9 +18,7 @@ trap 'cleanup_test_env; sw_test_teardown' EXIT
 ADAPTERS_DIR="$SCRIPT_DIR/adapters"
 
 # Adapter lists
-TERMINAL_ADAPTERS=(tmux-adapter.sh)
 DEPLOY_ADAPTERS=(docker-deploy.sh fly-deploy.sh vercel-deploy.sh railway-deploy.sh)
-TERMINAL_FUNCS=(spawn_agent list_agents kill_agent focus_agent)
 DEPLOY_FUNCS=(detect_platform get_staging_cmd get_production_cmd get_rollback_cmd get_health_url get_smoke_cmd)
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -29,7 +27,7 @@ DEPLOY_FUNCS=(detect_platform get_staging_cmd get_production_cmd get_rollback_cm
 
 print_test_section "Adapter files exist and executable"
 
-for adapter in "${TERMINAL_ADAPTERS[@]}" "${DEPLOY_ADAPTERS[@]}"; do
+for adapter in "${DEPLOY_ADAPTERS[@]}"; do
     fp="$ADAPTERS_DIR/$adapter"
     assert_file_exists "adapter exists: $adapter" "$fp"
     if [[ -f "$fp" ]] && [[ -x "$fp" ]]; then
@@ -53,56 +51,8 @@ for adapter in "${DEPLOY_ADAPTERS[@]}"; do
     (cd "$td" && source "$fp" 2>/dev/null) && assert_pass "$adapter sources in subshell" || assert_fail "$adapter sources in subshell"
 done
 
-# The tmux adapter exits when the binary is missing
-mock_binary "tmux" 'case "${1:-}" in list-windows|list-panes) echo "" ;; new-window|split-window) echo "%0" ;; *) exit 0 ;; esac'
-
-export WINDOW_NAME="shipwright-test-$$"
-# shellcheck disable=SC1090
-(source "$ADAPTERS_DIR/tmux-adapter.sh" 2>/dev/null) && assert_pass "tmux-adapter.sh sources in subshell" || assert_fail "tmux-adapter.sh sources in subshell"
-
 # ═══════════════════════════════════════════════════════════════════════════════
-# 3. Adapter functions exist after sourcing (type -t)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-print_test_section "Terminal adapters define expected functions"
-
-td=$(mktemp -d "$TEST_TEMP_DIR/tmux.XXXXXX")
-cd "$td" || exit 1
-source "$ADAPTERS_DIR/tmux-adapter.sh" 2>/dev/null || true
-for fn in "${TERMINAL_FUNCS[@]}"; do
-    if type -t "$fn" &>/dev/null && [[ "$(type -t "$fn")" == "function" ]]; then
-        assert_pass "tmux defines $fn"
-    else
-        assert_fail "tmux defines $fn"
-    fi
-done
-cd - >/dev/null || true
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# 4. tmux adapter: key functions (pane creation helpers, safety checks)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-print_test_section "tmux adapter key functions"
-
-td=$(mktemp -d "$TEST_TEMP_DIR/tmux-key.XXXXXX")
-cd "$td" || exit 1
-source "$ADAPTERS_DIR/tmux-adapter.sh" 2>/dev/null || true
-# spawn_agent is the pane creation helper
-if type -t spawn_agent &>/dev/null; then
-    assert_pass "tmux has pane creation helper (spawn_agent)"
-else
-    assert_fail "tmux has pane creation helper (spawn_agent)"
-fi
-# Safety: uses pane IDs via _TMUX_PANE_MAP; kill_agent/focus_agent have fallbacks
-if [[ -n "${_TMUX_PANE_MAP:-}" ]] && [[ "$_TMUX_PANE_MAP" == *"shipwright-tmux"* ]]; then
-    assert_pass "tmux uses pane map for stable IDs"
-else
-    assert_fail "tmux uses pane map for stable IDs"
-fi
-cd - >/dev/null || true
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# 5. Deploy adapters: expected functions and command output
+# 3. Deploy adapters: expected functions and command output
 # ═══════════════════════════════════════════════════════════════════════════════
 
 print_test_section "Deploy adapters export expected functions"

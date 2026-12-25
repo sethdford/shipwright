@@ -1,3 +1,4 @@
+import { formatDuration } from "../../../shared/kernel/text";
 import { usageLimitMarked } from "../../../shared/kernel/usage-limit-line";
 import { retryAllowed } from "../../../shared/kernel/verified-core";
 import {
@@ -11,7 +12,6 @@ import {
 import type { DaemonPorts, JobPollResult } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
-import { formatDuration } from "../domain/daemon-metrics";
 import { DEFAULT_FLOW_POLICY } from "../domain/flow";
 import { detectUsageLimit, type UsageLimitHit } from "../domain/usage-limit";
 import { resumeTime } from "../domain/usage-limit-pause";

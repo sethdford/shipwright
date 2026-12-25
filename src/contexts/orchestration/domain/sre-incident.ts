@@ -1,3 +1,4 @@
+import { fnv1a } from "../../../shared/kernel/fnv";
 /**
  * Wave E2: Autonomous SRE & Universal Event Trigger domain model.
  * Pure logic — normalizes OTLP SLO breaches, PagerDuty alerts, GitHub CI failures,
@@ -50,15 +51,6 @@ export interface SreRemediationPlan {
   readonly reproTestCode: string;
   readonly holdoutLockTarget: string;
   readonly autoFixEligible: boolean;
-}
-
-function stableHash(input: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
 }
 
 function asString(value: unknown, fallback = ""): string {
@@ -128,7 +120,7 @@ export function normalizeTriggerPayload(raw: unknown, nowIso: string): Normalize
   const severity = inferSeverity(source, obj);
   const errorRatePct = typeof obj.errorRatePct === "number" ? obj.errorRatePct : undefined;
   const sloThresholdPct = typeof obj.sloThresholdPct === "number" ? obj.sloThresholdPct : undefined;
-  const identity = stableHash(`${source}:${service}:${title}:${affectedPaths.join(",")}`);
+  const identity = fnv1a(`${source}:${service}:${title}:${affectedPaths.join(",")}`);
   const fingerprint = `inc-${identity}`;
   return {
     id: asString(obj.id, `${fingerprint}-${nowIso.slice(0, 10)}`),

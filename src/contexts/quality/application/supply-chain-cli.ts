@@ -7,13 +7,16 @@
  * this machine's receipt key (ADR-0044). CVEs are checked only against an --advisories file.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
+import { resolveNativeBinary, runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import { wordFor } from "../../../shared/kernel/text";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
 import { matchLockfileAdvisories, parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
-import { machineSha256Hex } from "../domain/machine-receipt";
 import {
   type AdvisoryEntry,
   auditSbomAndLockfile,
@@ -23,30 +26,10 @@ import {
   signSupplyChainReceipt,
   verifySupplyChainReceipt,
 } from "../domain/supply-chain-release";
-import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface SupplyChainCliIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function bumpV16SupplyChainTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.supplyChainReleasesProved =
-    (typeof cur.supplyChainReleasesProved === "number" ? cur.supplyChainReleasesProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 interface AttestOptions {
@@ -75,7 +58,7 @@ async function loadProjectSbom(ws: WorkspaceStore, opts: AttestOptions) {
   const parsed = parseLockfileToCycloneDx(lockfile, raw);
   const releaseTag =
     opts.release ?? (opts.lockfile ? "unreleased" : await packageVersionTag(ws, root));
-  return { ...parsed, releaseTag, lockfileSha256: raw ? machineSha256Hex(raw) : "" };
+  return { ...parsed, releaseTag, lockfileSha256: raw ? sha256Hex(raw) : "" };
 }
 
 /** `null` when no advisory list was given: the receipt then says the CVE scan was not run. */
@@ -97,19 +80,10 @@ async function runLiveSupplyChainProbes(ws: WorkspaceStore, opts: AttestOptions)
     sbomInput.lockfileDigests,
     matchLockfileAdvisories(sbomInput.packages, advisories ?? []),
   );
-  const binRes = await resolveNativeCrateBinary(ws, "binary-verifier-rs");
-  const auditRun = binRes.ok
-    ? await ws
-        .run([binRes.binaryPath, "--audit", binRes.binaryPath], { timeoutMs: 15_000 })
-        .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }))
-    : { exitCode: 127, stdout: "", stderr: binRes.error, timedOut: false };
+  const { binaryPath } = await resolveNativeBinary(ws, "binary-verifier-rs");
+  const auditRun = await runNative(ws, "binary-verifier-rs", ["--audit", binaryPath]);
   const elfVerdict = parseElf64AuditOutput(auditRun.stdout);
-  const sbRes = await resolveNativeCrateBinary(ws, "sandbox-rs");
-  const sbRun = sbRes.ok
-    ? await ws
-        .run([sbRes.binaryPath, "--hermetic", "--self-test"], { timeoutMs: 15_000 })
-        .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }))
-    : { exitCode: 127, stdout: "", stderr: sbRes.error, timedOut: false };
+  const sbRun = await runNative(ws, "sandbox-rs", ["--hermetic", "--self-test"]);
   let hermeticSandboxProved = false;
   if (sbRun.exitCode === 0) {
     try {
@@ -130,7 +104,7 @@ async function runLiveSupplyChainProbes(ws: WorkspaceStore, opts: AttestOptions)
 }
 
 const sealDigest = (r: SignedSupplyChainReceipt): string =>
-  machineSha256Hex(`${computeSupplyChainClaimsDigest(r.claims)}|${r.issuedAt}`);
+  sha256Hex(`${computeSupplyChainClaimsDigest(r.claims)}|${r.issuedAt}`);
 
 async function checkReceipt(receipt: SignedSupplyChainReceipt, ws: WorkspaceStore) {
   const integrity = verifySupplyChainReceipt(receipt);
@@ -188,11 +162,6 @@ async function evaluateSupplyChainRelease(ws: WorkspaceStore, opts: AttestOption
   };
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 function emitSupplyVerifyFail(io: SupplyChainCliIO, json: boolean, reason: string): number {
   io.out(
     json
@@ -237,7 +206,7 @@ export async function runSupplyChainCommand(
     );
     return 0;
   }
-  const receiptFile = flagVal(args, "--receipt");
+  const receiptFile = optionValue(args, "--receipt");
   if (receiptFile) return verifySupplyReceiptFile(receiptFile, ws, json, io);
   if (args[0] === "verify") {
     const refused = refuseWithoutInput(args, "supply-chain", "--receipt file.json", io);
@@ -253,22 +222,22 @@ async function attestSupplyChain(
 ): Promise<number> {
   const json = args.includes("--json");
   const { passed, signed, cycloneDx, report } = await evaluateSupplyChainRelease(ws, {
-    lockfile: flagVal(args, "--lockfile"),
-    release: flagVal(args, "--release"),
-    advisories: flagVal(args, "--advisories"),
+    lockfile: optionValue(args, "--lockfile"),
+    release: optionValue(args, "--release"),
+    advisories: optionValue(args, "--advisories"),
     demo: args[0] === "demo",
   });
-  const sbomOut = flagVal(args, "--sbom-out");
+  const sbomOut = optionValue(args, "--sbom-out");
   if (passed && sbomOut) {
     await ws.writeText(sbomOut, `${JSON.stringify(cycloneDx, null, 2)}\n`).catch(() => {});
   }
   const outPath =
-    flagVal(args, "--out") ??
+    optionValue(args, "--out") ??
     (ws.home ? `${ws.home}/.shipwright/v16-supply-chain-receipt.json` : undefined);
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(signed, null, 2)}\n`).catch(() => {});
   }
-  if (passed) await bumpV16SupplyChainTelemetry(ws);
+  if (passed) await addCounts(ws, "v16", { supplyChainReleasesProved: 1 });
   const payload = { ...report, ...(outPath ? { receiptPath: outPath } : {}) };
   io.out(
     json

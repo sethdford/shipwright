@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-discovery.sh` (F2 — uses WorkspaceStore port only).
  */
+import { appendRow } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type ConsumptionRecord,
@@ -79,8 +80,7 @@ async function handleBroadcast(
     details,
     priority: prioritizeDiscovery(category),
   };
-  const prev = (await ws.readText(discFile(ws))) ?? "";
-  await ws.writeText(discFile(ws), `${prev}${JSON.stringify(entry)}\n`);
+  await appendRow(ws, discFile(ws), entry);
   io.out(`Broadcast discovery [${entry.priority}] ${category} (${pattern}): ${summary}`);
   io.out(`id: ${entry.id}`);
   return 0;

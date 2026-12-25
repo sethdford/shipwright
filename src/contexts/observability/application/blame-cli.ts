@@ -2,6 +2,7 @@
  * Shipwright v9.0 Pillar 5 (Counterfactual Multi-Agent Credit Assignment & ToM-SWE):
  * F2 application handler for `shipwright trace blame (--demo | --file <spans.json>) [--json]`.
  */
+import { addCounts } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { assignCounterfactualCredit, type CausalSpan } from "../domain/counterfactual-blame";
 import { buildMaintainerProfile, scorePrTasteAlignment } from "../domain/maintainer-taste";
@@ -45,23 +46,6 @@ const DEMO_SPANS: readonly CausalSpan[] = [
     anomalyScore: 0.4,
   },
 ];
-
-async function recordBlameTelemetry(ws: WorkspaceStore): Promise<void> {
-  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
-  let prev: Record<string, unknown> = {};
-  try {
-    const raw = await ws.readText(path);
-    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    prev = {};
-  }
-  const next = {
-    ...prev,
-    counterfactualReports: (Number(prev.counterfactualReports ?? 0) || 0) + 1,
-    lastUpdatedAt: new Date().toISOString(),
-  };
-  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
-}
 
 async function loadBlameInput(
   args: readonly string[],
@@ -124,7 +108,7 @@ export async function runTraceBlameCommand(
     includesAdr: false,
     detectedPatterns: [],
   });
-  await recordBlameTelemetry(ws);
+  await addCounts(ws, "v9", { counterfactualReports: 1 });
   const payload = { schema: 1, blame, maintainerTaste: taste };
   io.out(
     args.includes("--json")

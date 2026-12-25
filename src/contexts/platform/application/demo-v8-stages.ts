@@ -2,6 +2,7 @@
  * Shipwright v8.0 live demo stages (Pillars 1–6, ADR-0033) for `shipwright demo`.
  * Executes real CLI commands via `WorkspaceStore` + live F1 crypto/selective engines.
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import {
@@ -11,58 +12,44 @@ import {
 } from "../../delivery";
 import { compileTracesToBehavioralRules } from "../../learning";
 import type { DemoStageResult } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 import type { CliResolver } from "./demo-v7-stages";
-
-async function timed(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  const { passed, detail } = await fn();
-  return { id, title, passed, durationMs: Math.max(1, Date.now() - start), detail };
-}
-
-function parseJson(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 export async function stageV8SpecFaithfulness(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v8-faithful", "v8 4-Bucket Spec Faithfulness Gate (Verus-SpecGym)", async () => {
-    const p = `${ws.home}/.shipwright/demo-v8-spec.md`;
-    await ws.writeText(p, "# Rate Limit\n- REQ-001: requests_per_min must be <= 100\n");
-    try {
-      const res = await ws.run(
-        await resolveArgv(ws, ["spec", "faithfulness", "--file", p, "--json"]),
-        {
-          timeoutMs: 20_000,
-        },
-      );
-      const data = parseJson(res.stdout);
-      const passed = res.exitCode === 0 && data.verdict === "FAITHFUL";
-      return {
-        passed,
-        detail: `verdict=${String(data.verdict ?? "?")} faithfulness=${String(data.faithfulnessPct ?? 0)}%`,
-      };
-    } finally {
-      await ws.remove(p);
-    }
-  });
+  return timedStage(
+    "v8-faithful",
+    "v8 4-Bucket Spec Faithfulness Gate (Verus-SpecGym)",
+    async () => {
+      const p = `${ws.home}/.shipwright/demo-v8-spec.md`;
+      await ws.writeText(p, "# Rate Limit\n- REQ-001: requests_per_min must be <= 100\n");
+      try {
+        const res = await ws.run(
+          await resolveArgv(ws, ["spec", "faithfulness", "--file", p, "--json"]),
+          {
+            timeoutMs: 20_000,
+          },
+        );
+        const data = parseObject(res.stdout);
+        const passed = res.exitCode === 0 && data.verdict === "FAITHFUL";
+        return {
+          passed,
+          detail: `verdict=${String(data.verdict ?? "?")} faithfulness=${String(data.faithfulnessPct ?? 0)}%`,
+        };
+      } finally {
+        await ws.remove(p);
+      }
+    },
+  );
 }
 
 export async function stageV8PasacBoundary(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v8-pasac", "v8 5-Layer PASAC Boundary Assurance Stack", async () => {
+  return timedStage("v8-pasac", "v8 5-Layer PASAC Boundary Assurance Stack", async () => {
     const okRes = await ws.run(
       await resolveArgv(ws, [
         "boundary",
@@ -84,7 +71,7 @@ export async function stageV8PasacBoundary(
       ]),
       { timeoutMs: 15_000 },
     );
-    const okData = parseJson(okRes.stdout);
+    const okData = parseObject(okRes.stdout);
     const passed = okRes.exitCode === 0 && okData.verdict === "ALLOW" && denyRes.exitCode === 2;
     return {
       passed,
@@ -151,7 +138,7 @@ const CAMPAIGN_DEMO_MANIFEST = {
 };
 
 export async function stageV8SelectiveVerifier(): Promise<DemoStageResult> {
-  return timed(
+  return timedStage(
     "v8-selective",
     "v8 SWE-Verifier Selective Step Gate (<5% Micro-Branch)",
     async () => {
@@ -178,7 +165,7 @@ export async function stageV8SgvrClarity(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v8-sgvr", "v8 SGVR Milestones & Active Ambiguity Entropy Gate", async () => {
+  return timedStage("v8-sgvr", "v8 SGVR Milestones & Active Ambiguity Entropy Gate", async () => {
     const ip = `${ws.home}/.shipwright/demo-v8-vague.md`;
     const pp = `${ws.home}/.shipwright/demo-v8-plan.md`;
     await ws.writeText(ip, "Make the API fast and clean, handle errors properly, TBD.");
@@ -192,8 +179,8 @@ export async function stageV8SgvrClarity(
         await resolveArgv(ws, ["spec", "milestones", "--file", pp, "--json"]),
         { timeoutMs: 15_000 },
       );
-      const cData = parseJson(cRes.stdout);
-      const mData = parseJson(mRes.stdout);
+      const cData = parseObject(cRes.stdout);
+      const mData = parseObject(mRes.stdout);
       const passed =
         cRes.exitCode === 2 && cData.verdict === "ASK_CLARIFICATION" && mRes.exitCode === 0;
       return {
@@ -211,7 +198,7 @@ export async function stageV8ReleaseCampaign(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v8-campaign", "v8 SWE-EVO Multi-PR Release Campaign Engine", async () => {
+  return timedStage("v8-campaign", "v8 SWE-EVO Multi-PR Release Campaign Engine", async () => {
     const cp = `${ws.home}/.shipwright/demo-v8-campaign.json`;
     await ws.writeText(cp, JSON.stringify(CAMPAIGN_DEMO_MANIFEST));
     try {
@@ -223,8 +210,8 @@ export async function stageV8ReleaseCampaign(
         await resolveArgv(ws, ["campaign", "verify", "--file", cp, "--json"]),
         { timeoutMs: 15_000 },
       );
-      const pData = parseJson(pRes.stdout);
-      const vData = parseJson(vRes.stdout);
+      const pData = parseObject(pRes.stdout);
+      const vData = parseObject(vRes.stdout);
       const waves = Array.isArray(pData.waves) ? pData.waves.length : 0;
       const passed = pRes.exitCode === 0 && vRes.exitCode === 0 && vData.verdict === "PASS";
       return {
@@ -238,7 +225,7 @@ export async function stageV8ReleaseCampaign(
 }
 
 export async function stageV8SocraticAndSeal(ws: WorkspaceStore): Promise<DemoStageResult> {
-  return timed("v8-socratic-seal", "v8 Socratic Trace Rules + Sealed Receipt", async () => {
+  return timedStage("v8-socratic-seal", "v8 Socratic Trace Rules + Sealed Receipt", async () => {
     const compiled = compileTracesToBehavioralRules([
       {
         traceId: "demo-1",

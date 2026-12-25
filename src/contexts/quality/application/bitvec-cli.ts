@@ -6,7 +6,10 @@
  * with an independently verified bit-blasted RUP LRAT UNSAT certificate.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   ALL_BITVEC_PRESETS,
@@ -22,47 +25,13 @@ export interface BitVecIO {
   err(line: string): void;
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
-async function bumpV14BitVecTelemetry(
-  ws: WorkspaceStore,
-  bitvecDelta: number,
-  lratDelta: number,
-): Promise<void> {
-  if (!ws.home || (bitvecDelta <= 0 && lratDelta <= 0)) return;
-  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevBv = typeof cur.bitvecProofsCertified === "number" ? cur.bitvecProofsCertified : 0;
-  const prevLr = typeof cur.lratCertsSynthesized === "number" ? cur.lratCertsSynthesized : 0;
-  cur.bitvecProofsCertified = prevBv + bitvecDelta;
-  cur.lratCertsSynthesized = prevLr + lratDelta;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function runSingleBitVec(
   id: BitVecPresetId,
   guarded: boolean,
   ws: WorkspaceStore,
 ): Promise<BitVecZ3Verdict> {
   const ob = buildBitVecObligation(id, guarded);
-  const res = await ws
-    .run(["z3", "-in", "-smt2"], { stdin: ob.smt2, timeoutMs: 10_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+  const res = await runZ3(ws, ob.smt2, 10_000);
   return parseZ3BitVecOutput(id, guarded, res.stdout, res.stderr, res.exitCode);
 }
 
@@ -108,7 +77,7 @@ export async function runProveBitvec(
   io: BitVecIO,
 ): Promise<number> {
   const json = args.includes("--json");
-  const presetArg = flagVal(args, "--preset");
+  const presetArg = optionValue(args, "--preset");
   const presets = resolvePresets(presetArg);
   if (!presets) {
     io.err(`✗ Unknown --preset '${presetArg}'. Valid: all, ${ALL_BITVEC_PRESETS.join(", ")}`);
@@ -125,6 +94,10 @@ export async function runProveBitvec(
   const unguardedAllCaught = unguardedResults.every((r) => r.status === "COUNTEREXAMPLE_SAT");
   const passed =
     !args.includes("--unguarded") && guardedAllSafe && unguardedAllCaught && lrat.verified;
-  if (passed) await bumpV14BitVecTelemetry(ws, guardedResults.length, 1);
+  if (passed)
+    await addCounts(ws, "v14", {
+      bitvecProofsCertified: guardedResults.length,
+      lratCertsSynthesized: 1,
+    });
   return emitBitVecReport(presets.length, guardedResults, unguardedResults, lrat, passed, json, io);
 }

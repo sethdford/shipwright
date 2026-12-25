@@ -30,6 +30,7 @@ const workspace = (issue: IssueText): WorkspaceStore =>
     env: {},
     readText: async () => null,
     writeText: async () => {},
+    appendText: async () => {},
     run: async () => ({ exitCode: 0, stdout: JSON.stringify(issue), stderr: "" }),
   }) as unknown as WorkspaceStore;
 

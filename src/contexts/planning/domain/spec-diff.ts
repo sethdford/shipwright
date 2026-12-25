@@ -7,7 +7,9 @@
  *   - Tightening check: `base ∧ ¬head` is SAT iff `head` forbids behaviors permitted by `base`.
  * Also flags binder-negation weakening, unsigned subtraction underflow, and division-by-zero traps.
  */
+
 import { byCodeUnit } from "../../../shared/kernel/order";
+import { allOf, solverAnswer } from "../../../shared/kernel/solver";
 import { type CompiledSpec, compileFormalSpec, type RequirementAtom } from "./spec-compiler";
 
 export type SpecDiffVerdict = "EQUIVALENT" | "TIGHTENED" | "WEAKENED";
@@ -55,12 +57,6 @@ function atomToSmtExpr(req: RequirementAtom): string | undefined {
   return req.symbolic?.smtExpr;
 }
 
-function conjoin(exprs: readonly string[]): string {
-  if (exprs.length === 0) return "true";
-  if (exprs.length === 1) return exprs[0] ?? "true";
-  return `(and ${exprs.join(" ")})`;
-}
-
 function buildImplicationCheckSmt2(
   vars: readonly string[],
   premiseExprs: readonly string[],
@@ -73,7 +69,7 @@ function buildImplicationCheckSmt2(
   ];
   for (const v of vars) lines.push(`(declare-const ${v} Int)`);
   for (const p of premiseExprs) lines.push(`(assert ${p})`);
-  lines.push(`(assert (not ${conjoin(conclusionExprs)}))`);
+  lines.push(`(assert (not ${allOf(conclusionExprs)}))`);
   lines.push("(check-sat)");
   lines.push("(get-model)");
   return `${lines.join("\n")}\n`;
@@ -146,11 +142,8 @@ export function parseZ3ImplicationOutput(stdout: string): {
   readonly sat: boolean;
   readonly witness?: string;
 } {
-  const status = stdout
-    .split(/\r?\n/)
-    .find((l) => l.trim() === "sat" || l.trim() === "unsat")
-    ?.trim();
-  if (!status) return { ran: false, sat: false };
+  const status = solverAnswer(stdout);
+  if (status === "unknown") return { ran: false, sat: false };
   if (status === "unsat") return { ran: true, sat: false };
   const assigns: string[] = [];
   const re = /\(define-fun\s+(\w+)\s+\(\)\s+Int\s([^)]+)\)/g;

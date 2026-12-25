@@ -1,8 +1,9 @@
+import { fnv1a } from "../../../shared/kernel/fnv";
 import type { AgentFailureKind } from "../../../shared/kernel/ports";
 import { anyOf } from "../../../shared/kernel/text";
 import { errorLines, lastErrorLine, normalizeFailureText } from "./failure-lines";
 import { PIPELINE_VERDICT_RULES } from "./failure-verdicts";
-import { fnv1a, normalizeErrorLine } from "./fingerprint";
+import { normalizeErrorLine } from "./fingerprint";
 
 // Failure classes (spec §6.2 error fingerprinting). Pure: F1 allows importing shared/kernel types.
 export const FAILURE_CLASSES = [

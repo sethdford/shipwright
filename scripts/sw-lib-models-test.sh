@@ -48,10 +48,6 @@ done
 printf '{"aliases":{"opus":"claude-opus-5-5"}}' > "$bad_dir/good-value.json"
 assert_eq "a well-formed alias value is accepted" "claude-opus-5-5" "$(SW_MODELS_FILE="$bad_dir/good-value.json" models_resolve opus)"
 
-print_test_section "efforts"
-if models_effort_valid xhigh; then assert_pass "xhigh is a valid effort"; else assert_fail "xhigh is a valid effort"; fi
-if models_effort_valid ultra; then assert_fail "ultra is not a valid effort"; else assert_pass "ultra is not a valid effort"; fi
-
 # ─── Launcher: what claude receives ──────────────────────────────────────────
 bin="$TEST_TEMP_DIR/bin"
 mkdir -p "$bin"
@@ -118,10 +114,5 @@ assert_eq "sw-loop.sh legacy bash script retired" "absent" \
     "$([[ -f "$REPO_ROOT/scripts/sw-loop.sh" ]] && echo present || echo absent)"
 loop_help="$("$REPO_ROOT/scripts/sw" loop --help 2>&1 || true)"
 assert_contains "TS sw loop --help exposes --effort" "$loop_help" "--effort"
-
-print_test_section "_smart_model: a value that is not listed is refused, not sent"
-smart_out="$(bash -c 'source "$1"; SW_MODEL_CLASSIFICATION=bogus-9 _smart_model classification haiku' _ "$REPO_ROOT/scripts/lib/compat.sh" 2>/dev/null || echo REFUSED)"
-assert_eq "an unlisted SW_MODEL_* value prints nothing and fails" "REFUSED" "$smart_out"
-assert_eq "a listed override is returned as given" "opus" "$(bash -c 'source "$1"; SW_MODEL_CLASSIFICATION=opus _smart_model classification haiku' _ "$REPO_ROOT/scripts/lib/compat.sh")"
 
 print_test_results

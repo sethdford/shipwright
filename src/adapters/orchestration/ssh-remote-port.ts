@@ -1,4 +1,5 @@
 /** SSH/FS adapter for `shipwright remote` (atomic machine registry + remote health/deploy). */
+
 import {
   existsSync,
   mkdirSync,
@@ -18,6 +19,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
+import { childEnv as envForChild } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 
@@ -54,14 +56,6 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function toStringEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
-}
-
 function sshTarget(host: string, sshUser: string | null): string {
   return sshUser ? `${sshUser}@${host}` : host;
 }
@@ -80,7 +74,7 @@ export class SshRemotePort implements RemotePort {
   ) {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
-    this.childEnv = toStringEnv(env);
+    this.childEnv = envForChild(env);
     this.history = RunHistoryReader.fromEnv(env);
   }
 

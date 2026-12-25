@@ -1,3 +1,5 @@
+import { parseEpochSec } from "./epoch.js";
+
 export interface LogIterations {
   iteration: number;
   maxIterations: number;
@@ -33,16 +35,6 @@ export interface FleetScale {
   maxByBudget?: number;
   cpuCores?: number;
   availMemGb?: number;
-}
-
-function parseEpochSec(ts: string): number {
-  if (!ts) return 0;
-  try {
-    const ms = new Date(ts).getTime();
-    return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
-  } catch {
-    return 0;
-  }
 }
 
 function mapDaemonPipelines(

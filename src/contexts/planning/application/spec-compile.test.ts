@@ -9,6 +9,7 @@ function createSpecWorkspace(files: Record<string, string>, z3Stdout: string): W
     cwd: "/tmp/spec-cwd",
     env: {},
     runEvents: async () => [],
+    appendText: async () => {},
     async readText(p) {
       return store.get(p) ?? null;
     },

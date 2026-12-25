@@ -5,6 +5,7 @@
  * Mechanically verifies all 8 independent proof gates before authorizing zero-human-review merge.
  */
 
+import { fnv1a } from "../../../shared/kernel/fnv";
 import { patchGuardGate, pccAllowsMerge, proofGate } from "../../../shared/kernel/verified-core";
 
 export const PCC_KERNEL_MAX_LOC = 250;
@@ -106,15 +107,6 @@ export const DEFAULT_PCC_POLICY: PccPolicy = {
   minSlsaLevel: 3,
   minShadowSamples: 1,
 };
-
-function fnv1aHex(input: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
-}
 
 function gate(id: PccGateId, passed: boolean, detail: string): PccGateResult {
   return { id, passed, detail };
@@ -218,7 +210,7 @@ export function verifyProofCarryingChange(
   );
   const verdict: PccVerdict = verdictFor(allowed, onlyExceptionFailed);
   const gateBits = gates.map((g) => `${g.id}=${g.passed ? 1 : 0}`).join(",");
-  const bundleDigest = fnv1aHex(
+  const bundleDigest = fnv1a(
     `${bundle.commitSha}:${bundle.spec.digest}:${bundle.attestation.receiptSha256}:${gateBits}`,
   );
   return {

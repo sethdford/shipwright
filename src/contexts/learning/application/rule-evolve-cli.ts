@@ -2,6 +2,7 @@
  * Shipwright v10.0 Pillar 4 (`RuleEvolve` Eval-Ratcheted Self-Evolving Coding Rules):
  * F2 application handler for `shipwright rules evolve (--demo | --pool <pool.json>) [--json]`.
  */
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   decideRulePromotion,
@@ -58,18 +59,13 @@ const DEMO_SIGNALS: readonly RuleFailureSignal[] = [
   },
 ];
 
-function flagValue(args: readonly string[], name: string): string | undefined {
-  const idx = args.indexOf(name);
-  return idx >= 0 ? args[idx + 1] : undefined;
-}
-
 async function loadRuleInputs(
   args: readonly string[],
   ws: WorkspaceStore,
   io: RulesCliIO,
 ): Promise<{ readonly pool: RulePool; readonly signals: readonly RuleFailureSignal[] } | null> {
   if (args.includes("--demo")) return { pool: DEMO_POOL, signals: DEMO_SIGNALS };
-  const poolPath = flagValue(args, "--pool");
+  const poolPath = optionValue(args, "--pool");
   if (!poolPath) {
     io.err(
       "Usage: shipwright rules evolve (--demo | --pool <pool.json>) [--signals <signals.json>] [--ratchet-accept] [--max-tokens N] [--json]\n",
@@ -82,7 +78,7 @@ async function loadRuleInputs(
     return null;
   }
   const pool = JSON.parse(rawPool) as RulePool;
-  const sigPath = flagValue(args, "--signals");
+  const sigPath = optionValue(args, "--signals");
   let signals: readonly RuleFailureSignal[] = [];
   if (sigPath) {
     const rawSig = await ws.readText(sigPath);
@@ -110,7 +106,7 @@ export async function runRulesCommand(
   }
   const loaded = await loadRuleInputs(args.slice(1), ws, io);
   if (!loaded) return 1;
-  const maxRaw = flagValue(args, "--max-tokens");
+  const maxRaw = optionValue(args, "--max-tokens");
   const maxTokens = maxRaw ? Number.parseInt(maxRaw, 10) : loaded.pool.maxTokens;
   const budget = Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : loaded.pool.maxTokens;
   const proposal = proposeRuleMutations(loaded.pool, loaded.signals, budget);

@@ -8,6 +8,7 @@ import type {
 } from "../../contexts/observability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { isDirectory } from "../files";
 
 function listLogFiles(dir: string): readonly LogFileInfo[] {
   if (!existsSync(dir)) return [];
@@ -23,14 +24,6 @@ function listLogFiles(dir: string): readonly LogFileInfo[] {
     }
   }
   return files.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
-}
-
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
 }
 
 /** Filesystem + tmux adapter for `shipwright logs`. */

@@ -7,6 +7,8 @@
  * so the builder never acts on stale pre-edit observations.
  */
 
+import { oneLine } from "../../../shared/kernel/text";
+
 export type MemoryTraceKind = "observation" | "test_signal" | "critic_defect" | "hypothesis";
 
 export interface FileAnchor {
@@ -56,14 +58,9 @@ export function anchorsFromHashes(hashes: Readonly<Record<string, string>>): rea
     .map(([path, hash]) => ({ path: path.replace(/^\.\//, ""), hash }));
 }
 
-function cleanSummary(raw: string): string {
-  const flat = raw.replace(/\s+/g, " ").trim();
-  return flat.length <= MAX_SUMMARY_CHARS ? flat : `${flat.slice(0, MAX_SUMMARY_CHARS - 1)}…`;
-}
-
 /** Records a provenance-anchored trace node into the MemTrace graph. */
 export function recordMemoryTrace(graph: MemTraceGraph, input: RecordTraceInput): MemTraceGraph {
-  const summary = cleanSummary(input.summary);
+  const summary = oneLine(input.summary, MAX_SUMMARY_CHARS);
   if (!summary) return graph;
   const duplicate = graph.nodes.some(
     (n) => n.valid && n.kind === input.kind && n.summary === summary,

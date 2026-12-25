@@ -102,20 +102,6 @@ export function langOf(path: string): Lang {
   return EXT[base.slice(dot + 1).toLowerCase()] ?? "other";
 }
 
-const TEST_PATTERNS: readonly RegExp[] = [
-  /(^|\/)(tests?|__tests__|spec|specs)\//,
-  /\.(test|spec)\.[a-z]+$/,
-  /(^|\/)test_[^/]+\.py$/,
-  /_test\.(py|go)$/,
-  /-test\.sh$/,
-  /Test\.(java|kt)$/,
-  /_spec\.rb$/,
-];
-
-export function isTestPath(path: string): boolean {
-  return TEST_PATTERNS.some((re) => re.test(path));
-}
-
 /** Source files the model indexes: a known language and not vendored or generated. */
 export function indexable(path: string): boolean {
   if (langOf(path) === "other") return false;

@@ -7,6 +7,7 @@ import {
   listLedgerRuns,
   readRunLedger,
 } from "../../contexts/observability";
+import { optionValue } from "../../shared/kernel/flags";
 import type { Command, CommandContext } from "../command";
 
 const usage = `USAGE
@@ -21,13 +22,6 @@ DESCRIPTION
 EXIT CODES
   0  ok   1  ledger or validation error   2  usage error`;
 
-function flagValue(args: readonly string[], name: string): string | undefined {
-  const idx = args.indexOf(name);
-  if (idx === -1) return undefined;
-  const val = args[idx + 1];
-  return val !== undefined && !val.startsWith("--") ? val : undefined;
-}
-
 function parseIntFlag(raw: string | undefined, fallback?: number): number | undefined {
   if (raw === undefined) return fallback;
   const n = Number(raw);
@@ -40,17 +34,17 @@ function parseScope(raw: string | undefined): LedgerScope | undefined {
 
 function resolveLedgerPorts(args: readonly string[], ctx: CommandContext) {
   return ctx.ledger({
-    dir: flagValue(args, "--ledger-dir"),
-    scope: parseScope(flagValue(args, "--scope")),
+    dir: optionValue(args, "--ledger-dir"),
+    scope: parseScope(optionValue(args, "--scope")),
     requireSentinel: args.includes("--require-sentinel"),
   });
 }
 
 async function runAppend(args: readonly string[], ctx: CommandContext): Promise<number> {
-  const runId = flagValue(args, "--run-id");
-  const type = flagValue(args, "--type");
-  const rawData = flagValue(args, "--data") ?? "{}";
-  const epoch = parseIntFlag(flagValue(args, "--fence-epoch"), 1);
+  const runId = optionValue(args, "--run-id");
+  const type = optionValue(args, "--type");
+  const rawData = optionValue(args, "--data") ?? "{}";
+  const epoch = parseIntFlag(optionValue(args, "--fence-epoch"), 1);
   if (!runId || !type || epoch === undefined) {
     ctx.io.err("✗ --run-id ID, --type TYPE, and integer --fence-epoch are required");
     return 2;
@@ -70,7 +64,7 @@ async function runAppend(args: readonly string[], ctx: CommandContext): Promise<
   const res = await appendLedgerEntry(resolveLedgerPorts(args, ctx), {
     fence: { workId: runId, epoch },
     type,
-    at: flagValue(args, "--at"),
+    at: optionValue(args, "--at"),
     data,
   });
   if (!res.ok) {
@@ -86,12 +80,12 @@ async function runAppend(args: readonly string[], ctx: CommandContext): Promise<
 }
 
 async function runRead(args: readonly string[], ctx: CommandContext): Promise<number> {
-  const runId = flagValue(args, "--run-id");
+  const runId = optionValue(args, "--run-id");
   if (!runId) {
     ctx.io.err("✗ --run-id ID is required");
     return 2;
   }
-  const afterSeq = parseIntFlag(flagValue(args, "--after-seq"), 0);
+  const afterSeq = parseIntFlag(optionValue(args, "--after-seq"), 0);
   if (afterSeq === undefined || afterSeq < 0) {
     ctx.io.err("✗ --after-seq must be a non-negative integer");
     return 2;
@@ -106,9 +100,9 @@ async function runRead(args: readonly string[], ctx: CommandContext): Promise<nu
 }
 
 async function runList(args: readonly string[], ctx: CommandContext): Promise<number> {
-  const issue = parseIntFlag(flagValue(args, "--issue"));
-  const limit = parseIntFlag(flagValue(args, "--limit"));
-  const since = flagValue(args, "--since");
+  const issue = parseIntFlag(optionValue(args, "--issue"));
+  const limit = parseIntFlag(optionValue(args, "--limit"));
+  const since = optionValue(args, "--since");
   const res = await listLedgerRuns(resolveLedgerPorts(args, ctx), { issue, since, limit });
   if (!res.ok) {
     ctx.io.err(`✗ ${res.error.message}`);

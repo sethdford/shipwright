@@ -1,4 +1,6 @@
 /** What the files of a repository tell without running them: size, functions, names. Pure (F1). */
+import { isTestPath } from "../../../shared/kernel/test-path";
+
 export interface RepoFile {
   readonly path: string;
   readonly text: string;
@@ -28,7 +30,6 @@ const FUNCTIONS: Readonly<Record<string, readonly RegExp[]>> = {
   rs: [/^(?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)/],
   rb: [/^def (?:self\.)?(\w+)/],
 };
-const TEST = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.\w+$|(^|\/)test_\w+\.py$/;
 
 const extension = (path: string): string => /\.(\w+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
 const baseName = (path: string): string => path.split("/").at(-1) ?? path;
@@ -52,10 +53,10 @@ const lineCount = (text: string): number => {
 
 export function surveySources(files: readonly RepoFile[]): SourceSurvey {
   const code = files.filter((f) => isSource(f.path));
-  const sources = code.filter((f) => !TEST.test(f.path));
+  const sources = code.filter((f) => !isTestPath(f.path));
   return {
     sources,
-    tests: code.filter((f) => TEST.test(f.path)),
+    tests: code.filter((f) => isTestPath(f.path)),
     lines: sources.reduce((sum, f) => sum + lineCount(f.text), 0),
     functions: sources.reduce((sum, f) => sum + functionsOf(f).length, 0),
   };

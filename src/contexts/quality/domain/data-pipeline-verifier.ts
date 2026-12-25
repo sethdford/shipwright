@@ -6,6 +6,7 @@
  *  - Column-level PII/PCI IFC non-interference lattice (PUBLIC < INTERNAL < PII < PCI) + Z3 QF_LIA
  *  - Row/metric invariant & Shadow-Twin distribution drift Z3 QF_LIA compiler
  */
+import { solverAnswer } from "../../../shared/kernel/solver";
 
 export type DataClassification = "PUBLIC" | "INTERNAL" | "PII" | "PCI";
 export type Declassifier = "none" | "hash_sha256" | "k_anonymize" | "redact" | "tokenize";
@@ -164,10 +165,7 @@ export function parseZ3DataVerdict(
   stderr: string,
 ): { readonly proved: boolean; readonly verdict: "PROVED_UNSAT" | "COUNTEREXAMPLE_SAT" | "ERROR" } {
   const hasErr = /\(error\b/i.test(stdout) || /\(error\b/i.test(stderr);
-  const first = stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && !hasErr && first === "unsat") {
     return { proved: true, verdict: "PROVED_UNSAT" };
   }

@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import { handleClaim, handleClaimRelease } from "../services/claims.js";
 
 export interface InviteToken {
@@ -38,13 +38,6 @@ export interface TeamRouteDeps {
   saveInviteTokens: () => void;
   getTeamState: () => unknown;
   broadcastFleetUpdate: () => void;
-}
-
-function jsonRes(payload: unknown, status = 200, extra: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...extra, ...CORS_HEADERS },
-  });
 }
 
 function checkHeartbeatAuth(req: Request, body: Record<string, unknown>, deps: TeamRouteDeps): Response | null {

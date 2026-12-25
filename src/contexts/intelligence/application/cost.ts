@@ -104,7 +104,7 @@ async function handleShow(
   ]);
   const summary = summarizeCosts(entries, req.periodDays, Math.floor(store.now().getTime() / 1000));
   const eff = summarizeContextEfficiency(ctxEvents);
-  const learning = summarizeLearning(runs);
+  const learning = summarizeLearning(runs, entries);
   return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
 }
 

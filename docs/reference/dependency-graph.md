@@ -144,6 +144,7 @@ flowchart LR
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
+  adapters_git --> adapters
   adapters_git --> adapters_agent
   adapters_git --> adapters_process
   adapters_git --> delivery

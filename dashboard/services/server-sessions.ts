@@ -1,16 +1,11 @@
 /** File-backed sessions, RBAC config, and audit log helpers for dashboard/server.ts. */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+
+import { appendFileSync, existsSync, mkdirSync, readFileSync, } from "node:fs";
 import { join } from "node:path";
 import type { RBACConfig, Session } from "../types/server.js";
 import { type GuardConfig, sessionCookieAttributes } from "./request-guard.js";
 import { resolveRole } from "./route-authz.js";
-
-function atomicWriteJson(filePath: string, dir: string, payload: unknown): void {
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const tmp = `${filePath}.tmp`;
-  writeFileSync(tmp, JSON.stringify(payload, null, 2));
-  renameSync(tmp, filePath);
-}
+import { writeJson } from "./write-json.js";
 
 function readSessionsInto(filePath: string, sessions: Map<string, Session>): void {
   try {
@@ -27,10 +22,10 @@ function readSessionsInto(filePath: string, sessions: Map<string, Session>): voi
   }
 }
 
-function persistSessions(filePath: string, dir: string, sessions: Map<string, Session>): void {
+function persistSessions(filePath: string, _dir: string, sessions: Map<string, Session>): void {
   const obj: Record<string, Session> = {};
   for (const [id, sess] of sessions) obj[id] = sess;
-  atomicWriteJson(filePath, dir, obj);
+  writeJson(filePath, obj);
 }
 
 function lookupSession(
@@ -124,7 +119,7 @@ export function createSessionStore(opts: { home: string; guard: GuardConfig; ses
     sessionCookie: (id) => `fleet_session=${id}; ${sessionCookieAttributes(opts.guard)}; Max-Age=${Math.floor(opts.sessionTtlMs / 1000)}`,
     clearSessionCookie: () => `fleet_session=; ${sessionCookieAttributes(opts.guard)}; Max-Age=0`,
     loadRBACConfig: () => readRbacFile(rbacFile),
-    saveRBACConfig: (cfg) => { try { atomicWriteJson(rbacFile, dir, cfg); } catch { /* ignore */ } },
+    saveRBACConfig: (cfg) => { try { writeJson(rbacFile, cfg); } catch { /* ignore */ } },
     resolveUserRole: (username, perm) => resolveRole(readRbacFile(rbacFile), username, perm),
     appendAuditLog: (action, details) => writeAuditLine(auditLogFile, dir, action, details),
     auditActor: (req) => getSession(req)?.githubUser ?? "local",

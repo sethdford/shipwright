@@ -7,6 +7,7 @@
  * Injects 10 real adversarial faults + 2 clean controls directly into Shipwright's live production
  * gates and proves 100% kill rate with 0% false positives.
  */
+import { updateCounters } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   buildCleanControls,
@@ -55,37 +56,16 @@ export function evaluateLiveGateMutations(): LiveGateMutationReport {
   };
 }
 
-async function recordMutationTelemetry(
-  ws: WorkspaceStore | undefined,
-  report: LiveGateMutationReport,
-): Promise<void> {
-  if (!ws?.home) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  cur.liveGateMutationsKilled = report.mutationsKilled;
-  cur.liveGateMutationKillRatePct = report.killRatePct;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 export async function runLiveGateMutatorCli(
   args: readonly string[],
   io: { out(line: string): void; err(line: string): void },
   ws?: WorkspaceStore,
 ): Promise<number> {
   const report = evaluateLiveGateMutations();
-  await recordMutationTelemetry(ws, report);
+  await updateCounters(ws, "v13", () => ({
+    liveGateMutationsKilled: report.mutationsKilled,
+    liveGateMutationKillRatePct: report.killRatePct,
+  }));
   if (args.includes("--json")) {
     io.out(JSON.stringify(report, null, 2));
   } else {
