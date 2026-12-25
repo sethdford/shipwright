@@ -6,7 +6,10 @@
 //!  - Zero `DT_RPATH` / `DT_RUNPATH` linker hijacks
 //!  - Forbidden dynamic symbol imports (`system`, `popen`, `dlopen`, `ptrace`, `gets`, etc.)
 //!  - Executable `.text` scan for raw `syscall` (`0f 05`), `int 0x80` (`cd 80`), `sysenter` (`0f 34`)
+//!    instructions; the same bytes inside another instruction are counted apart (`decode.rs`)
 //!  - Deterministic FIPS 180-4 SHA-256 whole-binary & section-level ELF Merkle root
+
+mod decode;
 
 use std::env;
 use std::fs;
@@ -158,6 +161,7 @@ struct ElfAudit {
     raw_syscall_opcodes: usize,
     raw_int80_opcodes: usize,
     raw_sysenter_opcodes: usize,
+    trap_bytes_in_operands: usize,
     section_count: usize,
     binary_sha256: String,
     section_merkle_root: String,
@@ -226,6 +230,8 @@ fn scan_dynamic_table(data: &[u8], entsize: usize) -> Result<DynMeta, String> {
 }
 
 struct OpcodeScan {
+    /// Bytes that look like a trap but are the middle of another instruction.
+    trap_bytes_in_operands: usize,
     raw_syscall: usize,
     raw_int80: usize,
     raw_sysenter: usize,
@@ -243,8 +249,11 @@ fn scan_exec_opcodes(e_machine: u16, data: &[u8], out: &mut OpcodeScan) {
             }
         }
         if data.len() >= 2 {
-            for w in data.windows(2) {
-                if w == [0x0f, 0x05] {
+            for (at, w) in data.windows(2).enumerate() {
+                let trap = w == [0x0f, 0x05] || w == [0xcd, 0x80] || w == [0x0f, 0x34];
+                if trap && !decode::may_begin(data, at) {
+                    out.trap_bytes_in_operands += 1;
+                } else if w == [0x0f, 0x05] {
                     out.raw_syscall += 1;
                 } else if w == [0xcd, 0x80] {
                     out.raw_int80 += 1;
@@ -370,6 +379,7 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
     let mut cet_ibt = false;
     let mut cet_shstk = false;
     let mut opcodes = OpcodeScan {
+        trap_bytes_in_operands: 0,
         raw_syscall: 0,
         raw_int80: 0,
         raw_sysenter: 0,
@@ -690,6 +700,7 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
         raw_syscall_opcodes: opcodes.raw_syscall,
         raw_int80_opcodes: opcodes.raw_int80,
         raw_sysenter_opcodes: opcodes.raw_sysenter,
+        trap_bytes_in_operands: opcodes.trap_bytes_in_operands,
         section_count: shdrs.len(),
         binary_sha256: sha256_hex(bytes),
         section_merkle_root: compute_merkle_root(&merkle_leaves),
@@ -701,7 +712,7 @@ fn print_audit_json(a: &ElfAudit) {
     let imp: Vec<String> = a.forbidden_imports.iter().map(|s| format!("\"{}\"", json_escape(s))).collect();
     let viol: Vec<String> = a.violations.iter().map(|s| format!("\"{}\"", json_escape(s))).collect();
     println!(
-        "{{\"schema\":\"elf64-verify-1\",\"PASS\":{},\"arch\":\"{}\",\"pie\":{},\"nxStack\":{},\"wxClean\":{},\"hasRelro\":{},\"bindNow\":{},\"fullRelro\":{},\"hasRpath\":{},\"cetIbt\":{},\"cetShstk\":{},\"endbr64Count\":{},\"ropGadgetDensityPerKb\":{},\"forbiddenImports\":[{}],\"rawSyscallOpcodes\":{},\"rawInt80Opcodes\":{},\"rawSysenterOpcodes\":{},\"sectionCount\":{},\"binarySha256\":\"{}\",\"sectionMerkleRoot\":\"{}\",\"violations\":[{}]}}",
+        "{{\"schema\":\"elf64-verify-1\",\"PASS\":{},\"arch\":\"{}\",\"pie\":{},\"nxStack\":{},\"wxClean\":{},\"hasRelro\":{},\"bindNow\":{},\"fullRelro\":{},\"hasRpath\":{},\"cetIbt\":{},\"cetShstk\":{},\"endbr64Count\":{},\"ropGadgetDensityPerKb\":{},\"forbiddenImports\":[{}],\"rawSyscallOpcodes\":{},\"rawInt80Opcodes\":{},\"rawSysenterOpcodes\":{},\"trapBytesInOperands\":{},\"sectionCount\":{},\"binarySha256\":\"{}\",\"sectionMerkleRoot\":\"{}\",\"violations\":[{}]}}",
         a.passed,
         json_escape(&a.arch),
         a.pie,
@@ -719,6 +730,7 @@ fn print_audit_json(a: &ElfAudit) {
         a.raw_syscall_opcodes,
         a.raw_int80_opcodes,
         a.raw_sysenter_opcodes,
+        a.trap_bytes_in_operands,
         a.section_count,
         a.binary_sha256,
         a.section_merkle_root,
@@ -727,7 +739,7 @@ fn print_audit_json(a: &ElfAudit) {
 }
 
 // ============================================================================
-// Synthetic ELF64 Generator for Built-in 7-Case Adversarial Self-Test
+// Synthetic ELF64 Generator for Built-in 9-Case Adversarial Self-Test
 // ============================================================================
 
 fn build_synthetic_elf(
@@ -854,6 +866,8 @@ fn run_self_test() -> Result<(), String> {
         ("rpath_hijack_and_no_relro", false, false, build_synthetic_elf(3, 6, 5, false, false, true, None, &[0xc3], false)),
         ("forbidden_system_and_raw_syscall", false, true, build_synthetic_elf(3, 6, 5, true, true, false, Some("system"), &[0x0f, 0x05, 0xc3], false)),
         ("stripped_e_shnum_zero_rpath_and_syscall", false, true, build_synthetic_elf(3, 6, 5, true, false, true, None, &[0x0f, 0x05, 0xc3], true)),
+        ("call_whose_address_looks_like_sysenter", true, true, build_synthetic_elf(3, 6, 5, true, true, false, None, &[0xe8, 0x0f, 0x34, 0x00, 0x00, 0xc3], false)),
+        ("sysenter_after_a_call", false, true, build_synthetic_elf(3, 6, 5, true, true, false, None, &[0xe8, 0x0f, 0x34, 0x00, 0x00, 0x0f, 0x34, 0xc3], false)),
     ];
     let (mut tp, mut tn, mut fp, mut fn_cnt) = (0usize, 0usize, 0usize, 0usize);
     for (name, expected_pass, forbid_sys, elf) in &cases {
