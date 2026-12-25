@@ -21,6 +21,7 @@ its number alone, and every repository has an issue #1.
 3. **What is about the person's account or computer stays shared:** the daily budget, the emergency brake and the pause
    after Claude's usage limit.
 4. **A daemon without `--repo` keeps its old names.** An update then loses no run that waits for a person.
+   Each item it queues says which repository it is from, and a daemon of another repository does not build it.
 5. **One daemon per checkout.** A lock in the `.git` folder refuses a second one, whatever each calls its queue.
 6. **A person names the repository when it is not clear:** `pipeline approve --issue owner/name#5`. Inside the
    repository's folder the number is enough.

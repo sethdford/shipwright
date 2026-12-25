@@ -182,7 +182,7 @@ test("recurring failures: several issues met them; tries on one issue count once
     { issue: 4, result: "failure", symptom, repo: "acme/other" },
   );
   expect(await reader().readRecurringFailures()).toEqual([
-    { pattern: symptom, stage: "test", seenCount: 2 },
+    { pattern: symptom, stage: "test", seenCount: 2, seenAt: expect.any(Array) },
   ]);
 });
 

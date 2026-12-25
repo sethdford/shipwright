@@ -39,6 +39,9 @@ test("a failure of long ago, or one without its symptom, no longer counts", () =
   expect(recurringSymptoms([old, today, bare], NOW)).toEqual([]);
   const again = failure("d", "2026-12-24T00:00:00Z", "x");
   expect(recurringSymptoms([today, again], NOW)).toEqual([
-    { symptom: "x", stage: "test", issues: 2 },
+    {
+      ...{ symptom: "x", stage: "test", issues: 2 },
+      seenAt: ["2026-12-25", "2026-12-24"].map((day) => Date.parse(day) / 1000),
+    },
   ]);
 });

@@ -45,7 +45,7 @@ export { runLaunchd } from "./application/launchd";
 export * from "./application/ops-cli";
 export { pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
-export { repoScoped } from "./application/repo-scope";
+export { homeScoped, repoScoped } from "./application/repo-scope";
 export * from "./application/runtime-cli";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";

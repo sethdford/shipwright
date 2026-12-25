@@ -60,6 +60,10 @@ export interface DaemonIssueSource {
     limit: number,
   ): Promise<Result<readonly DaemonIssue[], AdapterError>>;
   isIssueClosed(issueNum: number): Promise<Result<boolean, AdapterError>>;
+  /** `closedAt` is null while the issue is open. */
+  issueNow(
+    issueNum: number,
+  ): Promise<Result<{ readonly title: string; readonly closedAt: string | null }, AdapterError>>;
   /** Whether the issue is still open and still has the watch label. */
   isIssueWanted(issueNum: number, watchLabel: string): Promise<Result<boolean, AdapterError>>;
   isPrMerged(pr: number): Promise<Result<boolean, AdapterError>>;

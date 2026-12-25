@@ -1025,7 +1025,7 @@ During quiet periods (no active jobs, no queued issues), the daemon looks at its
 
 Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
 
-A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and one that comes back after its issue was closed gets a new one. Nothing is filed while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually
