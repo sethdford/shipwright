@@ -1,8 +1,17 @@
-/** Pure F1 learning summary for `shipwright cost show`: the recent trend and how many runs finished. */
+/** Pure F1 learning summary for `shipwright cost show`: the recent trend, finished runs, best template. */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { RunSummary } from "../../../shared/kernel/run-summary";
 
 export type FinishedStatus = "success" | "failure";
 export type TrendArrow = "↑" | "↓" | "→";
+
+/** Finished runs of one pipeline template; `rate` is successes / runs. */
+export interface TemplateStat {
+  readonly template: string;
+  readonly runs: number;
+  readonly successes: number;
+  readonly rate: number;
+}
 
 export interface LearningSummary {
   /** The last `TREND_WINDOW` finished runs, oldest first; `arrow` is null with fewer than two. */
@@ -10,6 +19,8 @@ export interface LearningSummary {
   readonly finishedRuns: number;
   /** YYYY-MM-DD of the oldest finished run's start, or null when no run has finished. */
   readonly firstRunDate: string | null;
+  /** Highest rate first; ties go to more runs, then template name, so the order is stable. */
+  readonly templates: readonly TemplateStat[];
 }
 
 export const TREND_WINDOW = 10;
@@ -37,6 +48,21 @@ export function trendArrow(runs: readonly FinishedStatus[]): TrendArrow | null {
   return "→";
 }
 
+/** Groups finished runs by `pipeline`; a run with no template counts as "unknown". */
+export function templateStats(finished: readonly RunSummary[]): TemplateStat[] {
+  const tally = new Map<string, { runs: number; successes: number }>();
+  for (const r of finished) {
+    const key = r.pipeline ?? "unknown";
+    const t = tally.get(key) ?? { runs: 0, successes: 0 };
+    t.runs += 1;
+    if (r.status === "success") t.successes += 1;
+    tally.set(key, t);
+  }
+  return [...tally]
+    .map(([template, t]) => ({ template, ...t, rate: t.successes / t.runs }))
+    .sort((a, b) => b.rate - a.rate || b.runs - a.runs || byCodeUnit(a.template, b.template));
+}
+
 /** `runs` is oldest first, as `summarizeRuns` gives it. */
 export function summarizeLearning(runs: readonly RunSummary[]): LearningSummary {
   const finished = runs.filter((r) => isFinished(r.status));
@@ -47,6 +73,7 @@ export function summarizeLearning(runs: readonly RunSummary[]): LearningSummary 
     trend: { runs: recent, arrow: trendArrow(recent) },
     finishedRuns: finished.length,
     firstRunDate: first ? (/^\d{4}-\d{2}-\d{2}/.exec(first.startedAt)?.[0] ?? null) : null,
+    templates: templateStats(finished),
   };
 }
 
@@ -55,6 +82,7 @@ export function learningJson(l: LearningSummary): Record<string, unknown> {
     trend: { runs: l.trend.runs, arrow: l.trend.arrow },
     finished_runs: l.finishedRuns,
     first_run_date: l.firstRunDate,
+    templates: l.templates.map((t) => ({ ...t })),
   };
 }
 
@@ -71,5 +99,18 @@ export function renderLearningLines(l: LearningSummary): string[] {
     "  LEARNING",
     `    Last ${TREND_WINDOW} runs:   ${trend}`,
     `    Finished runs:  ${count}`,
+    ...templateLines(l.templates),
+  ];
+}
+
+function templateLines(templates: readonly TemplateStat[]): string[] {
+  if (templates.length === 0) return ["    Templates:      no data yet"];
+  const width = Math.max(...templates.map((t) => t.template.length));
+  return [
+    "    Templates:      success rate (runs)",
+    ...templates.map(
+      (t) =>
+        `      ${t.template.padEnd(width)}  ${String(Math.round(t.rate * 100)).padStart(3)}%  (${t.runs} ${t.runs === 1 ? "run" : "runs"})`,
+    ),
   ];
 }
