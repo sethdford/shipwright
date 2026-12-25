@@ -57,6 +57,14 @@ describe("shipwright github", () => {
     }
   });
 
+  test("an answer that is not what GitHub promises is an error too", async () => {
+    for (const stdout of ["null", "<html>", '{"items":7}']) {
+      const { run, errors } = setup({ "": { stdout } });
+      expect(await run("similar", "add")).toBe(1);
+      expect(errors()).toContain("GitHub's answer could not be read");
+    }
+  });
+
   test("NO_GITHUB asks nobody and says so", async () => {
     const { run, ran, errors } = setup({}, { NO_GITHUB: "true" });
     expect(await run("security")).toBe(1);

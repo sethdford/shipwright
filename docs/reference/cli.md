@@ -721,10 +721,10 @@ shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
 
 ## `fuzz`
 
-Autonomous coverage-guided & differential fuzzer with delta-debugging crash shrinker (v9.0)
+Find inputs that crash a function, or that an older version of it answers differently
 
 ```text
-shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]
+shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]
 ```
 
 ## `gates`
@@ -1219,7 +1219,7 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
 ```
 
-Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--parallel`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
 
 ## `pipeline-composer`
 

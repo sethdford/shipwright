@@ -2873,6 +2873,19 @@ shipwright decompose advance
 
 `advance` hands the next piece to the daemon, so run it again after each merge, or on a timer. See [ADR-0064](https://github.com/sethdford/shipwright/blob/main/docs/adr/0064-a-big-issue-becomes-small-ones.md).
 
+## Build one issue with several workers
+
+When the parts of an issue belong in one pull request, several workers can build them at the same time:
+
+```bash
+shipwright decompose decompose 119
+shipwright pipeline start --issue 119 --parallel
+```
+
+The first command cuts the issue into subtasks and keeps them. The run then builds them in waves of at most four, each in a clone of its own. A subtask that needs another one starts after that one has landed, and finds its code. A subtask that fails or does not fit is left open. After the last wave, the normal build finishes what is open and has to pass every test and gate as usual.
+
+This saves time, not money. The change still follows the merge rule above, so a big one waits for you. See [ADR-0073](https://github.com/sethdford/shipwright/blob/main/docs/adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md).
+
 ## When a run has spent its budget
 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
@@ -4075,7 +4088,7 @@ Shipwright v9.0 introduces six **Post-Late-2026-Frontier** autonomous engineerin
 
 | Engine | Research Lineage | Command / Surface | Role |
 | --- | --- | --- | --- |
-| **1. SWE-Fuzz Autonomous Fuzzer** | SWE-Fuzz (`arXiv:2612.11350`) | `shipwright fuzz corpus\|self-test --json` | Deterministic PRNG boundary mutator, branch-coverage tracking, and delta-minimized crash reproducers. |
+| **1. SWE-Fuzz Autonomous Fuzzer** | SWE-Fuzz (`arXiv:2612.11350`) | `shipwright fuzz run <file> <function>` | Calls a function of your project with hostile inputs, repeatable by seed. Reports crashes, or answers that differ from an older commit, with the shortest input that shows them. |
 | **2. HarnessTax Profiler & Auto-Pruner** | UC Berkeley Harness Tax (Dec 2026) | `shipwright harness audit\|prune --json` | Profiles per-gate token/latency overhead vs. marginal defects caught and prunes negative-ROI bloat while protecting safety invariants. |
 | **3. Anti-Inflation Experience Graph** | ExpGraph (`arXiv:2608.00017` / `arXiv:2611.03219`) | `learning/domain/exp-graph` | Pins learned lessons to file SHA-256 hashes, auto-invalidates drifted entries on refactor, and bounds memory inflation via decay/eviction. |
 | **4. Z3 Synthesized Runtime Guards** | Vero / Verified Guards (`arXiv:2612.19882` / `arXiv:2608.13522v2`) | `shipwright guard synthesize --contract <policy.json> --json` | Compiles locked contracts into standalone TypeScript runtime guards accompanied by live Z3 QF_LIA `PROVED_BYPASS_FREE` proofs. |
@@ -4087,9 +4100,9 @@ These engines run when you call them. They are not part of a pipeline run, becau
 ## End-to-End CLI Walkthrough
 
 ```bash
-# 1. Run autonomous coverage-guided fuzzing & crash minimization
-shipwright fuzz self-test --json
-shipwright fuzz corpus --seed 42 --iterations 200 --json
+# 1. Look for inputs that crash a function, or that it answers differently than on main
+shipwright fuzz run src/parse.ts parse
+shipwright fuzz run src/parse.ts parse --against main --json
 
 # 2. Audit verification harness tax & prune negative-ROI gates
 shipwright harness audit --file trace.json --json
@@ -4098,6 +4111,8 @@ shipwright harness prune --file trace.json --json
 # 3. Synthesize a standalone TypeScript runtime guard & prove it bypass-free with live Z3
 shipwright guard synthesize --demo --json
 ```
+
+`fuzz run` really calls the function, with one argument (`--kind string`, `number` or `json`). Choose one that writes and sends nothing. The inputs include the words and numbers found in the file itself, so they reach branches such as `if (role === "admin")`. An error that your code throws on purpose is not a finding; a `TypeError` or `RangeError` is. The function runs in its own process, without your environment's secrets, for at most `--timeout` seconds.
 
 ## Live v9.0 Control Plane API
 
@@ -5172,6 +5187,7 @@ shipwright pipeline start [flags]
 | `--pipeline <template>` | Pipeline template: `standard` (default), `fast`, `hotfix`, `tdd`, `full`, `autonomous`, `deployed`, `enterprise`, or `cost-aware` |
 | `--test-cmd <cmd>`      | Override auto-detected test command                          |
 | `--agents <n>`          | Number of build agents                                       |
+| `--parallel`            | Build the subtasks that `shipwright decompose` kept for the issue side by side |
 | `--self-heal <n>`       | Max self-healing cycles                                      |
 | `--skip-gates`          | Auto-approve all gates                                       |
 | `--worktree`            | Run pipeline in a git worktree for isolation                 |
@@ -6425,7 +6441,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
-| `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |
+| `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden tests that every build has to pass; no agent is told of them                            |
 | `SHIPWRIGHT_FACTORY_EVAL`        | `off`                                                            | `off`, `advisory`, `enforce` |                                   | Closed-loop factory eval regression gate in `compound_quality`                                 |
 | `SHIPWRIGHT_MULTI_MODEL`         | `0`                                                              | `0`, `1`                     |                                   | Use the other providers whose keys are set: failover, and a last review of each change by one of them (the change is sent to that company) |
 | `SHIPWRIGHT_MODEL_FALLBACK_ORDER`| `anthropic,openai,google,local`                                  | CSV provider list            |                                   | Provider failover order on 429/transient errors when `SHIPWRIGHT_MULTI_MODEL=1`                |
@@ -7933,10 +7949,10 @@ shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
 
 ## `fuzz`
 
-Autonomous coverage-guided & differential fuzzer with delta-debugging crash shrinker (v9.0)
+Find inputs that crash a function, or that an older version of it answers differently
 
 ```text
-shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]
+shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]
 ```
 
 ## `gates`
@@ -8431,7 +8447,7 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
 ```
 
-Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--parallel`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
 
 ## `pipeline-composer`
 

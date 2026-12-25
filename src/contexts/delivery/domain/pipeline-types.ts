@@ -82,6 +82,8 @@ export interface PipelineStartOptions {
   readonly worktree: boolean;
   readonly worktreeName: string;
   readonly detach?: boolean;
+  /** Build the subtasks that `decompose` kept for the issue side by side. */
+  readonly parallel?: boolean;
   readonly slackWebhook: string;
   readonly tdd: boolean;
   /** From `--acceptance`, `--tdd` or `SW_ACCEPTANCE`; unset until the template is known. */

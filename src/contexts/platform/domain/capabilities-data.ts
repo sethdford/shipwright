@@ -48,7 +48,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   // quality
   ["quality", "pcc", "pcc", "read-only", "Verify 8-gate Proof-Carrying Change merge bundle", undefined, "shipwright_pcc_verify"],
   ["quality", "prove", "prove", "read-only", "Run live Z3 SMT-LIB2 & Rattle formal theorems"],
-  ["quality", "fuzz", "fuzz", "local-write", "Run SWE-Fuzz coverage-guided differential fuzzer", undefined, "shipwright_fuzz_selftest"],
+  ["quality", "fuzz", "fuzz", "local-write", "Find inputs that crash a function or change its answers", undefined, "shipwright_fuzz_selftest"],
   ["quality", "satisfix", "satisfix", "read-only", "Detect agent test-cheating, stubs & shortcuts", undefined, "shipwright_satisfix_audit"],
   ["quality", "redteam", "redteam", "read-only", "Scan diffs for exploit patterns & injection hazards", undefined, "shipwright_redteam_scan"],
   ["quality", "mutate", "mutate", "local-write", "Run diff-scoped mutation testing quality gate"],

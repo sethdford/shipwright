@@ -28,6 +28,7 @@ export const pipelineCommand: Command = {
     "--text <message>",
     "--ci",
     "--ignore-budget",
+    "--parallel",
     "--detach",
     "--foreground",
     "--resume",

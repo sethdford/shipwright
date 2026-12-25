@@ -26,9 +26,11 @@ post-late-2026 frontier failure modes remained open in production autonomous sof
 
 Shipwright v9.0 ships six pure F1 domain engines with F2 CLI / live Z3 / Dashboard integration:
 
-1. **SWE-Fuzz Autonomous Differential & Coverage-Guided Fuzzer**
-   (`src/contexts/quality/domain/swe-fuzz.ts`, `shipwright fuzz <corpus|self-test>`) — deterministic
-   PRNG mutator, branch-coverage tracker, and delta-minimized crash reproducer synthesizer.
+1. **SWE-Fuzz Autonomous Differential Fuzzer**
+   (`src/contexts/quality/domain/swe-fuzz.ts`, `shipwright fuzz <run|corpus|self-test>`) — deterministic
+   PRNG mutator and delta-minimized crash reproducer synthesizer. (Changed 2026-12-25: `fuzz run` tests a
+   function of the project, on its own or against an older commit. It never tracked branch coverage; it takes
+   the literals of the code under test as inputs instead.)
 2. **HarnessTax Overhead Profiler & Auto-Pruner**
    (`src/contexts/intelligence/domain/harness-tax.ts`, `shipwright harness <audit|prune>`) —
    measures per-gate token/latency overhead against marginal defects caught and recommends/prunes

@@ -9,7 +9,6 @@ import { pathsOverlap } from "./task-dag";
 
 export interface WorkerPatch {
   readonly nodeId: string;
-  readonly role: string;
   readonly ownedPaths: readonly string[];
   readonly readOnly?: boolean;
   readonly diff: string;
@@ -174,4 +173,26 @@ export function integrateWorkerPatches(
     semanticConflicts,
     escapes,
   };
+}
+
+/**
+ * The workers whose patches must not land as they are, each with the reason. Two changes to different
+ * places of one file may both land: git places them, and the tests of the whole change judge them.
+ */
+export function setAside(report: PatchIntegrationReport): ReadonlyMap<string, string> {
+  const why = new Map<string, string>();
+  for (const e of report.escapes) {
+    why.set(e.nodeId, `its patch changes ${e.path} (${e.reason.replaceAll("_", " ")})`);
+  }
+  for (const c of report.conflicts) {
+    if (c.reason === "same_file_collision" || why.has(c.firstNodeId)) continue;
+    why.set(
+      c.secondNodeId,
+      `its patch and the one of ${c.firstNodeId} both change the same lines of ${c.path}`,
+    );
+  }
+  for (const c of report.semanticConflicts) {
+    if (!why.has(c.producerWorker)) why.set(c.consumerWorker, c.evidence);
+  }
+  return why;
 }

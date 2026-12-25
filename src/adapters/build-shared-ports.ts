@@ -49,6 +49,7 @@ import { FsRedteamPort } from "./quality/fs-redteam-port";
 import { FsRegressionPort } from "./quality/fs-regression-port";
 import { GhReviewRerunPort } from "./quality/gh-review-rerun-port";
 import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
+import { ProcessFuzzPort } from "./quality/process-fuzz-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
@@ -178,6 +179,7 @@ function buildWaveCPorts(
       () => new CryptoTrustPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
     githubApp: once(() => new NodeGithubApp()),
+    fuzz: once(() => new ProcessFuzzPort(new BunProcessRunner(), env, () => process.cwd())),
     redteam: once(
       () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),

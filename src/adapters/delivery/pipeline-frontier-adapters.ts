@@ -17,7 +17,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
-import { loadSubtaskPlan } from "../state/subtask-plan";
+import { keptSubtasks, loadSubtaskPlan } from "../state/subtask-plan";
 
 async function listGitLines(runner: ProcessRunner, cwd: string, argv: string[]): Promise<string[]> {
   const res = await runOrFail(runner, { argv, cwd, timeoutMs: 15_000 });
@@ -35,6 +35,9 @@ function depsFor(item: Record<string, unknown>) {
   return [];
 }
 
+const criteriaOf = ({ acceptance_criteria: criteria }: Record<string, unknown>): string =>
+  Array.isArray(criteria) ? criteria.map((c) => `\n- ${String(c)}`).join("") : "";
+
 function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
   if (!Array.isArray(raw)) return [];
   const out: DecomposedTaskSpec[] = [];
@@ -47,7 +50,7 @@ function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
     out.push({
       id,
       title: item.title,
-      description: typeof item.description === "string" ? item.description : item.title,
+      description: `${typeof item.description === "string" ? item.description : item.title}${criteriaOf(item)}`,
       dependsOn: deps,
       ...(owned.length > 0 ? { ownedPaths: owned } : {}),
     });
@@ -55,8 +58,8 @@ function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
   return out;
 }
 
-/** Subtasks for parallel workers: only a `task-dag.json` that a person put there. */
-async function loadDecomposedDagImpl(repoRoot: string): Promise<readonly DecomposedTaskSpec[]> {
+/** The subtasks that a person wrote to `task-dag.json`. */
+function writtenSubtasks(repoRoot: string): readonly DecomposedTaskSpec[] {
   const artifactPath = join(repoRoot, ".claude", "pipeline-artifacts", "task-dag.json");
   if (existsSync(artifactPath)) {
     try {
@@ -176,7 +179,11 @@ export function buildFrontierIntelligenceHooks(
   return {
     selectFastTestCmd: (repoRoot, baseBranch) =>
       selectFastTestCmdImpl(runner, repoRoot, baseBranch),
-    loadDecomposedDag: (repoRoot) => loadDecomposedDagImpl(repoRoot),
+    loadDecomposedDag: async (repoRoot, issue, parallel) => {
+      const written = writtenSubtasks(repoRoot);
+      if (written.length > 0 || !parallel) return written;
+      return parseTaskDagList(await keptSubtasks(durability, runner, repoRoot, issue));
+    },
     loadSubtaskPlan: (repoRoot, issue) => loadSubtaskPlan(durability, runner, repoRoot, issue),
     verifyHiddenHoldouts: (repoRoot) => verifyHiddenHoldoutsImpl(env, runner, repoRoot),
     evaluateFactoryGate: async (repoRoot) => evaluateFactoryGateImpl(env, repoRoot),
