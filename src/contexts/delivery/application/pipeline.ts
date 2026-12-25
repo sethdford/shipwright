@@ -1,6 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { toRunEvents } from "../../../shared/kernel/run-history";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { CANCEL_SIGNAL, goOnSignal } from "../../../shared/kernel/run-signals";
 import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
 import { resolveAcceptance } from "../domain/acceptance-mode";
@@ -60,7 +61,7 @@ async function handleStart(
     return ok({ exitCode: 0 });
   }
   if (ports.prepareCheckout) emit(await ports.prepareCheckout(rootRes.value));
-  const runId = `pipeline-${ports.now()}`;
+  const runId = newRunId("pipeline", ports.now());
   const initial = buildInitialState(runId, tplRes.value.template, opts, {}, "");
   const resolved = resolveAcceptance(opts, tplRes.value.template);
   return runOrchestrator(rootRes.value, tplRes.value.template, resolved, initial, ports, emit);

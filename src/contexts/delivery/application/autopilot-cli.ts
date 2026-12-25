@@ -15,6 +15,7 @@ import { optionValue } from "../../../shared/kernel/flags";
 import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { sha256Hex } from "../../../shared/kernel/sha256";
 import { provesUnsat } from "../../../shared/kernel/solver";
@@ -159,7 +160,7 @@ const AUTOPILOT_DRIFT_OBSERVED = {
 };
 
 async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) {
-  const runId = `auto-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = newRunId("auto", Date.now());
   const drift = evaluateRuntimeDrift(AUTOPILOT_DRIFT_BASELINE, AUTOPILOT_DRIFT_OBSERVED);
   const [shadowFenced, nativeRes, z3RollbackSafe] = await Promise.all([
     runShadowAndFencedRollback(ws, durability, runId),
