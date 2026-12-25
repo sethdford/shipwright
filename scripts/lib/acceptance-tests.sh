@@ -280,7 +280,7 @@ acceptance_generate() {
         info "Acceptance tests already locked for this branch: reusing them"
         return 0
     fi
-    rm -f "$manifest" "$(acceptance_lock_file)" "${ARTIFACTS_DIR}/acceptance-lock.json"
+    rm -f "$manifest" "$(acceptance_lock_file)" "$ARTIFACTS_DIR"/acceptance-{lock.json,red.log} "$(acceptance_attempts_file)"
     attempts=$(_smart_int "acceptance.attempts" 3 2>/dev/null || echo 3)
     requirements=$(_acceptance_requirements)
     cmd_json=$(_acceptance_command_json)
@@ -290,7 +290,7 @@ acceptance_generate() {
         info "Acceptance tests: writing (attempt ${attempt}/${attempts})"
         before=$(_acceptance_tree_state)
         if ! _acceptance_write_answer "$(acceptance_prompt "$requirements" "$test_cmd" "$feedback")" "$answer"; then
-            warn "Acceptance tests: writer failed or timed out (attempt ${attempt})"
+            _acceptance_miss "$attempt" ": writer failed or timed out"
             _acceptance_undo_writer "$before" || true
             feedback="The test writer call failed or timed out; answer sooner and more briefly."
             continue
@@ -298,11 +298,11 @@ acceptance_generate() {
         if [[ "$(_acceptance_tree_state)" != "$before" ]]; then
             _acceptance_undo_writer "$before" || return 1
             feedback="You changed files in the repository. Do not write, edit or commit anything; answer in text only."
-            continue
+            _acceptance_miss "$attempt" ": writer changed files in the repository"; continue
         fi
         out=$(_acceptance_sw materialize --answer "$answer" --manifest "$manifest" --root "$PROJECT_ROOT" 2>&1) || rc=$?
         if [[ "$rc" -ne 0 ]]; then
-            warn "Acceptance tests: materialize failed (attempt ${attempt}): $(printf '%s' "$out" | head -4 | tr '\n' ' ')"
+            _acceptance_miss "$attempt" ": materialize failed" "$(printf '%s' "$out" | head -4 | tr '\n' ' ')"
             _acceptance_discard "$manifest"
             [[ "$out" == *"requires Bun"* ]] && { error "Acceptance tests: cannot run without Bun"; break; }
             feedback="$out"
@@ -314,7 +314,7 @@ acceptance_generate() {
             return 0
         fi
         if [[ "${SW_PATCH_HANDOFF:-true}" != "false" ]] && ! out=$(_acceptance_judge "$manifest"); then
-            warn "Acceptance tests refused by the patch judge (attempt ${attempt}): $(printf '%s' "$out" | head -1)"
+            _acceptance_miss "$attempt" " refused by the patch judge" "$out"
             emit_event "acceptance.patch_refused" "issue=${ISSUE_NUMBER:-0}" "attempt=${attempt}" 2>/dev/null || true
             feedback="Your test files were refused before running: write only ordinary new test files (no CI,
 workflow, hook or build configuration, no symlinks or binaries, within the size budget). Refused:
@@ -324,13 +324,13 @@ $(printf '%s' "$out" | head -c 2000)"
         fi
         # The last attempt has nobody left to send its tests back to, so it gets no second reader.
         _acceptance_prove_and_lock "$manifest" "$test_cmd" "$cmd_json" "$([[ $attempt -eq $attempts ]] || printf '%s' "$requirements")" || rc=$?
-        out=$(cat "${ARTIFACTS_DIR}/acceptance-red.log")
+        out=$(cat "${ARTIFACTS_DIR}/acceptance-red.log" 2>/dev/null || true)
         if [[ "$rc" -eq 0 ]]; then
             success "Acceptance tests proven red and locked: $(jq -r '[.criteria[].id] | join(", ")' "$manifest")"
             emit_event "acceptance.locked" "issue=${ISSUE_NUMBER:-0}" "attempt=${attempt}" 2>/dev/null || true
             return 0
         fi
-        warn "Acceptance tests rejected (attempt ${attempt}): $(_acceptance_first_rejection "$out")"
+        _acceptance_miss "$attempt" " rejected" "$(_acceptance_first_rejection "$out")"
         feedback="$(printf '%s' "$out" | head -c 6000)"
         _acceptance_discard "$manifest"
     done

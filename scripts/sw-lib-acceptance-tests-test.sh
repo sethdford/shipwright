@@ -243,6 +243,20 @@ assert_eq "returns 1 after 3 attempts" "1" "$rc"
 assert_file_not_exists "rejected test file removed" "$REPO/tests/feature.test.sh"
 assert_file_not_exists "no lock" "$(acceptance_lock_file)"
 assert_contains "event: failed" "$(cat "$FAKE/events.log")" "acceptance.failed"
+assert_contains "the last attempt's rejection is recorded" "$(acceptance_failure_detail)" \
+    "attempt 3: rejected: ✗ tests/feature.test.sh: the test already passes"
+
+echo ""
+echo -e "${DIM}  generate: a red log from an earlier run is never this run's reason${RESET}"
+reset_fakes
+mkdir -p "$ARTIFACTS_DIR"
+echo "✗ stale: from an earlier run" > "$ARTIFACTS_DIR/acceptance-red.log"
+rc=0; ( _acceptance_write_answer() { return 1; }; acceptance_generate "bash run-tests.sh" ) || rc=$?
+assert_eq "fails when the writer never answers" "1" "$rc"
+detail=$(acceptance_failure_detail)
+assert_eq "the stale red log is gone" "" "$(grep stale <<<"$detail" || true)"
+assert_eq "every attempt says the writer timed out" "3" "$(grep -c 'writer failed or timed out' <<<"$detail")"
+assert_contains "attempts are numbered" "$detail" "attempt 3: writer failed or timed out"
 
 echo ""
 echo -e "${DIM}  generate: invalid answer, then good${RESET}"

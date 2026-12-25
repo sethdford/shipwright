@@ -85,17 +85,19 @@ write_result() {
 run_prepare() {
     [[ -n "$ACC_TEST_CMD" ]] || usage
     local reason
+    # Only this run's attempts may explain why it locked nothing.
+    rm -f "$ARTIFACTS_DIR/acceptance-red.log" "$(acceptance_attempts_file)"
     if [[ -n "${ACCEPTANCE_OBJECTION:-}" ]]; then
         if ! acceptance_reconsider "$ACC_TEST_CMD" "$ACCEPTANCE_OBJECTION"; then
             write_result failed "a locked test was withdrawn as wrong, and no new one could be proven red
-$(head -c 3000 "$ARTIFACTS_DIR/acceptance-red.log" 2>/dev/null || true)"
+$(acceptance_failure_detail)"
             return 0
         fi
     elif ! acceptance_lock_current; then
         rm -f "$(acceptance_replaced_file)"
     fi
     if ! acceptance_generate "$ACC_TEST_CMD"; then
-        reason=$(head -c 3000 "$ARTIFACTS_DIR/acceptance-red.log" 2>/dev/null || true)
+        reason=$(acceptance_failure_detail)
         write_result failed "$reason"
         return 0
     fi

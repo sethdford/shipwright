@@ -1,6 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
+import { notRedMessage } from "../domain/acceptance-not-red";
 import type { AcceptanceMode, PipelineState } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { decisionBrief } from "../domain/test-objection";
@@ -31,7 +32,9 @@ function notLocked(ctx: StageContext, why: string, usage: StageUsage) {
   if (modeOf(ctx) === "enforce") {
     return err<StageFailure>({ kind: "failed", message: why, usage });
   }
-  ctx.emit(`  ⚠ ${why} (warn mode: building without them)`);
+  const [first = "", ...rest] = why.split("\n");
+  ctx.emit(`  ⚠ ${first} (warn mode: building without them)`);
+  for (const line of rest) if (line.trim()) ctx.emit(`    ${line}`);
   return ok({ ...NOTHING_LOCKED, usage });
 }
 
@@ -89,8 +92,7 @@ export async function prepareAcceptance(
     return ok({ brief: said, tests, ...blocking(mode, lockFile), replaced, usage });
   }
   if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });
-  const why = `no acceptance test could be proven red for the right reason\n${detail}`.trim();
-  return notLocked(ctx, why, usage);
+  return notLocked(ctx, notRedMessage(detail, mode), usage);
 }
 
 function failureFor(res: Result<AcceptanceGateResult, AdapterError>) {
