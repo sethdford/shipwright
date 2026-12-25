@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T10:24:02.061Z",
-  "running": 0,
+  "generatedAt": "2026-12-25T12:28:19.869Z",
+  "running": 1,
   "all": {
-    "tried": 25,
-    "mergedAlone": 3,
+    "tried": 26,
+    "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 10,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 12,
+    "ratePercent": 15,
     "intervalPercent": [
-      4,
-      30
+      6,
+      34
     ]
   },
   "last30Days": {
-    "tried": 25,
-    "mergedAlone": 3,
+    "tried": 26,
+    "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 10,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 12,
+    "ratePercent": 15,
     "intervalPercent": [
-      4,
-      30
+      6,
+      34
     ]
   },
   "last7Days": {
-    "tried": 17,
-    "mergedAlone": 2,
+    "tried": 18,
+    "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 9,
     "prOpen": 1,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 12,
+    "ratePercent": 17,
     "intervalPercent": [
-      3,
-      34
+      6,
+      39
     ]
   },
   "harder": {
@@ -103,9 +103,9 @@
       ]
     },
     {
-      "why": "Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica",
+      "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
       "issues": [
-        356
+        9321
       ]
     },
     {
@@ -141,6 +141,36 @@
   ],
   "issues": [
     {
+      "issue": 9320,
+      "title": "retro: build stops runs: … still running after 10 min; waiting on 1 child process(es) or agent call(s):",
+      "group": "main",
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9323,
+      "firstRunAt": "2026-12-25T11:36:53Z",
+      "runIds": [
+        51778926678
+      ],
+      "handRestarts": 0,
+      "runMinutes": 39,
+      "costUsd": 2.96
+    },
+    {
+      "issue": 9321,
+      "title": "retro: build stops runs: no acceptance test could be proven red for the right reason",
+      "group": "main",
+      "outcome": "pr_open",
+      "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
+      "pr": 9324,
+      "firstRunAt": "2026-12-25T11:36:39Z",
+      "runIds": [
+        51778900313
+      ],
+      "handRestarts": 0,
+      "runMinutes": 42,
+      "costUsd": 4.12
+    },
+    {
       "issue": 9247,
       "title": "cost record: a token count that isn't a number is saved as 0",
       "group": "main",
@@ -159,20 +189,24 @@
       "issue": 356,
       "title": "Add RL learning dashboard to shipwright cost show",
       "group": "main",
-      "outcome": "pr_open",
-      "why": "Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica",
-      "pr": 9307,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
       "firstRunAt": "2026-12-24T19:50:46Z",
       "runIds": [
         51656195479,
-        51761024089
+        51761024089,
+        51775683150,
+        51780542010
       ],
       "handRestarts": 0,
-      "runMinutes": 125,
-      "costUsd": 7.52,
+      "runMinutes": 166,
+      "costUsd": null,
       "pieces": [
         9296,
-        9297
+        9297,
+        9298,
+        9299
       ]
     },
     {

@@ -1,14 +1,14 @@
 # Merge record
 
-Of 25 issues Shipwright tried in this repository since 2026-11-26, 3 merged with no help.
-Made from public GitHub data on 2026-12-25 10:24 UTC. 0 issue(s) running now are not counted yet.
+Of 26 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
+Made from public GitHub data on 2026-12-25 12:28 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 25 | 3 | 12% (4 to 30%) | 10 | 1 | 11 |
-| Last 30 days | 25 | 3 | 12% (4 to 30%) | 10 | 1 | 11 |
-| Last 7 days | 17 | 2 | 12% (3 to 34%) | 9 | 1 | 5 |
+| All | 26 | 4 | 15% (6 to 34%) | 10 | 1 | 11 |
+| Last 30 days | 26 | 4 | 15% (6 to 34%) | 10 | 1 | 11 |
+| Last 7 days | 18 | 3 | 17% (6 to 39%) | 9 | 1 | 5 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 
 ## Why the rest did not merge on their own
@@ -20,7 +20,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | The change touches a high-risk file | 2 |
 | The PR changed after its review (a fix round) | 2 |
-| Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica | 1 |
+| Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The change is over the size limit | 1 |
 | The merge rule had no mutation score to go by | 1 |
 | The mutation score was too low for the merge rule | 1 |
@@ -31,8 +31,10 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9320](https://github.com/sethdford/shipwright/issues/9320) retro: build stops runs: … still running after 10 min; waiting on 1 child process(es) or agent call(s): | 2026-12-25 | Merged with no help |  | [#9323](https://github.com/sethdford/shipwright/pull/9323) | [1](https://github.com/sethdford/shipwright/actions/runs/51778926678) | 39 | $2.96 |
+| [#9321](https://github.com/sethdford/shipwright/issues/9321) retro: build stops runs: no acceptance test could be proven red for the right reason | 2026-12-25 | Opened a PR; not merged | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | [#9324](https://github.com/sethdford/shipwright/pull/9324) | [1](https://github.com/sethdford/shipwright/actions/runs/51778900313) | 42 | $4.12 |
 | [#9247](https://github.com/sethdford/shipwright/issues/9247) cost record: a token count that isn't a number is saved as 0 | 2026-12-25 | Opened a PR; a person merged it | The change touches a high-risk file | [#9305](https://github.com/sethdford/shipwright/pull/9305) | [1](https://github.com/sethdford/shipwright/actions/runs/51731572879) | 32 | $2.30 |
-| [#356](https://github.com/sethdford/shipwright/issues/356) Add RL learning dashboard to shipwright cost show (as [#9296](https://github.com/sethdford/shipwright/issues/9296), [#9297](https://github.com/sethdford/shipwright/issues/9297)) | 2026-12-24 | Opened a PR; not merged | Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica | [#9307](https://github.com/sethdford/shipwright/pull/9307) | [2](https://github.com/sethdford/shipwright/actions/runs/51761024089) | 125 | $7.52 |
+| [#356](https://github.com/sethdford/shipwright/issues/356) Add RL learning dashboard to shipwright cost show (as [#9296](https://github.com/sethdford/shipwright/issues/9296), [#9297](https://github.com/sethdford/shipwright/issues/9297), [#9298](https://github.com/sethdford/shipwright/issues/9298), [#9299](https://github.com/sethdford/shipwright/issues/9299)) | 2026-12-24 | Running now |  |  | [4](https://github.com/sethdford/shipwright/actions/runs/51780542010) | 166 |  |
 | [#9280](https://github.com/sethdford/shipwright/issues/9280) Acceptance tests that break the repo's own test rules are locked anyway | 2026-12-24 | Opened a PR; a person merged it | The change is over the size limit | [#9286](https://github.com/sethdford/shipwright/pull/9286) | [3](https://github.com/sethdford/shipwright/actions/runs/51627920225) | 92 |  |
 | [#9277](https://github.com/sethdford/shipwright/issues/9277) retro: pr stops runs: ! &#91;rejected&#93;          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses... | 2026-12-24 | Opened a PR; a person merged it | The change touches a high-risk file | [#9300](https://github.com/sethdford/shipwright/pull/9300) | [2](https://github.com/sethdford/shipwright/actions/runs/51652406648) | 105 |  |
 | [#9246](https://github.com/sethdford/shipwright/issues/9246) cost show: a bad --period is silently replaced with another period | 2026-12-24 | Merged with no help |  | [#9272](https://github.com/sethdford/shipwright/pull/9272) | [1](https://github.com/sethdford/shipwright/actions/runs/51517257896) | 40 | $1.72 |
