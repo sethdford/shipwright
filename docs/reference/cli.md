@@ -1719,12 +1719,12 @@ EXIT CODES
 
 ## `strategic`
 
-Autonomous strategic roadmap planner and outcome tracker
+Proposes the next issues from STRATEGY.md, and tells what became of them
 
 Aliases: `strategy`
 
 ```text
-shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
+shipwright strategic <run [--file]|status|outcomes|context|prompt|cooldown|parse|help>
 ```
 
 ## `stream`

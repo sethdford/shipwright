@@ -47,6 +47,7 @@ import {
 } from "./several-repos";
 import { slowEngineer, steep, vitalsCountRounds } from "./slow-progress";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
+import { fileFromStrategy, onlyTheSoundIdea, STRATEGY, strategist } from "./strategic-cycle";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
 
@@ -402,6 +403,17 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedInPieces,
     over: bigIssueClosed,
     deadlineS: 420,
+  },
+  {
+    name: "strategic",
+    shows:
+      "Claude proposes work from the strategy, and what a person picks of it is built and merged",
+    world: { respond: strategist, files: { "STRATEGY.md": STRATEGY } },
+    issues: [],
+    beside: fileFromStrategy,
+    expect: (e) => [...onlyTheSoundIdea(e), ...shipped(e)],
+    over: (w) => issuesOf(w).length > 0 && allSettled(w),
+    deadlineS: 300,
   },
   {
     name: "own-checkouts",

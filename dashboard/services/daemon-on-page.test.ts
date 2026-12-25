@@ -14,6 +14,8 @@ class Factory {
   private readonly runs: ChildProcess[] = [];
   private server: ChildProcess | null = null;
   private url = "";
+  /** Written once: a run that starts while the file is written again would find it empty, and end. */
+  private readonly cli = this.write("sw/src/cli.ts", "setInterval(() => {}, 1000);");
 
   write(path: string, text: string): string {
     const file = join(this.home, path);
@@ -23,8 +25,7 @@ class Factory {
   }
 
   startRun(): number {
-    const cli = this.write("sw/src/cli.ts", "setInterval(() => {}, 1000);");
-    const run = spawn("bun", [cli, "pipeline", "start", "--issue", "7"], { stdio: "ignore", detached: true });
+    const run = spawn("bun", [this.cli, "pipeline", "start", "--issue", "7"], { stdio: "ignore", detached: true });
     this.runs.push(run);
     return run.pid as number;
   }

@@ -31,6 +31,12 @@ export function formatDuration(seconds: number): string {
   return `${s}s`;
 }
 
+/** The first `max` characters, with a note that says how much is missing. */
+export const cut = (text: string, max: number): string =>
+  text.length > max
+    ? `${text.slice(0, max)}\n[cut here: ${text.length - max} more characters]`
+    : text;
+
 /** The text on one line, and cut with an ellipsis when it is longer than `max`. */
 export function oneLine(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();

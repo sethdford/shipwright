@@ -50,7 +50,6 @@ export { checkIntegrity, type FileChange, parseDiff, type Violation } from "./do
 export { type AcceptanceLock, parseLock } from "./domain/lock";
 export { type AcceptanceManifest, MANIFEST_LIMITS, parseManifest } from "./domain/manifest";
 export {
-  isStrategicCooldownActive,
   type PmIssueAnalysis,
   type PmStagePlan,
   type PmTeamPlan,
@@ -91,6 +90,7 @@ export {
   type SplitIssue,
 } from "./domain/split";
 export * from "./domain/statement-probe";
+export { MAX_OPEN_STRATEGIC, STRATEGIC_LABEL } from "./domain/strategic";
 export { testPathProblem } from "./domain/test-path";
 export type {
   PrioritizedIssue,
@@ -119,3 +119,4 @@ export type {
   TriagePort,
 } from "./ports";
 export type { SplitPort } from "./split-ports";
+export type * from "./strategic-ports";

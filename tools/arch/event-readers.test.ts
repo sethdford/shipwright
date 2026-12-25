@@ -11,8 +11,6 @@ const NOT_WRITTEN = [
   "daemon.retry_exhausted",
   "file.modified",
   "intelligence.prediction",
-  "strategic.cycle_complete",
-  "strategic.issue_created",
   "test.failed",
   "test.passed",
   "token.cost",

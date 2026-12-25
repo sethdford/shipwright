@@ -5,7 +5,6 @@ import {
   evaluateTerm,
   evaluateTerminalProgram,
   isValidJson,
-  parseAdaptiveSamples,
   parseHeartbeatCounts,
   parseTrackerConfig,
 } from "../domain/doctor";
@@ -171,14 +170,6 @@ async function checkClaudeCli(port: DoctorPort, rep: DoctorReporter): Promise<vo
 export async function checkIntelligence(port: DoctorPort, rep: DoctorReporter): Promise<void> {
   rep.section("INTELLIGENCE FEATURES");
   await checkClaudeCli(port, rep);
-  const modelRaw = port.readTextFile(`${port.home()}/.shipwright/adaptive-models.json`);
-  if (modelRaw === null) {
-    rep.warn("Adaptive model: not found");
-    return;
-  }
-  const samples = parseAdaptiveSamples(modelRaw);
-  if (samples > 0) rep.pass(`Adaptive model: trained (${samples} samples)`);
-  else rep.warn("Adaptive model: exists but no training data");
 }
 
 export function checkPlatformHealth(

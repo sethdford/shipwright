@@ -148,6 +148,25 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(body.a2a.cardDigest.length).toBe(64);
   });
 
+  it("counts sealed receipts and pinned tools from the run history", async () => {
+    const url = new URL("http://127.0.0.1:8767/api/frontier/summary");
+    const events = [
+      { type: "trust.attested" },
+      { type: "redteam.supply_chain_verified", violations: 9 },
+      { type: "redteam.supply_chain_pinned", count: 4 },
+    ];
+    const ask = async (more: object[]) => {
+      const env = { home: "/tmp/none", readEvents: () => [...events, ...more] as never };
+      return (await (await handleFrontierRoute(new Request(url), url, env))?.json()) as Record<string, unknown>;
+    };
+    const fresh = await ask([]);
+    expect(fresh.trust).toMatchObject({ verifiedReceipts: 1 });
+    // The check is older than the pins, so what it found no longer counts.
+    expect(fresh.redteam).toEqual({ status: "clean", pinnedArtifacts: 4, driftCount: 0 });
+    const drifted = await ask([{ type: "redteam.supply_chain_verified", violations: 2 }]);
+    expect(drifted.redteam).toEqual({ status: "alert", pinnedArtifacts: 4, driftCount: 2 });
+  });
+
   it("streams A2A v1.0 SSE task lifecycle events for tasks/sendSubscribe", async () => {
     const url = new URL("http://127.0.0.1:8767/a2a");
     const req = new Request(url, {

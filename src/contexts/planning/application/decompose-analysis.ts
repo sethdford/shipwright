@@ -1,6 +1,7 @@
 /** Asks Claude whether an issue is too much for one pull request, and how to split it (F2). */
 import { z } from "zod";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { cut } from "../../../shared/kernel/text";
 import {
   type DecomposeAnalysis,
   type DecomposeSubtask,
@@ -47,11 +48,6 @@ const instructions = (size: string) =>
     `Otherwise split it into 2 to ${MAX_SUBTASKS} subtasks. Each one is a working, testable step of its own that fits one such pull request; no step only designs, documents or tests what another one builds. Name the real files or modules it changes. depends_on holds the 0-based positions of the subtasks that must be finished first.`,
     "complexity_score goes from 0 (a typo) to 100 (a rewrite). estimated_hours is the time of an experienced engineer.",
   ].join("\n");
-
-const cut = (text: string, max: number): string =>
-  text.length > max
-    ? `${text.slice(0, max)}\n[cut here: ${text.length - max} more characters]`
-    : text;
 
 function refusal(a: DecomposeAnalysis): string | null {
   if (!a.should_decompose) return null;
