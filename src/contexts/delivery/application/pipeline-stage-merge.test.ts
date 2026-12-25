@@ -339,16 +339,22 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     await expectWait({ diff: "no hunks" }, "no line of the change");
   });
 
-  test("waits when the request asks for a guard that the change does not show", async () => {
+  test("lists the questions the words raise on the PR, and merges anyway (ADR-0077)", async () => {
     const charges = DIFF.replace("return a > b && b === 1;", "return charge(a) > b;");
     const { ctx, seen } = world({ diff: charges });
     const asked = state({ goal: "Charge the card", issueBody: "In a batch." });
     const r = await runMergeStage(asked, ctx);
-    expect(r.ok && r.value.needsApproval).toBe(true);
-    expect(seen.merged).toEqual([]);
+    expect(r.ok && !r.value.needsApproval).toBe(true);
+    expect(seen.merged).toEqual([[42, SHA]]);
+    expect(seen.comments[0]).toContain("they do not hold the merge");
     expect(seen.comments[0]).toContain("Replay the exact same request twice");
     expect(seen.comments[0]).toContain("Inject a failure after step 1");
-    expect(seen.runs).toBe(0);
+    // When something else holds the PR, the questions are listed beside it.
+    const big = world({ diff: charges, lines: 5000 });
+    const held = await runMergeStage(asked, big.ctx);
+    expect(held.ok && held.value.needsApproval).toBe(true);
+    expect(big.seen.merged).toEqual([]);
+    expect(big.seen.comments[0]).toContain("also to look at: Mutating/retryable operation");
   });
 
   test("does not ask about a repeated request when the change writes nothing (#9205)", async () => {
@@ -357,10 +363,11 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     const r = await runMergeStage(state({ goal: "Fix the unique error count", issueBody }), ctx);
     expect(r.ok && !r.value.needsApproval).toBe(true);
     expect(seen.merged).toEqual([[42, SHA]]);
+    expect(seen.comments).toEqual([]);
     // The question about a step that fails halfway stays, whatever the change does.
     const batch = world();
     const asked = await runMergeStage(state({ goal: "Charge the card in a batch" }), batch.ctx);
-    expect(asked.ok && asked.value.needsApproval).toBe(true);
+    expect(asked.ok && !asked.value.needsApproval).toBe(true);
     expect(batch.seen.comments[0]).not.toContain("exact same request twice");
     expect(batch.seen.comments[0]).toContain("Inject a failure after step 1");
   });

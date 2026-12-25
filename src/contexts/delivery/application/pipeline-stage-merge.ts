@@ -34,6 +34,8 @@ export interface MergeVerdict {
   readonly reasons: readonly string[];
   /** What the proved rule was asked; missing when the evidence was refused before that. */
   readonly facts?: MergeFacts;
+  /** Questions from comparing words of the request with the change: listed on the PR, never a hold (ADR-0077). */
+  readonly questions?: readonly string[];
 }
 
 const fail = (message: string): Out => err({ kind: "failed", message });
@@ -114,10 +116,27 @@ export async function judgeMerge(
   }
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
+  const verdict = await judgeEvidence(scope, diff, headSha, state, ctx);
+  const questions = wordQuestions(state, diff);
+  return questions.length > 0 ? { ...verdict, questions } : verdict;
+}
+
+/** What a person may want to check, from words of the request that the change does not answer. */
+function wordQuestions(state: PipelineState, diff: string): string[] {
   const request = [state.goal, state.issueBody].filter(Boolean).join("\n");
   const open = openObligations(detectSpecSatisficing(request, diff), diff);
-  if (open.length > 0)
-    return refuse(...open.map((f) => `${f.message} ${f.counterfactualChallenge}`));
+  return open.map((f) => `${f.message} ${f.counterfactualChallenge}`);
+}
+
+type Scope = NonNullable<Awaited<ReturnType<typeof loadScope>>>;
+
+async function judgeEvidence(
+  scope: Scope,
+  diff: string,
+  headSha: string,
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<MergeVerdict> {
   const loaded = await loadReceipt(headSha, ctx);
   if (typeof loaded === "string") return refuse(loaded);
   const { mutation: _claimed, ...receipt } = loaded.receipt;
@@ -138,7 +157,8 @@ export async function judgeMerge(
 /** Journals the decision with its evidence, so that the proved rule can be asked again (a bake does). */
 async function recordVerdict(pr: number, headSha: string, v: MergeVerdict, ctx: StageContext) {
   const at = new Date(ctx.ports.now()).toISOString();
-  const data = { pr, headSha, allowed: v.allowed, reasons: v.reasons, facts: v.facts ?? null };
+  const { allowed, reasons, questions = [] } = v;
+  const data = { pr, headSha, allowed, reasons, questions, facts: v.facts ?? null };
   return ctx.ports.durability.journal.append(ctx.fence, {
     type: "pipeline.merge_verdict",
     at,
@@ -200,6 +220,49 @@ export async function runMergeStage(state: PipelineState, ctx: StageContext): Pr
   return alsoSpent(await mergeOnce({ ...state, approvedStage: undefined }, ctx), fixed.value);
 }
 
+/** Asks the rule and writes its answer down: what to return when the run stops here, else null. */
+async function decide(state: PipelineState, pr: number, headSha: string, ctx: StageContext) {
+  const verdict = await judgeMerge(state, headSha, ctx);
+  const noted = await recordVerdict(pr, headSha, verdict, ctx);
+  if (!noted.ok) return fail(`merge: the decision could not be written down (${noted.error.kind})`);
+  const questions = verdict.questions ?? [];
+  if (!verdict.allowed) {
+    const asks = questions.map((q) => `also to look at: ${q}`);
+    return waitForPerson(state, pr, headSha, [...verdict.reasons, ...asks], ctx);
+  }
+  if (questions.length > 0) await listQuestions(state, pr, headSha, questions, ctx);
+  return null;
+}
+
+/** The comment that lists the word check's questions on a PR that merges anyway (ADR-0077). */
+export function questionsComment(headSha: string, questions: readonly string[]): string {
+  const inert = (s: string) => s.replace(/[`\r\n]/g, " ").slice(0, 300);
+  return [
+    "**Merging by itself.** Every check that holds a merge passed. A check that compares the words of the request with the change asks these questions; they do not hold the merge (ADR-0077):",
+    "",
+    "```text",
+    ...questions.slice(0, 10).map((q) => `- ${inert(q)}`),
+    "```",
+    "",
+    `Commit: ${headSha}.`,
+    `${STEWARD_MARK} merge-questions -->`,
+  ].join("\n");
+}
+
+async function listQuestions(
+  state: PipelineState,
+  pr: number,
+  headSha: string,
+  questions: readonly string[],
+  ctx: StageContext,
+): Promise<void> {
+  for (const q of questions) ctx.emit(`  To look at later: ${q}`);
+  const key = idempotencyKey("pipeline", state.runId, "merge-questions", String(pr), headSha);
+  const body = questionsComment(headSha, questions);
+  const said = await ctx.ports.githubWriter.commentOnIssue(ctx.fence, key, pr, body);
+  if (!said.ok) ctx.emit(`  Could not comment on the PR: ${said.error.message}`);
+}
+
 async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> {
   if (ctx.opts.noGithub) return ok({});
   const ports = stewardPorts(ctx);
@@ -216,11 +279,8 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   const { decision, headSha } = report.value;
   if (decision.action !== "done") return fail(`merge: PR #${pr} is not green (${decision.reason})`);
   if (state.approvedStage !== "merge") {
-    const verdict = await judgeMerge(state, headSha, ctx);
-    const noted = await recordVerdict(pr, headSha, verdict, ctx);
-    if (!noted.ok)
-      return fail(`merge: the decision could not be written down (${noted.error.kind})`);
-    if (!verdict.allowed) return waitForPerson(state, pr, headSha, verdict.reasons, ctx);
+    const held = await decide(state, pr, headSha, ctx);
+    if (held) return held;
   }
   const key = idempotencyKey("pipeline", state.runId, "merge", String(pr), headSha);
   const merged = await merge.call(ctx.ports.githubWriter, ctx.fence, key, pr, headSha);
