@@ -405,10 +405,10 @@ shipwright dashboard <start|stop|status|build|feed|help>
 
 ## `data`
 
-Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill
+Verified Data Pipelines — schema evolution and Z3 proofs that no personal data leaks
 
 ```text
-shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]
+shipwright data <verify [--file pipeline.json]|demo> [--json]
 ```
 
 ## `db`
@@ -1079,10 +1079,10 @@ shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json |
 
 ## `migrate`
 
-Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply
+Zero-Downtime Database Migrations — Z3 expand-contract proofs for a migration file
 
 ```text
-shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]
+shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|demo> [--json]
 ```
 
 ## `mission-control`
@@ -1115,10 +1115,10 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `ops`
 
-Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation
+Checks a planned fix in production against its limits (blast radius, quorum, cost) with Z3
 
 ```text
-shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]
+shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]
 ```
 
 Also accepts: `--metric <name>`, `--observed <n>`, `--threshold <n>`

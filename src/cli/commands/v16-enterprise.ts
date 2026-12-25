@@ -8,13 +8,18 @@ import { runOpsCommand } from "../../contexts/orchestration";
 import { runDataCommand, runSupplyChainCommand } from "../../contexts/quality";
 import type { Command } from "../command";
 
+const CHECKS_ONLY =
+  "Shipwright checks such a plan with `verify`; carry it out with your own tools (ADR-0068).";
+
 export const opsCommand: Command = {
   name: "ops",
   aliases: [],
-  summary: "Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation",
+  summary:
+    "Checks a planned fix in production against its limits (blast radius, quorum, cost) with Z3",
   usage:
-    "shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]",
+    "shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]",
   moreFlags: ["--metric <name>", "--observed <n>", "--threshold <n>"],
+  notBuilt: { apply: CHECKS_ONLY, rollback: CHECKS_ONLY },
   run(args, ctx) {
     return runOpsCommand(args, ctx.workspace(), ctx.durability(), ctx.io);
   },
@@ -23,8 +28,9 @@ export const opsCommand: Command = {
 export const dataCommand: Command = {
   name: "data",
   aliases: [],
-  summary: "Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill",
-  usage: "shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]",
+  summary: "Verified Data Pipelines — schema evolution and Z3 proofs that no personal data leaks",
+  usage: "shipwright data <verify [--file pipeline.json]|demo> [--json]",
+  notBuilt: { backfill: CHECKS_ONLY },
   run(args, ctx) {
     return runDataCommand(args, ctx.workspace(), ctx.durability(), ctx.io);
   },
@@ -56,10 +62,10 @@ export const supplyChainCommand: Command = {
 export const migrateCommand: Command = {
   name: "migrate",
   aliases: [],
-  summary:
-    "Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply",
+  summary: "Zero-Downtime Database Migrations — Z3 expand-contract proofs for a migration file",
   usage:
-    "shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]",
+    "shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|demo> [--json]",
+  notBuilt: { apply: CHECKS_ONLY },
   run(args, ctx) {
     return runMigrateCommand(args, ctx.workspace(), ctx.durability(), ctx.io);
   },

@@ -81,6 +81,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0065](0065-the-dashboard-asks-shipwright.md) | The dashboard gets the runs from `shipwright dashboard feed`, not from files; its stop buttons ask for a fresh answer first | accepted | Observability |
 | [0066](0066-a-model-of-another-company-reviews-last.md) | When another company's model is set up, it reviews each change after Claude; without its verdict there is no approval | accepted | Delivery |
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
+| [0068](0068-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
 
 ## How the records fit together
 
@@ -130,7 +131,7 @@ SRE triggers (`shipwright sre`), and live Level 5 Autonomy scorecards close the 
 production telemetry back into permanent regression coverage (0025, 0026, 0027).
 
 **v6.0 Beyond-the-Frontier & Formally Verified Safeguards (0028 to 0030).** Optional Anthropic
-Rattle/AnTT verification runs behind a process-isolated JSON-IPC bridge alongside live Z3 proofs
+Rattle/AnTT verification runs alongside live Z3 proofs
 (0028). Five grounded v6.0 pillars add cross-lineage MGM scaffold evolution, pure TypeScript AST +
 live Z3 spec synthesis, loopback HTTP production twins, RefineAct runtime action guards with
 SHA-256 browser proof, Dim-Factory 30-second Human Decision Briefs, and grounded 4-agent SAGE

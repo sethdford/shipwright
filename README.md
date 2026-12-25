@@ -51,7 +51,7 @@ Intent / GitHub Issue / OTLP Alert / Data Pipeline / IaC / Migration / Release
    ▼
 [3. Verify]          review → spec_verification → compound_quality → ddmin chaos guards → Rust zk-prover-rs
    ▼
-[4. F10 Fenced Ops]  OpsWriter · DataWriter · MigrationWriter · GithubWriter (FenceToken + IdempotencyKey via SideEffects)
+[4. Fenced writes]   GitHub writes only through one writer (FenceToken + IdempotencyKey via SideEffects)
    │
    ▼
 [5. PQ & Enclave]    RFC 6962 Consistency + SEV-SNP/TDX Quote Integrity · Sealed Autopilot Receipts · GET /api/frontier/v18

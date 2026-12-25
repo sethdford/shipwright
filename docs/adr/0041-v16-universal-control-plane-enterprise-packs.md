@@ -1,9 +1,11 @@
 # ADR-0041: Shipwright v16.0 — Universal Formally Verified Autonomous Control Plane (6 Enterprise Domain Packs)
 
-Status: accepted
+Status: accepted, partly superseded by [ADR-0068](0068-packs-check-plans-and-carry-none-out.md)
 Date: 2026-12-22
 Release: v16.0.0
 Extends: [ADR-0005](0005-durability-contract-and-deployment-modes.md), [ADR-0008](0008-fitness-functions-everywhere.md), [ADR-0039](0039-v14-lean4-and-machine-level-tcb.md), [ADR-0040](0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md)
+
+> Changed by ADR-0068: The writers for clusters, data and databases were never used by a command and are gone.
 
 ## Context
 

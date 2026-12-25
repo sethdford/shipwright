@@ -1,6 +1,8 @@
 # 0035. Shipwright v10.0: SE 3.0 Formally Verified Reference Monitor, Provenance Memory & Semantic Merge Verification
 
-Status: accepted · Date: 2026-12-21
+Status: accepted, partly superseded by [ADR-0068](0068-packs-check-plans-and-carry-none-out.md) · Date: 2026-12-21
+
+> Changed by ADR-0068: The Schwarz proof repair (decision 3) was never used by a command and is gone.
 
 ## Context
 

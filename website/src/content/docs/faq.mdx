@@ -17,7 +17,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 - **Machine-level verification (v13 to v15)** — independent Rust and Lean 4 proof checking, bit-exact overflow proofs, ELF64 binary audits, and a `seccomp-bpf` sandbox. These are commands you run, not pipeline stages
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
 - **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
-- **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
+- **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and isolation of untrusted text
 - **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing, a last review by another company's model when you set one up, native MCP server, and A2A v1.0 SSE
 - **Self-evolving factory** — MGM cross-lineage scaffold evolution gated by BH-FDR + automatic spec-gaming slashing, grounded 4-agent SAGE self-play, and OTLP canary rollback
 

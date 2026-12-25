@@ -245,9 +245,7 @@ export async function runDataCommand(
 ): Promise<number> {
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
-    io.out(
-      "Usage: shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]",
-    );
+    io.out("Usage: shipwright data <verify [--file pipeline.json]|demo> [--json]");
     return 0;
   }
   const file = flagVal(args, "--file");

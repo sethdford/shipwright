@@ -121,14 +121,14 @@ export const LATE_VERSIONS: readonly FrontierVersion[] = [
       "name": "Pack 1: Autonomous Operations & AIOps Remediation",
       "domain": "ops-aiops",
       "command": "shipwright ops demo --json",
-      "detail": "Z3 QF_LIA blast-radius, quorum, traffic-shift & cost proofs paired with F10-fenced OpsWriter (FenceToken + IdempotencyKey) and automatic inverse rollbacks."
+      "detail": "Z3 QF_LIA blast-radius, quorum, traffic-shift & cost proofs of a planned remediation, and its inverse as the rollback plan. It changes no cluster."
     },
     {
       "id": "V16_2_DATA_PIPELINES",
       "name": "Pack 2: Verified Data & Analytics Pipelines",
       "domain": "data-pipelines",
       "command": "shipwright data demo --json",
-      "detail": "Schema-evolution widening checks, Z3 column-level PUBLIC/INTERNAL/PII/PCI non-interference with SHA-256 declassifiers, Shadow-Twin drift bounds & F10 DataWriter."
+      "detail": "Schema-evolution widening checks, Z3 column-level PUBLIC/INTERNAL/PII/PCI non-interference with SHA-256 declassifiers, Shadow-Twin drift bounds. It loads no data."
     },
     {
       "id": "V16_3_IAC_FINOPS",
@@ -149,7 +149,7 @@ export const LATE_VERSIONS: readonly FrontierVersion[] = [
       "name": "Pack 5: Zero-Downtime Database & Schema Migrations",
       "domain": "db-migrations",
       "command": "shipwright migrate demo --json",
-      "detail": "Z3 expand-contract DDL lock-safety proof, live dual-version (N-1 / N+1) SQLite query verification, mandatory rollback SQL, and F10-fenced MigrationWriter."
+      "detail": "Z3 expand-contract DDL lock-safety proof, live dual-version (N-1 / N+1) SQLite query verification, and mandatory rollback SQL. It runs no migration."
     },
     {
       "id": "V16_6_MLOPS_COMPLIANCE",

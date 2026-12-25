@@ -53,7 +53,7 @@ shipwright twin chaos --demo --chaos-rate 0.25 --json
 - **Dim-Factory Escalation (`shipwright escalate assess`):** scores `Blast Radius × Ambiguity × Proof Strength` to classify PRs into `auto_merge`, `async_notify`, `human_brief` (30-second scannable decision brief), or `hard_block`.
 - **Scoped Blast-Radius Guard (`#8993`):** refuses diffs that touch paths outside a task's declared globs or exceed file/line budgets.
 - **Second reviewer (`#8994`):** with `SHIPWRIGHT_MULTI_MODEL=1` and another company's key, that company's model reviews each change after Claude's reviewers approve it. The change is sent to that company. No verdict means no approval, unless `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
-- **Structural `<UNTRUSTED_DATA>` Turn Isolation (`#8995`):** wraps untrusted issue, PR, and comment text in per-run random-nonce user-turn envelopes, neutralizing zero-width characters, homoglyph angle brackets, and forged closing delimiters.
+- **Isolation of untrusted text (`#8995`):** issue, PR, and comment text goes into the user turn between two lines with a random marker, which the text cannot forge. Hidden characters and HTML comments are removed first.
 
 ## Next Steps
 
