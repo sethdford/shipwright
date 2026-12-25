@@ -2,8 +2,8 @@
  * Shipwright v16.0 Pack 1 (ADR-0041): F2 CLI handler for `shipwright ops`.
  *
  * Runs closed-loop AIOps remediation verification: alert -> bounded plan + inverse rollback
- * -> live Z3 QF_LIA blast-radius proof (valid unsat + breach sat) -> F10-fenced SideEffects
- * execution (proving live apply, idempotent replay, and stale-fence fail-closed rejection).
+ * -> live Z3 QF_LIA blast-radius proof. It changes nothing in any cluster (ADR-0070). The demo also
+ * shows on the side-effect ledger that a repeated or stale write would be refused.
  */
 
 import { addCounts } from "../../../shared/kernel/counters";
@@ -127,7 +127,6 @@ async function loadCustomAlert(
 async function runCustomOpsCheck(
   alert: OpsAlertSignal,
   ws: WorkspaceStore,
-  durability: Durability,
   json: boolean,
   io: OpsCliIO,
 ): Promise<number> {
@@ -139,11 +138,7 @@ async function runCustomOpsCheck(
   }
   const plan = planRemediationFromAlert(alert, DEFAULT_OPS_POLICY);
   const safeProof = await runZ3Check(ws, plan.smt2);
-  const fenced =
-    plan.allowed && safeProof.proved
-      ? await verifyFencedSideEffects(durability, alert.service)
-      : { applied: false, idempotentReplay: false, staleFenceRejected: false };
-  const passed = plan.allowed && safeProof.proved && fenced.applied && fenced.staleFenceRejected;
+  const passed = plan.allowed && safeProof.proved;
   if (passed) await addCounts(ws, "v16", { opsRemediationsProved: 1 });
   const report = {
     schema: "ops-remediation-report-1",
@@ -153,7 +148,6 @@ async function runCustomOpsCheck(
     rollback: plan.rollback,
     policyViolations: plan.policyViolations,
     safeProof,
-    fencedExecution: fenced,
   };
   io.out(
     json
@@ -221,7 +215,7 @@ export async function runOpsCommand(
       );
       return 2;
     }
-    return runCustomOpsCheck(alert, ws, durability, json, io);
+    return runCustomOpsCheck(alert, ws, json, io);
   }
   const refused = refuseWithoutInput(args, "ops", "--file alert.json or --target", io);
   if (refused !== null) return refused;

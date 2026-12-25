@@ -18,7 +18,7 @@ test.each(["src", "dashboard"])("no function in %s has a copy in another file", 
   const sources = await sourcesIn(folder);
   expect(sources.length).toBeGreaterThan(50);
   const copies = copiedFunctions(sources).map((places) => `copies: ${places.join(", ")}`);
-  // Keep one, in src/shared/kernel (pure), src/adapters or the context that owns the job (ADR-0070).
+  // Keep one, in src/shared/kernel (pure), src/adapters or the context that owns the job (ADR-0071).
   expect(copies).toEqual([]);
 });
 

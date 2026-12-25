@@ -44,7 +44,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["delivery", "shadow", "shadow", "read-only", "Replay shadow traffic & detect schema/latency drift"],
   ["delivery", "merge-train", "merge-train", "read-only", "Batch non-overlapping PRs into merge waves"],
   ["delivery", "worktree", "worktree", "local-write", "Manage isolated git worktrees for parallel runs"],
-  ["delivery", "migrate", "migrate", "external-fenced", "Verify zero-downtime DDL expand-contract & F10 apply", undefined, "shipwright_migrate_verify"],
+  ["delivery", "migrate", "migrate", "local-write", "Verify that a migration file is safe to run without downtime", undefined, "shipwright_migrate_verify"],
   // quality
   ["quality", "pcc", "pcc", "read-only", "Verify 8-gate Proof-Carrying Change merge bundle", undefined, "shipwright_pcc_verify"],
   ["quality", "prove", "prove", "read-only", "Run live Z3 SMT-LIB2 & Rattle formal theorems"],
@@ -56,7 +56,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["quality", "proof", "proof", "local-write", "Run app & browser visual verification proofs"],
   ["quality", "eval", "eval", "read-only", "Evaluate factory promotion gates & regressions"],
   ["quality", "bench", "bench", "local-write", "Run SWE-bench & private holdout benchmark arms"],
-  ["quality", "data", "data", "external-fenced", "Verify data schema evolution, Z3 PII IFC & F10 backfill", undefined, "shipwright_data_verify"],
+  ["quality", "data", "data", "local-write", "Verify data schema evolution & Z3 proofs that no personal data leaks", undefined, "shipwright_data_verify"],
   ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & sealed receipt", undefined, "shipwright_supply_chain_verify"],
   // planning
   ["planning", "spec-check", "spec-check", "read-only", "Check specification completeness & criteria", undefined, "shipwright_spec_check"],
@@ -99,7 +99,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["orchestration", "breaker", "breaker", "read-only", "Inspect or control circuit breaker & pause state"],
   ["orchestration", "fleet", "fleet", "external-fenced", "Coordinate multi-repository worker fleets"],
   ["orchestration", "sre", "sre", "local-write", "Convert production OTLP alerts into repair runs"],
-  ["orchestration", "ops", "ops", "external-fenced", "Verify Z3 blast-radius bounds & F10-fenced AIOps remediation", undefined, "shipwright_ops_plan"],
+  ["orchestration", "ops", "ops", "local-write", "Verify a planned production fix against its limits with Z3", undefined, "shipwright_ops_plan"],
   ["orchestration", "runtime", "runtime", "external-fenced", "Run Rust runtime-guard-rs attestation, drift detection & Z3 F10 rollback", undefined, "shipwright_runtime_attest"],
   ["orchestration", "compose", "compose", "read-only", "Prove multi-service Assume-Guarantee SLO, auth & retry-storm bounds via Z3", undefined, "shipwright_compose_verify"],
   // integrations

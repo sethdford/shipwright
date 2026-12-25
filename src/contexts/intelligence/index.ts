@@ -82,7 +82,6 @@ export {
 } from "./domain/routes";
 export type { RoutingStats } from "./domain/stats";
 export { selectAffectedTests } from "./domain/test-selector";
-export * from "./domain/untrusted-isolation";
 export type {
   CostStore,
   HistoryCommit,

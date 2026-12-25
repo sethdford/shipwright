@@ -89,6 +89,35 @@ describe("daemon dispatch safety", () => {
     expect(String(comments[0]?.detail)).toContain("no worktree");
   });
 
+  test.each(["closedIssues", "unlabeled"] as const)(
+    "an issue that a person withdrew while it was queued is not started (%s)",
+    async (how) => {
+      const s = setup();
+      const state = createWorkerLoopState(2);
+      await pollAndEnqueueIssues(s.ports, CONFIG, state, GH);
+      s.labels.delete("shipwright");
+      s.controls[how].add(7);
+      const said: string[] = [];
+      const opts = { ...CLAIM, onLog: (line: string) => void said.push(line) };
+      expect(await claimAndDispatchOne(s.ports, CONFIG, state, opts)).toBe(false);
+      expect(s.controls.spawned).toHaveLength(0);
+      expect(said.join()).toContain("#7 was closed or lost its label");
+
+      // It is free again: when the person wants it after all, it starts.
+      s.labels.add("shipwright");
+      s.controls[how].delete(7);
+      await cycle(s, state);
+      expect(s.controls.spawned).toHaveLength(1);
+    },
+  );
+
+  test("an issue is started when GitHub cannot say whether it is still wanted", async () => {
+    const s = setup();
+    s.ports.issues.isIssueWanted = async () => err({ kind: "transient", message: "HTTP 502" });
+    await cycle(s);
+    expect(s.controls.spawned).toHaveLength(1);
+  });
+
   test("a queued retry over the cap is escalated instead of dropped", async () => {
     const s = setup();
     s.labels.add("in-progress");
