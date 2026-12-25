@@ -7,6 +7,7 @@ import type { DaemonIssue } from "../domain/daemon-triage";
 import { DAEMON_CONTROL_STREAM, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { runDaemonStart } from "./daemon-start";
+import { wakeDaemon } from "./daemon-wake";
 import {
   claimAndDispatchOne,
   createWorkerLoopState,
@@ -143,6 +144,30 @@ describe("daemon dispatch safety", () => {
     };
     expect((await runDaemonStart(s.ports, { detach: false, noGithub: false })).ok).toBe(true);
     expect(waits).toEqual([1000, 1000, 1000]);
+  });
+
+  test("a webhook makes the daemon look at once, and many at once make it look once", async () => {
+    const s = setup();
+    const waits: number[] = [];
+    s.ports.runtime.sleep = async (ms) => {
+      waits.push(ms);
+      s.controls.shutdownFlag = waits.length === 4;
+      if (waits.length > 1) return;
+      s.controls.pid = 1;
+      const event = { type: "webhook.received", data: { event: "issues", issue: 7 } };
+      for (let i = 0; i < 3; i++) expect(await wakeDaemon(s.ports, event)).toEqual(ok(true));
+    };
+    const run = await runDaemonStart(s.ports, { detach: false, noGithub: false });
+    expect(run.ok && run.value.cycles).toBe(2);
+    expect(waits).toHaveLength(4);
+  });
+
+  test("a wake without a daemon is noted, and waits for nobody", async () => {
+    const s = setup();
+    const event = { type: "webhook.received", data: { event: "issues", issue: 7 } };
+    expect(await wakeDaemon(s.ports, event)).toEqual(ok(false));
+    const signals = s.ports.durability.signals;
+    expect(await signals.take(DAEMON_CONTROL_STREAM, "wake")).toEqual(ok(null));
   });
 
   test("a stop that an earlier daemon never read does not end the next one", async () => {

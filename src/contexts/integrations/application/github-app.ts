@@ -1,5 +1,6 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { GithubAppPort } from "../ports";
+import { webhookLines } from "./webhook";
 
 export interface GithubAppIO {
   out(line: string): void;
@@ -46,7 +47,7 @@ function buildManifest(name: string, baseUrl: string): Record<string, unknown> {
     hook_attributes: { url: `${cleanUrl}/api/webhook/github`, active: true },
     redirect_url: `${cleanUrl}/auth/github/callback`,
     public: false,
-    default_events: ["issues", "pull_request", "check_run", "issue_comment"],
+    default_events: ["issues", "pull_request"],
     default_permissions: {
       contents: "write",
       issues: "write",
@@ -57,15 +58,13 @@ function buildManifest(name: string, baseUrl: string): Record<string, unknown> {
 }
 
 async function handleEvents(ws: WorkspaceStore, io: GithubAppIO): Promise<number> {
-  const received = (await ws.runEvents()).filter((e) => e.type === "webhook.enqueued");
+  const received = await webhookLines(ws);
   if (received.length === 0) {
     io.out("No webhook events recorded yet.");
     return 0;
   }
   io.out("Recent Webhook Events");
-  for (const e of received.slice(-20)) {
-    io.out(`  ${e.ts}  ${e.event ?? "event"}  ${e.runId ?? ""}  ${e.status ?? ""}`.trimEnd());
-  }
+  for (const line of received.slice(-20)) io.out(`  ${line}`);
   return 0;
 }
 
