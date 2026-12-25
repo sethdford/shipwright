@@ -1833,12 +1833,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 ```
 
 ## `trust`

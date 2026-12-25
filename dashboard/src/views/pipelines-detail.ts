@@ -32,7 +32,7 @@ export function setupArtifactTabs(issue: IssueRef, getDetail: () => PipelineDeta
       const iss = btn.getAttribute("data-issue");
       document.querySelectorAll(`.artifact-tab-btn[data-issue="${iss}"]`).forEach((s) => { s.classList.remove("active"); });
       btn.classList.add("active");
-      if (iss && artifact) fetchArtifact(Number(iss), artifact, getDetail());
+      if (artifact) fetchArtifact(issue, artifact, getDetail());
     });
   });
 }
@@ -51,7 +51,7 @@ function loadReasoningArtifact(issue: IssueRef, container: HTMLElement): void {
     .then((data) => {
       const list = data.reasoning || [];
       if (!list.length) {
-        container.innerHTML = '<div class="empty-state"><p>No reasoning data available. Agent reasoning will appear here as stages complete.</p></div>';
+        container.innerHTML = '<div class="empty-state"><p>No run of this issue wrote down a reason yet: why it skipped a stage, waited or stopped.</p></div>';
         return;
       }
       const rows = list

@@ -16,6 +16,8 @@ const IssueListSchema = z.array(
 
 const IssueStateSchema = z.object({ state: z.string() });
 
+const IssueNowSchema = z.object({ title: z.string(), closedAt: z.string().nullable() });
+
 const IssueWantedSchema = z.object({
   state: z.string(),
   labels: z.array(z.object({ name: z.string() })),
@@ -71,6 +73,11 @@ export class GhDaemonIssueSource implements DaemonIssueSource {
     );
     if (!res.ok) return res;
     return ok(res.value.state.toUpperCase() === "CLOSED");
+  }
+
+  async issueNow(issueNum: number) {
+    const argv = ["gh", "issue", "view", String(issueNum), "--json", "title,closedAt"];
+    return runGhJson(this.runner, argv, IssueNowSchema);
   }
 
   async isIssueWanted(

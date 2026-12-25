@@ -1025,7 +1025,7 @@ During quiet periods (no active jobs, no queued issues), the daemon looks at its
 
 Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
 
-A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and one that comes back after its issue was closed gets a new one. Nothing is filed while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually
@@ -3378,7 +3378,7 @@ in an HTML comment or invisible Unicode used to reach the model unseen. Now (`sc
   `shipwright:input-reviewed` (`SW_UNTRUSTED_REVIEWED_LABEL`) to let it through.
 
 The same treatment covers `sw-decompose` (a suspect issue is refused, because the answer becomes new
-issues), `sw-triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
+issues), `shipwright triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
 labels), the daemon's issue analysis, and the context bundle.
 
 <Aside type="note">
@@ -4243,7 +4243,7 @@ retry hands it to the builder.
 | `SW_ACCEPTANCE`, `acceptance.mode`, `--acceptance` | `enforce` (default): no proven-red tests after 3 tries stops the run. `warn`: report only. `off`: skip (the ablation arm). `--tdd` means `enforce`. |
 | `acceptance.attempts` | Writer attempts (default 3) |
 | `SW_ACCEPTANCE_COMMAND`, `acceptance.command` | A JSON argv that runs one file, e.g. `["bun","test","{file}"]`. Otherwise derived from the project's test command (bun, vitest, jest, pytest, go, cargo, npm and others). Never a shell string. |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass. `off`: skip it. |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass, or that reject a correct change. `off`: skip it. |
 
 A change with no observable behaviour can be answered `not_testable` with a reason; the run records
 it and continues.
@@ -6239,6 +6239,18 @@ Scaling factors (takes the minimum):
 - **Budget**: remaining daily budget / `estimated_cost_per_job_usd`
 - **Queue**: current demand (active + queued issues)
 
+## Oversight Board
+
+`shipwright oversight review --pr <N>` and `shipwright oversight gate --diff <file>` have a board of reviewers read a change and vote. Each member is Claude with that member's role. The gate exits with 0 only when the board approved; a member that can't be reached does not vote. The settings are in `~/.shipwright/oversight/`, and `shipwright oversight members` makes them.
+
+| File           | Field                 | Default                               | Description                                                                 |
+| -------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `members.json` | `id`, `role`          | security, architecture, reliability   | The reviewers, and what each one looks at                                   |
+| `members.json` | `weight`              | `1.5`, `1.2`, `1.0`                   | How much a member's vote counts                                             |
+| `config.json`  | `quorum`              | `2`                                   | How many members have to vote. With fewer the verdict is `pending`          |
+| `config.json`  | `approval_threshold`  | `0.67`                                | The share of the voting weight that approves or rejects, more than `0.5`    |
+| `config.json`  | `auto_escalate_tier2` | `true`                                | When neither side has that share, a senior reviewer decides                 |
+
 ## Worker Pool Configuration
 
 For fleet operations, distribute workers across multiple repositories.
@@ -6337,7 +6349,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
@@ -8985,12 +8997,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 ```
 
 ## `trust`

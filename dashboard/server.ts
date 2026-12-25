@@ -180,9 +180,9 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
   });
   if (interventionRes) return interventionRes;
   const logsRes = handleLogsAndInspectRoute(req, pathname, {
-    home: HOME, logFileOf: fleet.logFileOf, readFileOr: fleet.readFileOr, stripAnsi: fleet.stripAnsi,
+    logFileOf: fleet.logFileOf, readFileOr: fleet.readFileOr, stripAnsi: fleet.stripAnsi,
     findWorktreeBase: fleet.findWorktreeBase, readWorktreeDiff, readWorktreeChangedFiles,
-    readEvents: fleet.readEvents, getPlanContent: fleet.getPlanContent, ghCached: fleet.ghCached,
+    readEvents: fleet.readEvents, routing: () => fleet.told()?.routing ?? [], getPlanContent: fleet.getPlanContent, ghCached: fleet.ghCached,
     fetchGithubIssueSummary, evaluateBreakerSnapshot, resolveArtifactContent, createLogSseResponse,
   });
   if (logsRes) return logsRes;
@@ -194,8 +194,8 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
   });
   if (telemetryRes) return telemetryRes;
   return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents, a2a: a2aCommands, hitl: { answerRun, brake: (actor) => { pauseIntake(HOME, actor); return runEmergencyBrake(fleet.readDaemonState()); } } }))
-    ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents })
-    ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents })
+    ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents, told: fleet.told })
+    ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents, memory: () => fleet.told()?.memory ?? null })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })
     ?? handleAlertsAndPredictionsRoute(req, pathname, fleet);
 }

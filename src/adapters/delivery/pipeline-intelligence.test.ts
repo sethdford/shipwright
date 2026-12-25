@@ -14,8 +14,8 @@ function adapter(mode?: string) {
     createInMemoryDurability(() => Date.now()),
     new BunProcessRunner(),
   );
-  const route = async (issue: typeof ISSUE | typeof UNKNOWN = ISSUE) => {
-    const r = await intel.routeWork?.(issue);
+  const route = async (issue: typeof ISSUE | typeof UNKNOWN = ISSUE, repoRoot = "/none/calc") => {
+    const r = await intel.routeWork?.({ repoRoot, ...issue });
     if (!r?.ok) throw new Error("no route");
     return r.value;
   };
@@ -48,6 +48,8 @@ describe("the router behind the pipeline", () => {
         costUsd: 1,
         ...(agentFailure ? { agentFailure } : {}),
       });
+      // Issue #7 of another repository has not failed.
+      expect((await route(ISSUE, "/none/web")).tier).toBe("xs");
       return (await route()).tier;
     };
     expect(await retryTier("max_turns")).toBe("s");

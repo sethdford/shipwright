@@ -34,17 +34,19 @@ const workspace = (issue: IssueText): WorkspaceStore =>
     run: async () => ({ exitCode: 0, stdout: JSON.stringify(issue), stderr: "" }),
   }) as unknown as WorkspaceStore;
 
+const noRouting = () => {
+  throw new Error("sizing an issue asks no model and reads no routing log");
+};
+
 const triagePort = (issue: IssueText): TriagePort => ({
+  agent: { decide: noRouting },
+  refusal: () => null,
   unavailableReason: () => null,
   viewIssue: async (number) => ok({ number, ...issue }),
   listOpenIssues: async () => ok([]),
   addLabels: async () => ok(undefined),
   recordEvent: async () => {},
 });
-
-const noRouting = () => {
-  throw new Error("analyze does not read the routing log");
-};
 
 describe("one size for one issue", () => {
   for (const issue of ISSUES) {

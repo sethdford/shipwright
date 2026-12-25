@@ -63,11 +63,13 @@ async function routeWorkImpl(
   routingPorts: ReturnType<typeof buildRoutingPorts>,
   applies: PipelineRouteAdvice["applies"],
   input: Parameters<NonNullable<PipelineIntelligencePort["routeWork"]>>[0],
+  repo: string,
 ): Promise<Result<PipelineRouteAdvice, AdapterError>> {
   const res = await routeIssue(routingPorts, {
     issueText: { title: input.title, body: input.body, labels: input.labels },
     mode: applies === "nothing" ? "shadow" : "apply",
     ...(input.issueNumber === undefined ? {} : { issue: input.issueNumber }),
+    repo,
     overrides: {},
   });
   if (!res.ok) return res;
@@ -180,7 +182,8 @@ export function buildPipelineIntelligenceAdapter(
   const applies = parseRouterMode(env.SHIPWRIGHT_ROUTE_MODE);
   return {
     gateUntrusted: (texts, labels) => gateUntrustedInput(texts, labels),
-    routeWork: (input) => routeWorkImpl(routingPorts, applies, input),
+    routeWork: async (input) =>
+      routeWorkImpl(routingPorts, applies, input, await lessonRepo(runner, input.repoRoot)),
     recordRouteOutcome: async ({ agentFailure, ...outcome }) => {
       const failureClass = agentFailure && classifyFailure({ kind: agentFailure });
       await recordOutcome(routingPorts, { ...outcome, ...(failureClass ? { failureClass } : {}) });

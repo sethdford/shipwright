@@ -158,6 +158,8 @@ export interface FleetStateService {
   readonly heartbeatDir: string;
   readonly budgetFile: string;
   readonly memoryDir: string;
+  /** The newest answer of `shipwright dashboard feed`; null before the first one. */
+  told(): FactoryFeed | null;
   readonly modelPricing: Record<string, { input: number; output: number }>;
   readFileOr: typeof readFileOr;
   stripAnsi: typeof stripAnsi;
@@ -269,6 +271,7 @@ export function createFleetStateService(opts: {
     getPlanContent: (issue) => { const wt = findWorktreeBase(issue); return { content: wt ? readFileOr(join(wt, ".claude", "pipeline-artifacts", "plan.md"), "") : "" }; },
     getActivityFeed: (limit, offset, typeFilter, issueFilter) => computeActivityFeed(readEvents(), readDaemonState(), limit, offset, typeFilter, issueFilter),
     getLinearStatus: () => readLinearConfig(opts.home, opts.githubPat, opts.dashboardRepo),
+    told: () => opts.feed.latest(),
     readMemoryFiles: (filename) => readMemoryDirFiles(p.memoryDir, filename),
     activeJob: (issue) => listOf(readDaemonState(), "active_jobs").find((j) => j.issue === issue) ?? null,
   };

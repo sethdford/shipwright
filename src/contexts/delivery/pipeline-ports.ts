@@ -20,7 +20,6 @@ export type * from "./deploy-ports";
 export type * from "./patch-handoff-port";
 export type * from "./proof-ports";
 export type * from "./review-ports";
-export type * from "./run-pulse-port";
 
 export interface PipelineIssue {
   readonly number: number;
@@ -211,6 +210,7 @@ export interface PipelineIntelligencePort {
     labels: readonly string[],
   ): { readonly allowed: boolean; readonly reason?: string };
   routeWork?(input: {
+    readonly repoRoot: string;
     readonly title: string;
     readonly body: string;
     readonly labels: readonly string[];

@@ -1,6 +1,11 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { type DaemonPorts, repoScoped, type SafetyPorts } from "../../contexts/orchestration";
+import {
+  type DaemonPorts,
+  homeScoped,
+  repoScoped,
+  type SafetyPorts,
+} from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { lessonRepo } from "../delivery/run-lessons";
@@ -38,6 +43,16 @@ const observer = (
   );
 };
 
+/** The name of the repository in `cwd`, asked for once. */
+function homeOf(runner: ProcessRunner, cwd: string): () => Promise<string> {
+  let name: Promise<string> | undefined;
+  return () => (name ??= lessonRepo(runner, cwd));
+}
+
+/** The store as this daemon sees it: under its repository's name, or with where each item is from. */
+const storeFor = (durability: Durability, repo: string | undefined, home: () => Promise<string>) =>
+  repo ? repoScoped(durability, repo) : homeScoped(durability, home, Date.now);
+
 /** Wires durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
 export function buildDaemonPorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -48,9 +63,9 @@ export function buildDaemonPorts(
   repo = "",
 ): DaemonPorts {
   const paths = resolvePaths(env);
-  const store = repo ? repoScoped(durability, repo) : durability;
   const scriptDir = join(repoRoot, "scripts");
   const runner = inFolder(new BunProcessRunner(), cwd);
+  const store = storeFor(durability, repo, homeOf(runner, cwd));
   const portsIn = (name: string, clone: string) => {
     const own = buildSafetyPorts(env, durability, clone);
     return buildDaemonPorts(env, clone, repoRoot, durability, own, name);
