@@ -209,6 +209,7 @@ export interface PipelineIntelligencePort {
     labels: readonly string[],
   ): { readonly allowed: boolean; readonly reason?: string };
   routeWork?(input: {
+    readonly repoRoot: string;
     readonly title: string;
     readonly body: string;
     readonly labels: readonly string[];

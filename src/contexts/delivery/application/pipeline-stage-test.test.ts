@@ -45,7 +45,11 @@ function run(w: World) {
   } as unknown as StageContext;
   const stages = [{ id: "test", enabled: true, gate: "auto", config: { coverage_min: w.minimum } }];
   const state = { stages, baseBranch: "main", issueNumber: "1" } as unknown as PipelineState;
-  return runTest(state, ctx).then((r) => ({ r, ran, cleaned, emitted: emitted.join("\n") }));
+  return runTest(state, ctx).then(async (r) => {
+    const kept = await ports.artifacts.read("/repo/.claude/pipeline-artifacts/test-results.json");
+    const results = kept.ok ? JSON.parse(kept.value) : null;
+    return { r, ran, cleaned, results, emitted: emitted.join("\n") };
+  });
 }
 
 test("failures that the base has too do not block, and are kept for the pull request", async () => {
@@ -83,4 +87,14 @@ test("passing tests never run on the base, and coverage below the limit does not
   expect(r).toMatchObject({ ok: true, value: { updates: { oldFailures: [] } } });
   expect(ran).toEqual(["/repo"]);
   expect(emitted).toContain("Coverage: 60%, below the template's 80%");
+});
+
+test("what the tests counted is kept for the regression check and the dashboard", async () => {
+  const summary = " 7 pass\n 0 fail\nAll files | 50 | 72.5 |";
+  const { results } = await run({ head: summary, base: null });
+  expect(results).toEqual({
+    ...{ command: "bun test", coverage: 72.5 },
+    summary: { passed: 7, failed: 0 },
+  });
+  expect((await run({ head: "ok", base: null })).results.summary).toBeNull();
 });

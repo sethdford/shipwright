@@ -3,7 +3,7 @@ import { err, ok } from "../../../shared/kernel/result";
 import { evaluateTestGateDiff } from "../domain/loop-state";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount } from "../domain/stage-settings";
-import { describeCoverage } from "../domain/test-report";
+import { describeCoverage, readCoverage, readTestCounts } from "../domain/test-report";
 import type { CommandOutcome } from "../ports";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
@@ -59,6 +59,10 @@ function failure(tail: string, cmd: string, added: readonly string[], base: stri
   return err<AdapterError>({ kind: "failed", message });
 }
 
+/** What the tests printed about themselves, for `shipwright regression` and the dashboard. */
+const resultsJson = (command: string, output: string): string =>
+  JSON.stringify({ command, summary: readTestCounts(output), coverage: readCoverage(output) });
+
 export async function runTest(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const cmd = await resolvePipelineTestCmd(state, ctx);
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
@@ -77,10 +81,9 @@ export async function runTest(state: PipelineState, ctx: StageContext): Promise<
   if (!res.ok) return res;
   const { passed, tail } = res.value;
   await log(`${tail}\n`);
-  const coverage = describeCoverage(
-    fullOutput(res.value),
-    stageCount(state, "test", "coverage_min", 0),
-  );
+  const output = fullOutput(res.value);
+  await ctx.ports.artifacts.write(`${artDir}/test-results.json`, resultsJson(cmd, output));
+  const coverage = describeCoverage(output, stageCount(state, "test", "coverage_min", 0));
   const { old, added } = passed
     ? { old: [], added: [] }
     : await compareWithBase(state, ctx, cmd, res.value);

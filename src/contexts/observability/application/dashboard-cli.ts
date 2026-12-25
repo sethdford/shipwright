@@ -135,6 +135,8 @@ export async function runDashboardCli(
   ws: WorkspaceStore,
   io: DashboardCliIO,
   readDaemonState: MissionControlSources["readDaemonState"],
+  /** What else the page shows: memory, routing decisions and the merge verifier's model. */
+  readKept: () => Promise<object> = async () => ({}),
 ): Promise<number> {
   const first = args[0];
   const cmd = cmdFor(first);
@@ -145,7 +147,8 @@ export async function runDashboardCli(
   const pidPath = `${ws.home}/.shipwright/dashboard.pid`;
   if (cmd === "feed") {
     const sources = { runEvents: () => ws.runEvents(), readDaemonState };
-    io.out(JSON.stringify(await dashboardFeed(sources, new Date())));
+    const [feed, kept] = await Promise.all([dashboardFeed(sources, new Date()), readKept()]);
+    io.out(JSON.stringify({ ...feed, ...kept }));
     return 0;
   }
   if (cmd === "status") return handleStatus(ws, pidPath, io);

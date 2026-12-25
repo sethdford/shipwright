@@ -141,6 +141,7 @@ async function sizeAndPlanTeam(
   const num = state.issueNumber ? Number(state.issueNumber) : undefined;
   const routeRes = ctx.ports.intelligence?.routeWork
     ? await ctx.ports.intelligence.routeWork({
+        repoRoot: ctx.repoRoot,
         title: goal,
         body,
         labels,

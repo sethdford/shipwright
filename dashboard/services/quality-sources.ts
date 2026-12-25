@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { DaemonEvent } from "../types/index.js";
 import { eventLogPath, parseJsonLines, readEventLog } from "./event-log.js";
+import type { FactoryFeed } from "./factory-feed.js";
 import { buildQualitySummary, type QualitySummary } from "./quality.js";
 
 export interface QualityPaths {
@@ -57,13 +58,15 @@ export function loadQualitySummary(
   windowDays: number,
   nowMs: number = Date.now(),
   events: readonly DaemonEvent[] = readEventLog(paths.eventsFile),
+  /** The files of an older version count only for what shipwright did not tell. */
+  told: Pick<FactoryFeed, "routing" | "verifier_model"> | null = null,
 ): QualitySummary {
   return buildQualitySummary({
     nowMs,
     windowDays,
     events: [...events],
-    routing: parseJsonLines(readText(paths.routingLog)),
-    verifierModel: readJson(paths.verifierModel),
+    routing: told?.routing ? [...told.routing] : parseJsonLines(readText(paths.routingLog)),
+    verifierModel: told?.verifier_model ?? readJson(paths.verifierModel),
     scorecard: readJson(paths.scorecardFile),
     scorecardSavedAt: mtimeIso(paths.scorecardFile),
   });

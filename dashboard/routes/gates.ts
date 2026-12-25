@@ -89,8 +89,8 @@ function readPipelineQuality(issue: IssueRef, deps: GatesRouteDeps): Response {
     };
     const tr = tryRead("test-results.json");
     if (tr) {
-      quality.tests_passing = tr.passing ?? tr.numPassed ?? null;
-      quality.tests_total = tr.total ?? tr.numTests ?? null;
+      quality.tests_passing = tr.summary?.passed ?? null;
+      quality.tests_total = tr.summary ? tr.summary.passed + tr.summary.failed : null;
       quality.test_coverage = tr.coverage ?? null;
     }
     const cov = quality.test_coverage === null ? tryRead("coverage.json") : null;
