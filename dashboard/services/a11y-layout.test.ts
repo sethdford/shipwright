@@ -2,12 +2,12 @@
 // WCAG 2.1 AA accessibility, responsive reflow, keyboard navigation, and performance
 // budget verification across the live Dashboard and built Website (#8704).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
+import { endDashboard, launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
 
 interface A11yAuditReport {
   readonly lang: string;
@@ -96,9 +96,8 @@ describe("Web T7: WCAG 2.1 AA Accessibility, Reflow & Performance Gate (#8704)",
 
   afterAll(async () => {
     if (browser) await browser.close();
-    if (dashProc) dashProc.kill("SIGTERM");
     if (siteServer) siteServer.close();
-    if (homeDir) rmSync(homeDir, { recursive: true, force: true });
+    if (homeDir) await endDashboard(dashProc, homeDir);
   });
 
   it("enforces WCAG landmarks, accessible names, keyboard focus, reflow, and load budget on Dashboard", async () => {

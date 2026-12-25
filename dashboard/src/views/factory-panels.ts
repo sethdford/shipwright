@@ -3,7 +3,7 @@
 
 import { GLYPHS, setPill } from "../components/ui/pill";
 import * as api from "../core/api";
-import { escapeHtml, formatTime } from "../core/helpers";
+import { escapeHtml, formatTime, issueLabel } from "../core/helpers";
 import type {
   BreakerSnapshot,
   FactoryEconomics,
@@ -174,7 +174,7 @@ export function loadAuditLogInto(containerId: string): void {
           .map((e) => {
             const ts = e.ts ? formatTime(String(e.ts)) : "";
             const action = String(e.action || "unknown");
-            const issue = e.issue ? ` #${e.issue}` : "";
+            const issue = e.issue ? ` ${escapeHtml(issueLabel(e.issue))}` : "";
             const details = Object.entries(e)
               .filter(([k]) => !["ts", "ts_epoch", "action", "issue"].includes(k))
               .map(([k, v]) => `${k}: ${String(v)}`)

@@ -27,14 +27,14 @@ describe("fleet-readers", () => {
         join(dir, "issue-42.log"),
         "Iteration 1/10\n 12 insertions(+)\nIteration 3/10\n 8 insertions(+)\nTests: passed\n",
       );
-      const parsed = readLogIterationsFromFile(dir, 42);
+      const parsed = readLogIterationsFromFile(join(dir, "issue-42.log"));
       expect(parsed).toEqual({
         iteration: 3,
         maxIterations: 10,
         linesWritten: 20,
         testsPassing: true,
       });
-      expect(readLogIterationsFromFile(dir, 999).iteration).toBe(0);
+      expect(readLogIterationsFromFile(join(dir, "none.log")).iteration).toBe(0);
     });
   });
 

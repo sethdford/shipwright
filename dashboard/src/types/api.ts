@@ -1,6 +1,9 @@
 // Shared TypeScript interfaces for all API responses
 // These types mirror the actual shapes returned by dashboard/server.ts
 
+/** `5`, or `acme/calc#5` when the runs of several repositories are shown together. */
+export type IssueRef = number | string;
+
 export interface DaemonInfo {
   running: boolean;
   paused?: boolean;
@@ -44,13 +47,13 @@ export interface ProofReceipt {
 }
 
 export interface PipelineInfo {
-  issue: number; title: string; stage: string; stagesDone: string[]; elapsed_s: number;
+  issue: IssueRef; title: string; stage: string; stagesDone: string[]; elapsed_s: number;
   worktree?: string; iteration: number; maxIterations: number; linesWritten?: number;
   testsPassing?: boolean; cost?: number; branch?: string; status?: string;
 }
 
 export interface QueueItem {
-  issue: number; title: string; score?: number; estimated_cost?: number; factors?: ScoringFactors;
+  issue: IssueRef; title: string; score?: number; estimated_cost?: number; factors?: ScoringFactors;
 }
 
 export interface ScoringFactors {
@@ -58,7 +61,7 @@ export interface ScoringFactors {
 }
 
 export interface EventItem {
-  ts?: string; timestamp?: string; type: string; issue?: number; issueTitle?: string;
+  ts?: string; timestamp?: string; type: string; issue?: IssueRef; issueTitle?: string;
   title?: string; duration_s?: number; stage?: string; result?: string; [key: string]: unknown;
 }
 
@@ -77,7 +80,7 @@ export interface DoraGrades {
 }
 
 export interface AgentInfo {
-  id: string; issue: number; title: string; machine: string; stage: string; iteration: number;
+  id: string; issue: IssueRef; title: string; machine: string; stage: string; iteration: number;
   activity: string; memory_mb: number; cpu_pct: number; status: "active" | "idle" | "stale" | "dead";
   heartbeat_age_s: number; started_at: string; elapsed_s: number;
 }
@@ -92,7 +95,7 @@ export interface FleetState {
   waiting?: WaitingRun[];
 }
 
-export interface WaitingRun { issue: number; title: string; stage: string; requested_at: string; }
+export interface WaitingRun { issue: IssueRef; title: string; stage: string; requested_at: string; }
 
 /** The daemon's Claude usage-limit pause (#119). */
 export interface UsageLimitSnapshot {
@@ -106,19 +109,19 @@ export interface UsageLimitSnapshot {
 
 export interface CostBreakdown {
   by_model?: Record<string, number>; by_stage?: Record<string, number>;
-  by_issue?: Array<{ issue: number; cost: number }>; budget?: number; spent?: number; cost_per_pr?: number;
+  by_issue?: Array<{ issue: IssueRef; cost: number }>; budget?: number; spent?: number; cost_per_pr?: number;
 }
 
 export interface StageHistoryEntry { stage: string; duration_s: number; ts: string; }
 
 export interface PipelineDetail {
-  issue: number; title: string; stage: string; stageHistory: StageHistoryEntry[];
+  issue: IssueRef; title: string; stage: string; stageHistory: StageHistoryEntry[];
   plan: string; design: string; dod: string; intake: Record<string, unknown> | null;
   elapsed_s: number; branch: string; prLink: string;
   proofReceipt?: ProofReceipt; teamPlan?: string; mergeRisk?: Record<string, unknown>; securityAudit?: string;
 }
 
-export interface TimelineEntry { issue: number; title: string; segments: TimelineSegment[]; }
+export interface TimelineEntry { issue: IssueRef; title: string; segments: TimelineSegment[]; }
 export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "waiting" | "failed"; }
 
 export interface MetricsData {
@@ -185,7 +188,7 @@ export interface Decision {
   decision?: string;
   outcome?: string;
   result?: string;
-  issue?: number;
+  issue?: IssueRef;
 }
 
 export interface PatrolFinding {
@@ -222,7 +225,7 @@ export interface AlertInfo {
   severity: string;
   message: string;
   type?: string;
-  issue?: number;
+  issue?: IssueRef;
   actions?: string[];
 }
 
@@ -241,7 +244,7 @@ export interface TeamDeveloper {
   last_heartbeat?: number;
   daemon_running: boolean;
   daemon_pid?: number | null;
-  active_jobs: Array<{ issue: number; title?: string; stage?: string }>;
+  active_jobs: Array<{ issue: IssueRef; title?: string; stage?: string }>;
   queued: number[];
   events_since?: number;
   _presence?: string;
@@ -250,7 +253,7 @@ export interface TeamDeveloper {
 export interface TeamActivityEvent {
   ts?: string;
   type: string;
-  issue?: number;
+  issue?: IssueRef;
   from_developer?: string;
   stage?: string;
   result?: string;

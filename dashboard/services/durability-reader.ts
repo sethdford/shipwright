@@ -136,16 +136,15 @@ export function readProofArtifacts(repoOrWorktree: string): {
 /** Resolves a pipeline artifact (including tests, logs, proof-receipt, team-plan, merge-risk). */
 export function resolveArtifactContent(
   worktreeBase: string | null,
-  logsDir: string,
-  issueNum: number,
+  logFile: string,
   artifactType: string,
 ): { content: string; type: string } {
   const safeType = artifactType.replace(/[^a-zA-Z0-9_-]/g, "");
   if (!safeType) return { content: "", type: "md" };
   if (safeType === "logs") {
     for (const p of [
-      join(logsDir, `issue-${issueNum}.log`),
-      join(logsDir, `pipeline-${issueNum}.log`),
+      logFile,
+      logFile.replace(/issue-(\d+\.log)$/, "pipeline-$1"),
       ...(worktreeBase ? [join(worktreeBase, ".claude", "pipeline-artifacts", "pipeline.log")] : []),
     ]) {
       if (existsSync(p)) return { content: readFileSync(p, "utf8").slice(-65536), type: "log" };

@@ -1,7 +1,9 @@
 /** Webhook notification config and event dispatcher for dashboard/server.ts. */
+
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DaemonEvent, NotificationConfig } from "../types/server.js";
+import type { IssueRef } from "./issue-ref.js";
 
 function readNotifFile(filePath: string, readFileOr: (p: string, fb: string) => string): NotificationConfig {
   try {
@@ -86,7 +88,7 @@ function newsReader(readEvents: () => DaemonEvent[]): () => DaemonEvent[] {
   };
 }
 
-type Alert = Readonly<{ type: string; severity: string; message: string; issue?: number }>;
+type Alert = Readonly<{ type: string; severity: string; message: string; issue?: IssueRef }>;
 
 /** Each call answers with the alerts that were not there at the call before it. */
 function alertReader(readAlerts: () => readonly Alert[] = () => []): () => readonly Alert[] {

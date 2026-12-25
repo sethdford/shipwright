@@ -1,4 +1,5 @@
 import { jsonRes } from "../middleware/json.js";
+import type { IssueRef } from "../services/issue-ref.js";
 import {
   buildCostBreakdownResponse,
   buildDoraTrendResponse,
@@ -78,7 +79,7 @@ function handleQueueDetailed(deps: TelemetryDeps): Response {
   const daemonState = deps.readDaemonState();
   const events = deps.readEvents();
   const queued = daemonState ? ((daemonState.queued as Array<number | Record<string, unknown>>) || []) : [];
-  const triageMap: Record<number, Record<string, unknown>> = {};
+  const triageMap: Record<IssueRef, Record<string, unknown>> = {};
   for (const e of events) {
     if (e.type === "daemon.triage" && e.issue) {
       triageMap[e.issue] = {
@@ -88,7 +89,7 @@ function handleQueueDetailed(deps: TelemetryDeps): Response {
     }
   }
   const queue = queued.map((q) => {
-    const issue = typeof q === "number" ? q : (q.issue as number) || 0;
+    const issue = typeof q === "number" ? q : (q.issue as IssueRef) || 0;
     const title = typeof q === "number" ? "" : (q.title as string) || "";
     const score = typeof q === "number" ? 0 : (q.score as number) || 0;
     return enrichQueueItem({ ...(typeof q === "object" && q ? q : {}), issue, title, score, ...(triageMap[issue] || {}) });

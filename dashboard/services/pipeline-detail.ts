@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { ProofReceiptArtifact } from "./durability-reader.js";
+import type { IssueRef } from "./issue-ref.js";
 import { readFileOr } from "./shipwright-files.js";
 
 export interface PipelineDetail {
-  issue: number;
+  issue: IssueRef;
   title: string;
   stage: string;
   stageHistory: Array<{ stage: string; duration_s: number; ts: string }>;
@@ -44,7 +45,7 @@ export function readWorktreeBranch(worktreeBase: string): string {
 
 function collectIssueEvents(
   events: Array<Record<string, unknown>>,
-  issue: number,
+  issue: IssueRef,
 ): {
   stageHistory: Array<{ stage: string; duration_s: number; ts: string }>;
   currentStage: string;
@@ -98,7 +99,7 @@ function readWorktreeArtifacts(worktreeBase: string): {
 }
 
 export function readPipelineDetail(deps: {
-  issue: number;
+  issue: IssueRef;
   events: Array<Record<string, unknown>>;
   daemonState: Record<string, unknown> | null;
   worktreeBase: string | null;
@@ -109,7 +110,7 @@ export function readPipelineDetail(deps: {
     collectIssueEvents(deps.events, deps.issue);
   let title = "";
   for (const job of (deps.daemonState?.active_jobs as Array<Record<string, unknown>>) || []) {
-    if ((job.issue as number) === deps.issue) title = String(job.title || "");
+    if ((job.issue as IssueRef) === deps.issue) title = String(job.title || "");
   }
   const wt = deps.worktreeBase
     ? readWorktreeArtifacts(deps.worktreeBase)

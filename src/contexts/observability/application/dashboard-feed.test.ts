@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import type { RunEvent } from "../../../shared/kernel/run-history";
 import type { DaemonStateSnapshot } from "../domain/status-types";
 import { dashboardFeed } from "./dashboard-feed";
@@ -82,4 +82,66 @@ test("lists the runs that wait for a person, until they go on", async () => {
   ]);
   const goesOn = event("pipeline.started", "2026-12-24T11:10:00Z", run);
   expect((await feedOf([...waits, goesOn])).waiting).toEqual([]);
+});
+
+describe("with several repositories", () => {
+  const at = (minute: number) => `2026-12-24T11:${String(minute).padStart(2, "0")}:00Z`;
+  const started = event("daemon.started", at(0));
+  const run = (repo: string, minute: number) => [
+    event("pipeline.started", at(minute), { run_id: `run-${repo}`, issue: "7", repo }),
+    event("stage.completed", at(minute + 1), { run_id: `run-${repo}`, issue: "7", stage: "plan" }),
+    event("cost.record", at(minute + 1), { run_id: `run-${repo}`, issue: 7, cost_usd: minute }),
+  ];
+
+  test("each issue has the name of its repository, wherever it is named", async () => {
+    const job = (repo: string) => ({ issue: 7, repo, title: repo, started_at: at(1) });
+    const state = {
+      ...STATE,
+      active_jobs: [job("acme/api"), job("acme/web")],
+      queued: ["acme/web#8"],
+      recent_completions: [{ issue: 3, repo: "acme/web", result: "success" }],
+      titles: { "acme/web#8": "Fix logout" },
+    };
+    const waits = event("stage.gate_waiting", at(9), { run_id: "run-acme/web", stage: "merge" });
+    const events = [started, ...run("acme/api", 2), ...run("acme/web", 4), { ...waits, issue: 7 }];
+    const { daemon, costs, waiting, events: named } = await feedOf(events, state);
+    expect(daemon?.active_jobs.map((j) => [j.issue, j.stage])).toEqual([
+      ["acme/api#7", "plan"],
+      ["acme/web#7", "intake"],
+    ]);
+    expect(daemon?.queued).toEqual([{ issue: "acme/web#8", title: "Fix logout" }]);
+    expect(daemon?.recent_completions[0]?.issue).toBe("acme/web#3");
+    expect(costs.by_issue).toEqual({ "acme/api#7": 2, "acme/web#7": 4 });
+    expect(waiting.map(({ issue }) => issue)).toEqual(["acme/web#7"]);
+    expect(named.filter((e) => e.type === "stage.completed").map((e) => e.issue)).toEqual([
+      "acme/api#7",
+      "acme/web#7",
+    ]);
+  });
+
+  test("the job of a daemon that names no repository gets the one of its run", async () => {
+    const events = [
+      started,
+      ...run("acme/api", 2),
+      event("daemon.reap", at(5), { issue: 7, result: "success" }),
+      event("daemon.spawn", at(6), { issue: 7 }),
+      ...run("acme/web", 7),
+    ];
+    const state = { ...STATE, active_jobs: [{ issue: 7, started_at: at(6) }] };
+    const { daemon, events: named } = await feedOf(events, state);
+    expect(daemon?.active_jobs[0]?.issue).toBe("acme/web#7");
+    const ofDaemon = named.filter((e) => /^daemon\.(?:reap|spawn)$/.test(e.type));
+    expect(ofDaemon.map((e) => e.issue)).toEqual(["acme/api#7", "acme/web#7"]);
+  });
+
+  test("the number is enough while only one is at work", async () => {
+    const { events, daemon } = await feedOf([started, ...run("acme/api", 2)], {
+      ...STATE,
+      active_jobs: [{ issue: 7, repo: "acme/api", started_at: at(1) }],
+      queued: ["acme/api#8"],
+    });
+    expect(events.at(-1)?.issue).toBe(7);
+    expect(daemon?.active_jobs[0]).toMatchObject({ issue: 7, stage: "plan" });
+    expect(daemon?.queued[0]?.issue).toBe(8);
+  });
 });

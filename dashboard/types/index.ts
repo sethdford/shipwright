@@ -1,9 +1,10 @@
+import type { IssueRef } from "../services/issue-ref.js";
 // Dashboard type definitions
 export interface DaemonEvent {
   ts: string;
   ts_epoch?: number;
   type: string;
-  issue?: number;
+  issue?: IssueRef;
   stage?: string;
   duration_s?: number;
   pid?: number;
@@ -21,7 +22,7 @@ export interface DaemonEvent {
 }
 
 export interface Pipeline {
-  issue: number;
+  issue: IssueRef;
   title: string;
   stage: string;
   elapsed_s: number;
@@ -34,7 +35,7 @@ export interface Pipeline {
 }
 
 export interface QueueItem {
-  issue: number;
+  issue: IssueRef;
   title: string;
   score: number;
 }
@@ -60,7 +61,7 @@ export interface ConnectedDeveloper {
   last_heartbeat: number; // epoch ms
   daemon_running: boolean;
   daemon_pid: number | null;
-  active_jobs: Array<{ issue: number; title: string; stage: string }>;
+  active_jobs: Array<{ issue: IssueRef; title: string; stage: string }>;
   queued: number[];
   events_since: number; // last synced event timestamp
 }
@@ -122,7 +123,7 @@ export interface Session {
 
 export interface AgentInfo {
   id: string;
-  issue: number;
+  issue: IssueRef;
   title: string;
   machine: string;
   stage: string;

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
 import type { HitlActs } from "../services/hitl-acts.js";
+import { type IssueRef, issueInPath } from "../services/issue-ref.js";
 import type { RunAction, runActions } from "../services/run-interventions.js";
 
 type TreeSignalResult = Awaited<ReturnType<typeof runActions>>[number];
@@ -10,14 +11,14 @@ export interface InterventionsRouteDeps {
   home: string;
   daemonStatePath: string;
   readDaemonState: () => Record<string, unknown> | null;
-  activeJob: (issueNum: number) => Record<string, unknown> | null;
+  activeJob: (issue: IssueRef) => Record<string, unknown> | null;
   runBulkIntervention: (
-    issues: number[],
+    issues: IssueRef[],
     jobs: Array<Record<string, unknown> | null>,
     action: RunAction,
   ) => Promise<unknown>;
   runActions: (
-    issues: number[],
+    issues: IssueRef[],
     jobs: Array<Record<string, unknown> | null>,
     action: RunAction,
   ) => Promise<TreeSignalResult[]>;
@@ -35,7 +36,7 @@ export interface InterventionsRouteDeps {
  * Says first that a person wants the run to end. Its process is stopped right after, and without
  * this the daemon would take that for a crash and start the issue again.
  */
-async function stopForGood(issue: number, deps: InterventionsRouteDeps): Promise<boolean> {
+async function stopForGood(issue: IssueRef, deps: InterventionsRouteDeps): Promise<boolean> {
   return deps.answerRun("reject", issue, "Stopped on the dashboard").then(
     () => true,
     () => false,
@@ -44,7 +45,7 @@ async function stopForGood(issue: number, deps: InterventionsRouteDeps): Promise
 
 async function handleBulk(req: Request, deps: InterventionsRouteDeps): Promise<Response> {
   try {
-    const { issues, action } = (await req.json()) as { issues: number[]; action: string };
+    const { issues, action } = (await req.json()) as { issues: IssueRef[]; action: string };
     if (!Array.isArray(issues) || !action) return jsonRes({ error: "Missing issues array or action" }, 400);
     if (!["pause", "resume", "abort"].includes(action)) return jsonRes({ error: `Unknown action: ${action}` }, 400);
     if (action === "abort") for (const issue of issues) await stopForGood(issue, deps);
@@ -62,23 +63,23 @@ async function handleSingleIntervention(
   deps: InterventionsRouteDeps,
 ): Promise<Response> {
   const parts = pathname.split("/");
-  const issueNum = parseInt(parts[3], 10);
+  const issue = issueInPath(pathname);
   const action = parts[4];
-  if (!issueNum || !action) return jsonRes({ error: "Invalid intervention" }, 400);
+  if (!issue || !action) return jsonRes({ error: "Invalid intervention" }, 400);
     try {
     if (action === "pause" || action === "resume" || action === "abort") {
-      const job = deps.activeJob(issueNum);
-      const told = action === "abort" && (await stopForGood(issueNum, deps));
-      const [r] = await deps.runActions([issueNum], [job], action);
-      deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue: issueNum, ...r });
-      return jsonRes({ ok: deps.treeOk(r) || (told && !job), action, issue: issueNum, ...r });
+      const job = deps.activeJob(issue);
+      const told = action === "abort" && (await stopForGood(issue, deps));
+      const [r] = await deps.runActions([issue], [job], action);
+      deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue, ...r });
+      return jsonRes({ ok: deps.treeOk(r) || (told && !job), action, issue, ...r });
     }
     if (action !== "message") return jsonRes({ error: "Unknown action" }, 400);
     const { message } = (await req.json()) as { message?: unknown };
     if (typeof message !== "string" || !message.trim()) return jsonRes({ error: "The message is empty" }, 400);
-    await deps.answerRun("message", issueNum, message);
-    deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue: issueNum });
-    return jsonRes({ ok: true, action, issue: issueNum });
+    await deps.answerRun("message", issue, message);
+    deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue });
+    return jsonRes({ ok: true, action, issue });
   } catch (err) {
     return jsonRes({ error: String(err) }, 500);
   }

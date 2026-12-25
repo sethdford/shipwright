@@ -1,3 +1,4 @@
+import type { IssueRef } from "./issue-ref.js";
 import { computeFactoryEconomics } from "./metrics-transforms.js";
 
 export type DoraGrade = "Elite" | "High" | "Medium" | "Low" | "N/A";
@@ -20,7 +21,7 @@ export interface DoraEventLike {
   ts: string;
   type: string;
   ts_epoch?: number;
-  issue?: number;
+  issue?: IssueRef;
   result?: string;
   [key: string]: unknown;
 }
@@ -41,8 +42,8 @@ function collectDoraSamples(recent: DoraEventLike[]) {
   let failed = 0;
   const leadTimes: number[] = [];
   const recoveryTimes: number[] = [];
-  const startEpochs: Record<number, number> = {};
-  const failureEpochs: Record<number, number> = {};
+  const startEpochs: Record<IssueRef, number> = {};
+  const failureEpochs: Record<IssueRef, number> = {};
   for (const e of recent) {
     const epoch = e.ts_epoch || 0;
     if (e.type === "pipeline.started" && e.issue) startEpochs[e.issue] = epoch;

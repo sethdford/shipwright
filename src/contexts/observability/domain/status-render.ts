@@ -1,4 +1,4 @@
-import { issueName } from "../../../shared/kernel/run-signals";
+import { issueName, issueRef } from "../../../shared/kernel/run-signals";
 import { endMark } from "../../../shared/kernel/run-summary";
 import { formatElapsed, formatEventTime, formatTimestampHuman } from "./status";
 import type {
@@ -98,7 +98,7 @@ function renderActiveJob(
   meta: WorktreePipelineMeta | undefined,
   nowMs: number,
 ): string[] {
-  const title = job.title || titles?.[String(job.issue)] || "";
+  const title = job.title || titles?.[issueRef(job.issue, job.repo)] || "";
   const lines = [`    ${issueName(job)}  ${title}`];
   const goal = job.goal || meta?.goal;
   if (goal && goal !== title) lines.push(`           Delivering: ${goal}`);
@@ -154,7 +154,9 @@ function renderDaemonLists(
   if (daemon.queued.length > 0) {
     lines.push("", `  Queued (${daemon.queued.length})`);
     for (const q of daemon.queued) {
-      lines.push(`    #${q}  ${daemon.titles?.[String(q)] ?? ""}`.trimEnd());
+      lines.push(
+        `    ${typeof q === "number" ? `#${q}` : q}  ${daemon.titles?.[String(q)] ?? ""}`.trimEnd(),
+      );
     }
   }
   if (daemon.recent_completions.length > 0) {

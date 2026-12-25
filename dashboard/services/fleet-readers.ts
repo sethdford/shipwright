@@ -9,6 +9,7 @@ import {
   type FleetScale,
   type LogIterations,
 } from "./fleet-slices.js";
+import type { IssueRef } from "./issue-ref.js";
 
 export {
   extractDaemonFleetSlice,
@@ -21,7 +22,7 @@ export {
 
 export interface AgentInfo {
   id: string;
-  issue: number;
+  issue: IssueRef;
   title: string;
   machine: string;
   stage: string;
@@ -93,10 +94,8 @@ const EMPTY_LOG_ITERATIONS: LogIterations = {
 };
 
 export function readLogIterationsFromFile(
-  logsDir: string,
-  issue: number,
+  logFile: string,
 ): LogIterations {
-  const logFile = join(logsDir, `issue-${issue}.log`);
   if (!existsSync(logFile)) return { ...EMPTY_LOG_ITERATIONS };
   try {
     const content = readFileSync(logFile, "utf-8");
@@ -126,11 +125,11 @@ function classifyHeartbeatStatus(age: number): AgentInfo["status"] {
 
 function buildJobMap(
   daemonState: Record<string, unknown> | null,
-): Record<number, Record<string, unknown>> {
-  const jobMap: Record<number, Record<string, unknown>> = {};
+): Record<IssueRef, Record<string, unknown>> {
+  const jobMap: Record<IssueRef, Record<string, unknown>> = {};
   const activeJobs = (daemonState?.active_jobs as Array<Record<string, unknown>>) || [];
   for (const job of activeJobs) {
-    const issue = (job.issue as number) || 0;
+    const issue = (job.issue as IssueRef) || 0;
     if (issue) jobMap[issue] = job;
   }
   return jobMap;
@@ -139,10 +138,10 @@ function buildJobMap(
 function buildAgentRecord(
   id: string,
   hb: Record<string, unknown>,
-  jobMap: Record<number, Record<string, unknown>>,
+  jobMap: Record<IssueRef, Record<string, unknown>>,
   now: number,
 ): AgentInfo {
-  const issue = (hb.issue as number) || 0;
+  const issue = (hb.issue as IssueRef) || 0;
   const updatedAt = (hb.updated_at as string) || "";
   const hbEpoch = parseEpochSec(updatedAt);
   const age = hbEpoch > 0 ? now - hbEpoch : 9999;

@@ -2,6 +2,7 @@
 // inspection, gh issue/PR reads, ssh to registered machines, local daemon
 // control). Every call uses execFileSync or spawn with an argv array — never a
 // shell string — and validates all inputs at the boundary (#8534, F12).
+
 import {
   type ExecFileSyncOptions,
   execFile,
@@ -9,6 +10,7 @@ import {
   spawn,
 } from "node:child_process";
 import { join } from "node:path";
+import { type IssueRef, issueNumber, issueRepo, parseIssueRef } from "./issue-ref.js";
 import {
   isValidShipwrightPath,
   isValidSshHost,
@@ -126,18 +128,21 @@ export function readWorktreeChangedFiles(
 }
 
 export function fetchGithubIssueSummary(
-  issueNum: number,
+  issue: IssueRef,
   run: ArgvRunner = runArgv,
 ): Record<string, unknown> {
-  if (!Number.isSafeInteger(issueNum) || issueNum <= 0)
-    return { configured: false };
+  const ref = parseIssueRef(issue);
+  if (!ref) return { configured: false };
+  const repo = issueRepo(ref);
+  const where = repo ? ["--repo", repo] : [];
   try {
     const issueRaw = run(
       "gh",
       [
         "issue",
         "view",
-        String(issueNum),
+        String(issueNumber(ref)),
+        ...where,
         "--json",
         "title,state,labels,assignees,url",
       ],
@@ -149,7 +154,8 @@ export function fetchGithubIssueSummary(
         "pr",
         "list",
         "--search",
-        `issue-${issueNum}`,
+        `issue-${issueNumber(ref)}`,
+        ...where,
         "--json",
         "number,state,url,statusCheckRollup,reviews",
       ],
@@ -265,7 +271,7 @@ function shipwright(argv: readonly string[]): Promise<string> {
 export const readFactoryFeed = (): Promise<string> => shipwright(["dashboard", "feed"]);
 
 /** Tells the open run of an issue: `text` is a message, the stage to approve, or why it is rejected. */
-export async function answerRun(verb: "approve" | "reject" | "message", issue: number, text = ""): Promise<void> {
+export async function answerRun(verb: "approve" | "reject" | "message", issue: IssueRef, text = ""): Promise<void> {
   await shipwright(["pipeline", verb, "--issue", String(issue), ...(text ? [`--text=${text}`] : [])]);
 }
 

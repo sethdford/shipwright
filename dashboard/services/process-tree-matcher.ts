@@ -1,6 +1,7 @@
 // Pure process-table parsing and live pipeline tree matching for dashboard run interventions.
 // No subprocess execution: subprocess-guards.ts supplies `ps` snapshots and calls these checks.
 
+import { type IssueRef, issueLabel, issueNumber, parseIssueRef } from "./issue-ref";
 import { isSignalablePid } from "./machine-validators";
 
 export interface ProcInfo {
@@ -124,13 +125,14 @@ export function rootRefusal(
     return "cannot verify the process: the job has no start time";
   if (proc.startMs > jobStart + START_SLACK_MS)
     return "stale pid: the process started after the job";
-  if (!Number.isInteger(issue) || (issue as number) <= 0)
+  const number = parseIssueRef(issue) ? issueNumber(issue) : 0;
+  if (!number)
     return "cannot verify the process: the job has no issue number";
   const tree = new Set(processTree(root, table));
   const live = (p: ProcInfo) =>
     tree.has(p.pid) &&
     !/^Z/.test(p.stat) &&
-    isPipelineFor(p.command, issue as number);
-  if (!table.some(live)) return `no pipeline for #${issue} under this process`;
+    isPipelineFor(p.command, number);
+  if (!table.some(live)) return `no pipeline for ${issueLabel(issue as IssueRef)} under this process`;
   return null;
 }
