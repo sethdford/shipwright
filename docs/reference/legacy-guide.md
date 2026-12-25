@@ -604,13 +604,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | --- | ---: | --- |
 | `scripts/sw` | 477 | CLI router |
 | `scripts/sw-fleet-discover.sh` | 551 | Auto-Discovery from GitHub Orgs |
-| `scripts/sw-patrol-meta.sh` | 748 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-test-all.sh` | 261 | Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | Set pane border color by agent role |
 | `scripts/sw-tmux-status.sh` | 152 | Status bar widgets for tmux |
-| `scripts/sw-tracker-github.sh` | 213 | do not call directly |
-| `scripts/sw-tracker-jira.sh` | 475 | do not call directly |
-| `scripts/sw-tracker-linear.sh` | 569 | do not call directly |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -637,10 +633,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | Test Suite | Coverage |
 | --- | --- |
 | `scripts/sw-adapters-test.sh` | Automated test suite |
-| `scripts/sw-adversarial-review-test.sh` | Automated test suite |
-| `scripts/sw-auto-recovery-test.sh` | Automated test suite |
 | `scripts/sw-budget-chaos-test.sh` | Automated test suite |
-| `scripts/sw-chaos-test.sh` | Automated test suite |
 | `scripts/sw-ci-bot-comments-test.sh` | Automated test suite |
 | `scripts/sw-ci-git-token-credential-test.sh` | Automated test suite |
 | `scripts/sw-ci-issue-dispatch-state-test.sh` | Automated test suite |
@@ -650,68 +643,30 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci-state-sync-test.sh` | Automated test suite |
 | `scripts/sw-ci-unfinished-run-test.sh` | Automated test suite |
 | `scripts/sw-ci-waiting-run-test.sh` | Automated test suite |
-| `scripts/sw-constitutional-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-e2e-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-test.sh` | Automated test suite |
-| `scripts/sw-dod-scorecard-test.sh` | Automated test suite |
 | `scripts/sw-e2e-integration-test.sh` | Automated test suite |
 | `scripts/sw-e2e-smoke-test.sh` | Automated test suite |
 | `scripts/sw-e2e-system-test.sh` | Automated test suite |
 | `scripts/sw-fleet-discover-test.sh` | Automated test suite |
-| `scripts/sw-formal-spec-test.sh` | Automated test suite |
-| `scripts/sw-holdout-gitignore-test.sh` | Automated test suite |
 | `scripts/sw-integration-claude-test.sh` | Automated test suite |
-| `scripts/sw-intent-analysis-test.sh` | Automated test suite |
 | `scripts/sw-lib-acceptance-rules-test.sh` | Automated test suite |
 | `scripts/sw-lib-acceptance-tests-test.sh` | Automated test suite |
-| `scripts/sw-lib-audit-trail-test.sh` | Automated test suite |
 | `scripts/sw-lib-claude-usage-test.sh` | Automated test suite |
 | `scripts/sw-lib-compat-test.sh` | Automated test suite |
-| `scripts/sw-lib-compound-audit-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-dispatch-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-failure-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-gates-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-patrol-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-state-test.sh` | Automated test suite |
 | `scripts/sw-lib-env-cache-test.sh` | Automated test suite |
-| `scripts/sw-lib-governance-brief-test.sh` | Automated test suite |
 | `scripts/sw-lib-helpers-test.sh` | Automated test suite |
-| `scripts/sw-lib-merge-ci-test.sh` | Automated test suite |
 | `scripts/sw-lib-models-test.sh` | Automated test suite |
 | `scripts/sw-lib-patch-handoff-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-commands-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-detection-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-intelligence-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-quality-checks-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-router-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-stages-test.sh` | Automated test suite |
-| `scripts/sw-lib-pipeline-state-test.sh` | Automated test suite |
-| `scripts/sw-lib-pr-content-test.sh` | Automated test suite |
-| `scripts/sw-lib-pr-steward-test.sh` | Automated test suite |
-| `scripts/sw-lib-proof-gate-test.sh` | Automated test suite |
-| `scripts/sw-lib-repo-model-test.sh` | Automated test suite |
-| `scripts/sw-lib-safety-gates-sites-test.sh` | Automated test suite |
 | `scripts/sw-lib-safety-gates-test.sh` | Automated test suite |
-| `scripts/sw-lib-skill-registry-test.sh` | Automated test suite |
-| `scripts/sw-lib-test-gate-baseline-test.sh` | Automated test suite |
 | `scripts/sw-lib-test-gate-env-test.sh` | Automated test suite |
 | `scripts/sw-lib-test-isolate-test.sh` | Automated test suite |
 | `scripts/sw-lib-test-sandbox-test.sh` | Automated test suite |
 | `scripts/sw-lib-untrusted-test.sh` | Automated test suite |
-| `scripts/sw-lib-verifier-gate-test.sh` | Automated test suite |
 | `scripts/sw-memory-discovery-e2e-test.sh` | Automated test suite |
-| `scripts/sw-mutation-executor-test.sh` | Automated test suite |
-| `scripts/sw-patrol-meta-test.sh` | Automated test suite |
-| `scripts/sw-pipeline-trust-boundaries-test.sh` | Automated test suite |
 | `scripts/sw-policy-e2e-test.sh` | Automated test suite |
-| `scripts/sw-scope-enforcement-test.sh` | Automated test suite |
 | `scripts/sw-server-api-test.sh` | Automated test suite |
-| `scripts/sw-spec-driven-test.sh` | Automated test suite |
-| `scripts/sw-spec-pipeline-test.sh` | Automated test suite |
 | `scripts/sw-test-all-test.sh` | Automated test suite |
-| `scripts/sw-test-holdout-test.sh` | Automated test suite |
-| `scripts/sw-tracker-providers-test.sh` | Automated test suite |
 <!-- /AUTO:test-suites -->
 
 ### Dashboard & Infra

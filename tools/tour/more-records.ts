@@ -93,8 +93,9 @@ export const MORE_RECORDS: readonly Stop[] = [
   { argv: "retro history", says: /retro-/ },
   { argv: "webhook secret show", says: /^[0-9a-f]{64}$/ },
   { argv: "webhook secret regenerate", says: /regenerated: [0-9a-f]{64}/ },
-  { argv: "webhook logs", says: /No webhook logs/ },
-  { argv: ["webhook", "process", "ping", "{}"], says: /IGNORED ping/ },
+  { argv: "webhook logs", says: /No webhook events/ },
+  { argv: ["webhook", "process", "ping", "{}"], says: /Ignored ping/ },
+  { argv: ["webhook", "process", "issues", '{"action":"opened"}'], says: /no daemon runs/ },
 ];
 
 export const MORE_PROJECT: readonly Stop[] = [

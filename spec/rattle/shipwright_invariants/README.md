@@ -21,8 +21,4 @@ shipwright prove --backend rattle \
   --target //spec/rattle/shipwright_invariants:shipwright_invariants
 ```
 
-## TypeScript integration
-
-Compiled Rattle binaries are invoked from Bun/TypeScript via the process-isolated JSON-IPC
-sidecar adapter in `src/adapters/quality/rattle-bridge.ts`, falling back to pure TypeScript + Z3
-on macOS ARM64 or when the optional Rattle binary is absent.
+Without x86-64 Linux or Bazelisk, `prove` falls back to the TypeScript and Z3 proofs.

@@ -15,11 +15,10 @@ export { runGithubApp } from "./application/github-app";
 export * from "./application/mesh-cli";
 export { runPrLifecycle } from "./application/pr-lifecycle";
 export { runTracker } from "./application/tracker";
-export { runWebhook } from "./application/webhook";
+export { runWebhook, WEBHOOK_EVENT } from "./application/webhook";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
 export type { ConnectPaths, ConnectPort, ConnectWork } from "./connect-ports";
-export type * from "./data-writer-port";
 export {
   type CheckRunSummary,
   isNoGithubEnv,
@@ -49,8 +48,6 @@ export {
   type PrStatusCheckEntry,
   parsePrArgs,
 } from "./domain/pr-lifecycle";
-export type * from "./migration-writer-port";
-export type * from "./ops-writer-port";
 export type {
   DaemonGithubWriter,
   DaemonWriteOutcome,

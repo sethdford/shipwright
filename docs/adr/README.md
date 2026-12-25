@@ -83,6 +83,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
 | [0069](0069-one-size-for-one-issue.md) | One function says how big and how risky an issue is; the router, triage, pm, intelligence and the daemon's queue all use it | accepted | Intelligence |
+| [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
 
 ## How the records fit together
 
@@ -132,7 +133,7 @@ SRE triggers (`shipwright sre`), and live Level 5 Autonomy scorecards close the 
 production telemetry back into permanent regression coverage (0025, 0026, 0027).
 
 **v6.0 Beyond-the-Frontier & Formally Verified Safeguards (0028 to 0030).** Optional Anthropic
-Rattle/AnTT verification runs behind a process-isolated JSON-IPC bridge alongside live Z3 proofs
+Rattle/AnTT verification runs alongside live Z3 proofs
 (0028). Five grounded v6.0 pillars add cross-lineage MGM scaffold evolution, pure TypeScript AST +
 live Z3 spec synthesis, loopback HTTP production twins, RefineAct runtime action guards with
 SHA-256 browser proof, Dim-Factory 30-second Human Decision Briefs, and grounded 4-agent SAGE

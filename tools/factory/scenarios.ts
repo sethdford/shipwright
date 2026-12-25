@@ -22,6 +22,7 @@ import {
   waitsForPerson,
 } from "./rules";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
+import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
 
 export interface Scenario {
@@ -304,6 +305,16 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedInPieces,
     over: bigIssueClosed,
     deadlineS: 420,
+  },
+  {
+    name: "webhook",
+    shows: "an issue that GitHub reports is started at once, long before the daemon's next poll",
+    world: { respond: goodEngineer, daemon: { poll_interval: LONG_POLL_S } },
+    issues: [],
+    beside: issueByWebhook,
+    expect: shipped,
+    over: (w) => issuesOf(w).length > 0 && allSettled(w),
+    deadlineS: 300,
   },
   {
     name: "waits-for-person",
