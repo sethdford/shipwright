@@ -238,6 +238,19 @@ shipwright decompose advance
 
 `advance` hands the next piece to the daemon, so run it again after each merge, or on a timer. See [ADR-0064](https://github.com/sethdford/shipwright/blob/main/docs/adr/0064-a-big-issue-becomes-small-ones.md).
 
+## Build one issue with several workers
+
+When the parts of an issue belong in one pull request, several workers can build them at the same time:
+
+```bash
+shipwright decompose decompose 119
+shipwright pipeline start --issue 119 --parallel
+```
+
+The first command cuts the issue into subtasks and keeps them. The run then builds them in waves of at most four, each in a clone of its own. A subtask that needs another one starts after that one has landed, and finds its code. A subtask that fails or does not fit is left open. After the last wave, the normal build finishes what is open and has to pass every test and gate as usual.
+
+This saves time, not money. The change still follows the merge rule above, so a big one waits for you. See [ADR-0073](https://github.com/sethdford/shipwright/blob/main/docs/adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md).
+
 ## When a run has spent its budget
 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:

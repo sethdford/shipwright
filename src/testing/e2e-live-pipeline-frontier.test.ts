@@ -83,6 +83,7 @@ function makeFakePorts(
       checkoutBranch: async () => ok(undefined),
       detectTestCmd: async () => "echo ok",
       diffStat: async () => "2 files changed",
+      changedFiles: async () => (opts.appliedNodes.length > 0 ? ["src/a.ts"] : []),
       diffText: async (dir) => {
         const tag = dir.endsWith("-1") ? "src/a.ts" : "src/b.ts";
         return `diff --git a/${tag} b/${tag}\n--- /dev/null\n+++ b/${tag}\n@@ -0,0 +1 @@\n+export const x = 1;\n`;
@@ -94,6 +95,7 @@ function makeFakePorts(
         opts.appliedNodes.push(agentDir);
         return ok({ applied: true, sha: "def5678" });
       },
+      carryOver: async (_repo, _base, agentDir) => ok(agentDir),
       cleanup: async () => {},
     },
     githubReader: {
@@ -233,10 +235,12 @@ describe("Live Pipeline Frontier E2E", () => {
     const res = await runPipelineCommand(startCmd.value, ports, (line) => logs.push(line));
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.exitCode).toBe(0);
-    expect(buildCalls.length).toBe(2);
+    // One for each subtask, then one that sees the whole goal.
+    expect(buildCalls.length).toBe(3);
+    expect(buildCalls[2]?.goal).toContain("Subtasks that are already in this checkout\n- t1");
     expect(buildCalls[0]?.fastTestCmd).toBe("bun test src/a.test.ts");
-    expect(appliedNodes.length).toBe(2);
-    expect(logs.some((l) => l.includes("Frontier DAG build: 2 tasks across 1 waves"))).toBe(true);
+    expect(appliedNodes.length).toBe(3);
+    expect(logs.some((l) => l.includes("Building 2 subtasks in 1 waves"))).toBe(true);
 
     const failPorts = makeFakePorts(db, repoRoot, envVars, {
       buildCalls: [],

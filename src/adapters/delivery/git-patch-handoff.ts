@@ -9,6 +9,14 @@ import { definedEnv } from "./git-loop-ops";
 import { EXPORT_AND_JUDGE, refusePatch } from "./patch-judge";
 
 const HANDOFF_TIMEOUT_MS = 120_000;
+/**
+ * Writes the patch of clone `$1` against commit `$2` of `$3` to `$4`, and applies it to clone `$5`.
+ * With `--index`, because git 2.43 crashes in a plain `apply` that has an `--attr-source`.
+ */
+const CARRY_OVER = [
+  'handoff_export "$1" "$2" "$3" "$4"',
+  'if [[ -s "$4" ]]; then _handoff_in "$5" apply --index --binary --whitespace=nowarn "$4"; fi',
+].join("\n");
 const COPY_TIMEOUT_MS = 600_000;
 
 /**
@@ -57,6 +65,21 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
       });
     }
     return ok(agentDir);
+  }
+
+  async carryOver(
+    trustedRepo: string,
+    baseSha: string,
+    agentDir: string,
+    head: string,
+  ): Promise<Result<string, AdapterError>> {
+    const clone = await this.prepare(trustedRepo, head);
+    if (!clone.ok) return clone;
+    const patch = join(dirname(clone.value), "carried.patch");
+    const moved = await this.bash(CARRY_OVER, [agentDir, baseSha, trustedRepo, patch, clone.value]);
+    if (moved.ok) return clone;
+    await this.cleanup(clone.value);
+    return moved;
   }
 
   async linkDependencies(trustedRepo: string, agentDir: string): Promise<void> {

@@ -57,6 +57,7 @@ export function renderPipelineHelp(): string {
     '  --test-cmd "command"    Override test command',
     "  --model <model>         Override AI model (opus, sonnet, haiku)",
     "  --agents <n>            Override agent count",
+    "  --parallel              Build the issue's kept subtasks (`shipwright decompose`) side by side",
     "  --skip-gates            Auto-approve all gates",
     "  --headless              Full headless mode",
     "  --base <branch>         Base branch for PR (default: main)",

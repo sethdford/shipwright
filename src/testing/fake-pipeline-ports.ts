@@ -97,6 +97,7 @@ function fakeCheckout(
         nth(opts.patches, seen.handoffs++)
           ? ok({ applied: true, sha: "2222222222222222222222222222222222222222" })
           : ok({ applied: false }),
+      carryOver: async () => ok("/tmp/carried"),
       cleanup: async () => {},
     },
   };
