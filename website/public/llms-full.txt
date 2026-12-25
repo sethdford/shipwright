@@ -2502,8 +2502,11 @@ shipwright memory show
 # View cross-repo learnings
 shipwright memory show --global
 
-# Search memory for a keyword
-shipwright memory search "auth"
+# Search failures, decisions and lessons by their words
+shipwright memory search "expired token"
+
+# Search by meaning: Claude picks the entries that help
+shipwright memory search --semantic "why are users logged out?"
 
 # Show memory statistics
 shipwright memory stats
@@ -2536,7 +2539,8 @@ When a pipeline runs, each stage receives tailored context from memory:
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
 | `shipwright memory ab-report`        | Show whether lessons from runs help          |
-| `shipwright memory search <keyword>` | Search across all memory categories          |
+| `shipwright memory search <words>`   | Search failures, decisions and lessons       |
+| `shipwright memory search --semantic <question>` | The same by meaning, with one call to Claude |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
 | `shipwright memory export`           | Export repo memory as JSON to stdout         |
 | `shipwright memory import <file>`    | Import memory from a JSON file               |
@@ -2544,27 +2548,34 @@ When a pipeline runs, each stage receives tailored context from memory:
 
 ### Pipeline Integration Commands
 
-These are called automatically by the pipeline, but can also be used manually:
+For scripts and for use by hand:
 
 | Command                                           | Description                                 |
 | ------------------------------------------------- | ------------------------------------------- |
 | `shipwright memory capture <state> <artifacts>`   | Capture learnings from a completed pipeline |
 | `shipwright memory inject <stage>`                | Output context block for a pipeline stage   |
-| `shipwright memory pattern project`               | Detect and record codebase patterns         |
+| `shipwright memory pattern`                       | Detect the language, framework and tests    |
+| `shipwright memory pattern <type> <text>`         | Record a codebase pattern in your own words |
 | `shipwright memory metric <name> <value>`         | Update a performance baseline               |
 | `shipwright memory decision <type> <summary>`     | Record a design decision                    |
 | `shipwright memory analyze-failure <log> <stage>` | AI-powered root cause analysis              |
 
 ## AI Failure Analysis
 
-When a pipeline fails, `analyze-failure` sends the last 200 lines of log output to Claude for root cause analysis. The response categorizes the failure and suggests a fix:
+`analyze-failure` sends the last 200 lines of a log to Claude, which names the root cause and a fix. The failure is kept in memory together with its fix:
 
 ```bash
 shipwright memory analyze-failure .claude/pipeline-artifacts/test-results.log test
-# ✓ Failure analyzed: [test_failure] Missing mock for auth service → Fix: Add jest.mock('./auth') to test setup
+# {
+#   "stage": "test",
+#   "class": "execution",
+#   "root_cause": "The auth service is not mocked, so the test calls the real one",
+#   "fix": "Mock ./auth in the test setup",
+#   "source": "claude"
+# }
 ```
 
-Failure categories: `test_failure`, `build_error`, `lint_error`, `timeout`, `dependency`, `flaky`, `config`.
+When Claude gives no answer, word rules name the `class` alone, `source` is `rules`, and nothing is kept.
 
 ## Storage
 
@@ -2574,7 +2585,7 @@ Memory is kept per repository in the run database, `~/.shipwright/durability.db`
 
 - **Memory improves over time** — The first pipeline has no context, but each run adds learnings that improve future runs.
 - **Export before major refactors** — If you're restructuring the codebase, export memory first. The patterns file may need to be re-captured.
-- **Regression detection** — When a metric increases by more than 20% from its baseline, Shipwright emits a warning and logs a regression event.
+- **Regression detection** — When a metric increases by more than 20% from its baseline, `shipwright memory metric` prints a warning.
 - **Cross-repo patterns** — Global memory captures review feedback across all repos, so common mistakes in one project inform reviews in another.
 
 ## What Runs Learn by Themselves
@@ -5336,7 +5347,7 @@ Persistent learning and context system. Captures pipeline learnings, failure pat
 | ------------------------------------ | ----------------------------------- |
 | `shipwright memory show`             | Display memory for current repo     |
 | `shipwright memory show --global`    | Display cross-repo learnings        |
-| `shipwright memory search <keyword>` | Search memory for a keyword         |
+| `shipwright memory search <words>`   | Search memory by words, or by meaning with `--semantic` |
 | `shipwright memory stats`            | Show memory size, age, and hit rate |
 | `shipwright memory export`           | Export memory as JSON               |
 | `shipwright memory import <file>`    | Import memory from JSON             |
@@ -8172,8 +8183,8 @@ USAGE
 COMMANDS
   show                        Display memory for current repo
   show --global               Display cross-repo learnings
-  search <keyword>            Search memory for keyword
-  search --semantic <query>   Semantic search across memory
+  search <words>              Search failures, decisions and lessons by words
+  search --semantic <query>   Search by meaning: Claude picks the entries that help
   forget --all                Clear memory for current repo
   export                      Export memory as JSON
   import <file>               Import memory from JSON
@@ -8182,7 +8193,8 @@ COMMANDS
 PIPELINE INTEGRATION
   capture <state> <artifacts> Capture pipeline learnings
   inject <stage_id>           Inject context for a stage
-  pattern <type> [data]       Record a codebase pattern
+  pattern                     Detect the project's language, framework and test runner
+  pattern <type> <text>       Record a codebase pattern
   metric <name> <value>       Update a performance baseline
   decision <type> <summary>   Record a design decision
   analyze-failure <log> <st>  Analyze failure root cause
