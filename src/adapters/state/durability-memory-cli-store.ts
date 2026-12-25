@@ -75,6 +75,7 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
     private readonly runner: ProcessRunner,
     private readonly cwd: () => string,
     homeDir: string,
+    readonly agent: MemoryCliPort["agent"],
     private readonly clock: () => Date = () => new Date(),
   ) {
     this.lessonsStore = new DurabilityMemoryStore(durability, () => this.clock().toISOString());

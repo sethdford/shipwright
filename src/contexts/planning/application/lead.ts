@@ -41,7 +41,7 @@ const HELP_TEXT = [
   "  --goal <text>        High-level business or engineering objective (for plan)",
   "  --spec <path>        Path to locked ExecutableSpecDag JSON file (for approve/drift)",
   "  --out <path>         Write generated ExecutableSpecDag JSON to file",
-  "  --actor <name>       Human approver identity (for approve)",
+  "  --actor <name>       Who approves (default: your name in git)",
   "  --base <ref>         Git base ref for diff drift check (default: HEAD~1)",
   "  --paths <a,b>        Explicit comma-separated changed paths (overrides git diff)",
   "  --json               Emit machine-readable JSON output",
@@ -113,6 +113,11 @@ async function handlePlan(
   return 0;
 }
 
+async function whoIsHere(ws: WorkspaceStore): Promise<string> {
+  const name = await ws.run(["git", "config", "user.name"]);
+  return name.exitCode === 0 ? name.stdout.trim() : "";
+}
+
 async function handleApprove(
   args: LeadArgs,
   ws: WorkspaceStore,
@@ -128,11 +133,12 @@ async function handleApprove(
     io.err(`spec file not found: ${args.specPath}\n`);
     return 1;
   }
-  const approved = approveSpecDag(
-    JSON.parse(raw) as ExecutableSpecDag,
-    args.actor ?? "reviewer",
-    nowIso,
-  );
+  const actor = args.actor?.trim() || (await whoIsHere(ws));
+  if (!actor) {
+    io.err("git knows no name for you. Say who approves with --actor <name>.\n");
+    return 1;
+  }
+  const approved = approveSpecDag(JSON.parse(raw) as ExecutableSpecDag, actor, nowIso);
   await ws.writeText(args.specPath, `${JSON.stringify(approved, null, 2)}\n`);
   io.out(
     args.json
