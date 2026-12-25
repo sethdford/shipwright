@@ -13,18 +13,13 @@ import { optionValue } from "../../../shared/kernel/flags";
 import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
-import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
+import { provesUnsat } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { evaluateRuntimeDrift, type RuntimeBaseline } from "../domain/runtime-attestation";
 
 export interface RuntimeCliIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function runZ3Check(ws: WorkspaceStore, smt2: string): Promise<boolean> {
-  const r = await runZ3(ws, smt2);
-  return solverAnswer(r.stdout) === "unsat";
 }
 
 async function verifyFencedQuarantine(durability: Durability, service: string) {
@@ -150,7 +145,7 @@ async function runRuntimeDemo(
   const { rustGuardOk, binHash } = await runRustGuardSelfTest(ws);
   const { baseline, cleanCheck, driftCheck } = evaluateRuntimeDemoPosture(binHash);
   const [z3RollbackSafe, fenced] = await Promise.all([
-    runZ3Check(ws, driftCheck.rollbackSmt2),
+    provesUnsat(ws, driftCheck.rollbackSmt2),
     verifyFencedQuarantine(durability, baseline.service),
   ]);
   const passed =

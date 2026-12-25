@@ -83,6 +83,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
 | [0069](0069-one-size-for-one-issue.md) | One function says how big and how risky an issue is; the router, triage, pm, intelligence and the daemon's queue all use it | accepted | Intelligence |
+| [0070](0070-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
 
 ## How the records fit together
 

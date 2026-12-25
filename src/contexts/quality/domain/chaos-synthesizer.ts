@@ -88,26 +88,16 @@ function evalMcpExfil(trace: readonly ChaosEvent[], guarded: boolean): boolean {
   return false;
 }
 
-/** Evaluates whether a fault trace reproduces the unguarded violation for a scenario. */
+/** True when the fault trace breaks the rule of its scenario, with or without the new guard. */
 export function evaluateChaosTrace(
   scenarioId: ChaosScenarioId,
   trace: readonly ChaosEvent[],
+  guarded = false,
 ): boolean {
-  if (scenarioId === "stale_epoch_race") return evalStaleEpoch(trace, false);
-  if (scenarioId === "clock_skew_lease_overlap") return evalClockSkew(trace, false);
-  if (scenarioId === "corrupted_wal_frame") return evalWalCorruption(trace, false);
-  return evalMcpExfil(trace, false);
-}
-
-/** Evaluates whether a fault trace still triggers a violation WITH the synthesized guard active. */
-export function evaluateGuardedChaosTrace(
-  scenarioId: ChaosScenarioId,
-  trace: readonly ChaosEvent[],
-): boolean {
-  if (scenarioId === "stale_epoch_race") return evalStaleEpoch(trace, true);
-  if (scenarioId === "clock_skew_lease_overlap") return evalClockSkew(trace, true);
-  if (scenarioId === "corrupted_wal_frame") return evalWalCorruption(trace, true);
-  return evalMcpExfil(trace, true);
+  if (scenarioId === "stale_epoch_race") return evalStaleEpoch(trace, guarded);
+  if (scenarioId === "clock_skew_lease_overlap") return evalClockSkew(trace, guarded);
+  if (scenarioId === "corrupted_wal_frame") return evalWalCorruption(trace, guarded);
+  return evalMcpExfil(trace, guarded);
 }
 
 function tryReduceChunks(
@@ -227,7 +217,7 @@ export const CHAOS_SCENARIOS: readonly ChaosScenario[] = [
 export function synthesizeChaosRegression(scenario: ChaosScenario): ChaosSynthesisResult {
   const faultReproduced = evaluateChaosTrace(scenario.id, scenario.noisyTrace);
   const minimalTrace = shrinkFailingTrace(scenario.id, scenario.noisyTrace);
-  const guardBlocksMinimalTrace = !evaluateGuardedChaosTrace(scenario.id, minimalTrace);
+  const guardBlocksMinimalTrace = !evaluateChaosTrace(scenario.id, minimalTrace, true);
   return {
     scenarioId: scenario.id,
     initialTraceLength: scenario.noisyTrace.length,

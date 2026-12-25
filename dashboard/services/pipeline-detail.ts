@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 import type { ProofReceiptArtifact } from "./durability-reader.js";
+import { readFileOr } from "./shipwright-files.js";
 
 export interface PipelineDetail {
   issue: number;
@@ -18,15 +19,6 @@ export interface PipelineDetail {
   teamPlan?: string;
   mergeRisk?: Record<string, unknown>;
   securityAudit?: string;
-}
-
-function readFileOr(filePath: string, fallback: string): string {
-  try {
-    if (existsSync(filePath)) return readFileSync(filePath, "utf-8");
-  } catch {
-    /* ignore */
-  }
-  return fallback;
 }
 
 export function readWorktreeBranch(worktreeBase: string): string {

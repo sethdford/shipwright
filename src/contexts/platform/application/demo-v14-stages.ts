@@ -3,40 +3,23 @@
  * verification pillars (CIC kernel, Lean 4.37.1, Z3 QF_BV + LRAT, ELF64,
  * Linux seccomp-bpf + Z3 BPF proof, and native Rust TCB cross-attestation).
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { DemoStageResult } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 
 type ResolveArgv = (ws: WorkspaceStore, subArgs: readonly string[]) => Promise<readonly string[]>;
-
-async function timed(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  const { passed, detail } = await fn();
-  return { id, title, passed, durationMs: Math.max(1, Date.now() - start), detail };
-}
-
-function parseJson(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 export async function stageV14CicKernel(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-cic", "v14.0 Rust Dependent-Type (CIC) Kernel (15/15)", async () => {
+  return timedStage("v14-cic", "v14.0 Rust Dependent-Type (CIC) Kernel (15/15)", async () => {
     const res = await ws.run(
       await resolve(ws, ["prove", "dual-kernel", "--cic-self-test", "--json"]),
       { timeoutMs: 25_000 },
     );
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const ok = res.exitCode === 0 && d.PASS === true && Number(d.fp ?? 1) === 0;
     return {
       passed: ok,
@@ -49,11 +32,11 @@ export async function stageV14LeanKernel(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-lean", "v14.0 Lean 4.37.1 ShipwrightKernel TCB (25/25)", async () => {
+  return timedStage("v14-lean", "v14.0 Lean 4.37.1 ShipwrightKernel TCB (25/25)", async () => {
     const res = await ws.run(await resolve(ws, ["prove", "lean", "--json"]), {
       timeoutMs: 60_000,
     });
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const audit = (d.audit ?? {}) as Record<string, unknown>;
     const ok = res.exitCode === 0 && d.passed === true && Number(audit.theoremsAudited ?? 0) >= 20;
     return {
@@ -67,11 +50,11 @@ export async function stageV14BitVecLrat(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-bitvec", "v14.0 Bit-Exact Z3 QF_BV + 28-Step LRAT Proof", async () => {
+  return timedStage("v14-bitvec", "v14.0 Bit-Exact Z3 QF_BV + 28-Step LRAT Proof", async () => {
     const res = await ws.run(await resolve(ws, ["prove", "bitvec", "--json"]), {
       timeoutMs: 25_000,
     });
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const lrat = (d.bitBlastLrat ?? {}) as Record<string, unknown>;
     const ok = res.exitCode === 0 && d.passed === true && lrat.verified === true;
     return {
@@ -85,11 +68,11 @@ export async function stageV14ElfBinary(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-binary", "v14.0 Rust ELF64 & x86-64 Verifier (7/7)", async () => {
+  return timedStage("v14-binary", "v14.0 Rust ELF64 & x86-64 Verifier (7/7)", async () => {
     const res = await ws.run(await resolve(ws, ["prove", "binary", "--json"]), {
       timeoutMs: 25_000,
     });
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const st = (d.selfTest ?? {}) as Record<string, unknown>;
     const ok = res.exitCode === 0 && d.passed === true;
     return {
@@ -103,11 +86,11 @@ export async function stageV14SeccompSandbox(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-sandbox", "v14.0 Linux seccomp-bpf + Z3 QF_BV Proof", async () => {
+  return timedStage("v14-sandbox", "v14.0 Linux seccomp-bpf + Z3 QF_BV Proof", async () => {
     const res = await ws.run(await resolve(ws, ["guard", "sandbox", "--json"]), {
       timeoutMs: 25_000,
     });
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const bpf = (d.z3BpfProof ?? {}) as Record<string, unknown>;
     const ok = res.exitCode === 0 && d.passed === true && bpf.proved === true;
     return {
@@ -121,11 +104,11 @@ export async function stageV14NativeTcb(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed("v14-tcb", "v14.0 Native Rust TCB + ELF64 Cross-Attestation", async () => {
+  return timedStage("v14-tcb", "v14.0 Native Rust TCB + ELF64 Cross-Attestation", async () => {
     const res = await ws.run(await resolve(ws, ["prove", "tcb", "--json"]), {
       timeoutMs: 25_000,
     });
-    const d = parseJson(res.stdout);
+    const d = parseObject(res.stdout);
     const att = (d.attestation ?? {}) as Record<string, unknown>;
     const ok = res.exitCode === 0 && d.passed === true && att.attested === true;
     return {

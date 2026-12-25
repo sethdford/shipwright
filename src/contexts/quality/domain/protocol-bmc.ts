@@ -8,6 +8,7 @@
  *  - On SAT, emits concrete per-step counterexample traces from Z3's model.
  */
 
+import { allOf } from "../../../shared/kernel/solver";
 import {
   type ProtocolSpec,
   type ProtocolTransition,
@@ -33,17 +34,13 @@ export interface ProtocolCompilationResult {
   readonly transitionCount: number;
 }
 
-function substStep(expr: string, varNames: readonly string[], step: number): string {
+/** The expression with every variable at one step of the run. */
+export function substStep(expr: string, varNames: readonly string[], step: number): string {
   let out = expr;
   for (const name of varNames) {
     out = out.replaceAll(`{{${name}}}`, `${name}_${step}`);
   }
   return out;
-}
-
-function conj(parts: readonly string[]): string {
-  if (parts.length === 0) return "true";
-  return parts.length === 1 ? (parts[0] ?? "true") : `(and ${parts.join(" ")})`;
 }
 
 function compileTransitionAtStep(
@@ -60,7 +57,7 @@ function compileTransitionAtStep(
       parts.push(`(= ${v}_${step + 1} ${v}_${step})`);
     }
   }
-  return conj(parts);
+  return allOf(parts);
 }
 
 function buildBmcLines(spec: ProtocolSpec, includeModel: boolean): readonly string[] {
@@ -75,14 +72,14 @@ function buildBmcLines(spec: ProtocolSpec, includeModel: boolean): readonly stri
   }
   for (let t = 0; t < spec.steps; t++) {
     const stepDisj = spec.transitions.map((tr) => compileTransitionAtStep(tr, varNames, t));
-    const stutter = conj(varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`));
+    const stutter = allOf(varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`));
     lines.push(`(assert (or ${stepDisj.join(" ")} ${stutter}))`);
   }
   const invAll: string[] = [];
   for (let t = 0; t <= spec.steps; t++) {
     invAll.push(substStep(spec.safetyInvariantSmt, varNames, t));
   }
-  lines.push(`(assert (not ${conj(invAll)}))`);
+  lines.push(`(assert (not ${allOf(invAll)}))`);
   lines.push("(check-sat)");
   if (includeModel) lines.push("(get-model)");
   return lines;

@@ -17,7 +17,7 @@ import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { sha256Hex } from "../../../shared/kernel/sha256";
-import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
+import { provesUnsat } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { generateRfc6962ConsistencyProof, verifyRfc6962ConsistencyProof } from "../../governance";
 import { evaluateRuntimeDrift } from "../../orchestration";
@@ -34,11 +34,6 @@ export interface AutopilotCliIO {
   err(line: string): void;
 }
 
-async function runZ3Unsat(ws: WorkspaceStore, smt2: string): Promise<boolean> {
-  const res = await runZ3(ws, smt2);
-  return solverAnswer(res.stdout) === "unsat";
-}
-
 async function checkShadowMigration(ws: WorkspaceStore, runId: string): Promise<boolean> {
   const mig = auditMigrationPlan({
     id: `autopilot-${runId}`,
@@ -47,7 +42,7 @@ async function checkShadowMigration(ws: WorkspaceStore, runId: string): Promise<
     downSql: "ALTER TABLE orders DROP COLUMN currency;",
     dualVersionCompatible: true,
   });
-  return mig.safe && (await runZ3Unsat(ws, mig.smt2));
+  return mig.safe && (await provesUnsat(ws, mig.smt2));
 }
 
 async function runShadowAndFencedRollback(
@@ -169,7 +164,7 @@ async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) 
   const [shadowFenced, nativeRes, z3RollbackSafe] = await Promise.all([
     runShadowAndFencedRollback(ws, durability, runId),
     runNativeProvers(ws),
-    runZ3Unsat(ws, drift.rollbackSmt2),
+    provesUnsat(ws, drift.rollbackSmt2),
   ]);
   const logEntries = [
     `autopilot:${runId}:baseline`,

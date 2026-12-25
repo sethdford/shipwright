@@ -9,7 +9,7 @@
  */
 
 import { byCodeUnit } from "../../../shared/kernel/order";
-import { solverAnswer } from "../../../shared/kernel/solver";
+import { allOf, solverAnswer } from "../../../shared/kernel/solver";
 import { type CompiledSpec, compileFormalSpec, type RequirementAtom } from "./spec-compiler";
 
 export type SpecDiffVerdict = "EQUIVALENT" | "TIGHTENED" | "WEAKENED";
@@ -57,12 +57,6 @@ function atomToSmtExpr(req: RequirementAtom): string | undefined {
   return req.symbolic?.smtExpr;
 }
 
-function conjoin(exprs: readonly string[]): string {
-  if (exprs.length === 0) return "true";
-  if (exprs.length === 1) return exprs[0] ?? "true";
-  return `(and ${exprs.join(" ")})`;
-}
-
 function buildImplicationCheckSmt2(
   vars: readonly string[],
   premiseExprs: readonly string[],
@@ -75,7 +69,7 @@ function buildImplicationCheckSmt2(
   ];
   for (const v of vars) lines.push(`(declare-const ${v} Int)`);
   for (const p of premiseExprs) lines.push(`(assert ${p})`);
-  lines.push(`(assert (not ${conjoin(conclusionExprs)}))`);
+  lines.push(`(assert (not ${allOf(conclusionExprs)}))`);
   lines.push("(check-sat)");
   lines.push("(get-model)");
   return `${lines.join("\n")}\n`;

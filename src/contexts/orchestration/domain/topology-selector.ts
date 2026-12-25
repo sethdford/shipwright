@@ -14,6 +14,8 @@
  *  - Deduplicates re-seed directives per attempt and avoids reassigning an attempt's own strategy.
  */
 
+import { addedText } from "../../../shared/kernel/text";
+
 export type ExecutionTopology =
   "single" | "builder_critic" | "divergent_tournament" | "blackboard_swarm" | "wave_campaign";
 
@@ -148,16 +150,6 @@ export function selectExecutionTopology(signals: TopologySignals): TopologyDecis
   };
 }
 
-function extractAddedPayload(text: string): string {
-  const lines = text.split(/\r?\n/);
-  const isUnified = lines.some((l) => l.startsWith("+++ ") || l.startsWith("@@ "));
-  if (!isUnified) return text;
-  return lines
-    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
-    .map((l) => l.slice(1))
-    .join("\n");
-}
-
 /** The position after the string that starts at `start`. */
 function endOfString(code: string, start: number): number {
   let i = start + 1;
@@ -197,7 +189,7 @@ function stripCommentsStringAware(code: string): string {
 }
 
 function tokenShingles(text: string): Set<string> {
-  const cleaned = stripCommentsStringAware(extractAddedPayload(text));
+  const cleaned = stripCommentsStringAware(addedText(text));
   const rawTokens = cleaned.match(/(?:===|!==|<=|>=|&&|\|\||[<>!=]=?|[a-zA-Z_]\w*|\d+)/g) ?? [];
   const varMap = new Map<string, string>();
   const tokens = rawTokens.map((tok) => {

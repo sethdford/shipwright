@@ -1,6 +1,7 @@
 // Machine management and join-link dialogs.
 
 import * as api from "../core/api";
+import { setVal } from "../core/helpers";
 import { isViewActive } from "../core/router";
 import { store } from "../core/state";
 import type { MachineHealth } from "../types/api";
@@ -17,11 +18,6 @@ function bindClick(id: string, handler: () => void): void {
 
 function getVal(id: string): string {
   return (document.getElementById(id) as HTMLInputElement)?.value || "";
-}
-
-function setVal(id: string, value: string): void {
-  const el = document.getElementById(id) as HTMLInputElement;
-  if (el) el.value = value;
 }
 
 export function setupMachinesModals(): void {

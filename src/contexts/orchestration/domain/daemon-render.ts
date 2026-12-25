@@ -1,5 +1,6 @@
 import { endMark } from "../../../shared/kernel/run-summary";
-import { type DaemonMetricsReport, formatDuration } from "./daemon-metrics";
+import { formatDuration } from "../../../shared/kernel/text";
+import type { DaemonMetricsReport } from "./daemon-metrics";
 import type { PatrolSummary } from "./daemon-patrol";
 import { describeUsageLimit, type UsageLimitView } from "./usage-limit-pause";
 

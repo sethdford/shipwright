@@ -1,17 +1,13 @@
 // Notification settings dialog (opened from the account menu).
 
 import * as api from "../core/api";
+import { setVal } from "../core/helpers";
 import { confirmDialog, openDialog } from "./ui/dialog";
 import { h } from "./ui/dom";
 import { toast } from "./ui/toast";
 
 function getVal(id: string): string {
   return (document.getElementById(id) as HTMLInputElement)?.value || "";
-}
-
-function setVal(id: string, value: string): void {
-  const el = document.getElementById(id) as HTMLInputElement;
-  if (el) el.value = value;
 }
 
 function checked(id: string): boolean {

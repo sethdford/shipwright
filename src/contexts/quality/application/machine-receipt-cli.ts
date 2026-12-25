@@ -8,6 +8,7 @@
 
 import { updateCounters } from "../../../shared/kernel/counters";
 import { optionValue } from "../../../shared/kernel/flags";
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { sha256Hex } from "../../../shared/kernel/sha256";
@@ -23,15 +24,6 @@ import {
 export interface MachineReceiptIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-function parseJsonObj(raw: string): Record<string, unknown> {
-  try {
-    const p = JSON.parse(raw.trim()) as unknown;
-    return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 const countReceipt = (ws: WorkspaceStore, digest: string): Promise<void> =>
@@ -50,7 +42,7 @@ async function runCliJson(
   const root = ws.packageRoot ?? ws.cwd;
   const cli = `${root}/src/cli.ts`;
   const res = await ws.run(["bun", cli, ...subArgs, "--json"], { timeoutMs });
-  return { ok: res.exitCode === 0, data: parseJsonObj(res.stdout) };
+  return { ok: res.exitCode === 0, data: parseObject(res.stdout) };
 }
 
 function extractClaims(

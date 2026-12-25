@@ -7,6 +7,7 @@
  *  - Rejects non-safe integer bounds (`!Number.isSafeInteger`) rather than emitting `1e+21`.
  *  - `parseSmtOutcome()` fails closed (`not_run`) on ANY non-zero exit code, timeout, or `(error` line.
  */
+import { allOf } from "../../../shared/kernel/solver";
 import { compileSpecToVir, type VirConstraint, type VirDocument } from "./verification-ir";
 
 export type StatementProbeVerdict =
@@ -56,12 +57,6 @@ function toSmtAtom(c: VirConstraint): string | null {
   return `(${c.op} ${lhs} ${rhs})`;
 }
 
-function joinAnd(exprs: readonly string[]): string {
-  if (exprs.length === 0) return "true";
-  if (exprs.length === 1) return exprs[0] ?? "true";
-  return `(and ${exprs.join(" ")})`;
-}
-
 function buildQuery(decls: readonly string[], assertions: readonly string[]): string {
   return [
     "(set-logic QF_LIA)",
@@ -83,8 +78,8 @@ export function compileStatementProbeSmt2(
   const precAtoms = precs.map(toSmtAtom);
   const goalAtoms = goals.map(toSmtAtom);
   const invalidBounds = precAtoms.some((a) => a === null) || goalAtoms.some((a) => a === null);
-  const pExpr = joinAnd(precAtoms.filter((a): a is string => a !== null));
-  const gExpr = joinAnd(goalAtoms.filter((a): a is string => a !== null));
+  const pExpr = allOf(precAtoms.filter((a): a is string => a !== null));
+  const gExpr = allOf(goalAtoms.filter((a): a is string => a !== null));
   return {
     vir,
     preconditionCount: precs.length,

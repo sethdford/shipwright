@@ -110,3 +110,9 @@ export function formatMarkdown(text: string | null | undefined): string {
   escaped = escaped.replace(/\n/g, "<br>");
   return escaped;
 }
+
+/** Puts a value into an input of the page, when the page has it. */
+export function setVal(id: string, value: string): void {
+  const input = document.getElementById(id) as HTMLInputElement | null;
+  if (input) input.value = value;
+}

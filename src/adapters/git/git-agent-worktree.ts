@@ -6,21 +6,13 @@ import {
   readFileSync,
   rmdirSync,
   rmSync,
-  statSync,
 } from "node:fs";
 import { join } from "node:path";
 import type { AgentWorktreePort } from "../../contexts/delivery";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-
-function isDir(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
+import { isDirectory } from "../files";
 
 /** Git + filesystem adapter for `shipwright worktree`. */
 export class GitAgentWorktree implements AgentWorktreePort {
@@ -42,7 +34,7 @@ export class GitAgentWorktree implements AgentWorktreePort {
   }
 
   async listWorktreeDirs(worktreeDir: string): Promise<readonly string[]> {
-    if (!isDir(worktreeDir)) return [];
+    if (!isDirectory(worktreeDir)) return [];
     return readdirSync(worktreeDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
@@ -50,7 +42,7 @@ export class GitAgentWorktree implements AgentWorktreePort {
   }
 
   async dirExists(path: string): Promise<boolean> {
-    return isDir(path);
+    return isDirectory(path);
   }
 
   async ensureDir(path: string): Promise<void> {

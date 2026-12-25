@@ -6,6 +6,8 @@
  * holdout `eval ratchet` decision, strict token budget, and immutable safety-rule preservation.
  */
 
+import { slugOf } from "../../../shared/kernel/text";
+
 export type RuleCategory = "safety" | "architecture" | "testing" | "style";
 
 export interface CodingRule {
@@ -64,14 +66,6 @@ export function poolTokenCount(pool: RulePool): number {
   return pool.rules.reduce((sum, r) => sum + r.tokens, 0);
 }
 
-function slugifyKind(kind: string): string {
-  return kind
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 32);
-}
-
 function compressBody(body: string): string {
   const flat = body.replace(/\s+/g, " ").trim();
   const firstSentence = flat.split(/(?<=[.!?])\s+/)[0] ?? flat;
@@ -91,7 +85,7 @@ function addFailureRules(
     .filter((s) => s.count >= MIN_RECURRING_COUNT)
     .sort((a, b) => b.count - a.count);
   for (const sig of sorted.slice(0, 3)) {
-    const id = `auto-${slugifyKind(sig.kind)}`;
+    const id = `auto-${slugOf(sig.kind)}`;
     if (rules.some((r) => r.id === id)) continue;
     const body = `Prevent recurring failure "${sig.kind}" (seen ${sig.count}x): ${compressBody(sig.sample)}`;
     const tokens = estimateRuleTokens(`${sig.kind} ${body}`);

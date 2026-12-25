@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import type { NotificationConfig } from "../types/index.js";
 
 export interface RBACConfig {
@@ -17,13 +17,6 @@ export interface NotificationRouteDeps {
   loadRBACConfig: () => RBACConfig | null;
   saveRBACConfig: (cfg: RBACConfig) => void;
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
-}
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 async function handleNotificationWebhooks(

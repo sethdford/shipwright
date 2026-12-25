@@ -16,6 +16,7 @@ import {
   type WorktreePipelineMeta,
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { readJsonFile } from "../files";
 import { daemonWorktree } from "../orchestration/daemon-worktree";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { daemonSnapshot, recentDaemonEvents } from "./daemon-snapshot";
@@ -23,7 +24,6 @@ import {
   isRecord,
   parseDaemonStatePayload,
   readHeartbeatsDir,
-  readJsonSafe,
   readRemoteMachinesFile,
   readTaskLists,
   readTeamConfigs,
@@ -95,7 +95,7 @@ export class FsStatusReader implements StatusReader {
       pid,
     );
     if (told) return { ...told, active_jobs: told.active_jobs.map((job) => this.withFolder(job)) };
-    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "daemon-state.json"));
+    const parsed = readJsonFile(join(this.homeDir, ".shipwright", "daemon-state.json"));
     return isRecord(parsed) ? parseDaemonStatePayload(parsed, pid !== null, pid) : null;
   }
 
@@ -141,7 +141,7 @@ export class FsStatusReader implements StatusReader {
     readonly dashboardUrl: string;
     readonly curlAvailable: boolean;
   }> {
-    const cfg = readJsonSafe(join(this.homeDir, ".shipwright", "team-config.json"));
+    const cfg = readJsonFile(join(this.homeDir, ".shipwright", "team-config.json"));
     const cfgUrl = isRecord(cfg) && typeof cfg.dashboard_url === "string" ? cfg.dashboard_url : "";
     const dashboardUrl = cfgUrl || "http://localhost:8767";
     if (mode === "json" && !cfgUrl) {

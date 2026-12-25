@@ -21,3 +21,10 @@ export async function recordEvent(
   const when = { ts: now.toISOString(), ts_epoch: Math.floor(now.getTime() / 1000) };
   await appendRow(ws, eventLogPath(ws), { ...when, type, ...data }).catch(() => {});
 }
+
+/** An event as one line of the log, for the ports that take the time and the file from the caller. */
+export const eventLine = (
+  ts: string,
+  type: string,
+  fields: Readonly<Record<string, string | number>>,
+): string => `${JSON.stringify({ ts, type, ...fields })}\n`;

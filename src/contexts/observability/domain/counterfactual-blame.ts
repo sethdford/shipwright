@@ -5,6 +5,8 @@
  * Pure F1 domain module — zero I/O, deterministic causal attribution and taste alignment.
  */
 
+import { clamp01 } from "../../../shared/kernel/numbers";
+
 export type SpanOutcome = "ok" | "warn" | "error";
 
 export interface CausalSpan {
@@ -38,11 +40,6 @@ export interface CounterfactualBlameReport {
   readonly rootCauseSpanId: string;
   readonly attributions: readonly CreditAttribution[];
   readonly recommendedFeedbackTarget: FeedbackTarget;
-}
-
-function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(1, value));
 }
 
 function round4(value: number): number {

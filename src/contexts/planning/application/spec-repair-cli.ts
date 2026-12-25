@@ -9,16 +9,15 @@
 import { addCounts } from "../../../shared/kernel/counters";
 import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { synthesizeAutoSpecRepair } from "../domain/autospec-fix";
 import { detectSpecSatisficing } from "../domain/spec-satisficing";
 import {
   classifyStatementProbe,
   compileStatementProbeSmt2,
-  parseSmtOutcome,
   type SmtSatOutcome,
 } from "../domain/statement-probe";
+import { askStatement } from "./spec-probe-cli";
 
 export interface SpecRepairIO {
   out(text: string): void;
@@ -41,11 +40,6 @@ const DEMO_BROKEN_DIFF = [
   "+  return true;",
   "+}",
 ].join("\n");
-
-async function askZ3(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
-  const res = await runZ3(ws, smt2);
-  return parseSmtOutcome(res.stdout, res.exitCode, res.timedOut);
-}
 
 async function loadRepairInputs(
   args: readonly string[],
@@ -82,9 +76,9 @@ export async function runSpecRepair(
   const outcomes: readonly [SmtSatOutcome, SmtSatOutcome, SmtSatOutcome] = q.invalidBounds
     ? ["not_run", "not_run", "not_run"]
     : await Promise.all([
-        askZ3(ws, q.antecedentSatSmt2),
-        askZ3(ws, q.goalSatSmt2),
-        askZ3(ws, q.negationSatSmt2),
+        askStatement(ws, q.antecedentSatSmt2),
+        askStatement(ws, q.goalSatSmt2),
+        askStatement(ws, q.negationSatSmt2),
       ]);
   const probe = classifyStatementProbe({
     preconditionCount: q.preconditionCount,

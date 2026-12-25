@@ -1,4 +1,5 @@
 /** Fleet state, worktree discovery, metrics, cost, and integration readers for dashboard/server.ts. */
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { availableParallelism, cpus } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -36,6 +37,7 @@ import { computeFactoryEconomics } from "./metrics-transforms.js";
 import { type PipelineDetail, readPipelineDetail } from "./pipeline-detail.js";
 import type { MachinesStore } from "./server-machines-store.js";
 import type { TeamStore } from "./server-team-store.js";
+import { readFileOr } from "./shipwright-files.js";
 import { discoverGitRepoRoot } from "./subprocess-guards.js";
 import { computeActivityFeed, computeMetricsHistory, computeTimeline } from "./telemetry-views.js";
 import { evaluateUsageLimit } from "./usage-limit-snapshot.js";
@@ -49,13 +51,6 @@ export const MODEL_PRICING: Record<string, { input: number; output: number }> = 
   sonnet: { input: 3, output: 15 },
   haiku: { input: 0.25, output: 1.25 },
 };
-
-export function readFileOr(filePath: string, fallback: string): string {
-  try {
-    if (existsSync(filePath)) return readFileSync(filePath, "utf-8");
-  } catch { /* ignore */ }
-  return fallback;
-}
 
 export function stripAnsi(content: string): string {
   return content.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");

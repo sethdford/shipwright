@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { runZ3, solverAnswer } from "./solver";
+import { allOf, runZ3, solverAnswer } from "./solver";
 
 test("the first line is the answer", () => {
   expect(solverAnswer("unsat\n")).toBe("unsat");
@@ -33,4 +33,8 @@ test("a machine without z3 gives no answer instead of an exception", async () =>
   const result = await runZ3({ run: () => Promise.reject(new Error("ENOENT")) }, "(check-sat)");
   expect(result.exitCode).toBe(127);
   expect(solverAnswer(result.stdout)).toBe("unknown");
+});
+
+test("allOf joins terms", () => {
+  expect([[], ["a"], ["a", "b"]].map(allOf)).toEqual(["true", "a", "(and a b)"]);
 });

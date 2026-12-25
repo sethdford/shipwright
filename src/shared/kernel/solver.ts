@@ -21,3 +21,15 @@ export function solverAnswer(stdout: string): "sat" | "unsat" | "unknown" {
   const first = stdout.trim().split("\n")[0]?.trim();
   return first === "sat" || first === "unsat" ? first : "unknown";
 }
+
+/** All of these SMT-LIB terms at once. No terms at all is true. */
+export function allOf(terms: readonly string[]): string {
+  if (terms.length > 1) return `(and ${terms.join(" ")})`;
+  return terms[0] ?? "true";
+}
+
+/** True when Z3 proves that nothing satisfies the text. */
+export const provesUnsat = async (
+  ws: Pick<WorkspaceStore, "run">,
+  smt2: string,
+): Promise<boolean> => solverAnswer((await runZ3(ws, smt2)).stdout) === "unsat";

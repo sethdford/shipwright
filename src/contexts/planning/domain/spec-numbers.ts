@@ -9,7 +9,8 @@ export interface NumericConstraint {
   readonly value: number;
 }
 
-function normalizeVarName(raw: string): string {
+/** A name for a solver variable: a letter first, then letters, digits and underscores. */
+export function normalizeVarName(raw: string): string {
   const clean = trimChars(raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_"), "_");
   return /^[a-z]/.test(clean) ? clean : `v_${clean || "x"}`;
 }

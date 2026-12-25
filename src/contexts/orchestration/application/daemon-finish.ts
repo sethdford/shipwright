@@ -1,6 +1,6 @@
+import { formatDuration } from "../../../shared/kernel/text";
 import type { DaemonPorts, WaitingRun } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
-import { formatDuration } from "../domain/daemon-metrics";
 import { type DispatchRef, dispatchKey } from "./daemon-escalate";
 import { appendDaemonEvent } from "./daemon-journal";
 

@@ -12,6 +12,7 @@ import {
 } from "../../contexts/intelligence";
 import type { Durability, JournalEntry } from "../../shared/kernel/durability";
 import { type RunSummary, summarizeRuns } from "../../shared/kernel/run-summary";
+import { readJsonFile } from "../files";
 import { RunHistoryReader } from "./run-history-reader";
 import { withStateLease } from "./state-lease";
 
@@ -19,15 +20,6 @@ export const COSTS_RUN_ID = "intelligence:costs";
 export const BUDGET_RUN_ID = "intelligence:budget";
 const PRICING_RUN_ID = "intelligence:pricing";
 const OUTCOMES_RUN_ID = "intelligence:outcomes";
-
-function safeReadJson(path: string): unknown | null {
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return null;
-  }
-}
 
 function normalizeLegacyCostEntry(raw: Record<string, unknown>): CostRecord {
   return {
@@ -116,7 +108,7 @@ export class DurabilityCostStore implements CostStore {
   }
 
   async readCostEntries(): Promise<readonly CostRecord[]> {
-    const legacy = safeReadJson(join(this.legacyDir, "costs.json")) as {
+    const legacy = readJsonFile(join(this.legacyDir, "costs.json")) as {
       entries?: unknown[];
     } | null;
     const fromLegacy = Array.isArray(legacy?.entries)
@@ -145,7 +137,7 @@ export class DurabilityCostStore implements CostStore {
     const budgetPath = join(this.legacyDir, "budget.json");
     const legacyMtime = existsSync(budgetPath) ? statSync(budgetPath).mtimeMs : 0;
     if (legacyMtime > lastJournalMs) {
-      const raw = safeReadJson(budgetPath) as {
+      const raw = readJsonFile(budgetPath) as {
         enabled?: unknown;
         daily_budget_usd?: unknown;
       } | null;
@@ -180,7 +172,7 @@ export class DurabilityCostStore implements CostStore {
       haiku: { ...DEFAULT_MODEL_PRICING.haiku },
     };
     let isCustom = false;
-    const legacy = safeReadJson(join(this.legacyDir, "model-pricing.json")) as Record<
+    const legacy = readJsonFile(join(this.legacyDir, "model-pricing.json")) as Record<
       string,
       { input_per_m?: number; output_per_m?: number }
     > | null;

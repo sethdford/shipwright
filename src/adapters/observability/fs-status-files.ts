@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import type {
   DaemonCompletionRecord,
@@ -9,31 +9,15 @@ import type {
   TrackerConfigRecord,
 } from "../../contexts/observability";
 import { byCodeUnit } from "../../shared/kernel/order";
-
-export function readJsonSafe(path: string): unknown | null {
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return null;
-  }
-}
+import { isDirectory, readJsonFile } from "../files";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isDir(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 export function readTeamConfigs(homeDir: string): readonly TeamConfigRecord[] {
   const dir = join(homeDir, ".claude", "teams");
-  if (!isDir(dir)) return [];
+  if (!isDirectory(dir)) return [];
   const names = readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
@@ -41,7 +25,7 @@ export function readTeamConfigs(homeDir: string): readonly TeamConfigRecord[] {
   return names.map((name) => {
     const cfgPath = join(dir, name, "config.json");
     if (!existsSync(cfgPath)) return { name, members: 0, has_config: false };
-    const parsed = readJsonSafe(cfgPath);
+    const parsed = readJsonFile(cfgPath);
     const membersArr = isRecord(parsed) && Array.isArray(parsed.members) ? parsed.members : [];
     const memberNames = membersArr
       .filter(isRecord)
@@ -53,7 +37,7 @@ export function readTeamConfigs(homeDir: string): readonly TeamConfigRecord[] {
 
 export function readTaskLists(homeDir: string): readonly TaskListRecord[] {
   const dir = join(homeDir, ".claude", "tasks");
-  if (!isDir(dir)) return [];
+  if (!isDirectory(dir)) return [];
   const teams = readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
@@ -67,7 +51,7 @@ export function readTaskLists(homeDir: string): readonly TaskListRecord[] {
     let in_progress = 0;
     let pending = 0;
     for (const file of files) {
-      const parsed = readJsonSafe(join(teamDir, file.name));
+      const parsed = readJsonFile(join(teamDir, file.name));
       const st = isRecord(parsed) ? parsed.status : undefined;
       if (st === "completed") completed++;
       else if (st === "in_progress") in_progress++;
@@ -78,7 +62,7 @@ export function readTaskLists(homeDir: string): readonly TaskListRecord[] {
 }
 
 export function readTrackerConfigFile(homeDir: string): TrackerConfigRecord | null {
-  const parsed = readJsonSafe(join(homeDir, ".shipwright", "tracker-config.json"));
+  const parsed = readJsonFile(join(homeDir, ".shipwright", "tracker-config.json"));
   if (!isRecord(parsed)) return null;
   const provider = typeof parsed.provider === "string" ? parsed.provider : "none";
   if (!provider || provider === "none") return null;
@@ -92,7 +76,7 @@ export function readTrackerConfigFile(homeDir: string): TrackerConfigRecord | nu
 export function readRemoteMachinesFile(
   homeDir: string,
 ): readonly Readonly<Record<string, unknown>>[] {
-  const parsed = readJsonSafe(join(homeDir, ".shipwright", "machines.json"));
+  const parsed = readJsonFile(join(homeDir, ".shipwright", "machines.json"));
   if (!isRecord(parsed) || !Array.isArray(parsed.machines)) return [];
   return parsed.machines.filter(isRecord);
 }
@@ -141,7 +125,7 @@ async function readHeartbeat(
   path: string,
   isAlive: (pid: number) => Promise<boolean>,
 ): Promise<HeartbeatRecord> {
-  const parsed = readJsonSafe(path);
+  const parsed = readJsonFile(path);
   const rec = isRecord(parsed) ? parsed : {};
   const pid = Number(rec.pid);
   return {
@@ -163,7 +147,7 @@ export async function readHeartbeatsDir(
   isAlive: (pid: number) => Promise<boolean>,
 ): Promise<readonly HeartbeatRecord[]> {
   const dir = join(homeDir, ".shipwright", "heartbeats");
-  if (!isDir(dir)) return [];
+  if (!isDirectory(dir)) return [];
   const files = readdirSync(dir, { withFileTypes: true })
     .filter((f) => f.isFile() && f.name.endsWith(".json"))
     .map((f) => f.name)

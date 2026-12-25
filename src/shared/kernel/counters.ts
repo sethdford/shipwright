@@ -1,17 +1,7 @@
+import { parseObject } from "./json";
 import type { WorkspaceStore } from "./ports";
 
 type CounterStore = Pick<WorkspaceStore, "home" | "readText" | "writeText">;
-
-function objectOf(raw: string | null): Record<string, unknown> {
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    const isObject = parsed && typeof parsed === "object" && !Array.isArray(parsed);
-    return isObject ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * Updates the counters in `~/.shipwright/<version>-telemetry.json`, which the dashboard's Frontier
@@ -25,7 +15,7 @@ export async function updateCounters(
 ): Promise<void> {
   if (!ws?.home) return;
   const path = `${ws.home}/.shipwright/${version}-telemetry.json`;
-  const current = objectOf(await ws.readText(path).catch(() => null));
+  const current = parseObject(await ws.readText(path).catch(() => null));
   const soFar = (name: string) => {
     const value = current[name];
     return typeof value === "number" && Number.isFinite(value) ? value : 0;

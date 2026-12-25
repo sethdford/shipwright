@@ -3,13 +3,7 @@
  * (RFC 6962 Transparency + Hardware Enclave Quote, Assume-Guarantee Multi-Service Compose,
  * Adversarial Chaos-to-Invariant Synthesizer, and Proof-Carrying Autopilot Receipt Verifier).
  */
-function obj(props: Record<string, unknown>, required?: readonly string[]) {
-  return {
-    type: "object" as const,
-    properties: props,
-    ...(required && required.length > 0 ? { required } : {}),
-  };
-}
+import { obj } from "./mcp-tools-v17";
 
 export const MCP_TOOLS_V18 = [
   {

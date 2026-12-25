@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createSeededRng, generateChaosSchedule, verifyDstInvariants } from "./dst-sim";
+import { seededRandom } from "../../../shared/kernel/numbers";
+import { generateChaosSchedule, verifyDstInvariants } from "./dst-sim";
 
 describe("DST schedule generator & invariant checker", () => {
   test("produces bit-identical chaos schedules for the same seed", () => {
@@ -8,7 +9,7 @@ describe("DST schedule generator & invariant checker", () => {
     const c = generateChaosSchedule(1338, 40);
     expect(a).toEqual(b);
     expect(a).not.toEqual(c);
-    expect(createSeededRng(42)()).toBe(createSeededRng(42)());
+    expect(seededRandom(42)()).toBe(seededRandom(42)());
   });
 
   test("flags double ownership, stale fence bypass, and journal non-monotonicity", () => {

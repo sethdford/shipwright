@@ -7,6 +7,8 @@
  * execution with strict drift detection — falling back to the LLM agent whenever drift triggers.
  */
 
+import { slugOf } from "../../../shared/kernel/text";
+
 export interface TrajectoryStep {
   readonly tool: string;
   readonly argPattern: string;
@@ -56,14 +58,6 @@ interface TrajectoryBucket {
   total: number;
   wins: number;
   costSum: number;
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 32);
 }
 
 function canonicalSignature(taskKind: string, steps: readonly TrajectoryStep[]): string {
@@ -123,7 +117,7 @@ export function crystallizePlaybooks(
     const rate = b.wins / b.total;
     if (b.total < minSupport || rate < minSuccessRate) continue;
     out.push({
-      id: `pb-${slugify(b.taskKind)}-${seq++}`,
+      id: `pb-${slugOf(b.taskKind)}-${seq++}`,
       taskKind: b.taskKind,
       steps: b.steps,
       supportCount: b.total,

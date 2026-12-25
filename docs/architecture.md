@@ -62,7 +62,7 @@ commands you can run today. `bun run arch` enforces the boundaries.
 
 | Path                              | Holds                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------- |
-| `src/shared/kernel/`              | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports; types only |
+| `src/shared/kernel/`              | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports, and the pure helpers that several contexts use (ADR-0070) |
 | `src/contexts/<ctx>/domain/`      | Pure logic: entities, state machines, policies                                           |
 | `src/contexts/<ctx>/application/` | Use cases; depend on domain and ports only                                               |
 | `src/contexts/<ctx>/index.ts`     | The context's public API; the only file others import                                    |
@@ -341,6 +341,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
 - [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
 - [0069 One size for one issue](adr/0069-one-size-for-one-issue.md)
+- [0070 One implementation for a shared job](adr/0070-one-implementation-for-a-shared-job.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

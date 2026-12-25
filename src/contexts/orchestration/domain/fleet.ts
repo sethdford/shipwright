@@ -194,11 +194,3 @@ export function buildInitFleetConfigJson(detectedRepos: readonly string[]): stri
     2,
   )}\n`;
 }
-
-export function formatFleetEventJsonl(
-  ts: string,
-  type: string,
-  fields: Readonly<Record<string, string | number>>,
-): string {
-  return `${JSON.stringify({ ts, type, ...fields })}\n`;
-}

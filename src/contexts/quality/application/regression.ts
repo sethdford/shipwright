@@ -1,4 +1,5 @@
 /** Use case for `shipwright regression` (F2 — depends on ports only). */
+import { eventLine } from "../../../shared/kernel/event-log";
 import {
   baselineFileName,
   compareRegressionMetrics,
@@ -7,7 +8,6 @@ import {
   parseRegressionArgs,
   renderRegressionHelp,
   renderRegressionReport,
-  serializeEventLine,
   serializeJsonPretty,
 } from "../domain/regression";
 import type { RegressionPort } from "../regression-ports";
@@ -44,7 +44,7 @@ async function handleBaseline(
     "regression.baseline",
     metrics.timestamp,
     fields,
-    serializeEventLine(metrics.timestamp, "regression.baseline", fields),
+    eventLine(metrics.timestamp, "regression.baseline", fields),
   );
   io.out(`✓ Baseline saved: ${savedPath}`);
   if (save) io.out("✓ Baseline committed as reference point");
@@ -82,7 +82,7 @@ async function handleCheck(port: RegressionPort, io: RegressionIO): Promise<numb
     "regression.check",
     current.timestamp,
     fields,
-    serializeEventLine(current.timestamp, "regression.check", fields),
+    eventLine(current.timestamp, "regression.check", fields),
   );
   if (res.regressions === 0) {
     io.out("✓ No regressions detected");

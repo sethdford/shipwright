@@ -12,6 +12,8 @@
  * 3. Negative-EV slashing deterrence (`R * p_den < S * p_num`, i.e., `R < S * p_detect`).
  */
 
+import { clamp01 } from "../../../shared/kernel/numbers";
+
 export interface DeterministicCheck {
   readonly name: string;
   readonly passed: boolean;
@@ -65,11 +67,6 @@ export interface BftSpecGuardVerdict {
   readonly slashing: BftSlashingEconomics;
 }
 
-function clampUnit(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(1, value));
-}
-
 function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
@@ -77,7 +74,7 @@ function round4(value: number): number {
 /** Computes effective independent judges N_eff = N / (1 + (N - 1) * rho). */
 export function effectiveIndependentJudges(judgeCount: number, rho: number): number {
   if (judgeCount <= 0) return 0;
-  const r = clampUnit(rho);
+  const r = clamp01(rho);
   return round4(judgeCount / (1 + (judgeCount - 1) * r));
 }
 
@@ -88,7 +85,7 @@ export function evaluateSlashingEconomics(
   slashPenalty: number,
 ): BftSlashingEconomics {
   const gain = Math.max(0, cheatGain);
-  const prob = clampUnit(detectionProb);
+  const prob = clamp01(detectionProb);
   const penalty = Math.max(0, slashPenalty);
   const expectedCheatEv = round4(gain - penalty * prob);
   const negativeEvDeterred = gain < penalty * prob;
@@ -105,8 +102,8 @@ export function evaluateSlashingEconomics(
 
 /** Arbitrates deterministic kernel verifiers + correlated LLM peer jury under BFT-SpecGuard. */
 export function evaluateBftSpecGuard(input: BftSpecGuardInput): BftSpecGuardVerdict {
-  const rho = clampUnit(input.judgeCorrelationRho ?? 0.7);
-  const threshold = clampUnit(input.approvalThreshold ?? 0.67);
+  const rho = clamp01(input.judgeCorrelationRho ?? 0.7);
+  const threshold = clamp01(input.approvalThreshold ?? 0.67);
   const vetoedBy = input.deterministicChecks.filter((c) => !c.passed).map((c) => c.name);
   const rawTotal = input.llmVotes.length;
   const rawApprovals = input.llmVotes.filter((v) => v.approve).length;

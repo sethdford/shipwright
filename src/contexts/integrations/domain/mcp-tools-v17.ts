@@ -3,7 +3,7 @@
  * (Distributed Protocol BMC, ZK Selective Disclosure, Continuous Runtime Attestation,
  * Formal API/Wire Contract Prover, and Federated Multi-Repo Proof Mesh).
  */
-function obj(props: Record<string, unknown>, required?: readonly string[]) {
+export function obj(props: Record<string, unknown>, required?: readonly string[]) {
   return {
     type: "object" as const,
     properties: props,

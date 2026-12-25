@@ -42,7 +42,7 @@ const DEMO_PROBE_SPECS = {
   ].join("\n"),
 } as const;
 
-async function runZ3Query(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
+export async function askStatement(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
   const res = await runZ3(ws, smt2);
   return parseSmtOutcome(res.stdout, res.exitCode, res.timedOut);
 }
@@ -83,9 +83,9 @@ export async function runSpecProbe(
   const outcomes: readonly [SmtSatOutcome, SmtSatOutcome, SmtSatOutcome] = q.invalidBounds
     ? ["not_run", "not_run", "not_run"]
     : await Promise.all([
-        runZ3Query(ws, q.antecedentSatSmt2),
-        runZ3Query(ws, q.goalSatSmt2),
-        runZ3Query(ws, q.negationSatSmt2),
+        askStatement(ws, q.antecedentSatSmt2),
+        askStatement(ws, q.goalSatSmt2),
+        askStatement(ws, q.negationSatSmt2),
       ]);
   const report = classifyStatementProbe({
     preconditionCount: q.preconditionCount,
