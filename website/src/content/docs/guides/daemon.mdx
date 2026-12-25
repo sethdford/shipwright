@@ -15,6 +15,8 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
 7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure. So is one that hangs: it writes no output, changes no file and commits nothing for `health.stale_checks_before_kill` polls in a row (120 by default) and at least 45 minutes. A warning comes after `health.stale_checks_before_warn` polls (20 by default). Set `health.progress_based` to `false` to switch this check off. Time that you pause a run does not count
 8. On success, labels are updated and the issue is commented with results
+
+Shipwright makes the labels that it sets (`in-progress`, `pipeline/complete`, `pipeline/failed` and others) when your repository does not have them. Its token needs the right to write issues.
 9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
 10. The **self-optimization loop** periodically tunes parameters based on DORA metrics
 11. During quiet periods, **proactive patrol** scans the codebase for issues

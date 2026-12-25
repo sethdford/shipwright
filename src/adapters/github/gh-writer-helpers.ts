@@ -45,9 +45,6 @@ export const recorded = (incident: OpenIncident, marker: string, login: string):
 export const withMarker = (body: string, key: IdempotencyKey): string =>
   `${body.slice(0, MAX_BODY_CHARS)}\n\n${idempotencyMarker(key)}`;
 
-export const labelMissing = (stderr: string): boolean =>
-  /label.*not found|not found.*label|could not add label/i.test(stderr);
-
 export const parseIssueUrl = (stdout: string): Result<number, AdapterError> => {
   const match = /\/issues\/(\d+)$/.exec(stdout.trim())?.[1];
   return match
@@ -93,6 +90,8 @@ export const prCreateFlags = (input: CreatePullRequestInput, key?: IdempotencyKe
   ...input.labels.flatMap((l) => ["--label", l]),
   ...input.reviewers.flatMap((r) => ["--reviewer", r]),
 ];
+
+export type Env = Readonly<Record<string, string>>;
 
 /** Builds an env override preferring `SHIPWRIGHT_PUSH_TOKEN` so agent PRs trigger GitHub Actions CI. */
 export function pushTokenEnv(
@@ -152,14 +151,6 @@ export const incidentIssueFlags = (title: string): string[] => [
   "-",
   "--label",
   INCIDENT_LABEL,
-];
-
-export const incidentLabelFlags = (): string[] => [
-  INCIDENT_LABEL,
-  "--color",
-  "B60205",
-  "--description",
-  "Shipwright circuit-breaker incident",
 ];
 
 export const cachedStdout = (res: Readonly<Record<string, unknown>> | undefined): string =>
