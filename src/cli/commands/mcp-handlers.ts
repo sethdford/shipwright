@@ -33,8 +33,8 @@ import { assignCounterfactualCredit, type CausalSpan } from "../../contexts/obse
 import { evaluateSpecFaithfulness, scoreIssueAmbiguity, verifySpec } from "../../contexts/planning";
 import { BOUNDED_CONTEXTS, isBoundedContext, listCapabilities } from "../../contexts/platform";
 import {
+  fuzzSelfTest,
   type PccBundle,
-  runCrashFuzz,
   scanSatisficingSignals,
   verifyProofCarryingChange,
 } from "../../contexts/quality";
@@ -138,13 +138,7 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
     shipwright_fuzz_selftest: (a) => {
       const seed = typeof a.seed === "number" ? a.seed : 42;
       const iterations = typeof a.iterations === "number" ? Math.min(a.iterations, 200) : 40;
-      return runCrashFuzz(
-        "mcpPathTarget",
-        (s) => {
-          if (s.includes("..")) throw new Error("path_traversal");
-        },
-        { seed, iterations, kind: "string" },
-      );
+      return fuzzSelfTest({ seed, iterations });
     },
     shipwright_pcc_verify: (a) => verifyProofCarryingChange(needObject<PccBundle>(a, "bundle")),
   };

@@ -1,18 +1,15 @@
 /**
- * Shipwright v9.0 Pillar 1 (`SWE-Fuzz`, arXiv:2612.11350, Dec 7, 2026):
- * Autonomous Coverage-Guided & Differential Software Fuzzer with Delta-Debugging Crash Shrinker (F1 pure domain).
- *
- * Synthesizes adversarial edge-case inputs (boundary numbers, Unicode/null-byte/CRLF/path-traversal/
- * ReDoS strings, deeply nested JSON), executes differential or crash-hunting campaigns, minimizes any
- * crash to its shortest deterministic reproducer, and emits a locked regression test + REQ-NNN invariant.
+ * Fuzzing of one function (`SWE-Fuzz`, arXiv:2612.11350), pure and repeatable by its seed. It makes hostile
+ * inputs, from known ones and from the literals of the code itself, and calls the function with them. It
+ * reports each crash, or the first input on which a new version answers differently from the old one, and
+ * cuts the input down to the shortest that still shows it.
  */
-
-export type FuzzInputKind = "string" | "number" | "json";
+import { type FuzzInputKind, generateFuzzCorpus, shrinkFailingInput } from "./fuzz-corpus";
 
 export interface FuzzFinding {
   readonly iteration: number;
   readonly seed: number;
-  readonly kind: "crash" | "divergence" | "timeout_pattern";
+  readonly kind: "crash" | "divergence" | "hang";
   readonly rawInput: string;
   readonly minimizedInput: string;
   readonly error: string;
@@ -29,125 +26,6 @@ export interface FuzzCampaignReport {
   readonly uniqueCrashes: number;
   readonly findings: readonly FuzzFinding[];
   readonly verdict: "PASS" | "CRASH_FOUND";
-}
-
-const ADVERSARIAL_STRINGS: readonly string[] = [
-  "",
-  " ",
-  "\0",
-  "\r\n\r\n",
-  "../../../etc/passwd",
-  "..\\..\\windows\\system32",
-  "a".repeat(256),
-  `${"(".repeat(32)}x${")".repeat(32)}`,
-  "user\u202Eadmin",
-  "\uFEFF\u200B\u200C\u200D",
-  '{"__proto__":{"polluted":true}}',
-  `${'{"a":'.repeat(24)}1${"}".repeat(24)}`,
-  "-0",
-  "NaN",
-  "Infinity",
-  "-9007199254740993",
-  "9007199254740993",
-  "'; DROP TABLE users; --",
-  "<script>alert(1)</script>",
-  "http://169.254.169.254/latest/meta-data/",
-];
-
-const ADVERSARIAL_NUMBERS: readonly number[] = [
-  0,
-  -0,
-  1,
-  -1,
-  Number.MAX_SAFE_INTEGER,
-  Number.MIN_SAFE_INTEGER,
-  Number.MAX_SAFE_INTEGER + 2,
-  Number.NaN,
-  Number.POSITIVE_INFINITY,
-  Number.NEGATIVE_INFINITY,
-  1e-308,
-  1e308,
-];
-
-/** Deterministic Mulberry32 PRNG (pure F1, zero I/O, 100% replayable). */
-export function createPrng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function mutateString(base: string, rand: () => number): string {
-  const op = Math.floor(rand() * 4);
-  if (op === 0) {
-    const pos = Math.floor(rand() * (base.length + 1));
-    const ch = String.fromCharCode(Math.floor(rand() * 128));
-    return `${base.slice(0, pos)}${ch}${base.slice(pos)}`;
-  }
-  if (op === 1 && base.length > 0) {
-    const pos = Math.floor(rand() * base.length);
-    return `${base.slice(0, pos)}${base.slice(pos + 1)}`;
-  }
-  if (op === 2 && base.length > 0) {
-    const idx = Math.floor(rand() * ADVERSARIAL_STRINGS.length);
-    return `${base}${ADVERSARIAL_STRINGS[idx] ?? ""}`.slice(0, 512);
-  }
-  return base.split("").reverse().join("");
-}
-
-function seedsFor(kind: FuzzInputKind) {
-  if (kind === "number") return ADVERSARIAL_NUMBERS.map(String);
-  if (kind === "json")
-    return ADVERSARIAL_STRINGS.map((s) => (s.startsWith("{") ? s : JSON.stringify({ input: s })));
-  return [...ADVERSARIAL_STRINGS];
-}
-
-/** Synthesizes a deterministic corpus mixing curated boundary seeds and mutated payloads. */
-export function generateFuzzCorpus(
-  kind: FuzzInputKind,
-  iterations: number,
-  seed = 42,
-): readonly string[] {
-  const rand = createPrng(seed);
-  const seeds = seedsFor(kind);
-  const corpus: string[] = [];
-  for (let i = 0; i < iterations; i++) {
-    if (i < seeds.length) {
-      corpus.push(seeds[i] ?? "");
-    } else {
-      const pick = corpus[Math.floor(rand() * corpus.length)] ?? "";
-      corpus.push(mutateString(pick, rand));
-    }
-  }
-  return corpus;
-}
-
-/** Delta-debugging shrinker: reduces a failing string input to a minimal crashing reproducer. */
-export function shrinkFailingInput(
-  failingInput: string,
-  fails: (candidate: string) => boolean,
-  maxSteps = 80,
-): string {
-  let best = failingInput;
-  let steps = 0;
-  let chunk = Math.max(1, Math.floor(best.length / 2));
-  while (chunk >= 1 && best.length > 1 && steps < maxSteps) {
-    let shrunk = false;
-    for (let i = 0; i < best.length && steps < maxSteps; i += chunk) {
-      const candidate = `${best.slice(0, i)}${best.slice(i + chunk)}`;
-      steps++;
-      if (candidate.length < best.length && fails(candidate)) {
-        best = candidate;
-        shrunk = true;
-        break;
-      }
-    }
-    if (!shrunk) chunk = Math.floor(chunk / 2);
-  }
-  return best;
 }
 
 function buildFuzzFinding(
@@ -189,85 +67,149 @@ function buildFuzzReport(
   };
 }
 
-/** Runs a crash-hunting fuzz campaign over a target function and shrinks every unique crash. */
-export function runCrashFuzz(
+export type FuzzTarget = (input: unknown) => unknown;
+
+export interface FuzzOptions {
+  readonly kind?: FuzzInputKind;
+  readonly iterations?: number;
+  readonly seed?: number;
+  /** Words and numbers of the code under test, see `literalsIn`. */
+  readonly literals?: readonly string[];
+}
+
+/** What the function gets for an input, or null for text that is no JSON and so no case at all. */
+function argumentOf(kind: FuzzInputKind, input: string): { readonly value: unknown } | null {
+  if (kind === "string") return { value: input };
+  if (kind === "number") return { value: Number(input) };
+  try {
+    return { value: JSON.parse(input) };
+  } catch {
+    return null;
+  }
+}
+
+const settings = (opts: FuzzOptions) => {
+  const { kind = "string", iterations = 150, seed = 42, literals } = opts;
+  return { kind, iterations, seed, corpus: generateFuzzCorpus(kind, iterations, seed, literals) };
+};
+
+/** What the language throws when code did something it can't. Any other error is a deliberate refusal. */
+const LANGUAGE_ERRORS = ["TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError"];
+
+interface Crash {
+  readonly message: string;
+  /** The place in the code that threw, so that one bug is reported once. */
+  readonly place: string;
+}
+
+function crashOf(e: unknown): Crash | null {
+  if (!(e instanceof Error) || !LANGUAGE_ERRORS.includes(e.name)) return null;
+  const place = e.stack?.split("\n").find((line) => /:\d+:\d+\)?$/.test(line));
+  return { message: `${e.name}: ${e.message}`, place: `${e.name} ${place ?? e.message}` };
+}
+
+/** Looks for inputs on which the function crashes. An error that the code throws itself is an answer. */
+export async function runCrashFuzz(
   targetName: string,
-  targetFn: (input: string) => unknown,
-  opts?: { readonly kind?: FuzzInputKind; readonly iterations?: number; readonly seed?: number },
-): FuzzCampaignReport {
-  const iterations = opts?.iterations ?? 150;
-  const seed = opts?.seed ?? 42;
-  const corpus = generateFuzzCorpus(opts?.kind ?? "string", iterations, seed);
-  const seenErrors = new Set<string>();
-  const findings: FuzzFinding[] = [];
-  const throwsOn = (cand: string): boolean => {
+  target: FuzzTarget,
+  opts: FuzzOptions = {},
+): Promise<FuzzCampaignReport> {
+  const { kind, iterations, seed, corpus } = settings(opts);
+  const crashOn = async (input: string): Promise<Crash | null> => {
+    const argument = argumentOf(kind, input);
+    if (!argument) return null;
     try {
-      targetFn(cand);
-      return false;
-    } catch {
-      return true;
+      await target(argument.value);
+      return null;
+    } catch (e) {
+      return crashOf(e);
     }
   };
-  for (let i = 0; i < corpus.length; i++) {
-    const input = corpus[i] ?? "";
-    try {
-      targetFn(input);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (seenErrors.has(msg)) continue;
-      seenErrors.add(msg);
-      findings.push(
-        buildFuzzFinding(i + 1, seed, "crash", input, shrinkFailingInput(input, throwsOn), msg),
-      );
-    }
+  const seen = new Set<string>();
+  const findings: FuzzFinding[] = [];
+  for (const [i, input] of corpus.entries()) {
+    const crash = await crashOn(input);
+    if (!crash || seen.has(crash.place)) continue;
+    seen.add(crash.place);
+    const same = async (c: string) => (await crashOn(c))?.place === crash.place;
+    const small = await shrinkFailingInput(input, same);
+    findings.push(buildFuzzFinding(i + 1, seed, "crash", input, small, crash.message));
   }
   return buildFuzzReport(targetName, "crash", seed, iterations, findings);
 }
 
-function formatCallOutcome(fn: (input: string) => unknown, cand: string): string {
+/** A path parser with a planted bug: a lone percent sign is no escape. */
+const plantedBug = (input: unknown) => decodeURIComponent(String(input)).split("/");
+
+export const fuzzSelfTest = (options: FuzzOptions): Promise<FuzzCampaignReport> =>
+  runCrashFuzz("plantedBug", plantedBug, options);
+
+type Show = (value: unknown) => string;
+
+async function answerOf(target: FuzzTarget, value: unknown, show: Show): Promise<string> {
   try {
-    return `ok:${JSON.stringify(fn(cand))}`;
+    return show(await target(value));
   } catch (e) {
-    return `err:${e instanceof Error ? e.message : String(e)}`;
+    const what = e instanceof Error ? `${e.name}: ${e.message}` : show(e);
+    return `throws ${what}`;
   }
 }
 
-/** Differential fuzzing: catches behavioral divergences between baseline and candidate functions. */
-export function runDifferentialFuzz(
+/**
+ * Finds an input on which the new version answers differently from the old one, errors included. An old
+ * version that does not agree with itself (time, random numbers) says nothing about the new one.
+ */
+export async function runDifferentialFuzz(
   targetName: string,
-  baselineFn: (input: string) => unknown,
-  candidateFn: (input: string) => unknown,
-  opts?: { readonly kind?: FuzzInputKind; readonly iterations?: number; readonly seed?: number },
-): FuzzCampaignReport {
-  const iterations = opts?.iterations ?? 150;
-  const seed = opts?.seed ?? 42;
-  const corpus = generateFuzzCorpus(opts?.kind ?? "string", iterations, seed);
-  const diverges = (cand: string): string | null => {
-    const baseOut = formatCallOutcome(baselineFn, cand);
-    const candOut = formatCallOutcome(candidateFn, cand);
-    return baseOut === candOut ? null : `baseline(${baseOut}) !== candidate(${candOut})`;
+  before: FuzzTarget,
+  after: FuzzTarget,
+  opts: FuzzOptions & { readonly show?: Show } = {},
+): Promise<FuzzCampaignReport> {
+  const { kind, iterations, seed, corpus } = settings(opts);
+  const show = opts.show ?? ((value) => JSON.stringify(value) ?? String(value));
+  const differenceOn = async (input: string): Promise<string | null> => {
+    const ask = async (version: FuzzTarget) => {
+      // Each call gets a value of its own, because a function may change what it is given.
+      const argument = argumentOf(kind, input);
+      return argument ? answerOf(version, argument.value, show) : "";
+    };
+    const [old, now] = [await ask(before), await ask(after)];
+    if (old === now || (await ask(before)) !== old) return null;
+    return `before: ${old}, now: ${now}`;
   };
-  const findings: FuzzFinding[] = [];
-  for (let i = 0; i < corpus.length; i++) {
-    const input = corpus[i] ?? "";
-    const diff = diverges(input);
-    if (!diff) continue;
-    const minimized = shrinkFailingInput(input, (c) => diverges(c) !== null);
-    findings.push(buildFuzzFinding(i + 1, seed, "divergence", input, minimized, diff));
-    break;
+  for (const [i, input] of corpus.entries()) {
+    if (!(await differenceOn(input))) continue;
+    const small = await shrinkFailingInput(input, async (c) => (await differenceOn(c)) !== null);
+    const said = (await differenceOn(small)) ?? "";
+    const finding = buildFuzzFinding(i + 1, seed, "divergence", input, small, said);
+    return buildFuzzReport(targetName, "differential", seed, iterations, [finding]);
   }
-  return buildFuzzReport(targetName, "differential", seed, iterations, findings);
+  return buildFuzzReport(targetName, "differential", seed, iterations, []);
 }
 
-/** Emits a locked Bun regression test + REQ-NNN invariant snippet for a minimized fuzz finding. */
-export function emitFuzzRegressionTest(targetName: string, finding: FuzzFinding): string {
-  const safeName = targetName.replace(/[^a-zA-Z0-9_.-]/g, "_");
-  const lit = JSON.stringify(finding.minimizedInput);
+/** The report of a function that never came back from `input`. */
+export function hangReport(
+  { targetName, mode, seed, iterations }: Omit<FuzzCampaignReport, "findings" | "verdict">,
+  input: string,
+  seconds: number,
+): FuzzCampaignReport {
+  const said = `no answer within ${seconds} s`;
+  const finding = buildFuzzFinding(0, seed, "hang", input, input, said);
+  return buildFuzzReport(targetName, mode, seed, iterations, [finding]);
+}
+
+/** A test that fails until the crash is fixed. `name` is the export to import. */
+export function emitFuzzRegressionTest(
+  name: string,
+  finding: FuzzFinding,
+  kind: FuzzInputKind = "string",
+): string {
+  const text = JSON.stringify(finding.minimizedInput);
+  const argument = { string: text, number: `Number(${text})`, json: `JSON.parse(${text})` }[kind];
   return [
-    `// Auto-promoted SWE-Fuzz regression (seed=${finding.seed}, iter=${finding.iteration})`,
-    `// REQ-FUZZ: ${safeName} must handle minimized adversarial input without ${finding.kind}`,
-    `test("SWE-Fuzz regression: ${safeName} handles ${lit}", () => {`,
-    `  expect(() => ${safeName}(${lit})).not.toThrow();`,
-    `});`,
+    `// Found by \`shipwright fuzz\` (seed ${finding.seed}): ${finding.error.split("\n")[0]}`,
+    `test("${name} does not crash on a hostile input", async () => {`,
+    `  await ${name}(${argument});`,
+    "});",
   ].join("\n");
 }

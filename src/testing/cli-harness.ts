@@ -33,6 +33,7 @@ import type {
   BenchFactory,
   DiffVerifyPort,
   EvidencePort,
+  FuzzPort,
   MutationPort,
   ProofPorts,
   QualityPorts,
@@ -111,6 +112,7 @@ export interface HarnessPorts {
   readonly architecture?: ArchitecturePort;
   readonly trust?: TrustPort;
   readonly githubApp?: import("../contexts/integrations").GithubAppPort;
+  readonly fuzz?: FuzzPort;
   readonly redteam?: RedteamPort;
   readonly retro?: import("../contexts/learning").RetroStore;
   readonly optimize?: import("../contexts/learning").OptimizeStore;
@@ -134,6 +136,7 @@ function frontierPorts(ports: HarnessPorts) {
   return {
     trust: given(ports.trust, "trust ports"),
     githubApp: given(ports.githubApp, "GitHub App port"),
+    fuzz: given(ports.fuzz, "a fuzz port"),
     redteam: given(ports.redteam, "redteam ports"),
     retro: given(ports.retro, "retro ports"),
     optimize: given(ports.optimize, "optimize ports"),

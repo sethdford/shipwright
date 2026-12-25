@@ -179,7 +179,8 @@ const PROOFS: readonly Stop[] = [
     argv: "boundary verify --egress-blocked true --zero-progress 0 --probes 0 --target a/b.ts --kind file_write --allow-paths a/",
     says: /ALLOW \(5\/5 layers/,
   },
-  { argv: "fuzz self-test", code: 2, says: /CRASH_FOUND \(1 unique crash/ },
+  { argv: "fuzz self-test", code: 2, says: /plantedBug: 1 found[\s\S]*It crashes on "%"/ },
+  { argv: "fuzz run calc.ts add --kind number --against main", says: /add: nothing found/ },
   { argv: "harness audit --demo", code: 2, says: /HIGH_TAX/ },
   { argv: "rules audit-skills --demo", says: /FRESH/ },
 ];

@@ -721,10 +721,10 @@ shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
 
 ## `fuzz`
 
-Autonomous coverage-guided & differential fuzzer with delta-debugging crash shrinker (v9.0)
+Find inputs that crash a function, or that an older version of it answers differently
 
 ```text
-shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]
+shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]
 ```
 
 ## `gates`

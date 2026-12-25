@@ -87,6 +87,7 @@ export {
   summarizeFactoryEval,
 } from "./domain/factory-eval";
 export type { FormalProofCertificate } from "./domain/formal-prover";
+export * from "./domain/fuzz-corpus";
 export * from "./domain/holdout-corpus";
 export * from "./domain/lean-prover";
 export * from "./domain/machine-receipt";

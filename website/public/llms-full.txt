@@ -4050,7 +4050,7 @@ Shipwright v9.0 introduces six **Post-Late-2026-Frontier** autonomous engineerin
 
 | Engine | Research Lineage | Command / Surface | Role |
 | --- | --- | --- | --- |
-| **1. SWE-Fuzz Autonomous Fuzzer** | SWE-Fuzz (`arXiv:2612.11350`) | `shipwright fuzz corpus\|self-test --json` | Deterministic PRNG boundary mutator, branch-coverage tracking, and delta-minimized crash reproducers. |
+| **1. SWE-Fuzz Autonomous Fuzzer** | SWE-Fuzz (`arXiv:2612.11350`) | `shipwright fuzz run <file> <function>` | Calls a function of your project with hostile inputs, repeatable by seed. Reports crashes, or answers that differ from an older commit, with the shortest input that shows them. |
 | **2. HarnessTax Profiler & Auto-Pruner** | UC Berkeley Harness Tax (Dec 2026) | `shipwright harness audit\|prune --json` | Profiles per-gate token/latency overhead vs. marginal defects caught and prunes negative-ROI bloat while protecting safety invariants. |
 | **3. Anti-Inflation Experience Graph** | ExpGraph (`arXiv:2608.00017` / `arXiv:2611.03219`) | `learning/domain/exp-graph` | Pins learned lessons to file SHA-256 hashes, auto-invalidates drifted entries on refactor, and bounds memory inflation via decay/eviction. |
 | **4. Z3 Synthesized Runtime Guards** | Vero / Verified Guards (`arXiv:2612.19882` / `arXiv:2608.13522v2`) | `shipwright guard synthesize --contract <policy.json> --json` | Compiles locked contracts into standalone TypeScript runtime guards accompanied by live Z3 QF_LIA `PROVED_BYPASS_FREE` proofs. |
@@ -4062,9 +4062,9 @@ These engines run when you call them. They are not part of a pipeline run, becau
 ## End-to-End CLI Walkthrough
 
 ```bash
-# 1. Run autonomous coverage-guided fuzzing & crash minimization
-shipwright fuzz self-test --json
-shipwright fuzz corpus --seed 42 --iterations 200 --json
+# 1. Look for inputs that crash a function, or that it answers differently than on main
+shipwright fuzz run src/parse.ts parse
+shipwright fuzz run src/parse.ts parse --against main --json
 
 # 2. Audit verification harness tax & prune negative-ROI gates
 shipwright harness audit --file trace.json --json
@@ -4073,6 +4073,8 @@ shipwright harness prune --file trace.json --json
 # 3. Synthesize a standalone TypeScript runtime guard & prove it bypass-free with live Z3
 shipwright guard synthesize --demo --json
 ```
+
+`fuzz run` really calls the function, with one argument (`--kind string`, `number` or `json`). Choose one that writes and sends nothing. The inputs include the words and numbers found in the file itself, so they reach branches such as `if (role === "admin")`. An error that your code throws on purpose is not a finding; a `TypeError` or `RangeError` is. The function runs in its own process, without your environment's secrets, for at most `--timeout` seconds.
 
 ## Live v9.0 Control Plane API
 
@@ -7206,10 +7208,10 @@ All Shipwright CLI commands are implemented in strict TypeScript on Bun (`src/cl
 
 ## `a2a`
 
-Linux Foundation A2A v1.0 outbound client (discover, send, stream)
+Hand a task to another agent over A2A v1.0, or take one on
 
 ```text
-shipwright a2a <discover|send|stream> <origin> [options]
+shipwright a2a <discover|send|stream|get|cancel|task> [options]
 ```
 
 ## `acceptance`
@@ -7921,10 +7923,10 @@ shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
 
 ## `fuzz`
 
-Autonomous coverage-guided & differential fuzzer with delta-debugging crash shrinker (v9.0)
+Find inputs that crash a function, or that an older version of it answers differently
 
 ```text
-shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]
+shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]
 ```
 
 ## `gates`

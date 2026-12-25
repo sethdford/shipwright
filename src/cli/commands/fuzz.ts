@@ -1,15 +1,14 @@
-/** Thin CLI command for `shipwright fuzz` (v9.0 Pillar 1: SWE-Fuzz). */
+/** Thin CLI command for `shipwright fuzz`. */
 import { runFuzzCommand } from "../../contexts/quality";
 import type { Command } from "../command";
 
 export const fuzzCommand: Command = {
   name: "fuzz",
   aliases: [],
-  summary:
-    "Autonomous coverage-guided & differential fuzzer with delta-debugging crash shrinker (v9.0)",
+  summary: "Find inputs that crash a function, or that an older version of it answers differently",
   usage:
-    "shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]",
+    "shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]",
   run(args, ctx) {
-    return runFuzzCommand(args, ctx.io, ctx.workspace());
+    return runFuzzCommand(args, ctx.io, () => ({ port: ctx.fuzz(), store: ctx.workspace() }));
   },
 };

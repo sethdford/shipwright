@@ -71,9 +71,9 @@ export const EARLY_VERSIONS: readonly FrontierVersion[] = [
   "engines": [
     {
       "id": "V9_1_SWE_FUZZ",
-      "name": "SWE-Fuzz Autonomous Differential & Coverage-Guided Fuzzer",
+      "name": "SWE-Fuzz: inputs that crash a function or change its answers",
       "paperRef": "SWE-Fuzz (arXiv:2612.11350)",
-      "command": "shipwright fuzz corpus|self-test --json",
+      "command": "shipwright fuzz run <file> <function> --json",
       "detail": "Deterministic PRNG boundary mutator, branch-coverage tracking & delta-minimized crash reproducers"
     },
     {
