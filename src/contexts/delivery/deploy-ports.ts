@@ -4,9 +4,6 @@ import type { Result } from "../../shared/kernel/result";
 export interface PipelineDeployRequest {
   readonly repoRoot: string;
   readonly branch: string;
-  readonly baseBranch: string;
-  readonly prUrl: string;
-  readonly issueNumber: string;
   readonly environment: string;
 }
 

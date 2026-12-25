@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import pkg from "../package.json";
-import { buildAgentRunner } from "./adapters/agent/build-agent-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
 import { buildEnvPorts, buildSharedPorts } from "./adapters/build-shared-ports";
+import { commandAgent } from "./adapters/delivery/command-agent";
 import { resolveDurabilityConfig } from "./adapters/durability/open-durability";
 import { GitWorkspaces } from "./adapters/git/git-workspaces";
 import { GhClosedPulls } from "./adapters/github/gh-closed-pulls";
@@ -60,15 +60,15 @@ export function buildQualityPorts(
  */
 export function buildDeliveryPorts(
   env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
-  verifier: () => VerifierPorts = () => buildVerifierPorts(env, cwd),
+  verifier: () => VerifierPorts,
+  durability: Durability,
 ): DeliveryPorts {
   const runner = new BunProcessRunner();
   const run = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
   const root = join(resolvePaths(env).stateDir, "tournaments", run);
   return {
-    agent: buildAgentRunner(env, runner),
-    workspaces: new GitWorkspaces(runner, cwd, root, testEnv(env)),
+    agent: commandAgent(env, runner, durability, "tournament"),
+    workspaces: new GitWorkspaces(runner, process.cwd(), root, testEnv(env)),
     commands: new BashCommandRunner(runner, testEnv(env), TEST_GATE_SCRIPT),
     // The merge verifier is one selection signal and decides adaptive early stop (ADR-0018).
     verifier:
@@ -176,7 +176,7 @@ export async function main(
       quality: qPorts,
       bench,
       verifier: vPorts,
-      delivery: delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts)),
+      delivery: delivery ?? once(() => buildDeliveryPorts(env, vPorts, session.get())),
       ...buildSharedPorts(env, session.get, safetyPorts),
     });
   } finally {
