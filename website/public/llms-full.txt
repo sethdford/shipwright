@@ -723,6 +723,8 @@ The budget system has two thresholds:
 
 The budget resets daily at midnight UTC.
 
+On GitHub, all runs of a day share the budget. Once they have spent it, no new run starts until midnight UTC. A run that is already going may finish, within its own limit.
+
 ## Cost Dashboard
 
 `shipwright cost show` displays a summary with spending totals, token counts, and trend analysis. Runs on GitHub count too, once their run history is on this computer (the `events.jsonl` that Shipwright keeps on the `shipwright-data` branch); a history line names no model, so these runs show the model `unknown`. The block below is an example layout with illustrative numbers:

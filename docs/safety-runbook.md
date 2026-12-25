@@ -39,8 +39,10 @@ just to look.
   the next run is the probe, and its result closes or re-opens it. A history with too few countable
   runs is reported as an error (indeterminate) and blocks.
 - `shipwright budget status`: today's UTC spend against the cap. Set a cap with
-  `shipwright cost budget set <usd>`. On CI runners there are no cost files, so the budget is not
-  enforced there.
+  `shipwright cost budget set <usd>`. On GitHub the gate restores the shared run history
+  first and counts every run that ended today; when that history can't be read, nothing is dispatched.
+  A spent budget stops new runs until midnight UTC. A run that is already going may finish, within its
+  own limit.
 - `shipwright intake check --title "<title>" [--label <label>]`: whether automation may file an issue.
 - `shipwright gates check --retry 0 --no-github`: the local view (pause flag, budget, fix loop); it
   skips the breaker, review WIP and the label. Refused on GitHub Actions.

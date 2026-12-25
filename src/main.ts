@@ -50,7 +50,7 @@ export function buildQualityPorts(
   return {
     now: () => Date.now(),
     pulls: new GhClosedPulls(runner),
-    spend: new LedgerSpend(new DurabilityCostLedger(durability, resolvePaths(env).home)),
+    spend: new LedgerSpend(DurabilityCostLedger.withGithubRuns(env, durability)),
   };
 }
 

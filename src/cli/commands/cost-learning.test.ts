@@ -97,4 +97,14 @@ test("cost show counts the runs on GitHub, whose ledger is gone with the runner"
   const j = JSON.parse(out);
   expect([j.total_cost_usd, j.entries]).toEqual([6.5, 2]);
   expect(j.by_issue.map((i: { issue: string }) => i.issue)).toEqual(["1", "2"]);
+  const budget = await show(["budget", "show"]);
+  expect(budget.out).toContain("not configured");
+  const early = { ...run, type: "pipeline.completed", issue: 4, ts: "2026-12-17T01:00:00Z" };
+  seed(env.home, [{ ...early, cost_usd: 6 }]);
+  writeFileSync(
+    join(env.home, ".shipwright", "budget.json"),
+    JSON.stringify({ enabled: true, daily_budget_usd: 5 }),
+  );
+  expect((await show(["budget", "show"])).out).toContain("$6.00 / $5.00");
+  expect((await show(["check-budget"])).code).toBe(2);
 });

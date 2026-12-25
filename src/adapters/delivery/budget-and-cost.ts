@@ -22,7 +22,11 @@ import { DurabilityCostLedger } from "../state/durability-cost-ledger";
 import { DurabilityCostStore } from "../state/durability-cost-store";
 import { definedEnv } from "./git-loop-ops";
 
-/** Applies the dispatch gate's daily-cap rule (ADR-0007) before each stage and loop iteration. */
+/**
+ * Applies the dispatch gate's daily-cap rule (ADR-0007) before each stage and loop iteration, to
+ * what this deployment spent. What other GitHub runs spent stops a new run at the gate, not one
+ * that is already going: that one has its own limit.
+ */
 export class LedgerBudgetChecker implements BudgetChecker {
   private readonly ledger: DurabilityCostLedger;
 

@@ -25,7 +25,8 @@ all stop dispatch. `--no-github` checks only the local flag, is refused on GitHu
   `shipwright:incident` issue, written once per trip (F10's first method, `ensureIncident`, no fence).
 - **Pause:** `~/.shipwright/daemon-pause.flag`, or `shipwright:pause` on any open issue (all
   machines and CI). **Budget:** daily UTC cap from `budget.json`/`costs.json`; blocks when spend
-  plus the estimate reaches the cap.
+  plus the estimate reaches the cap. Since 2026-12-25 the gate also counts what the runs on GitHub
+  reported in the shared run history, and it restores that history before each dispatch.
 - **Review WIP:** open, non-draft, unapproved agent PRs plus queued/running pipeline runs < 5.
   **Fix loop:** the first run plus 3 retries (`--retry 4` blocks). **Intake:** auto-filing only while
   < 25 issues carry the site's label and no open issue shares the title fingerprint.
@@ -75,6 +76,6 @@ all stop dispatch. `--no-github` checks only the local flag, is refused on GitHu
   history (`GhRunHistory` lists `shipwright-pipeline.yml` only), so refused labels cannot re-open or
   trip the breaker or open an incident. Relabels after a run are refused with a notice, not dispatched. Manual `workflow_dispatch` stays ungated by design (operator
   action), bounded by the operator.
-- Gaps (tracked in the Wave 1a plan's follow-ups): the budget is not enforced on CI (no cost data);
+- Gaps (tracked in the Wave 1a plan's follow-ups): two runs that go at the same time do not see each other's cost, so a day can end above the cap;
   org-mode `.final_failed` entries written before the `owner/repo:number` key keep the bare number and
   block that number in every repo until cleared. A title fingerprint misses paraphrased duplicates.
