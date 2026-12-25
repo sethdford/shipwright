@@ -714,6 +714,11 @@ jobs:
           done
           echo "Recovered ${RECOVERED} artifact file(s) from partial work branch"
 
+      # GitHub refuses a label that the repository does not have.
+      - uses: ./.github/actions/hold-labels
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Check claim lock and pipeline start cap
         id: claim_check
         shell: bash

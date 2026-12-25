@@ -16,7 +16,7 @@ import { findGateOrder } from "./workflow-gate-order";
  */
 const SCAN_GLOBS = [".github/workflows/**/*", ".github/actions/**/*"];
 const INVOKE =
-  /\b(?:bot-comments|retry-state|pipeline-active|issue-dispatch-state)\.sh\b|\bgates\s+check\b/g;
+  /\b(?:bot-comments|retry-state|unfinished-run|pipeline-active|issue-dispatch-state)\.sh\b|\bgates\s+check\b/g;
 const SWALLOWED = /\||[2&]>\s*\/dev\/null/;
 const NO_GITHUB = /--no-github/;
 const MASKED = /\b(?:local|export|readonly|declare|typeset)\s+(?:-\w+\s+)*[A-Za-z_]\w*="?$/;

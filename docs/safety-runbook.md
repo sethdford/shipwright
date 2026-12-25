@@ -53,6 +53,8 @@ run through: the first run created after the cool-down is the probe.
 - **Held labels.** Dispatch and auto-retry skip `auto-patrol`, `shipwright-stuck`,
   `shipwright-failed`, `shipwright-infra-issue` and `claimed:*`; the daemon skips `auto-patrol` and
   `shipwright-stuck`. A human opts an auto-filed issue in by removing `auto-patrol`.
+  The workflows create the three `shipwright-*` labels when the repository lacks them. The sweep adds
+  `shipwright-stuck` only when a run ended without any result; a run that waits for you is not stuck.
 - **A split that stopped.** A big issue with `split:stuck` has a comment that names the piece it waits for
   (ADR-0064). Finish that piece, by a new run or by hand, and close it as completed: the split goes on by
   itself. When the $36 are spent, the bot starts no more pieces; a run that you start by hand is not

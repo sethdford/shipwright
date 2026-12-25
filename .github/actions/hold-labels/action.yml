@@ -1,0 +1,32 @@
+name: Shipwright hold labels
+description: >-
+  Creates the labels that keep an issue out of dispatch and auto-retry (ADR-0007) where the
+  repository does not have them yet: GitHub refuses to put a label on an issue before it exists.
+  It never fails the job. Whoever adds a label checks that this worked, and a missing label shows
+  there. Requires issues: write.
+inputs:
+  github-token:
+    description: Token that creates the labels (pass secrets.GITHUB_TOKEN)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Create the hold labels that are missing
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        if ! HAVE=$(gh label list --repo "$GITHUB_REPOSITORY" --limit 1000 --json name --jq '.[].name'); then
+          echo "::warning::cannot list the labels; a missing hold label is not created"
+          exit 0
+        fi
+        while IFS='|' read -r NAME MEANING; do
+          if grep -ixF -- "$NAME" <<<"$HAVE" >/dev/null; then continue; fi
+          echo "Creating the label $NAME"
+          gh label create "$NAME" --repo "$GITHUB_REPOSITORY" --color B60205 --description "$MEANING" \
+            || echo "::warning::cannot create the label $NAME"
+        done <<'LABELS'
+        shipwright-stuck|A run stopped without a result. Held until a person removes this label.
+        shipwright-failed|All retries failed. Held until a person removes this label.
+        shipwright-infra-issue|The machine failed, not the change. Held until a person removes this label.
+        LABELS

@@ -670,6 +670,12 @@ jobs:
 
           echo "Retry dispatched successfully"
 
+      # GitHub refuses a label that the repository does not have.
+      - uses: ./.github/actions/hold-labels
+        if: steps.strategy.outputs.skip_reason != '' && steps.extract.outputs.issue_number != ''
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       # ── INFRA failure: don't retry, label and alert ──
       - name: Handle INFRA failure (no retry)
         if: steps.strategy.outputs.skip_reason == 'infra' && steps.extract.outputs.issue_number != ''
@@ -681,10 +687,6 @@ jobs:
           ERROR_CATEGORY: ${{ steps.categorize.outputs.error_category }}
           FAILED_STAGE: ${{ steps.categorize.outputs.failed_stage }}
         run: |
-          # Add infra-issue label
-          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --add-label "shipwright-infra-issue" 2>/dev/null || true
-
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$(cat <<EOF
           :warning: **Shipwright Auto-Retry — Infrastructure Error (Not Retrying)**
 
@@ -714,6 +716,12 @@ jobs:
           <!-- SHIPWRIGHT-ERROR-MSG: ${LAST_ERROR} -->
           EOF
           )" 2>/dev/null || true
+
+          # The label holds the issue out of dispatch, so a write that fails must show.
+          if ! gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "shipwright-infra-issue"; then
+            echo "::error::cannot label #$ISSUE_NUMBER shipwright-infra-issue"
+            exit 1
+          fi
 
       # ── AUTH failure: no retry; post the marker that dispatch already recognises (W2-03) ──
       - name: Handle AUTH failure (no retry)
@@ -833,6 +841,8 @@ jobs:
           EOF
           )" 2>/dev/null || true
 
-          # Add failed label for visibility
-          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --add-label "shipwright-failed" 2>/dev/null || true
+          # The label holds the issue out of dispatch, so a write that fails must show.
+          if ! gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "shipwright-failed"; then
+            echo "::error::cannot label #$ISSUE_NUMBER shipwright-failed"
+            exit 1
+          fi
