@@ -1,5 +1,6 @@
 import { collect, livePipelines, readJournal, stageCosts, watchPipelines } from "./evidence";
 import { hiddenFailures, tooManyMissed } from "./hidden-tests";
+import { takePart } from "./part";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
 import { createWorld, hasModelSignIn, type World } from "./world";
@@ -128,7 +129,8 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
 
 if (import.meta.main) {
   const keep = process.argv.includes("--keep");
-  const names = process.argv.slice(2).filter((a) => a !== "--keep");
+  const { part, rest } = takePart(process.argv.slice(2));
+  const names = rest.filter((a) => a !== "--keep");
   const unknown = names.find((n) => !SCENARIOS.some((s) => s.name === n));
   if (unknown) {
     console.error(`Unknown scenario ${unknown}. Known: ${SCENARIOS.map((s) => s.name).join(", ")}`);
@@ -136,7 +138,7 @@ if (import.meta.main) {
   }
   const chosen = SCENARIOS.filter((s) =>
     names.length === 0 ? !(s.openBug || s.live) : names.includes(s.name),
-  );
+  ).filter(part);
   if (names.length === 0) {
     for (const s of SCENARIOS) if (s.openBug) console.log(`○ ${s.name}: not run, ${s.openBug}`);
   }
