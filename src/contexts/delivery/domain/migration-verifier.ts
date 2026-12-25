@@ -6,6 +6,7 @@
  * dual-version (N-1 / N+1) compatibility during expand/backfill phases, include non-empty
  * reversible rollback SQL, and use CONCURRENTLY for index creation.
  */
+import { solverAnswer } from "../../../shared/kernel/solver";
 
 export type MigrationPhase = "expand" | "backfill" | "contract";
 
@@ -129,7 +130,7 @@ export function parseZ3MigrationVerdict(
   stdout: string,
   stderr: string,
 ): Z3MigrationVerdict {
-  const first = stdout.trim().split(/\r?\n/)[0]?.trim().toLowerCase() ?? "";
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && first === "unsat") {
     return {
       verdict: "PROVED_UNSAT",

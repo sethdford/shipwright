@@ -1,6 +1,7 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { claimWork } from "../../../shared/kernel/work-lease";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState } from "../domain/loop-convergence";
 import { parseLoopStateMarkdown } from "../domain/loop-state";
@@ -74,24 +75,20 @@ function initialLoopState(
   };
 }
 
-export async function acquireLoopLease(
+export function acquireLoopLease(
   ports: LoopPorts,
   runId: string,
 ): Promise<Result<FenceToken, AdapterError>> {
   const pool = `loop:${runId}`;
-  const enq = await ports.durability.queue.enqueue({
+  return claimWork(ports.durability.queue, {
     pool,
     runId,
     dedupeKey: `${pool}:attempt:${ports.now()}`,
+    workerId: `loop-worker:${runId}`,
+    leaseMs: LOOP_LEASE_MS,
     payload: { kind: "loop", runId },
+    held: `loop lease held for ${runId}`,
   });
-  if (!enq.ok && enq.error.kind !== "duplicate") {
-    return err({ kind: "failed", message: enq.error.message });
-  }
-  const claimed = await ports.durability.queue.claim(pool, `loop-worker:${runId}`, LOOP_LEASE_MS);
-  if (!claimed.ok) return err({ kind: "failed", message: claimed.error.message });
-  if (!claimed.value) return err({ kind: "transient", message: `loop lease held for ${runId}` });
-  return ok(claimed.value.fence);
 }
 
 export async function prepareLoopRun(

@@ -2,10 +2,11 @@
  * Builds a compliance bundle from evidence files the operator names (ADR-0044). Shipwright hashes each
  * file and seals the result. It does not judge whether a file satisfies its control: the operator does.
  */
+
 import { z } from "zod";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
-import { complianceSha256Hex } from "../domain/compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   type ComplianceControlEvidence,
   compileLedgerConservationSmt,
@@ -51,7 +52,7 @@ const EvidenceFile = z.strictObject({
 type ProveLedger = (smt2: string) => Promise<{ readonly proved: boolean }>;
 
 const sealDigest = (b: SignedComplianceBundle): string =>
-  complianceSha256Hex(`${computeComplianceDigest(b.claims)}|${b.issuedAt}`);
+  sha256Hex(`${computeComplianceDigest(b.claims)}|${b.issuedAt}`);
 
 export async function checkSealedBundle(bundle: SignedComplianceBundle, ws: WorkspaceStore) {
   const integrity = verifyComplianceBundle(bundle);
@@ -72,7 +73,7 @@ async function hashControls(
       return {
         ...control,
         passed: Boolean(text?.trim()),
-        evidenceDigest: text ? complianceSha256Hex(text) : "",
+        evidenceDigest: text ? sha256Hex(text) : "",
       };
     }),
   );

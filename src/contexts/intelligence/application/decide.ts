@@ -103,7 +103,6 @@ async function appendDailyLog(
 ): Promise<void> {
   const today = new Date().toISOString().slice(0, 10);
   const logPath = `${ws.home}/.shipwright/decisions/daily-log-${today}.jsonl`;
-  const prev = (await ws.readText(logPath)) ?? "";
   const entries = scored
     .map((s) =>
       JSON.stringify({
@@ -117,7 +116,7 @@ async function appendDailyLog(
       }),
     )
     .join("\n");
-  await ws.writeText(logPath, `${prev}${entries}\n`);
+  await ws.appendText(logPath, `${entries}\n`);
 }
 
 async function handleRun(

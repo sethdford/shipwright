@@ -7,6 +7,7 @@
  * open sensitive ports, zero privileged pods, non-root + read-only rootfs), and proves
  * Cloud FinOps right-sizing preserves p99 CPU/memory headroom while lowering cost.
  */
+import { solverAnswer } from "../../../shared/kernel/solver";
 
 export type IacResourceKind =
   "terraform_iam_policy" | "terraform_s3_bucket" | "terraform_security_group" | "k8s_workload";
@@ -242,7 +243,7 @@ export function evaluateFinOpsSizing(input: FinOpsSizingInput): FinOpsDecision {
 
 /** Parses Z3 solver output fail-closed for IaC & FinOps obligations. */
 export function parseZ3IacVerdict(exitCode: number, stdout: string, stderr: string): Z3IacVerdict {
-  const first = stdout.trim().split(/\r?\n/)[0]?.trim().toLowerCase() ?? "";
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && first === "unsat") {
     return { verdict: "PROVED_UNSAT", proved: true, detail: "Z3 proved IaC/FinOps policy unsat." };
   }

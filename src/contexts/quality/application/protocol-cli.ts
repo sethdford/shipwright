@@ -6,8 +6,11 @@
  * user `--file protocol.json` specs) with concrete counterexample trace extraction.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   BROKEN_UNFENCED_LEASE_PROTOCOL,
@@ -34,33 +37,12 @@ interface BmcRunResult {
   readonly detail: string;
 }
 
-async function bumpV17ProtocolTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.protocolProofsPassed =
-    (typeof cur.protocolProofsPassed === "number" ? cur.protocolProofsPassed : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function fetchCounterexampleTrace(
   ws: WorkspaceStore,
   spec: ProtocolSpec,
 ): Promise<readonly CounterexampleStep[]> {
   const withModel = compileProtocolSafetyBmc(spec, true);
-  const m = await ws
-    .run(["z3", "-in"], { stdin: withModel.smt2, timeoutMs: 20_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  const m = await runZ3(ws, withModel.smt2, 20_000);
   return parseProtocolCounterexample(m.stdout, spec.variables, spec.steps);
 }
 
@@ -83,10 +65,8 @@ function bmcResult(
 async function runZ3Bmc(ws: WorkspaceStore, spec: ProtocolSpec): Promise<BmcRunResult> {
   const compiled = compileProtocolSafetyBmc(spec, false);
   if (!compiled.valid) return bmcResult(spec, "ERROR", compiled.errors.join("; "));
-  const r = await ws
-    .run(["z3", "-in"], { stdin: compiled.smt2, timeoutMs: 20_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
-  const first = r.stdout.trim().split("\n")[0]?.trim() ?? "";
+  const r = await runZ3(ws, compiled.smt2, 20_000);
+  const first = solverAnswer(r.stdout);
   if (first === "unsat") {
     return bmcResult(
       spec,
@@ -104,11 +84,6 @@ async function runZ3Bmc(ws: WorkspaceStore, spec: ProtocolSpec): Promise<BmcRunR
     );
   }
   return bmcResult(spec, "ERROR", (r.stderr || r.stdout || "z3 error").slice(0, 200));
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function emitProtocolFail(io: ProtocolCliIO, json: boolean, msg: string): number {
@@ -137,7 +112,7 @@ async function runProtocolFileVerify(
   }
   if (stepsOverride !== undefined) spec = { ...spec, steps: stepsOverride };
   const res = await runZ3Bmc(ws, spec);
-  if (res.proved) await bumpV17ProtocolTelemetry(ws);
+  if (res.proved) await addCounts(ws, "v17", { protocolProofsPassed: 1 });
   const report = {
     schema: "protocol-bmc-report-1",
     mode: "file",
@@ -190,7 +165,7 @@ function parseStrictSteps(
   args: readonly string[],
 ): { readonly ok: true; readonly steps?: number } | { readonly ok: false; readonly err: string } {
   if (!args.includes("--steps")) return { ok: true };
-  const raw = flagVal(args, "--steps");
+  const raw = optionValue(args, "--steps");
   if (!raw || !/^\d+$/.test(raw)) {
     return { ok: false, err: "--steps must be an integer between 1 and 20" };
   }
@@ -213,7 +188,7 @@ export async function runProtocolCommand(
   }
   const parsedSteps = parseStrictSteps(args);
   if (!parsedSteps.ok) return emitProtocolFail(io, json, parsedSteps.err);
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (args.includes("--file") && !file) {
     return emitProtocolFail(io, json, "--file requires a protocol JSON path");
   }

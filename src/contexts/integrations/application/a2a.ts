@@ -1,4 +1,5 @@
 /** Use case for `shipwright a2a` — outbound A2A v1.0 Agent Card discovery, task send & SSE streaming (F2). */
+import { optionValue } from "../../../shared/kernel/flags";
 import type { Result } from "../../../shared/kernel/result";
 
 export interface A2AClientIO {
@@ -43,20 +44,15 @@ const HELP_TEXT = [
   "  shipwright a2a stream <origin> --skill <id> --text <msg> [--task-id <id>] [--fence <tok>] [--budget <usd>] [--allow-loopback]",
 ].join("\n");
 
-function flagValue(args: readonly string[], name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
-}
-
 function buildTaskParams(origin: string, rest: readonly string[]): A2ARequestParams {
-  const budgetRaw = flagValue(rest, "--budget");
+  const budgetRaw = optionValue(rest, "--budget");
   const budget = budgetRaw !== undefined ? Number(budgetRaw) : undefined;
   return {
     origin,
-    skill: flagValue(rest, "--skill") ?? "deliver",
-    text: flagValue(rest, "--text") ?? "",
-    taskId: flagValue(rest, "--task-id"),
-    fenceToken: flagValue(rest, "--fence"),
+    skill: optionValue(rest, "--skill") ?? "deliver",
+    text: optionValue(rest, "--text") ?? "",
+    taskId: optionValue(rest, "--task-id"),
+    fenceToken: optionValue(rest, "--fence"),
     maxBudgetUsd: budget !== undefined && Number.isFinite(budget) ? budget : undefined,
     allowLoopback: rest.includes("--allow-loopback"),
   };

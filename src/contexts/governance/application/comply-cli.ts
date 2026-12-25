@@ -7,10 +7,13 @@
  * over the operator's own evidence files; `demo` uses sample data and never writes a bundle.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
-import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   compileLedgerConservationSmt,
   evaluateMlReleaseGate,
@@ -25,30 +28,9 @@ export interface ComplyCliIO {
   err(line: string): void;
 }
 
-async function runZ3(ws: WorkspaceStore, smt2: string) {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+async function askZ3(ws: WorkspaceStore, smt2: string) {
+  const res = await runZ3(ws, smt2);
   return parseZ3ComplianceVerdict(res.exitCode, res.stdout, res.stderr);
-}
-
-async function bumpV16ComplianceTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.complianceBundlesSigned =
-    (typeof cur.complianceBundlesSigned === "number" ? cur.complianceBundlesSigned : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 const DEMO_ML_CLEAN = {
@@ -77,28 +59,28 @@ const DEMO_CONTROLS = [
     controlId: "CC6.1",
     title: "F10 Lease Fencing & Access Control",
     passed: true,
-    evidenceDigest: complianceSha256Hex("soc2-cc6.1"),
+    evidenceDigest: sha256Hex("soc2-cc6.1"),
   },
   {
     framework: "SOC2" as const,
     controlId: "CC8.1",
     title: "Change Management Formal Proofs",
     passed: true,
-    evidenceDigest: complianceSha256Hex("soc2-cc8.1"),
+    evidenceDigest: sha256Hex("soc2-cc8.1"),
   },
   {
     framework: "ISO27001" as const,
     controlId: "A.8.25",
     title: "Secure Development Lifecycle",
     passed: true,
-    evidenceDigest: complianceSha256Hex("iso-a8.25"),
+    evidenceDigest: sha256Hex("iso-a8.25"),
   },
   {
     framework: "HIPAA" as const,
     controlId: "164.312(b)",
     title: "Tamper-Evident WOTS Audit Controls",
     passed: true,
-    evidenceDigest: complianceSha256Hex("hipaa-164.312b"),
+    evidenceDigest: sha256Hex("hipaa-164.312b"),
   },
 ];
 
@@ -121,8 +103,8 @@ async function runComplyChecks(ws: WorkspaceStore) {
     25_000,
   );
   const [z3Balanced, z3Unbalanced] = await Promise.all([
-    runZ3(ws, balancedSmt),
-    runZ3(ws, unbalancedSmt),
+    askZ3(ws, balancedSmt),
+    askZ3(ws, unbalancedSmt),
   ]);
   return { mlClean, mlDropArm, z3Balanced, z3Unbalanced };
 }
@@ -179,11 +161,6 @@ async function evaluateCompliance(ws: WorkspaceStore) {
   };
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 function emitComplyVerifyFail(io: ComplyCliIO, json: boolean, msg: string): number {
   io.out(
     json
@@ -221,9 +198,9 @@ async function writeEvidenceBundle(
   json: boolean,
   io: ComplyCliIO,
 ): Promise<number> {
-  const evidence = flagVal(args, "--evidence");
+  const evidence = optionValue(args, "--evidence");
   const built = evidence
-    ? await buildEvidenceBundle(evidence, ws, (smt2) => runZ3(ws, smt2))
+    ? await buildEvidenceBundle(evidence, ws, (smt2) => askZ3(ws, smt2))
     : {
         ok: false as const,
         violations: ["--evidence <file.json> is required: a bundle needs your own evidence."],
@@ -234,9 +211,10 @@ async function writeEvidenceBundle(
     io.out(json ? JSON.stringify(out, null, 2) : `comply bundle [FAIL]: ${violations.join("; ")}`);
     return 2;
   }
-  const bundlePath = flagVal(args, "--out") ?? `${ws.home}/.shipwright/v16-compliance-bundle.json`;
+  const bundlePath =
+    optionValue(args, "--out") ?? `${ws.home}/.shipwright/v16-compliance-bundle.json`;
   await ws.writeText(bundlePath, `${JSON.stringify(built.bundle, null, 2)}\n`);
-  await bumpV16ComplianceTelemetry(ws);
+  await addCounts(ws, "v16", { complianceBundlesSigned: 1 });
   const { claims, canonicalDigest } = built.bundle;
   const out = { schema: "compliance-bundle-1", passed: true, bundlePath, canonicalDigest };
   io.out(
@@ -259,7 +237,7 @@ export async function runComplyCommand(
     );
     return 0;
   }
-  const bundleFile = flagVal(args, "--bundle");
+  const bundleFile = optionValue(args, "--bundle");
   if (bundleFile) return verifyComplianceBundleFile(bundleFile, ws, json, io);
   if (args[0] === "bundle") return writeEvidenceBundle(args, ws, json, io);
   const refused = refuseWithoutInput(args, "comply", "--bundle file.json", io);

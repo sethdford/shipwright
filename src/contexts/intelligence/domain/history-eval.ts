@@ -1,4 +1,5 @@
-import { indexable, isTestPath } from "./model";
+import { isTestPath } from "../../../shared/kernel/test-path";
+import { indexable } from "./model";
 
 /** A merged change turned into a localization case: the title is the task, its source files the answer. */
 export interface LocalizationCase {

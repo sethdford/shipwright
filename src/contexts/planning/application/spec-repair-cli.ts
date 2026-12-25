@@ -6,7 +6,10 @@
  *  - Fails closed (exit 2) when Z3 probe returns `NOT_RUN` (B6) or `invalidBounds`.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { synthesizeAutoSpecRepair } from "../domain/autospec-fix";
 import { detectSpecSatisficing } from "../domain/spec-satisficing";
@@ -39,41 +42,9 @@ const DEMO_BROKEN_DIFF = [
   "+}",
 ].join("\n");
 
-function flagVal(args: readonly string[], flag: string): string {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? (args[idx + 1] ?? "") : "";
-}
-
-async function runZ3(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
+async function askZ3(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
+  const res = await runZ3(ws, smt2);
   return parseSmtOutcome(res.stdout, res.exitCode, res.timedOut);
-}
-
-async function bumpV13RepairTelemetry(ws: WorkspaceStore, count: number): Promise<void> {
-  if (!ws.home || count <= 0) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prev =
-    typeof cur.autoSpecRepairsSynthesized === "number" ? cur.autoSpecRepairsSynthesized : 0;
-  cur.autoSpecRepairsSynthesized = prev + count;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function loadRepairInputs(
@@ -85,12 +56,12 @@ async function loadRepairInputs(
   if (args.includes("--demo")) {
     return { specText: DEMO_BROKEN_SPEC, diffText: DEMO_BROKEN_DIFF, name: "DemoRepair" };
   }
-  const specFile = flagVal(args, "--spec") || flagVal(args, "--file");
+  const specFile = optionValue(args, "--spec") || optionValue(args, "--file");
   const specText = specFile ? await ws.readText(specFile) : null;
   if (specText === null) {
     return "Usage: shipwright spec repair (--spec <spec.md> [--diff <patch.diff>] | --demo) [--json]";
   }
-  const diffFile = flagVal(args, "--diff");
+  const diffFile = optionValue(args, "--diff");
   if (!diffFile) return { specText, diffText: "", name: "SpecContract" };
   const diffText = await ws.readText(diffFile);
   if (diffText === null) return `✗ spec repair: cannot read diff file '${diffFile}'`;
@@ -111,9 +82,9 @@ export async function runSpecRepair(
   const outcomes: readonly [SmtSatOutcome, SmtSatOutcome, SmtSatOutcome] = q.invalidBounds
     ? ["not_run", "not_run", "not_run"]
     : await Promise.all([
-        runZ3(ws, q.antecedentSatSmt2),
-        runZ3(ws, q.goalSatSmt2),
-        runZ3(ws, q.negationSatSmt2),
+        askZ3(ws, q.antecedentSatSmt2),
+        askZ3(ws, q.goalSatSmt2),
+        askZ3(ws, q.negationSatSmt2),
       ]);
   const probe = classifyStatementProbe({
     preconditionCount: q.preconditionCount,
@@ -126,7 +97,7 @@ export async function runSpecRepair(
     ? detectSpecSatisficing(loaded.specText, loaded.diffText)
     : undefined;
   const plan = synthesizeAutoSpecRepair({ probe, satisficing, vir: q.vir });
-  await bumpV13RepairTelemetry(ws, plan.repairs.length);
+  await addCounts(ws, "v13", { autoSpecRepairsSynthesized: plan.repairs.length });
   io.out(
     args.includes("--json")
       ? `${JSON.stringify({ probe, plan }, null, 2)}\n`

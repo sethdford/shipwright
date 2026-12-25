@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   type MachineAttestationClaims,
-  machineSha256Hex,
   signMachineProofReceipt,
   verifyMachineProofReceipt,
 } from "./machine-receipt";
@@ -21,7 +21,7 @@ describe("machine-receipt (v15.0 Pillar 3 — WOTS-SHA256-w16 Dual-Kernel ProofR
   };
 
   test("matches FIPS 180-4 SHA-256 KAT, signs 67-chain WOTS receipt, and verifies cleanly", () => {
-    expect(machineSha256Hex("abc")).toBe(
+    expect(sha256Hex("abc")).toBe(
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
     const receipt = signMachineProofReceipt(validClaims, "test-seed-v15");

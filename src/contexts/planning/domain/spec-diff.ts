@@ -7,7 +7,9 @@
  *   - Tightening check: `base ∧ ¬head` is SAT iff `head` forbids behaviors permitted by `base`.
  * Also flags binder-negation weakening, unsigned subtraction underflow, and division-by-zero traps.
  */
+
 import { byCodeUnit } from "../../../shared/kernel/order";
+import { solverAnswer } from "../../../shared/kernel/solver";
 import { type CompiledSpec, compileFormalSpec, type RequirementAtom } from "./spec-compiler";
 
 export type SpecDiffVerdict = "EQUIVALENT" | "TIGHTENED" | "WEAKENED";
@@ -146,11 +148,8 @@ export function parseZ3ImplicationOutput(stdout: string): {
   readonly sat: boolean;
   readonly witness?: string;
 } {
-  const status = stdout
-    .split(/\r?\n/)
-    .find((l) => l.trim() === "sat" || l.trim() === "unsat")
-    ?.trim();
-  if (!status) return { ran: false, sat: false };
+  const status = solverAnswer(stdout);
+  if (status === "unknown") return { ran: false, sat: false };
   if (status === "unsat") return { ran: true, sat: false };
   const assigns: string[] = [];
   const re = /\(define-fun\s+(\w+)\s+\(\)\s+Int\s([^)]+)\)/g;

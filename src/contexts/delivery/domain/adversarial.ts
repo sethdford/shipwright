@@ -1,5 +1,6 @@
 /** What an adversarial round asks for, and which of its answers may count (ADR-0053). */
-import { isTestPath } from "./cross-tests";
+
+import { isTestPath } from "../../../shared/kernel/test-path";
 
 /** A test that should pass when the change does what was asked, and that the attacker expects to fail. */
 export interface Attack {

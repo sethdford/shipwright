@@ -6,7 +6,10 @@
  * across all 2^96 `(arch, nr, arg0)` inputs, and supports `--exec -- <cmd>` execution.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   compileBpfToZ3Smt2,
@@ -17,103 +20,6 @@ import {
 export interface SandboxIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function bumpV14SandboxTelemetry(ws: WorkspaceStore, bpfProved: boolean): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevSelf = typeof cur.sandboxSelfTestsPassed === "number" ? cur.sandboxSelfTestsPassed : 0;
-  const prevBpf = typeof cur.seccompBpfProved === "number" ? cur.seccompBpfProved : 0;
-  cur.sandboxSelfTestsPassed = prevSelf + 1;
-  cur.seccompBpfProved = prevBpf + (bpfProved ? 1 : 0);
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-async function isExec(ws: WorkspaceStore, p: string): Promise<boolean> {
-  const r = await ws
-    .run(["test", "-x", p], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  return r.exitCode === 0;
-}
-
-async function isLinuxHost(ws: WorkspaceStore): Promise<boolean> {
-  const r = await ws
-    .run(["uname", "-s"], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  return r.exitCode === 0 && r.stdout.trim() === "Linux";
-}
-
-async function resolveSandboxBinary(
-  ws: WorkspaceStore,
-): Promise<
-  | { readonly ok: true; readonly binaryPath: string }
-  | { readonly ok: false; readonly binaryPath: string; readonly stderr: string }
-> {
-  const root = ws.packageRoot ?? ws.cwd;
-  const prebuilt = `${root}/native/sandbox-rs/target/release/sandbox-rs`;
-  if (await isExec(ws, prebuilt)) return { ok: true, binaryPath: prebuilt };
-  const targetDir = ws.home
-    ? `${ws.home}/.shipwright/native-target/sandbox-rs`
-    : `${root}/native/sandbox-rs/target`;
-  const cached = `${targetDir}/release/sandbox-rs`;
-  if (ws.home && (await isExec(ws, cached))) return { ok: true, binaryPath: cached };
-  const manifest = `${root}/native/sandbox-rs/Cargo.toml`;
-  const baseArgs = [
-    "cargo",
-    "build",
-    "--release",
-    "--manifest-path",
-    manifest,
-    "--target-dir",
-    targetDir,
-  ];
-  const argv = (await isLinuxHost(ws))
-    ? ["env", "RUSTFLAGS=-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now", ...baseArgs]
-    : baseArgs;
-  const build = await ws
-    .run(argv, { timeoutMs: 90_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
-  if (build.exitCode !== 0) {
-    return { ok: false, binaryPath: cached, stderr: build.stderr.trim() || "cargo build failed" };
-  }
-  return { ok: true, binaryPath: cached };
-}
-
-async function execSandboxBinary(
-  ws: WorkspaceStore,
-  cliArgs: readonly string[],
-): Promise<{
-  readonly binaryPath: string;
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}> {
-  const resolved = await resolveSandboxBinary(ws);
-  if (!resolved.ok) {
-    return { binaryPath: resolved.binaryPath, exitCode: 127, stdout: "", stderr: resolved.stderr };
-  }
-  const run = await ws
-    .run([resolved.binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
-  return {
-    binaryPath: resolved.binaryPath,
-    exitCode: run.exitCode,
-    stdout: run.stdout,
-    stderr: run.stderr,
-  };
 }
 
 function parseZ3BpfResult(
@@ -128,10 +34,7 @@ function parseZ3BpfResult(
   readonly detail: string;
 } {
   const hasErr = /\(error\b/i.test(stdout) || /\(error\b/i.test(stderr);
-  const first = stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && first === "unsat" && !hasErr) {
     return {
       proved: true,
@@ -149,7 +52,7 @@ function parseZ3BpfResult(
 }
 
 async function verifyBpfWithZ3(ws: WorkspaceStore) {
-  const dumpRun = await execSandboxBinary(ws, ["--dump-bpf"]);
+  const dumpRun = await runNative(ws, "sandbox-rs", ["--dump-bpf"]);
   const dump = dumpRun.exitCode === 0 ? parseBpfDump(dumpRun.stdout) : null;
   if (!dump) {
     return {
@@ -168,9 +71,7 @@ async function verifyBpfWithZ3(ws: WorkspaceStore) {
       detail: "Invalid cBPF graph",
     };
   }
-  const z3 = await ws
-    .run(["z3", "-in", "-smt2"], { stdin: smt, timeoutMs: 10_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+  const z3 = await runZ3(ws, smt, 10_000);
   return parseZ3BpfResult(dump.instructions.length, z3.exitCode, z3.stdout, z3.stderr);
 }
 
@@ -188,7 +89,7 @@ async function handleSandboxExec(
     return 1;
   }
   const prefix = hermetic ? ["--hermetic", "--exec", "--"] : ["--exec", "--"];
-  const res = await execSandboxBinary(ws, [...prefix, ...cmd]);
+  const res = await runNative(ws, "sandbox-rs", [...prefix, ...cmd]);
   if (res.stdout) io.out(res.stdout.trimEnd());
   if (res.stderr) io.err(res.stderr.trimEnd());
   return res.exitCode;
@@ -208,11 +109,15 @@ export async function runGuardSandbox(
   if (execIdx >= 0) return handleSandboxExec(args, execIdx, hermetic, ws, io);
   const json = args.includes("--json");
   const selfArgs = hermetic ? ["--hermetic", "--self-test"] : ["--self-test"];
-  const selfRun = await execSandboxBinary(ws, selfArgs);
+  const selfRun = await runNative(ws, "sandbox-rs", selfArgs);
   const kernel = selfRun.exitCode === 0 ? parseSandboxSelfTestOutput(selfRun.stdout) : null;
   const z3Bpf = await verifyBpfWithZ3(ws);
   const passed = Boolean(kernel?.passed && z3Bpf.proved);
-  if (passed) await bumpV14SandboxTelemetry(ws, z3Bpf.proved);
+  if (passed)
+    await addCounts(ws, "v14", {
+      sandboxSelfTestsPassed: 1,
+      seccompBpfProved: z3Bpf.proved ? 1 : 0,
+    });
   const report = {
     schema: "seccomp-sandbox-report-1",
     passed,

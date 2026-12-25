@@ -7,10 +7,13 @@
  * exactly-once partition backfill against real Durability.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   auditColumnIfcFlow,
@@ -25,30 +28,9 @@ export interface DataCliIO {
   err(line: string): void;
 }
 
-async function runZ3(ws: WorkspaceStore, smt2: string) {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+async function askZ3(ws: WorkspaceStore, smt2: string) {
+  const res = await runZ3(ws, smt2);
   return parseZ3DataVerdict(res.exitCode, res.stdout, res.stderr);
-}
-
-async function bumpV16DataTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.dataPipelinesProved =
-    (typeof cur.dataPipelinesProved === "number" ? cur.dataPipelinesProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function verifyFencedPartitionBackfill(durability: Durability) {
@@ -100,11 +82,11 @@ async function runDemoDataChecks(ws: WorkspaceStore, durability: Durability) {
     sinkTable: "public_analytics_mart",
     sinkMaxClass: "PUBLIC" as const,
   };
-  const z3SafeIfc = await runZ3(
+  const z3SafeIfc = await askZ3(
     ws,
     auditColumnIfcFlow([{ ...edge, declassifier: "hash_sha256" }]).smt2,
   );
-  const z3LeakIfc = await runZ3(ws, auditColumnIfcFlow([{ ...edge, declassifier: "none" }]).smt2);
+  const z3LeakIfc = await askZ3(ws, auditColumnIfcFlow([{ ...edge, declassifier: "none" }]).smt2);
   const invSmt = compileDataInvariantSmt({
     baselineRows: 100_000,
     candidateRows: 100_420,
@@ -115,14 +97,9 @@ async function runDemoDataChecks(ws: WorkspaceStore, durability: Durability) {
     maxNullRateBps: 50,
     maxRowDriftBps: 100,
   });
-  const z3Invariants = await runZ3(ws, invSmt);
+  const z3Invariants = await askZ3(ws, invSmt);
   const backfill = await verifyFencedPartitionBackfill(durability);
   return { schema, z3SafeIfc, z3LeakIfc, z3Invariants, backfill };
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 interface DataPipelineSpec {
@@ -175,13 +152,13 @@ async function runCustomDataFileCheck(
   const schema = checkSchemaEvolution(spec.baselineSchema ?? [], spec.nextSchema ?? []);
   const ifc = auditColumnIfcFlow(spec.lineage ?? []);
   const [z3Ifc, z3Inv] = await Promise.all([
-    runZ3(ws, ifc.smt2),
+    askZ3(ws, ifc.smt2),
     spec.metrics
-      ? runZ3(ws, compileDataInvariantSmt(spec.metrics))
+      ? askZ3(ws, compileDataInvariantSmt(spec.metrics))
       : Promise.resolve({ proved: true, verdict: "PROVED_UNSAT" as const, detail: "no metrics" }),
   ]);
   const passed = schema.compatible && ifc.passed && z3Ifc.proved && z3Inv.proved;
-  if (passed) await bumpV16DataTelemetry(ws);
+  if (passed) await addCounts(ws, "v16", { dataPipelinesProved: 1 });
   const report = {
     schema: "data-pipeline-report-1",
     mode: "file",
@@ -250,7 +227,7 @@ export async function runDataCommand(
     );
     return 0;
   }
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) return runCustomDataFileCheck(file, ws, json, io);
   const refused = refuseWithoutInput(args, "data", "--file pipeline.json", io);
   if (refused !== null) return refused;

@@ -1,3 +1,4 @@
+import { fnv1a } from "../../../shared/kernel/fnv";
 /**
  * Closed-Loop OTel Production Telemetry -> Permanent Holdout Compiler (Frontier 2027 P4).
  * Compiles OTel / OTLP error spans into HoldoutCase scenarios, executable Bun regression tests,
@@ -79,15 +80,6 @@ export interface OtelCompileArgs {
 }
 
 const DEFAULT_SHA = "0000000000000000000000000000000000000000";
-
-function fnv1aHex(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
 
 function normalizeMessage(msg: string): string {
   return msg
@@ -189,7 +181,7 @@ export function isErrorSpan(span: OtelSpanInput): boolean {
 export function otelErrorFingerprint(span: OtelSpanInput): string {
   const norm = normalizeMessage(span.errorMessage ?? "unhandled-error");
   const key = `${span.service}|${span.operation}|${span.httpRoute ?? ""}|${span.statusCode ?? ""}|${norm}`;
-  return `otel-${fnv1aHex(key)}`;
+  return `otel-${fnv1a(key)}`;
 }
 
 function buildRegressionTest(s: Omit<CompiledHoldoutScenario, "regressionTestCode">): string {

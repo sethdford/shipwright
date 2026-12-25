@@ -6,13 +6,15 @@
  *  - Fails closed (`NOT_RUN`) on invalid/unsafe integer bounds before invoking Z3.
  *  - Only increments `vacuousSpecsBlocked` on actual spec defects (`VACUOUS`/`TRIVIAL`/`REFUTED`).
  */
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3 } from "../../../shared/kernel/solver";
 import {
   classifyStatementProbe,
   compileStatementProbeSmt2,
   parseSmtOutcome,
   type SmtSatOutcome,
-  type StatementProbeReport,
 } from "../domain/statement-probe";
 
 export interface SpecProbeIO {
@@ -40,51 +42,9 @@ const DEMO_PROBE_SPECS = {
   ].join("\n"),
 } as const;
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] !== undefined ? args[idx + 1] : undefined;
-}
-
 async function runZ3Query(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
+  const res = await runZ3(ws, smt2);
   return parseSmtOutcome(res.stdout, res.exitCode, res.timedOut);
-}
-
-async function bumpV13ProbeTelemetry(
-  ws: WorkspaceStore,
-  report: StatementProbeReport,
-): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevRuns = typeof cur.statementProbesRun === "number" ? cur.statementProbesRun : 0;
-  const prevBlocked = typeof cur.vacuousSpecsBlocked === "number" ? cur.vacuousSpecsBlocked : 0;
-  cur.statementProbesRun = prevRuns + 1;
-  if (
-    report.verdict === "VACUOUS" ||
-    report.verdict === "TRIVIAL" ||
-    report.verdict === "REFUTED"
-  ) {
-    cur.vacuousSpecsBlocked = prevBlocked + 1;
-  }
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function loadProbeText(
@@ -92,13 +52,13 @@ async function loadProbeText(
   ws: WorkspaceStore,
 ): Promise<{ readonly name: string; readonly text: string } | { readonly error: string }> {
   if (args.includes("--demo")) {
-    const demoMode = flagVal(args, "--demo-kind") ?? "nontrivial";
+    const demoMode = optionValue(args, "--demo-kind") ?? "nontrivial";
     if (demoMode !== "nontrivial" && demoMode !== "vacuous" && demoMode !== "trivial") {
       return { error: `Unknown --demo-kind '${demoMode}' (expected nontrivial|vacuous|trivial)` };
     }
     return { name: `Demo_${demoMode}`, text: DEMO_PROBE_SPECS[demoMode] };
   }
-  const file = flagVal(args, "--file") ?? flagVal(args, "-f");
+  const file = optionValue(args, "--file") ?? optionValue(args, "-f");
   const text = file ? await ws.readText(file) : null;
   if (text === null) {
     return {
@@ -134,7 +94,8 @@ export async function runSpecProbe(
     goalWithAntecedent: outcomes[1],
     negatedGoalWithAntecedent: outcomes[2],
   });
-  await bumpV13ProbeTelemetry(ws, report);
+  const blocked = ["VACUOUS", "TRIVIAL", "REFUTED"].includes(report.verdict);
+  await addCounts(ws, "v13", { statementProbesRun: 1, vacuousSpecsBlocked: blocked ? 1 : 0 });
   io.out(
     args.includes("--json")
       ? `${JSON.stringify(report, null, 2)}\n`

@@ -1,14 +1,16 @@
 /** F5-compliant Durability-backed adapter for `shipwright decompose`. */
+
 import { readFileSync } from "node:fs";
 import type { DecomposePort } from "../../contexts/planning";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { gateUntrustedInput } from "../agent/untrusted";
 import { commandAgent } from "../delivery/command-agent";
 import { GhIssueTracker } from "../github/gh-issue-tracker";
 import { runOrFail } from "../process/run-or-fail";
-import { toAdapterError, withStateLease } from "./state-lease";
+import { withStateLease } from "./state-lease";
 import { saveSubtaskPlan } from "./subtask-plan";
 
 const DECOMPOSE_EVENTS_RUN = "planning:decompose:events";
@@ -74,7 +76,7 @@ export class DurabilityDecomposePort implements DecomposePort {
         type: "decompose.schedule",
         data: { issue, ...waves },
       });
-      return res.ok ? ok(ref) : err(toAdapterError(res.error));
+      return res.ok ? ok(ref) : err(durabilityFailure(res.error));
     });
   }
 
@@ -85,7 +87,7 @@ export class DurabilityDecomposePort implements DecomposePort {
         type,
         data,
       });
-      return res.ok ? ok(undefined) : err(toAdapterError(res.error));
+      return res.ok ? ok(undefined) : err(durabilityFailure(res.error));
     }).catch(() => {});
   }
 }

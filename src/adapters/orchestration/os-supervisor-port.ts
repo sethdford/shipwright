@@ -1,8 +1,7 @@
 /** OS adapter for `shipwright launchd` (macOS launchctl + Linux systemd user services). */
+
 import {
-  accessSync,
   chmodSync,
-  constants,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -21,27 +20,10 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
+import { childEnv as envForChild, findInPath, isExecutable } from "../process/child-env";
 import { withStateLease } from "../state/state-lease";
 
 const LAUNCHD_EVENTS_RUN_ID = "launchd-events";
-
-function isExecutable(file: string): boolean {
-  try {
-    accessSync(file, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function findInPath(name: string, pathEnv: string | undefined): string | null {
-  for (const dir of (pathEnv ?? "").split(":")) {
-    if (!dir) continue;
-    const candidate = join(dir, name);
-    if (isExecutable(candidate)) return candidate;
-  }
-  return null;
-}
 
 function resolveReal(file: string): string {
   try {
@@ -49,14 +31,6 @@ function resolveReal(file: string): string {
   } catch {
     return file;
   }
-}
-
-function toStringEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
 }
 
 export class OsSupervisorPort implements SupervisorPort {
@@ -70,7 +44,7 @@ export class OsSupervisorPort implements SupervisorPort {
     private readonly repoRoot: string,
   ) {
     this.home = resolvePaths(env).home;
-    this.childEnv = toStringEnv(env);
+    this.childEnv = envForChild(env);
   }
 
   detectOs(): { readonly os: SupervisorOs; readonly rawOs: string } {

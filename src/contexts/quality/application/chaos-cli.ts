@@ -5,7 +5,9 @@
  * and proves each synthesized Z3 QF_LIA guard eliminates the fault class (`sat` -> `unsat`).
  */
 
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   CHAOS_SCENARIOS,
@@ -19,18 +21,9 @@ export interface ChaosCliIO {
 }
 
 async function runZ3Verdict(ws: WorkspaceStore, smt2: string): Promise<"sat" | "unsat" | "other"> {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  const line = res.stdout.trim().split("\n")[0]?.trim() ?? "";
-  if (line === "sat" || line === "unsat") return line;
-  return "other";
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  const val = idx >= 0 ? args[idx + 1] : undefined;
-  return val && !val.startsWith("--") ? val : undefined;
+  const res = await runZ3(ws, smt2);
+  const answer = solverAnswer(res.stdout);
+  return answer === "unknown" ? "other" : answer;
 }
 
 async function verifyScenario(ws: WorkspaceStore, scenario: ChaosScenario) {
@@ -79,7 +72,7 @@ export async function runChaosCommand(
     return emitChaosError(io, json, `chaos [FAIL]: unknown subcommand '${sub}'`);
   }
   const hasScenarioFlag = args.includes("--scenario");
-  const wanted = flagVal(args, "--scenario");
+  const wanted = optionValue(args, "--scenario");
   if (hasScenarioFlag && !wanted) {
     return emitChaosError(io, json, "chaos [FAIL]: --scenario requires a scenario id");
   }

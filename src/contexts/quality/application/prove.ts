@@ -3,7 +3,10 @@
  * Supports Z3 SMT-LIB2 (default cross-platform solver) and Anthropic Rattle/AnTT
  * (optional `--backend rattle` for `.rt` / Bazel verified builds + proof-cheating diff audit).
  */
+
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3 } from "../../../shared/kernel/solver";
 import {
   compileBuiltinObligations,
   extractObligationsFromText,
@@ -15,7 +18,7 @@ import {
 } from "../domain/formal-prover";
 import { handleCveProveMode, handleSpecLockMode } from "./patch-guard";
 import { handlePolyglotProveMode, writeFormalCertSarif } from "./polyglot-prove";
-import { flagValue, type ProveIO, runRattleProve } from "./prove-rattle";
+import { type ProveIO, runRattleProve } from "./prove-rattle";
 import { dispatchProveSubcommand } from "./prove-subcommands";
 import { runSynthesizedProof } from "./spec-synth";
 
@@ -39,11 +42,11 @@ const HELP_TEXT = [
 ].join("\n");
 
 function resolveBackend(args: readonly string[]): "z3" | "rattle" {
-  const explicit = flagValue(args, "--backend")?.toLowerCase();
+  const explicit = optionValue(args, "--backend")?.toLowerCase();
   if (explicit === "rattle") return "rattle";
   if (explicit === "z3") return "z3";
-  const file = flagValue(args, "--file") ?? "";
-  if (file.endsWith(".rt") || file.endsWith(".antt") || flagValue(args, "--target")) {
+  const file = optionValue(args, "--file") ?? "";
+  if (file.endsWith(".rt") || file.endsWith(".antt") || optionValue(args, "--target")) {
     return "rattle";
   }
   return "z3";
@@ -54,7 +57,7 @@ async function loadObligations(
   ws: WorkspaceStore,
   io: ProveIO,
 ): Promise<FormalObligation[] | null> {
-  const file = flagValue(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) {
     const raw = await ws.readText(file);
     if (raw === null) {
@@ -68,7 +71,7 @@ async function loadObligations(
     }
     return obs;
   }
-  const preset = flagValue(args, "--preset") ?? "all";
+  const preset = optionValue(args, "--preset") ?? "all";
   const obs = compileBuiltinObligations(preset);
   if (obs.length === 0) {
     io.err(`✗ Unknown preset: ${preset} (use durability-fencing, budget-cap, trust-tier, or all)`);
@@ -81,7 +84,7 @@ async function runObligation(
   ob: FormalObligation,
   ws: WorkspaceStore,
 ): Promise<FormalProofVerdict> {
-  const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: ob.smtLib2, timeoutMs: 15_000 });
+  const proc = await runZ3(ws, ob.smtLib2);
   const parsed = parseZ3Output(proc.stdout);
   return {
     id: ob.id,
@@ -125,7 +128,7 @@ async function handleSynthesizeMode(
     io.err(`✗ ${res.error ?? "spec synthesis failed"}`);
     return 1;
   }
-  const outPath = flagValue(args, "--out");
+  const outPath = optionValue(args, "--out");
   if (outPath) await ws.writeText(outPath, `${JSON.stringify(res.report, null, 2)}\n`);
   if (args.includes("--json")) {
     io.out(JSON.stringify(res.report, null, 2));
@@ -148,19 +151,19 @@ async function dispatchProveSpecialMode(
   ws: WorkspaceStore,
   io: ProveIO,
 ): Promise<number | null> {
-  const synthTarget = flagValue(args, "--synthesize");
+  const synthTarget = optionValue(args, "--synthesize");
   if (synthTarget) return handleSynthesizeMode(synthTarget, args, ws, io);
-  const cveTarget = flagValue(args, "--cve");
+  const cveTarget = optionValue(args, "--cve");
   if (args.includes("--cve") && (!cveTarget || cveTarget.startsWith("--"))) {
     io.err("✗ prove --cve needs the file to check: shipwright prove --cve <file.ts>");
     return 1;
   }
   if (cveTarget) return handleCveProveMode(cveTarget, args.includes("--json"), ws, io);
-  const polyTarget = flagValue(args, "--polyglot");
+  const polyTarget = optionValue(args, "--polyglot");
   if (polyTarget) {
     return handlePolyglotProveMode(
       polyTarget,
-      flagValue(args, "--sarif"),
+      optionValue(args, "--sarif"),
       args.includes("--json"),
       ws,
       io,
@@ -203,11 +206,11 @@ export async function runProve(
   const verdicts: FormalProofVerdict[] = [];
   for (const ob of obligations) verdicts.push(await runObligation(ob, ws));
   const cert = summarizeCertificate("z3", ver.stdout.trim(), verdicts);
-  const outPath = flagValue(args, "--out");
+  const outPath = optionValue(args, "--out");
   if (outPath) await ws.writeText(outPath, `${JSON.stringify(cert, null, 2)}\n`);
-  const sarifPath = flagValue(args, "--sarif");
+  const sarifPath = optionValue(args, "--sarif");
   if (sarifPath)
-    await writeFormalCertSarif(cert, sarifPath, flagValue(args, "--file") ?? "preset", ws);
+    await writeFormalCertSarif(cert, sarifPath, optionValue(args, "--file") ?? "preset", ws);
   renderSummary(cert, args.includes("--json"), io);
   if (cert.verdict === "proved") return 0;
   return cert.verdict === "counterexample" ? 2 : 1;

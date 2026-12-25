@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { complianceSha256Hex } from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   compileLedgerConservationSmt,
   evaluateMlReleaseGate,
@@ -65,21 +65,21 @@ describe("mlops-compliance (v16.0 Pack 6 — MLOps Gate & Regulated Compliance)"
             controlId: "CC6.1",
             title: "Logical access & F10 fencing",
             passed: true,
-            evidenceDigest: complianceSha256Hex("cc6.1"),
+            evidenceDigest: sha256Hex("cc6.1"),
           },
           {
             framework: "ISO27001",
             controlId: "A.8.25",
             title: "Secure development & Z3 formal gates",
             passed: true,
-            evidenceDigest: complianceSha256Hex("a8.25"),
+            evidenceDigest: sha256Hex("a8.25"),
           },
           {
             framework: "HIPAA",
             controlId: "164.312(b)",
             title: "Tamper-evident audit controls",
             passed: true,
-            evidenceDigest: complianceSha256Hex("hipaa"),
+            evidenceDigest: sha256Hex("hipaa"),
           },
         ],
       },

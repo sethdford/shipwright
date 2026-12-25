@@ -3,7 +3,9 @@
  * Compiles Markdown/issue requirements into atomic `REQ-*` specs, runs live `z3`
  * satisfiability + unsat-core proof checking, and returns exit 2 on contradictions.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import {
   compileFormalSpec,
   detectStaticContradictions,
@@ -90,14 +92,8 @@ async function runZ3Check(
   readonly satisfiable: boolean;
   readonly contradictingReqIds: readonly string[];
 }> {
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
-  const first = res.stdout.split(/\r?\n/).find((l) => l.trim() === "sat" || l.trim() === "unsat");
-  if (!first) {
+  const res = await runZ3(ws, smt2);
+  if (solverAnswer(res.stdout) === "unknown") {
     return {
       solver: "static-fallback",
       satisfiable: staticContradictions.length === 0,
@@ -113,12 +109,7 @@ async function runZ3Implication(
   smt2: string | null,
 ): Promise<{ readonly ran: boolean; readonly sat: boolean; readonly witness?: string }> {
   if (!smt2) return { ran: true, sat: false };
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
+  const res = await runZ3(ws, smt2);
   return parseZ3ImplicationOutput(res.stdout);
 }
 

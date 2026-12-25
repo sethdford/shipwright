@@ -1,12 +1,14 @@
 /** Git worktree + process adapter implementing `DiffVerifyPort`. */
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiffVerifyPort, DiffVerifyReport, ProbeRunOutput } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import { err, ok } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { BunProcessRunner } from "../process/bun-process-runner";
-import { toAdapterError, withStateLease } from "../state/state-lease";
+import { withStateLease } from "../state/state-lease";
 
 export class GitDiffVerifyPort implements DiffVerifyPort {
   private readonly runner = new BunProcessRunner({ reapGroup: true });
@@ -83,7 +85,7 @@ export class GitDiffVerifyPort implements DiffVerifyPort {
           latencyDeltaPct: report.latencyDeltaPct,
         },
       });
-      return res.ok ? ok(undefined) : err(toAdapterError(res.error));
+      return res.ok ? ok(undefined) : err(durabilityFailure(res.error));
     });
   }
 }

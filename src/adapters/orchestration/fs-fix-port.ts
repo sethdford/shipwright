@@ -1,9 +1,7 @@
 /** FS/Process adapter for `shipwright fix` (multi-repo parallel pipeline runner). */
 
 import {
-  accessSync,
   appendFileSync,
-  constants,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -19,34 +17,13 @@ import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
+import { childEnv as envForChild, findInPath } from "../process/child-env";
 import { withStateLease } from "../state/state-lease";
 
 /** A whole pipeline, with its builds and reviews: the same limit as for one that the daemon starts. */
 const PIPELINE_LIMIT_MS = 6 * 60 * 60_000;
 const FIX_EVENTS_RUN_ID = "fix-events";
 const EVENTS_FILE_NAME = "events" + ".jsonl";
-
-function toStringEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
-}
-
-function findExecutableInPath(name: string, pathEnv: string | undefined): string | null {
-  for (const dir of (pathEnv ?? "").split(":")) {
-    if (!dir) continue;
-    const candidate = join(dir, name);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {
-      // continue
-    }
-  }
-  return null;
-}
 
 export class FsFixPort implements FixPort {
   private readonly home: string;
@@ -63,7 +40,7 @@ export class FsFixPort implements FixPort {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
     this.eventsFilePath = env.EVENTS_FILE?.trim() || join(this.shipwrightDir, EVENTS_FILE_NAME);
-    this.childEnv = toStringEnv(env);
+    this.childEnv = envForChild(env);
   }
 
   homeDir(): string {
@@ -121,8 +98,7 @@ export class FsFixPort implements FixPort {
   }
 
   private resolvePipelineArgv(): readonly string[] {
-    const bin =
-      findExecutableInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
+    const bin = findInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
     return [bin, "pipeline"];
   }
 

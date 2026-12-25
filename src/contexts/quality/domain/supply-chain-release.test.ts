@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { machineSha256Hex } from "./machine-receipt";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   auditSbomAndLockfile,
   signSupplyChainReceipt,
@@ -8,8 +8,8 @@ import {
 
 describe("supply-chain-release (v16.0 Pack 4 — Zero-Trust Supply-Chain & Binary Release)", () => {
   test("verifies pinned SBOM + lockfile and rejects unpinned or vulnerable packages", () => {
-    const h1 = machineSha256Hex("zod@3.24.2");
-    const h2 = machineSha256Hex("typescript@5.8.3");
+    const h1 = sha256Hex("zod@3.24.2");
+    const h2 = sha256Hex("typescript@5.8.3");
     const good = auditSbomAndLockfile(
       [
         { name: "zod", version: "3.24.2", sha256: h1, license: "MIT" },
@@ -34,12 +34,12 @@ describe("supply-chain-release (v16.0 Pack 4 — Zero-Trust Supply-Chain & Binar
   test("signs 67-chain WOTS-SHA256-w16 receipt and rejects any tampered claim offline", () => {
     const claims = {
       releaseTag: "v16.0.0",
-      sbomSha256: machineSha256Hex("sbom"),
-      lockfileSha256: machineSha256Hex("lockfile"),
+      sbomSha256: sha256Hex("sbom"),
+      lockfileSha256: sha256Hex("lockfile"),
       packageCount: 12,
       reachableCriticalOrHighCves: 0,
-      elfBinarySha256: machineSha256Hex("elf"),
-      elfMerkleRoot: machineSha256Hex("merkle"),
+      elfBinarySha256: sha256Hex("elf"),
+      elfMerkleRoot: sha256Hex("merkle"),
       elfHardened: true,
       hermeticSandboxProved: true,
     };

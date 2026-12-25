@@ -8,7 +8,9 @@
  *  - Rejects non-zero Z3 exit codes or `(error ...)` lines in `runZ3DriftCert`.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   compileDroDriftSmt2,
@@ -56,46 +58,14 @@ async function runZ3DriftCert(
   smt2: string | null,
 ): Promise<{ readonly status: "PROVED_DRIFT_SAFE" | "DRIFT_COUNTEREXAMPLE" | "NOT_RUN" }> {
   if (!ws || !smt2) return { status: "NOT_RUN" };
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
+  const res = await runZ3(ws, smt2);
   if (res.timedOut || res.exitCode !== 0 || /^[ \t]*\(error\b/im.test(res.stdout)) {
     return { status: "NOT_RUN" };
   }
-  const line = res.stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l === "sat" || l === "unsat");
+  const line = solverAnswer(res.stdout);
   if (line === "unsat") return { status: "PROVED_DRIFT_SAFE" };
   if (line === "sat") return { status: "DRIFT_COUNTEREXAMPLE" };
   return { status: "NOT_RUN" };
-}
-
-async function bumpV13DroTelemetry(
-  ws: WorkspaceStore | undefined,
-  certified: boolean,
-): Promise<void> {
-  if (!ws?.home || !certified) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prev = typeof cur.droBoundsCertified === "number" ? cur.droBoundsCertified : 0;
-  cur.droBoundsCertified = prev + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 function costsFor(rawCosts: string | undefined, demo: boolean, rawSamples: string | undefined) {
@@ -160,7 +130,7 @@ export async function runCanaryDro(
     !canary.rollback &&
     bats.decision !== "DENY_TAIL_RISK" &&
     z3Drift.status === "PROVED_DRIFT_SAFE";
-  await bumpV13DroTelemetry(ws, passed);
+  if (passed) await addCounts(ws, "v13", { droBoundsCertified: 1 });
   const payload = { schema: "dro-cert-1", passed, canary, bats, z3Drift };
   io.out(
     args.includes("--json")

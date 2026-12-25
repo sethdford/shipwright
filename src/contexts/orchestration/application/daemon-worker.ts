@@ -10,7 +10,6 @@ import {
 } from "../domain/daemon-health";
 import {
   type DaemonIssue,
-  extractIssueDependencies,
   isPriorityLaneIssue,
   type QualityMemory,
   selectPipelineTemplate,
@@ -26,6 +25,7 @@ import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { retriageAfterResume } from "./daemon-retriage";
+import { isBlockedIssue } from "./daemon-triage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates } from "./gates";
@@ -85,15 +85,6 @@ interface QueuedIssuePayload {
   readonly resume: boolean;
 }
 
-async function isBlockedByDeps(ports: DaemonPorts, issue: DaemonIssue): Promise<boolean> {
-  const deps = extractIssueDependencies(`${issue.title} ${issue.body}`);
-  for (const dep of deps) {
-    const res = await ports.issues.isIssueClosed(dep);
-    if (!res.ok || !res.value) return true;
-  }
-  return false;
-}
-
 async function enqueueIfEligible(
   ports: DaemonPorts,
   issue: DaemonIssue,
@@ -103,7 +94,7 @@ async function enqueueIfEligible(
   weights: Readonly<Record<string, TemplateWeight>> | null,
 ): Promise<boolean> {
   if (state.active.has(issue.number) || issue.labels.includes("in-progress")) return false;
-  if (await isBlockedByDeps(ports, issue)) return false;
+  if (await isBlockedIssue(ports, issue)) return false;
   const priorityLane =
     config.priorityLane && isPriorityLaneIssue(issue.labels, config.priorityLaneLabels);
   const template = selectPipelineTemplate({

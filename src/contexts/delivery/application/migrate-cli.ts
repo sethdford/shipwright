@@ -7,10 +7,13 @@
  * execution against real Durability.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { auditMigrationPlan, parseZ3MigrationVerdict } from "../domain/migration-verifier";
 
@@ -31,10 +34,8 @@ const SQLITE_DUAL_VERSION_PROBE = [
   "console.log(JSON.stringify({ ok: rows.length === 4, rows: rows.length }));",
 ].join(" ");
 
-async function runZ3(ws: WorkspaceStore, smt2: string) {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+async function askZ3(ws: WorkspaceStore, smt2: string) {
+  const res = await runZ3(ws, smt2);
   return parseZ3MigrationVerdict(res.exitCode, res.stdout, res.stderr);
 }
 
@@ -81,24 +82,6 @@ async function verifyFencedMigration(durability: Durability) {
   };
 }
 
-async function bumpV16MigrationTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.migrationsProved = (typeof cur.migrationsProved === "number" ? cur.migrationsProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function runMigrationDemoChecks(ws: WorkspaceStore, durability: Durability) {
   const dualVersionOk = await runLiveDualVersionSqliteCheck(ws);
   const safePlan = auditMigrationPlan({
@@ -119,16 +102,11 @@ async function runMigrationDemoChecks(ws: WorkspaceStore, durability: Durability
     dualVersionCompatible: false,
   });
   const [z3Safe, z3Unsafe, fenced] = await Promise.all([
-    runZ3(ws, safePlan.smt2),
-    runZ3(ws, unsafePlan.smt2),
+    askZ3(ws, safePlan.smt2),
+    askZ3(ws, unsafePlan.smt2),
     verifyFencedMigration(durability),
   ]);
   return { dualVersionOk, safePlan, z3Safe, z3Unsafe, fenced };
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function splitUpDownSql(raw: string): { readonly upSql: string; readonly downSql: string } {
@@ -169,9 +147,9 @@ async function runSqlFileMigrationCheck(
     downSql,
     dualVersionCompatible: true,
   });
-  const z3 = await runZ3(ws, audit.smt2);
+  const z3 = await askZ3(ws, audit.smt2);
   const passed = audit.safe && z3.proved;
-  if (passed) await bumpV16MigrationTelemetry(ws);
+  if (passed) await addCounts(ws, "v16", { migrationsProved: 1 });
   const report = {
     schema: "migration-verify-report-1",
     mode: "file",
@@ -239,9 +217,9 @@ export async function runMigrateCommand(
     );
     return 0;
   }
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) {
-    const rawPhase = flagVal(args, "--phase");
+    const rawPhase = optionValue(args, "--phase");
     const phase = rawPhase === "backfill" || rawPhase === "contract" ? rawPhase : "expand";
     return runSqlFileMigrationCheck(file, phase, ws, json, io);
   }

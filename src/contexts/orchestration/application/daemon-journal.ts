@@ -2,6 +2,7 @@ import type { Durability, FenceToken, JournalEntry } from "../../../shared/kerne
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { claimStream } from "../../../shared/kernel/stream-lease";
+import { finishWork } from "../../../shared/kernel/work-lease";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonEvent } from "../domain/daemon-metrics";
 
@@ -40,14 +41,7 @@ export async function withDaemonLease<T>(
   if (!claimed.value) {
     return err({ kind: "transient", message: `could not claim lease for ${streamId}` });
   }
-  let outcome: "succeeded" | "failed" = "failed";
-  try {
-    const res = await fn(claimed.value.fence);
-    outcome = res.ok ? "succeeded" : "failed";
-    return res;
-  } finally {
-    await durability.queue.complete(claimed.value.fence, outcome);
-  }
+  return finishWork(durability.queue, claimed.value.fence, fn);
 }
 
 /** Appends a daemon system event to `RunJournal` under a short-lived lease. */

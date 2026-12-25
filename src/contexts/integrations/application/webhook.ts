@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-webhook.sh` (F2 — uses WorkspaceStore port only).
  */
+import { recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { generateHexSecret, parseWebhookEvent } from "../domain/webhook";
 
@@ -91,10 +92,7 @@ async function handleProcess(
     io.err("Invalid webhook JSON payload");
     return 1;
   }
-  const evLine = `${JSON.stringify({ type: "webhook.received", ...summary, ts: new Date().toISOString() })}\n`;
-  const evPath = `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(evPath)) ?? "";
-  await ws.writeText(evPath, `${prev}${evLine}`);
+  await recordEvent(ws, "webhook.received", { ...summary });
   io.out(
     summary.shouldDispatch ? `PROCESSED issue #${summary.issueNumber}` : `IGNORED ${summary.event}`,
   );

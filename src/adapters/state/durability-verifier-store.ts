@@ -3,7 +3,8 @@ import { FEATURES, type StoredVerifier, type VerifierStore } from "../../context
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-import { appendStateEntry, toAdapterError } from "./state-lease";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
+import { appendStateEntry } from "./state-lease";
 
 export const VERIFIER_MODEL_RUN_ID = "state:verifier-model";
 
@@ -33,7 +34,7 @@ export class DurabilityVerifierStore implements VerifierStore {
 
   async load(): Promise<Result<StoredVerifier | null, AdapterError>> {
     const entries = await this.durability.journal.read(VERIFIER_MODEL_RUN_ID);
-    if (!entries.ok) return err(toAdapterError(entries.error));
+    if (!entries.ok) return err(durabilityFailure(entries.error));
     const latest = entries.value.at(-1);
     if (!latest) return ok(null);
     const parsed = Stored.safeParse(latest.data);

@@ -6,13 +6,15 @@
  * receipt key. `--verify <receipt.json>` accepts only receipts sealed by a trusted key (ADR-0044).
  */
 
+import { updateCounters } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   computeMachineClaimsDigest,
   type MachineAttestationClaims,
-  machineSha256Hex,
   type SignedMachineProofReceipt,
   signMachineProofReceipt,
   verifyMachineProofReceipt,
@@ -21,11 +23,6 @@ import {
 export interface MachineReceiptIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function parseJsonObj(raw: string): Record<string, unknown> {
@@ -37,21 +34,13 @@ function parseJsonObj(raw: string): Record<string, unknown> {
   }
 }
 
-async function bumpV15AttestTelemetry(ws: WorkspaceStore, receiptDigest: string): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v15-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  const cur = raw ? parseJsonObj(raw) : {};
-  const bump = (k: string) => {
-    cur[k] = (typeof cur[k] === "number" ? (cur[k] as number) : 0) + 1;
-  };
-  bump("machineReceiptsSigned");
-  bump("cetBinariesAudited");
-  bump("hermeticSandboxesVerified");
-  cur.lastReceiptDigest = receiptDigest;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
+const countReceipt = (ws: WorkspaceStore, digest: string): Promise<void> =>
+  updateCounters(ws, "v15", (soFar) => ({
+    machineReceiptsSigned: soFar("machineReceiptsSigned") + 1,
+    cetBinariesAudited: soFar("cetBinariesAudited") + 1,
+    hermeticSandboxesVerified: soFar("hermeticSandboxesVerified") + 1,
+    lastReceiptDigest: digest,
+  }));
 
 async function runCliJson(
   ws: WorkspaceStore,
@@ -107,7 +96,7 @@ async function toolchainCommit(ws: WorkspaceStore): Promise<string | null> {
 
 /** `issuedAt` is outside the claims digest, so the seal covers it too. */
 const sealDigest = (r: SignedMachineProofReceipt): string =>
-  machineSha256Hex(`${computeMachineClaimsDigest(r.claims)}|${r.issuedAt}`);
+  sha256Hex(`${computeMachineClaimsDigest(r.claims)}|${r.issuedAt}`);
 
 async function checkReceipt(receipt: SignedMachineProofReceipt, ws: WorkspaceStore) {
   const integrity = verifyMachineProofReceipt(receipt);
@@ -197,8 +186,9 @@ export async function runProveAttest(
   io: MachineReceiptIO,
 ): Promise<number> {
   const json = args.includes("--json");
-  const verifyPath = flagVal(args, "--verify");
-  if (verifyPath) return handleVerifyReceipt(verifyPath, flagVal(args, "--commit"), json, ws, io);
+  const verifyPath = optionValue(args, "--verify");
+  if (verifyPath)
+    return handleVerifyReceipt(verifyPath, optionValue(args, "--commit"), json, ws, io);
 
   const collected = await collectLiveClaims(ws);
   if (!collected.ok) {
@@ -210,11 +200,12 @@ export async function runProveAttest(
   const receipt = await sealReceipt(signMachineProofReceipt(collected.claims, seed), ws);
   const verification = await checkReceipt(receipt, ws);
   const outPath =
-    flagVal(args, "--out") ?? (ws.home ? `${ws.home}/.shipwright/v15-machine-receipt.json` : null);
+    optionValue(args, "--out") ??
+    (ws.home ? `${ws.home}/.shipwright/v15-machine-receipt.json` : null);
   if (outPath && verification.verified) {
     await ws.writeText(outPath, `${JSON.stringify(receipt, null, 2)}\n`).catch(() => {});
   }
-  if (verification.verified) await bumpV15AttestTelemetry(ws, receipt.canonicalDigest);
+  if (verification.verified) await countReceipt(ws, receipt.canonicalDigest);
   const report = {
     schema: "machine-attest-report-1",
     passed: verification.verified,

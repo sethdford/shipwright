@@ -89,7 +89,7 @@ export {
   type SplitIssue,
 } from "./domain/split";
 export * from "./domain/statement-probe";
-export { isTestPath, testPathProblem } from "./domain/test-path";
+export { testPathProblem } from "./domain/test-path";
 export type {
   PrioritizedIssue,
   TriageAnalysis,

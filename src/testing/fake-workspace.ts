@@ -42,6 +42,7 @@ export function fakeWorkspace(options: FakeWorkspaceOptions = {}) {
     runEvents: async () => options.events ?? [],
     readText: async (path) => files.get(path) ?? null,
     writeText: async (path, text) => void files.set(path, text),
+    appendText: async (path, text) => void files.set(path, (files.get(path) ?? "") + text),
     exists: async (path) => files.has(path) || under(path).length > 0,
     listDir: async (dir) => under(dir).sort((a, b) => a.localeCompare(b)),
     remove: async (path) => void files.delete(path),

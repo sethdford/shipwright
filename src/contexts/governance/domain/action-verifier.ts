@@ -1,3 +1,4 @@
+import { mayBeTestFile } from "../../../shared/kernel/test-path";
 import { anyOf } from "../../../shared/kernel/text";
 /**
  * RefineAct Runtime Action Verifier — Pre-Execution Temporal Safety Automaton.
@@ -79,10 +80,6 @@ function isProtectedPath(target: string): boolean {
   return PROTECTED_PATH_PREFIXES.some((p) => norm === p || norm.startsWith(p));
 }
 
-function isTestFile(target: string): boolean {
-  return /\.(?:test|spec)\.[cm]?[jt]sx?$|_test\.(?:sh|py|go)$/.test(target);
-}
-
 function deny(ruleId: string, reason: string, state: ActionPolicyState): ActionVerdict {
   return { decision: "deny", ruleId, reason, nextState: state };
 }
@@ -92,7 +89,11 @@ function checkContentDenials(
   state: ActionPolicyState,
 ): ActionVerdict | null {
   const preview = action.contentPreview ?? "";
-  if (action.kind === "write" && isTestFile(action.target) && TEST_TAMPER_PATTERN.test(preview)) {
+  if (
+    action.kind === "write" &&
+    mayBeTestFile(action.target) &&
+    TEST_TAMPER_PATTERN.test(preview)
+  ) {
     return deny("test-tampering", `Refused test-weakening pattern in ${action.target}`, state);
   }
   const payload = `${action.target} ${preview} ${(action.argv ?? []).join(" ")}`;
@@ -133,7 +134,7 @@ function checkSecurityDenials(
       state,
     );
   }
-  if (action.kind === "delete" && isTestFile(action.target)) {
+  if (action.kind === "delete" && mayBeTestFile(action.target)) {
     return deny(
       "test-tampering",
       `Refused deletion of test suite mid-turn: ${action.target}`,

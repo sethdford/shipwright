@@ -1,0 +1,23 @@
+import type { WorkspaceStore } from "./ports";
+
+type SolverRun = Awaited<ReturnType<WorkspaceStore["run"]>>;
+
+/** Asks Z3 about an SMT-LIB2 text. Without Z3 on the machine the exit code is 127. */
+export function runZ3(
+  ws: Pick<WorkspaceStore, "run">,
+  smt2: string,
+  timeoutMs = 15_000,
+): Promise<SolverRun> {
+  return ws
+    .run(["z3", "-in"], { stdin: smt2, timeoutMs })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+}
+
+/**
+ * Z3's answer. Only the first line counts: Z3 also goes on after an error or an unsupported
+ * command, but then it answers about another problem, and that proves nothing.
+ */
+export function solverAnswer(stdout: string): "sat" | "unsat" | "unknown" {
+  const first = stdout.trim().split("\n")[0]?.trim();
+  return first === "sat" || first === "unsat" ? first : "unknown";
+}

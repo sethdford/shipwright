@@ -161,6 +161,8 @@ export interface WorkspaceStore {
   runEvents(): Promise<readonly RunEvent[]>;
   readText(path: string): Promise<string | null>;
   writeText(path: string, content: string, mode?: number): Promise<void>;
+  /** Adds to the end of a file, which stays whole when several processes add at once. */
+  appendText(path: string, text: string): Promise<void>;
   exists(path: string): Promise<boolean>;
   listDir(dir: string): Promise<readonly string[]>;
   remove(path: string): Promise<void>;

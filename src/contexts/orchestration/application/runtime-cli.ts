@@ -6,10 +6,14 @@
  * quarantine/rollback via Durability (`FenceToken` + `IdempotencyKey`).
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { optionValue } from "../../../shared/kernel/flags";
+import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { evaluateRuntimeDrift, type RuntimeBaseline } from "../domain/runtime-attestation";
 
@@ -18,72 +22,9 @@ export interface RuntimeCliIO {
   err(line: string): void;
 }
 
-async function bumpV17RuntimeTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.runtimeAttestationsPassed =
-    (typeof cur.runtimeAttestationsPassed === "number" ? cur.runtimeAttestationsPassed : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-async function isExec(ws: WorkspaceStore, p: string): Promise<boolean> {
-  const r = await ws
-    .run(["test", "-x", p], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  return r.exitCode === 0;
-}
-
-async function isLinuxHost(ws: WorkspaceStore): Promise<boolean> {
-  const r = await ws
-    .run(["uname", "-s"], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  return r.exitCode === 0 && r.stdout.trim() === "Linux";
-}
-
-export async function resolveRuntimeGuardBinary(ws: WorkspaceStore): Promise<string | null> {
-  const root = ws.packageRoot ?? ws.cwd;
-  const prebuilt = `${root}/native/runtime-guard-rs/target/release/runtime-guard-rs`;
-  if (await isExec(ws, prebuilt)) return prebuilt;
-  const targetDir = ws.home
-    ? `${ws.home}/.shipwright/native-target/runtime-guard-rs`
-    : `${root}/native/runtime-guard-rs/target`;
-  const cached = `${targetDir}/release/runtime-guard-rs`;
-  if (ws.home && (await isExec(ws, cached))) return cached;
-  const manifest = `${root}/native/runtime-guard-rs/Cargo.toml`;
-  const baseArgs = [
-    "cargo",
-    "build",
-    "--release",
-    "--manifest-path",
-    manifest,
-    "--target-dir",
-    targetDir,
-  ];
-  const argv = (await isLinuxHost(ws))
-    ? ["env", "RUSTFLAGS=-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now", ...baseArgs]
-    : baseArgs;
-  const build = await ws
-    .run(argv, { timeoutMs: 90_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  return build.exitCode === 0 ? cached : null;
-}
-
 async function runZ3Check(ws: WorkspaceStore, smt2: string): Promise<boolean> {
-  const r = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  return r.stdout.trim().split("\n")[0]?.trim() === "unsat";
+  const r = await runZ3(ws, smt2);
+  return solverAnswer(r.stdout) === "unsat";
 }
 
 async function verifyFencedQuarantine(durability: Durability, service: string) {
@@ -118,11 +59,6 @@ async function verifyFencedQuarantine(durability: Durability, service: string) {
   };
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 function parseGuardJson(stdout: string, stderr: string): Record<string, unknown> {
   try {
     return JSON.parse(stdout.trim()) as Record<string, unknown>;
@@ -137,28 +73,19 @@ async function runRuntimeFileWatch(
   json: boolean,
   io: RuntimeCliIO,
 ): Promise<number> {
-  const bin = await resolveRuntimeGuardBinary(ws);
-  if (!bin) {
-    io.out(
-      json
-        ? JSON.stringify({
-            schema: "runtime-attest-report-1",
-            passed: false,
-            error: "runtime-guard-rs unavailable",
-          })
-        : "runtime [FAIL]: runtime-guard-rs unavailable",
-    );
+  const file = optionValue(args, "--file") ?? "";
+  const expected = optionValue(args, "--expected-sha256");
+  const cliArgs = expected ? ["--watch", file, "--expected-sha256", expected] : ["--attest", file];
+  const run = await runNative(ws, "runtime-guard-rs", cliArgs);
+  if (run.exitCode === 127) {
+    const error = "runtime-guard-rs unavailable";
+    const report = { schema: "runtime-attest-report-1", passed: false, error };
+    io.out(json ? JSON.stringify(report) : `runtime [FAIL]: ${error}`);
     return 2;
   }
-  const file = flagVal(args, "--file") ?? "";
-  const expected = flagVal(args, "--expected-sha256");
-  const cliArgs = expected ? ["--watch", file, "--expected-sha256", expected] : ["--attest", file];
-  const run = await ws
-    .run([bin, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 2, stdout: "", stderr: "exec failed", timedOut: false }));
   const parsed = parseGuardJson(run.stdout, run.stderr);
   const passed = run.exitCode === 0 && parsed.PASS === true;
-  if (passed) await bumpV17RuntimeTelemetry(ws);
+  if (passed) await addCounts(ws, "v17", { runtimeAttestationsPassed: 1 });
   io.out(
     json
       ? JSON.stringify({ schema: "runtime-attest-report-1", passed, ...parsed }, null, 2)
@@ -168,12 +95,7 @@ async function runRuntimeFileWatch(
 }
 
 async function runRustGuardSelfTest(ws: WorkspaceStore) {
-  const bin = await resolveRuntimeGuardBinary(ws);
-  const selfRun = bin
-    ? await ws
-        .run([bin, "--self-test"], { timeoutMs: 15_000 })
-        .catch(() => ({ exitCode: 2, stdout: "", stderr: "exec failed", timedOut: false }))
-    : { exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false };
+  const selfRun = await runNative(ws, "runtime-guard-rs", ["--self-test"]);
   let guardSelf: Record<string, unknown> = {};
   try {
     guardSelf = JSON.parse(selfRun.stdout.trim()) as Record<string, unknown>;
@@ -269,10 +191,10 @@ export async function runRuntimeCommand(
     );
     return 0;
   }
-  if (args[0] === "watch" && !flagVal(args, "--expected-sha256")) {
+  if (args[0] === "watch" && !optionValue(args, "--expected-sha256")) {
     return refuseWithoutInput(args, "runtime", "--file and --expected-sha256", io) ?? 2;
   }
-  if (flagVal(args, "--file")) return runRuntimeFileWatch(args, ws, json, io);
+  if (optionValue(args, "--file")) return runRuntimeFileWatch(args, ws, json, io);
   const refused = refuseWithoutInput(args, "runtime", "--file target", io);
   if (refused !== null) return refused;
   return runRuntimeDemo(ws, durability, json, io);

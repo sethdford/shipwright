@@ -1,10 +1,10 @@
 /** Every `verify` command must refuse a well-formed receipt that no trusted key sealed (ADR-0044). */
+
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAutopilotReceipt, runAutopilotCommand } from "../../contexts/delivery";
 import {
-  complianceSha256Hex,
   createBoundEnclaveQuote,
   createZkDisclosureProof,
   runComplyCommand,
@@ -12,11 +12,7 @@ import {
   runZkCommand,
   signComplianceBundle,
 } from "../../contexts/governance";
-import {
-  createProofCarryingA2AHandoff,
-  meshSha256Hex,
-  runMeshCommand,
-} from "../../contexts/integrations";
+import { createProofCarryingA2AHandoff, runMeshCommand } from "../../contexts/integrations";
 import {
   runProveAttest,
   runSupplyChainCommand,
@@ -25,6 +21,7 @@ import {
 } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../shared/kernel/ports";
+import { sha256Hex } from "../../shared/kernel/sha256";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { FsWorkspaceStore } from "../state/fs-workspace-store";
@@ -123,7 +120,7 @@ const handoff = createProofCarryingA2AHandoff({
   toAgent: "b",
   targetRepo: "o/r",
   fleetMerkleRoot: SHA,
-  payloadDigest: meshSha256Hex("payload"),
+  payloadDigest: sha256Hex("payload"),
   seed: "attacker",
 });
 
@@ -153,7 +150,7 @@ const autopilot = createAutopilotReceipt(
       zkCircuitConservationProved: true,
     },
   },
-  complianceSha256Hex,
+  sha256Hex,
 );
 
 /** Verifying a file never touches the queue. */
