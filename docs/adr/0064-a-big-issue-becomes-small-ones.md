@@ -15,7 +15,8 @@ every worker starts from the same base and has to pass all the acceptance tests.
 
 1. **Each piece is an issue of its own.** `decompose split` files the subtasks as issues, and each one goes
    through the whole pipeline: its own tests first, review, proof, pull request and merge rule. Nothing about
-   the merge rule or its limits changes. A piece aims at 100 lines and 5 files.
+   the merge rule or its limits changes. The plan and each piece name those limits (150 lines in 6 files,
+   tests included): the first real piece was not told them and came to 307 lines, two thirds of them tests.
 2. **One at a time.** `decompose advance` hands a piece to the pipeline when the one before it was closed as
    completed, so each is built on the merged work before it. When all are done it closes the big issue.
    `shipwright-dispatch.yml` calls it every 15 minutes.

@@ -37,13 +37,14 @@ async function split() {
 describe("decompose split", () => {
   test("files one issue per piece, starts none, and takes the big one out of the queue", async () => {
     const { github, seen } = await split();
-    expect(seen.asked).toContain("100 changed lines");
+    expect(seen.asked).toContain("at most 150 changed lines in 6 files");
     expect([100, 101, 102].map(github.labels)).toEqual(Array(3).fill(["split:piece"]));
     expect(github.labels(7)).toEqual(["split:ok", "split:parent"]);
     const second = github.issues.get(101);
     expect(second?.title).toBe("Subtask 2: Implementation phase (#7, piece 2 of 3)");
     expect(second?.body).toContain("- Core features working");
     expect(second?.body).toContain("Do only this piece");
+    expect(second?.body).toContain("tests included, changes at most 150 lines in 6 files");
     expect(second?.body).toContain("<!-- shipwright-piece: parent=7 index=2 of=3 -->");
     expect(github.comments.join()).toContain("1. #100\n2. #101\n3. #102");
   });

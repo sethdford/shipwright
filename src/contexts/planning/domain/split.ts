@@ -103,6 +103,10 @@ const bullets = (lines: readonly string[]): string => lines.map((l) => `- ${l}`)
 /** Model text that came from an issue: it may not form a marker of ours. */
 const plain = (text: string): string => text.replaceAll("<!--", "").replaceAll("-->", "").trim();
 
+/** The planner, the writer of the acceptance tests and the engineer all read it in the issue. */
+const PIECE_LIMIT =
+  "**Size limit:** the whole pull request, tests included, changes at most 150 lines in 6 files. A larger one cannot merge by itself. Keep the tests compact: one table of cases instead of many tests, and nothing that is not in the criteria above.";
+
 export function renderPiece(
   parent: Pick<SplitIssue, "number" | "title">,
   order: readonly DecomposeSubtask[],
@@ -119,9 +123,10 @@ export function renderPiece(
     ...(task.test_approach ? ["## How to test", plain(task.test_approach)] : []),
     "## Scope",
     [
-      `This is piece ${at + 1} of ${order.length} of #${parent.number}. Do only this piece, in one small pull request. The pieces before it are already merged; leave the later ones alone.`,
+      `This is piece ${at + 1} of ${order.length} of #${parent.number}. Do only this piece. The pieces before it are already merged; leave the later ones alone.`,
       ...others,
     ].join("\n"),
+    PIECE_LIMIT,
     `<!-- shipwright-piece: parent=${parent.number} index=${at + 1} of=${order.length} -->`,
   ].join("\n\n");
   return {

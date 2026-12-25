@@ -26,7 +26,9 @@ import { analyzeIssue } from "./decompose-analysis";
 export const SPLIT_NO = 3;
 /** Aims below the merge rule's 150 lines and 6 files, because an estimate is often too low. */
 const PIECE_SIZE =
-  "about 100 changed lines, its tests included, in at most 5 files; a larger one always waits for a person";
+  "at most 150 changed lines in 6 files, tests and wiring included; a larger one always waits for a person. " +
+  "Tests are usually two thirds of those lines, so plan about 50 lines of code for each subtask. " +
+  "Reading new data through a port touches five files or more: make that a subtask of its own";
 
 type Step<T> = Promise<Result<T, AdapterError>>;
 
