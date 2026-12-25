@@ -83,6 +83,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
 | [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
+| [0071](0071-a-task-of-another-agent-is-an-issue.md) | A task sent over A2A becomes a labelled issue that the daemon builds; its state is read from the runs, and what cannot be done is refused | accepted | Interop |
 
 ## How the records fit together
 

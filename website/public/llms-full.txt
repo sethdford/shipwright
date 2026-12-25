@@ -166,7 +166,7 @@ Create a shell script in `~/.claude/hooks/` and wire it up in `~/.claude/setting
 # A2A v1.0 Protocol & Per-Model ROI
 URL: https://sethdford.github.io/shipwright/guides/a2a-protocol/
 
-Shipwright speaks the **Linux Foundation Agent-to-Agent (A2A) v1.0** protocol natively so external orchestrators, IDE agents, and multi-factory fleets can discover capabilities, verify integrity, and dispatch durable tasks over standard HTTP + JSON-RPC 2.0.
+Shipwright speaks the **Linux Foundation Agent-to-Agent (A2A) v1.0** protocol natively so external orchestrators, IDE agents, and multi-factory fleets can discover its skills, hand it work, and follow that work to a merged pull request over HTTP + JSON-RPC 2.0.
 
 ## Signed A2A v1.0 Agent Card
 
@@ -175,26 +175,58 @@ Every running Shipwright dashboard serves its signed Agent Card at `GET /.well-k
 - `protocolVersion: "1.0.0"`
 - `rpcEndpoint: "<origin>/a2a"`
 - `cardIntegrity: { alg: "sha256", digest: "..." }` over the canonical card payload
-- Discoverable frontier skills: `spec-check`, `triage-and-decompose`, `autonomous-pipeline`, `mutate`, `diff-verify`, `trust-attestation`, `exploit-redteam`, and `model-roi`
+- `skills`: what `POST /a2a` really answers:
+
+| Skill | What it does |
+| --- | --- |
+| `autonomous-pipeline` | Files the text as an issue. The daemon builds it, with every gate, up to a pull request. |
+| `spec-check` | Finds contradictions, vague words and missing acceptance criteria in the text. Answers at once. |
+| `model-roi` | Cost per merged PR, first-pass merge rate and rework by model, for the number of days in the text. Answers at once. |
 
 ```bash
 # Generate the A2A v1.0 Agent Card from the CLI
 shipwright agent-card --url https://factory.internal
 ```
 
-## JSON-RPC 2.0 Task Lifecycle (`POST /a2a`)
+## Hand a task to Shipwright (`POST /a2a`)
 
-External agents invoke `POST /a2a` (authorized under the `intervene` policy tier in `dashboard/services/route-authz.ts`):
+The dashboard and the daemon both have to run. A task for the pipeline becomes a GitHub issue with the daemon's label (`shipwright` unless you changed it, and the label has to exist), so it passes the same gates and limits as any other issue.
 
-- **`tasks/send`** — Dispatches a skill (executes synchronous skills like `model-roi` and `agent-card` immediately; queues autonomous pipeline work)
-- **`tasks/get`** — Retrieves task state and structured artifacts by task ID
-- **`tasks/cancel`** — Cancels an active or queued task
+```bash
+# Hand over a task and follow it until it ends or needs a person
+shipwright a2a stream http://127.0.0.1:8767 --allow-loopback --task-id export-1 \
+  --text "Add CSV export to the report page. It must quote fields that contain a comma."
+
+# Or hand it over, and ask later
+shipwright a2a send http://127.0.0.1:8767 --allow-loopback --task-id export-1 --text "..."
+shipwright a2a get http://127.0.0.1:8767 --allow-loopback --task-id export-1
+shipwright a2a cancel http://127.0.0.1:8767 --allow-loopback --task-id export-1
+```
+
+Any other client uses the same four methods: `tasks/send`, `tasks/sendSubscribe` (server-sent events), `tasks/get` and `tasks/cancel`.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8767/a2a \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tasks/send","params":{"skill":"model-roi","message":{"parts":[{"type":"text","text":"30d"}]}}}'
 ```
+
+| State | Meaning |
+| --- | --- |
+| `submitted` | The issue waits for a free worker. |
+| `working` | A run is building it. A failed run that will be tried again counts as `working`. |
+| `input-required` | The run waits for a person, for example to approve the merge. |
+| `completed` | The pull request is ready or merged. Its address is in the artifact `pull-request`. |
+| `failed` | The last run stopped, and no retry is left. |
+| `canceled` | The task was withdrawn before a run began. |
+
+Sending the same task id twice gives the same task, so a client may safely repeat a request. A task can be canceled until a run begins; after that, only a person stops the run.
+
+Shipwright refuses a task, and says why, when the skill is unknown, when an open issue already asks for the same, when 10 tasks of other agents are open, or when `X-Shipwright-Max-Budget-Usd` (`--budget`) is below the $12 that one run may cost.
+
+### Who may call
+
+On your own machine without sign-in, every local program may call. On a dashboard with GitHub sign-in, set `SHIPWRIGHT_A2A_ACCEPT_TOKEN` and give that token to the other agent, which sends it as `Authorization: Bearer`. It opens `POST /a2a` and the agent card, and nothing else. A signed-in person needs the role `operator`. To call another agent that asks for a token, set `SHIPWRIGHT_A2A_TOKEN`.
 
 You can also test `POST /a2a` interactively inside the Dashboard under **Safety → Frontier Control Plane → A2A v1.0 Live Task Console**.
 
@@ -5808,7 +5840,7 @@ All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For th
 | `shipwright lead plan \| approve \| drift` | Plans a spec as a task graph and detects drift between spec and code | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright immune entropy \| scan \| synthesize-rule` | Scores repository entropy and turns written rules into `ast-grep` checks | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
 | `shipwright merge-train plan \| verify-merkle \| crdt` | Batches PRs into merge waves, verifies Merkle provenance, and finds conflicts between symbols | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
-| `shipwright a2a discover \| send \| stream <origin>` | Linux Foundation A2A `1.0.0` JSON-RPC client with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright a2a discover \| send \| stream \| get \| cancel <origin>` | Hand a task to another agent over A2A and follow it; `a2a task` is how the dashboard takes tasks on | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright trust sign \| verify \| gate` | Sign/verify SLSA/in-toto Ed25519 & keyless Sigstore OIDC `ProofReceipt` attestations and Tier 0/1/2 auto-merge policy | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
 | `shipwright redteam scan \| pin \| verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |

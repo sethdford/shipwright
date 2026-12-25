@@ -178,17 +178,24 @@ function renderOtelAndA2A(d: FrontierSummary): string {
     `<p class="frontier-muted">Endpoint: <code>POST /a2a</code> · ${d.a2a.skillCount} discoverable skills</p>` +
     `<div class="a2a-controls"><select id="a2a-skill-select" aria-label="A2A skill">${skillOpts}</select>` +
     `<button type="button" id="a2a-send-btn" class="btn-primary">Dispatch A2A Task</button></div>` +
-    `<pre id="a2a-console-output" class="frontier-code">Ready — click Dispatch A2A Task to invoke POST /a2a (JSON-RPC 2.0).</pre></div>`
+    `<textarea id="a2a-text" rows="3" aria-label="Task text" placeholder="What to build or check. autonomous-pipeline files it as an issue and builds it."></textarea>` +
+    `<pre id="a2a-console-output" class="frontier-code">Ready. Dispatch A2A Task sends the text to POST /a2a (JSON-RPC 2.0).</pre></div>`
   );
 }
 
 function wireA2AConsole(root: HTMLElement): void {
   const btn = root.querySelector<HTMLButtonElement>("#a2a-send-btn");
   const select = root.querySelector<HTMLSelectElement>("#a2a-skill-select");
+  const input = root.querySelector<HTMLTextAreaElement>("#a2a-text");
   const out = root.querySelector<HTMLElement>("#a2a-console-output");
-  if (!btn || !select || !out) return;
+  if (!btn || !select || !input || !out) return;
   btn.addEventListener("click", () => {
-    const skill = select.value || "model-roi";
+    const skill = select.value;
+    const text = input.value.trim();
+    if (text === "" && skill !== "model-roi") {
+      out.textContent = `Write what ${skill} should work on first.`;
+      return;
+    }
     out.textContent = `Dispatching JSON-RPC tasks/send (${skill})…`;
     fetch("/a2a", {
       method: "POST",
@@ -197,7 +204,7 @@ function wireA2AConsole(root: HTMLElement): void {
         jsonrpc: "2.0",
         id: `ui-${Date.now()}`,
         method: "tasks/send",
-        params: { skill, message: { parts: [{ type: "text", text: "dashboard-live-probe" }] } },
+        params: { skill, message: { parts: [{ type: "text", text }] } },
       }),
     })
       .then((r) => r.json())

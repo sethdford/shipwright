@@ -16,6 +16,7 @@ import { handleNotificationsAndRbacRoute } from "./routes/notifications.js";
 import { handleQualityRoute } from "./routes/quality.js";
 import { handleTeamRoute } from "./routes/team.js";
 import { handleTelemetryRoute } from "./routes/telemetry.js";
+import { isAgentCall } from "./services/agent-access.js";
 import { sanitizeJoinTokenMetadata, verifyWorkerCredential } from "./services/auth-flow.js";
 import { evaluateBreakerSnapshot, resolveArtifactContent } from "./services/durability-reader.js";
 import { createFeedReader } from "./services/factory-feed.js";
@@ -40,8 +41,7 @@ import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
-  checkRemoteDaemonHealth, fetchGithubIssueSummary, 
-  processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff,scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
+  a2aCommands, checkRemoteDaemonHealth, fetchGithubIssueSummary, processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff, scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
@@ -171,7 +171,7 @@ function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response
 
 async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
   // Stopping a run needs the runs of this moment, not those of the last page update.
-  if (/^\/api\/(intervention\/|emergency-brake)/.test(pathname)) await feed.refresh();
+  if (/^\/(a2a$|api\/(intervention\/|emergency-brake))/.test(pathname)) await feed.refresh();
   const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
     home: HOME, daemonStatePath: fleet.daemonStatePath, readDaemonState: fleet.readDaemonState,
     activeJob: fleet.activeJob, runBulkIntervention, runActions, sendRunMessage, treeOk, runEmergencyBrake,
@@ -192,7 +192,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
     dbQueryHeartbeats: db.queryHeartbeats, getDb: db.getDb,
   });
   if (telemetryRes) return telemetryRes;
-  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents }))
+  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents, a2a: a2aCommands }))
     ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents })
     ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })
@@ -235,7 +235,7 @@ async function handleAdminRoutes(req: Request, pathname: string, url: URL): Prom
   });
 }
 
-async function routeRequest(req: Request, server: Bun.Server<WsData>): Promise<Response | undefined> {
+async function routeRequest(req: Request, server: Bun.Server<WsData>, isAgent: boolean): Promise<Response | undefined> {
   const url = new URL(req.url);
   const { pathname } = url;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -243,7 +243,7 @@ async function routeRequest(req: Request, server: Bun.Server<WsData>): Promise<R
     ?? (await handleGitHubWebhookRoute(req, pathname, { home: HOME, processWebhook }));
   if (pub) return pub;
   if (pathname === "/ws" || pathname === "/ws/events") return handleWsUpgrade(req, pathname, server);
-  if (oauth.isAuthEnabled && !isFleetRoute(pathname) && !sessions.getSession(req)) {
+  if (oauth.isAuthEnabled && !isAgent && !isFleetRoute(pathname) && !sessions.getSession(req)) {
     return new Response(null, { status: 302, headers: { Location: "/login" } });
   }
   return handleCoreApiRoutes(req, pathname, url)
@@ -258,20 +258,21 @@ const server = Bun.serve<WsData>({
   port: PORT,
   hostname: HOST,
   async fetch(req, srv) {
-    if (/^\/api\/(intervention\/|emergency-brake)/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
+    if (/^\/(a2a$|api\/(intervention\/|emergency-brake))/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
     const presented = presentedToken(req);
     const workerValid = verifyWorkerCredential(machinesStore.readWorkerCredentialsFile(), presented) !== null;
     const fleetValid = tokenMatches(GUARD.fleetToken, presented) || workerValid;
     const hasSession = oauth.isAuthEnabled && sessions.getSession(req) !== null;
     const blocked = guardRequest(req, GUARD, hasSession, workerValid);
     if (blocked) return withSecurityHeaders(withCors(blocked, req, GUARD));
-    const denied = authorizeRequest(req, {
+    const isAgent = isAgentCall(req);
+    const denied = isAgent ? null : authorizeRequest(req, {
       authEnabled: oauth.isAuthEnabled,
       fleetTokenValid: fleetValid,
       sessionRole: oauth.isAuthEnabled ? sessions.getSession(req)?.role : undefined,
     });
     if (denied) return withSecurityHeaders(withCors(denied, req, GUARD));
-    return withSecurityHeaders(withCors(await routeRequest(req, srv), req, GUARD));
+    return withSecurityHeaders(withCors(await routeRequest(req, srv, isAgent), req, GUARD));
   },
   websocket: {
     open: (ws) => wsHub.openSocket(ws),

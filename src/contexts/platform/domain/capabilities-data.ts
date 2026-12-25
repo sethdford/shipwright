@@ -104,7 +104,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["orchestration", "compose", "compose", "read-only", "Prove multi-service Assume-Guarantee SLO, auth & retry-storm bounds via Z3", undefined, "shipwright_compose_verify"],
   // integrations
   ["integrations", "mcp", "mcp-server", "read-only", "Serve 36 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
-  ["integrations", "a2a", "a2a", "read-only", "Serve Agent-to-Agent (A2A v1.0) endpoints"],
+  ["integrations", "a2a", "a2a", "external-fenced", "Hand tasks to other agents over A2A, and build the ones they send"],
   ["integrations", "mesh", "mesh", "read-only", "Verify Merkle multi-repo Fleet Proof Registry & Proof-Carrying A2A handoffs", undefined, "shipwright_mesh_verify"],
   ["integrations", "pr", "pr", "external-fenced", "Inspect, verify, and manage GitHub pull requests"],
   ["integrations", "ci", "ci", "local-write", "Generate & validate hardened GitHub workflows"],

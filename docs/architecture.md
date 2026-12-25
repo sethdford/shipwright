@@ -341,6 +341,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
 - [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
 - [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
+- [0071 A task of another agent is an issue](adr/0071-a-task-of-another-agent-is-an-issue.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).
