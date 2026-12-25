@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
 # ║  shipwright policy e2e test — Verify config/policy.json is honored     ║
-# ║  Pipeline thresholds · Daemon defaults · Schema          ║
+# ║  Sections and values that code reads                      ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 trap 'echo "ERROR: $BASH_SOURCE:$LINENO exited with status $?" >&2' ERR
@@ -76,7 +76,7 @@ else
 fi
 
 # Test: all required top-level keys present
-for key in daemon pipeline quality strategic sweep hygiene recruit; do
+for key in riskTierRules mergePolicy docsDriftRules evidence codeReviewAgent sweep; do
     val=$(jq -r ".$key // \"missing\"" "$REPO_DIR/config/policy.json" 2>/dev/null)
     if [[ "$val" != "missing" && "$val" != "null" ]]; then
         assert_eq "policy has .$key section" "present" "present"
@@ -92,20 +92,14 @@ echo ""
 echo -e "  ${BOLD}Real Policy Values Sanity${RESET}"
 
 # Verify real config/policy.json has sane values
-real_poll=$(jq -r '.daemon.poll_interval_seconds' "$REPO_DIR/config/policy.json")
-assert_ge "daemon.poll_interval_seconds >= 10" "10" "$real_poll"
+real_stuck=$(jq -r '.sweep.stuck_threshold_hours' "$REPO_DIR/config/policy.json")
+assert_ge "sweep.stuck_threshold_hours >= 1" "1" "$real_stuck"
 
-real_cov=$(jq -r '.pipeline.coverage_threshold_percent' "$REPO_DIR/config/policy.json")
-assert_ge "pipeline.coverage_threshold >= 1" "1" "$real_cov"
+real_timeout=$(jq -r '.codeReviewAgent.timeoutMinutes' "$REPO_DIR/config/policy.json")
+assert_ge "codeReviewAgent.timeoutMinutes >= 1" "1" "$real_timeout"
 
-real_gate=$(jq -r '.pipeline.quality_gate_score_threshold' "$REPO_DIR/config/policy.json")
-assert_ge "pipeline.quality_gate_score >= 1" "1" "$real_gate"
-
-real_max_iter=$(jq -r '.pipeline.max_iterations_default' "$REPO_DIR/config/policy.json")
-assert_ge "pipeline.max_iterations_default >= 1" "1" "$real_max_iter"
-
-real_strat=$(jq -r '.strategic.max_issues_per_cycle' "$REPO_DIR/config/policy.json")
-assert_ge "strategic.max_issues_per_cycle >= 1" "1" "$real_strat"
+real_age=$(jq -r '.evidence.artifactMaxAgeMinutes' "$REPO_DIR/config/policy.json")
+assert_ge "evidence.artifactMaxAgeMinutes >= 1" "1" "$real_age"
 
 # ═══════════════════════════════════════════════════════════════════════
 # Summary

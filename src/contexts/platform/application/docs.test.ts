@@ -56,14 +56,14 @@ describe("docs", () => {
   test("the feature flags come from the configuration", async () => {
     const readme = section("feature-flags", "old");
     const w = repo(readme, {
-      "/repo/config/policy.json": '{"intelligence":{"enabled":false,"deep":{"x":1}}}',
+      "/repo/.claude/daemon-config.json": '{"intelligence":{"enabled":false,"deep":{"x":1}}}',
     });
     await runDocs(["sync"], w.ws, w.io);
     const text = w.files.get("/repo/README.md") ?? "";
     expect(text).toContain("| `intelligence.enabled` | `false` |");
     expect(text).not.toContain("deep");
 
-    const broken = repo(readme, { "/repo/config/policy.json": "{" });
+    const broken = repo(readme, { "/repo/.claude/daemon-config.json": "{" });
     await runDocs(["sync"], broken.ws, broken.io);
     expect(broken.files.get("/repo/README.md")).toContain("intelligence.cache_ttl_seconds");
   });

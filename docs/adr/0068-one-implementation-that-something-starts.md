@@ -25,7 +25,8 @@ start any of them, but
    names from the CLI, the workflows, the hooks and `src/`. A test, a page or a list of paths does not count.
    `tools/arch/bash-functions.ts` asks the same of every function in those scripts.
 3. **Every documented switch is read by some code.** `bun run docs:check` fails on a row for a switch that nothing
-   reads.
+   reads. `tools/arch/policy-settings.test.ts` asks the same of every setting in `config/policy.json` and its
+   schema. The daemon, pipeline, quality and recruit settings there had outlived the bash that read them.
 4. **What the old code knew is kept as data.** Before the bash failure classifier was deleted, it and the TypeScript
    one agreed on all 1,786 rows of the fuzz corpus. Those answers are now the expected values of the test.
 

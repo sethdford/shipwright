@@ -35,14 +35,6 @@ jobs:
         run: |
           jq empty config/policy.json || { echo "::error::config/policy.json invalid or missing"; exit 1; }
 
-      - name: Validate policy against schema (optional)
-        run: |
-          if command -v npx &>/dev/null && [[ -f config/policy.schema.json ]]; then
-            npx --yes ajv-cli validate -s config/policy.schema.json -d config/policy.json 2>/dev/null && echo "Policy valid against schema" || echo "::notice::Schema validation failed (non-blocking)"
-          else
-            echo "::notice::Schema validation skipped (ajv-cli or schema not available)"
-          fi
-
       - name: Platform refactor scan
         id: scan
         run: |
