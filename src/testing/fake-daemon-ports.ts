@@ -88,6 +88,8 @@ export interface FakeDaemonControls {
   shutdownFlag: boolean;
   openIssues: DaemonIssue[];
   closedIssues: Set<number>;
+  /** What GitHub shows of the issues that a patrol filed. */
+  issuesNow: Map<number, { title: string; closedAt: string | null }>;
   /** Issues that lost the watch label. */
   unlabeled: Set<number>;
   mergedPrs: Set<number>;
@@ -237,6 +239,7 @@ function makeInitialControls(
     shutdownFlag: false,
     openIssues: [],
     closedIssues: new Set(),
+    issuesNow: new Map(),
     unlabeled: new Set(),
     mergedPrs: new Set(),
     pollResults: new Map(),
@@ -251,6 +254,15 @@ function makeInitialControls(
   };
 }
 
+const makeFakeIssues = (controls: FakeDaemonControls): DaemonIssueSource => ({
+  listOpenIssues: async () => ok(controls.openIssues),
+  isIssueClosed: async (n) => ok(controls.closedIssues.has(n)),
+  issueNow: async (n) => ok(controls.issuesNow.get(n) ?? { title: "", closedAt: null }),
+  isIssueWanted: async (n) => ok(!controls.closedIssues.has(n) && !controls.unlabeled.has(n)),
+  isPrMerged: async (n) => ok(controls.mergedPrs.has(n)),
+  findDraftPrForIssue: async () => ok(null),
+});
+
 export function createFakeDaemonPorts(
   opts: {
     readonly durability?: Durability;
@@ -263,20 +275,13 @@ export function createFakeDaemonPorts(
   const durability = opts.durability ?? createInMemoryDurability(() => NOW);
   const githubWriter = new RecordingDaemonGithubWriter();
   const controls = makeInitialControls(durability, githubWriter);
-  const issues: DaemonIssueSource = {
-    listOpenIssues: async () => ok(controls.openIssues),
-    isIssueClosed: async (n) => ok(controls.closedIssues.has(n)),
-    isIssueWanted: async (n) => ok(!controls.closedIssues.has(n) && !controls.unlabeled.has(n)),
-    isPrMerged: async (n) => ok(controls.mergedPrs.has(n)),
-    findDraftPrForIssue: async () => ok(null),
-  };
   const ports: DaemonPorts = {
     durability,
     safety: opts.safety ?? fakeSafetyPorts(),
     githubWriter,
     configStore: makeFakeConfigStore(opts.rawConfig ?? null),
     runtime: makeFakeRuntime(controls),
-    issues,
+    issues: makeFakeIssues(controls),
     workers: makeFakeWorkers(controls),
     obs: makeFakeObs(controls),
     org: {

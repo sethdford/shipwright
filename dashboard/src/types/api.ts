@@ -192,7 +192,7 @@ export interface Decision {
 }
 
 export interface PatrolFinding {
-  severity?: string;
+  check?: string; title?: string; severity?: string;
   type?: string;
   category?: string;
   description?: string;

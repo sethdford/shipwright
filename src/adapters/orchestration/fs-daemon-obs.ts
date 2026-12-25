@@ -143,7 +143,7 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
 
   async readRecurringFailures(): Promise<readonly RecurringFailureEntry[]> {
     return recurringSymptoms(await this.ownHistory(), Date.now()).map(
-      ({ symptom, stage, issues }) => ({ pattern: symptom, stage, seenCount: issues }),
+      ({ symptom, issues, ...rest }) => ({ pattern: symptom, seenCount: issues, ...rest }),
     );
   }
 }

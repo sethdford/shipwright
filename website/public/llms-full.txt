@@ -1025,7 +1025,7 @@ During quiet periods (no active jobs, no queued issues), the daemon looks at its
 
 Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
 
-A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and one that comes back after its issue was closed gets a new one. Nothing is filed while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually
@@ -3378,7 +3378,7 @@ in an HTML comment or invisible Unicode used to reach the model unseen. Now (`sc
   `shipwright:input-reviewed` (`SW_UNTRUSTED_REVIEWED_LABEL`) to let it through.
 
 The same treatment covers `sw-decompose` (a suspect issue is refused, because the answer becomes new
-issues), `sw-triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
+issues), `shipwright triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
 labels), the daemon's issue analysis, and the context bundle.
 
 <Aside type="note">
@@ -6231,6 +6231,18 @@ Scaling factors (takes the minimum):
 - **Budget**: remaining daily budget / `estimated_cost_per_job_usd`
 - **Queue**: current demand (active + queued issues)
 
+## Oversight Board
+
+`shipwright oversight review --pr <N>` and `shipwright oversight gate --diff <file>` have a board of reviewers read a change and vote. Each member is Claude with that member's role. The gate exits with 0 only when the board approved; a member that can't be reached does not vote. The settings are in `~/.shipwright/oversight/`, and `shipwright oversight members` makes them.
+
+| File           | Field                 | Default                               | Description                                                                 |
+| -------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `members.json` | `id`, `role`          | security, architecture, reliability   | The reviewers, and what each one looks at                                   |
+| `members.json` | `weight`              | `1.5`, `1.2`, `1.0`                   | How much a member's vote counts                                             |
+| `config.json`  | `quorum`              | `2`                                   | How many members have to vote. With fewer the verdict is `pending`          |
+| `config.json`  | `approval_threshold`  | `0.67`                                | The share of the voting weight that approves or rejects, more than `0.5`    |
+| `config.json`  | `auto_escalate_tier2` | `true`                                | When neither side has that share, a senior reviewer decides                 |
+
 ## Worker Pool Configuration
 
 For fleet operations, distribute workers across multiple repositories.
@@ -8977,12 +8989,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 ```
 
 ## `trust`

@@ -25,6 +25,8 @@ export interface RecurringSymptom {
   readonly stage: string;
   /** How many issues met it. Repeated tries on one issue count once. */
   readonly issues: number;
+  /** Unix seconds of the last time that each issue met it, the newest first. */
+  readonly seenAt: readonly number[];
 }
 
 /** The failures of the last 30 days that more than one issue ran into, the most frequent first. */
@@ -35,17 +37,22 @@ export function recurringSymptoms(
   const issueOf = new Map(
     events.filter((e) => e.type === "pipeline.started").map((e) => [e.run_id, e.issue]),
   );
-  const seen = new Map<string, { symptom: string; stage: string; issues: Set<string> }>();
+  const seen = new Map<string, { symptom: string; stage: string; issues: Map<string, number> }>();
   for (const r of lessonRecordsIn(events)) {
     if (r.kind !== "failure" || !r.symptom) continue;
     if (nowMs - Date.parse(r.at) > FAILURE_WINDOW_MS) continue;
     const { symptom, stage = "build" } = r;
-    const entry = seen.get(r.signature) ?? { symptom, stage, issues: new Set<string>() };
-    entry.issues.add(String(issueOf.get(r.runId) ?? r.runId));
+    const entry = seen.get(r.signature) ?? { symptom, stage, issues: new Map() };
+    const issue = String(issueOf.get(r.runId) ?? r.runId);
+    const at = Math.floor(Date.parse(r.at) / 1000);
+    entry.issues.set(issue, Math.max(at, entry.issues.get(issue) ?? 0));
     seen.set(r.signature, entry);
   }
   return [...seen.values()]
-    .map(({ symptom, stage, issues }) => ({ symptom, stage, issues: issues.size }))
+    .map(({ symptom, stage, issues }) => {
+      const seenAt = [...issues.values()].toSorted((a, b) => b - a);
+      return { symptom, stage, issues: issues.size, seenAt };
+    })
     .filter((s) => s.issues > 1)
     .sort((a, b) => b.issues - a.issues);
 }

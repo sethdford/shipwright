@@ -153,9 +153,11 @@ export function resolveArtifactContent(
   }
   if (!worktreeBase) return { content: "", type: "md" };
   const artDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-  const aliases = safeType === "tests" ? ["test-results", "tests"] : [safeType];
-  for (const name of aliases) {
-    for (const ext of [".json", ".md", ".log"]) {
+  const isTests = safeType === "tests";
+  // What the tests printed says more to a person than the counts in the file beside it.
+  const extensions = isTests ? [".log", ".md", ".json"] : [".json", ".md", ".log"];
+  for (const name of isTests ? ["test-results", "tests"] : [safeType]) {
+    for (const ext of extensions) {
       const fp = join(artDir, `${name}${ext}`);
       if (existsSync(fp)) return { content: readFileSync(fp, "utf8"), type: ext.slice(1) };
     }

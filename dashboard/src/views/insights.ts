@@ -84,8 +84,8 @@ function renderPatrolFindings(findings: PatrolFinding[]): string {
     html +=
       `<div class="patrol-card"><div class="patrol-card-header">` +
       `<span class="patrol-severity-badge severity-${escapeHtml(severity)}">${escapeHtml(severity.toUpperCase())}</span>` +
-      `<span class="patrol-type">${escapeHtml(f.type || f.category || "")}</span></div>` +
-      `<div class="patrol-desc">${escapeHtml(f.description || f.message || "")}</div>` +
+      `<span class="patrol-type">${escapeHtml(f.check || f.type || f.category || "")}</span></div>` +
+      `<div class="patrol-desc">${escapeHtml(f.title || f.description || f.message || "")}</div>` +
       (f.file ? `<div class="patrol-file">${escapeHtml(f.file)}</div>` : "") +
       "</div>";
   }

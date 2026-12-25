@@ -1,13 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
-import { issueInPath, issueNumber } from "../services/issue-ref.js";
+import type { MemoryView } from "../services/factory-feed.js";
+import { issueInPath } from "../services/issue-ref.js";
+import { decisionsIn, failuresOf } from "../services/run-notes.js";
 import type { DaemonEvent } from "../types/index.js";
 
 export interface MemoryRouteDeps {
   memoryDir: string;
   readMemoryFiles: (filename: string) => unknown[];
   readEvents: () => DaemonEvent[];
+  /** Null while shipwright has not answered yet; the files of an older version count then. */
+  memory: () => MemoryView | null;
 }
 
 function handleFailurePatterns(deps: MemoryRouteDeps): Response {
@@ -34,16 +38,16 @@ export function handleMemoryAndPatrolRoute(pathname: string, deps: MemoryRouteDe
   if (pathname.startsWith("/api/memory/failures/")) {
     const issue = issueInPath(pathname, 4);
     if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
-    const allPatterns = deps.readMemoryFiles("failures.json") as Array<Record<string, unknown>>;
-    const issueNum = issueNumber(issue);
-    const matched = allPatterns.filter((p) => {
-      const issues = (p.issues as number[]) || [];
-      return issues.includes(issueNum) || (p.issue as number) === issueNum;
-    });
-    return jsonRes({ patterns: matched });
+    return jsonRes({ patterns: failuresOf(deps.readEvents(), issue) });
   }
+  const memory = deps.memory();
+  if (memory && pathname === "/api/memory/patterns") return jsonRes({ patterns: memory.patterns });
+  if (memory && pathname === "/api/memory/global") return jsonRes({ learnings: memory.learnings });
   if (pathname === "/api/memory/patterns") return handleFailurePatterns(deps);
-  if (pathname === "/api/memory/decisions") return jsonRes({ decisions: deps.readMemoryFiles("decisions.json") });
+  if (pathname === "/api/memory/decisions") {
+    const kept = memory?.decisions ?? deps.readMemoryFiles("decisions.json");
+    return jsonRes({ decisions: [...kept, ...decisionsIn(deps.readEvents())] });
+  }
   if (pathname === "/api/memory/global") {
     const globalPath = join(deps.memoryDir, "global.json");
     let learnings: unknown[] = [];

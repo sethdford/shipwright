@@ -206,49 +206,36 @@ export function checkRemoteDaemonHealth(
   }
 }
 
-export function startLocalDaemon(run: ArgvRunner = runArgv): void {
-  run("shipwright", ["daemon", "start", "--detach"], {
-    timeout: 10000,
-    stdio: PIPE_STDIO,
-  });
-}
-
-export function stopLocalDaemon(run: ArgvRunner = runArgv): void {
-  try {
-    run("shipwright", ["daemon", "stop"], {
-      timeout: 10000,
-      stdio: PIPE_STDIO,
-    });
-  } catch {
-    // may fail if already stopped
-  }
-}
-
-export function triggerDaemonPatrol(): void {
-  const patrol = spawn("shipwright", ["daemon", "patrol", "--once"], {
-    detached: true,
-    stdio: "ignore",
-  });
-  patrol.on("error", () => {
-    // not on PATH: nothing to report after the response has gone
-  });
-  patrol.unref();
-}
-
 const SHIPWRIGHT = join(import.meta.dirname, "..", "..", "scripts", "sw");
-const FEED_OPTS = { encoding: "utf8" as const, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 };
+const OUTPUT_OPTS = { encoding: "utf8" as const, maxBuffer: 64 * 1024 * 1024 };
 
 /** Runs this shipwright's own command; resolves with what it prints, rejects with what went wrong. */
-function shipwright(argv: readonly string[]): Promise<string> {
+function shipwright(argv: readonly string[], timeout = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(SHIPWRIGHT, argv, FEED_OPTS, (error, stdout, stderr) =>
+    execFile(SHIPWRIGHT, argv, { ...OUTPUT_OPTS, timeout }, (error, stdout, stderr) =>
       error ? reject(new Error(stderr.trim().replace(/^✗ /, "") || error.message)) : resolve(stdout.trim()),
     );
   });
 }
 
+export function triggerDaemonPatrol(): void {
+  const patrol = spawn(SHIPWRIGHT, ["daemon", "patrol", "--once"], {
+    detached: true,
+    stdio: "ignore",
+  });
+  patrol.on("error", () => {
+    // It did not start: nothing to report after the response has gone
+  });
+  patrol.unref();
+}
+
+export const startLocalDaemon = (): Promise<string> => shipwright(["daemon", "start", "--detach"]);
+
 /** The runs as this shipwright's own commands see them (services/factory-feed.ts). */
 export const readFactoryFeed = (): Promise<string> => shipwright(["dashboard", "feed"]);
+
+/** Waits until the daemon is gone. It lets the daemon finish its round first, for half a minute. */
+export const stopLocalDaemon = (): Promise<string> => shipwright(["daemon", "stop"], 45_000);
 
 /** Tells the open run of an issue: `text` is a message, the stage to approve, or why it is rejected. */
 export async function answerRun(verb: "approve" | "reject" | "message", issue: IssueRef, text = ""): Promise<void> {

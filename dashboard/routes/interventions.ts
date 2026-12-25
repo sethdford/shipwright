@@ -9,7 +9,6 @@ type TreeSignalResult = Awaited<ReturnType<typeof runActions>>[number];
 
 export interface InterventionsRouteDeps {
   home: string;
-  daemonStatePath: string;
   readDaemonState: () => Record<string, unknown> | null;
   activeJob: (issue: IssueRef) => Record<string, unknown> | null;
   runBulkIntervention: (
@@ -25,9 +24,8 @@ export interface InterventionsRouteDeps {
   answerRun: HitlActs["answerRun"];
   treeOk: (r: TreeSignalResult) => boolean;
   runEmergencyBrake: (state: Record<string, unknown> | null) => Promise<Record<string, unknown>>;
-  startLocalDaemon: () => void;
-  stopLocalDaemon: () => void;
-  signalPid: (pid: unknown, signal: "SIGTERM") => void;
+  startLocalDaemon: () => Promise<unknown>;
+  stopLocalDaemon: () => Promise<unknown>;
   auditActor: (req: Request) => string;
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
 }
@@ -95,32 +93,24 @@ async function handleEmergencyBrake(req: Request, deps: InterventionsRouteDeps):
   }
 }
 
-function handleDaemonStart(req: Request, deps: InterventionsRouteDeps): Response {
+async function handleDaemonStart(req: Request, deps: InterventionsRouteDeps): Promise<Response> {
   try {
-    deps.startLocalDaemon();
+    await deps.startLocalDaemon();
     deps.appendAuditLog("daemon-control", { op: "start", actor: deps.auditActor(req) });
     return jsonRes({ ok: true, action: "started" });
   } catch (err) {
-    return jsonRes({ ok: false, error: String(err) }, 500);
+    return jsonRes({ ok: false, error: err instanceof Error ? err.message : String(err) }, 500);
   }
 }
 
-function handleDaemonStop(req: Request, deps: InterventionsRouteDeps): Response {
+async function handleDaemonStop(req: Request, deps: InterventionsRouteDeps): Promise<Response> {
+  const pid = Number(deps.readDaemonState()?.pid) || 0;
   try {
-    let pid = 0;
-    try {
-      if (existsSync(deps.daemonStatePath)) {
-        pid = JSON.parse(readFileSync(deps.daemonStatePath, "utf-8")).pid || 0;
-      }
-    } catch { /* corrupt state file */ }
-    if (pid > 0) {
-      try { deps.signalPid(pid, "SIGTERM"); } catch { /* already exited */ }
-    }
-    try { deps.stopLocalDaemon(); } catch { /* already stopped */ }
+    await deps.stopLocalDaemon();
     deps.appendAuditLog("daemon-control", { op: "stop", pid, actor: deps.auditActor(req) });
     return jsonRes({ ok: true, action: "stopped", pid });
   } catch (err) {
-    return jsonRes({ ok: false, error: String(err) }, 500);
+    return jsonRes({ ok: false, error: err instanceof Error ? err.message : String(err) }, 500);
   }
 }
 

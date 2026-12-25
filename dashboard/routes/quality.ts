@@ -1,4 +1,5 @@
 import { CORS_HEADERS } from "../middleware/constants.js";
+import type { FactoryFeed } from "../services/factory-feed.js";
 import { loadQualitySummary, parseWindowDays, qualityPaths } from "../services/quality-sources.js";
 import type { DaemonEvent } from "../types/index.js";
 
@@ -10,7 +11,7 @@ import type { DaemonEvent } from "../types/index.js";
 export function handleQualityRoute(
   req: Request,
   url: URL,
-  env: { home: string; stateDir?: string; readEvents?: () => readonly DaemonEvent[] },
+  env: { home: string; stateDir?: string; readEvents?: () => readonly DaemonEvent[]; told?: () => FactoryFeed | null },
 ): Response | null {
   if (url.pathname !== "/api/quality" || req.method !== "GET") return null;
   const summary = loadQualitySummary(
@@ -18,6 +19,7 @@ export function handleQualityRoute(
     parseWindowDays(url.searchParams.get("days")),
     Date.now(),
     env.readEvents?.(),
+    env.told?.(),
   );
   return new Response(JSON.stringify(summary), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS_HEADERS },

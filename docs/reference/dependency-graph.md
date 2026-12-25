@@ -154,6 +154,7 @@ flowchart LR
   adapters_git --> kernel
   adapters_git --> planning
   adapters_git --> quality
+  adapters_github --> adapters_agent
   adapters_github --> adapters_delivery
   adapters_github --> adapters_durability
   adapters_github --> adapters_git
@@ -215,6 +216,7 @@ flowchart LR
   adapters_proof --> kernel
   adapters_proof --> quality
   adapters_quality --> adapters
+  adapters_quality --> adapters_delivery
   adapters_quality --> adapters_github
   adapters_quality --> adapters_platform
   adapters_quality --> adapters_process

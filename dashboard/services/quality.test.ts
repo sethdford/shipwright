@@ -164,6 +164,15 @@ describe("quality sources", () => {
     expect(q.scorecard.available).toBe(false);
   });
 
+  it("goes by what shipwright told, not by the files of an older version", () => {
+    const paths = qualityPaths(mkdtempSync(join(tmpdir(), "sw-quality-")));
+    const model = { source: "trained", trainedAtMs: 1 };
+    const told = { routing: [decision("d1", "xl"), decision("d2", "small")], verifier_model: { model, evidence: {} } };
+    const q = loadQualitySummary(paths, 30, 1e15, [], told);
+    expect(q.router.decisions).toBe(2);
+    expect(q.verifier.model).toMatchObject({ available: true, source: "trained" });
+  });
+
   it("uses an absolute SHIPWRIGHT_STATE_DIR for TypeScript command state, never a relative one", () => {
     expect(qualityPaths("/h", "/s").routingLog).toBe("/s/routing/decisions.jsonl");
     expect(qualityPaths("/h", "rel").routingLog).toBe("/h/.shipwright/routing/decisions.jsonl");

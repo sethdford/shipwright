@@ -35,16 +35,17 @@ export function parseTriageArgs(argv: readonly string[]): Result<TriageCommandRe
   const rest = argv.slice(idx + 1);
   if (cmd === "help" || cmd === "--help" || cmd === "-h") return ok({ kind: "help" });
   if (cmd === "analyze") return parseAnalyzeArgs(rest, globalAi);
+  const useAi = globalAi || rest.includes("--ai");
   if (cmd === "label") {
-    const issue = rest[0] ?? "";
-    return issue ? ok({ kind: "label", issue }) : err("Usage: triage label <issue>");
+    const issue = rest.find((word) => word !== "--ai") ?? "";
+    return issue ? ok({ kind: "label", issue, useAi }) : err("Usage: triage label [--ai] <issue>");
   }
   if (cmd === "team") {
     const issue = rest[0] ?? "";
     return issue ? ok({ kind: "team", issue }) : err("Usage: triage team <issue>");
   }
   if (cmd === "prioritize") return ok({ kind: "prioritize" });
-  if (cmd === "batch") return ok({ kind: "batch" });
+  if (cmd === "batch") return ok({ kind: "batch", useAi });
   if (cmd === "report") return ok({ kind: "report" });
   return err(`Unknown subcommand: ${cmd}`);
 }
@@ -58,12 +59,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 `;
 }
 

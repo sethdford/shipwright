@@ -10,12 +10,36 @@ export interface PatrolFinding {
   readonly title: string;
   readonly body: string;
   readonly labels: readonly string[];
+  /** What it is about, without the numbers that change from day to day. */
+  readonly about: string;
+  /**
+   * Unix seconds from which on there is enough evidence for the finding. When its earlier issue was
+   * closed before, the problem came back. 0 when the finding says nothing about time.
+   */
+  readonly provenFrom: number;
+}
+
+/** An issue that an earlier patrol filed, as GitHub shows it now. */
+export interface FiledFinding {
+  readonly about: string;
+  /** Unix seconds; null while the issue is open. */
+  readonly closedAt: number | null;
+}
+
+/** No second issue while the first is open, nor for what a person has closed and is still the same. */
+export function deservesIssue(finding: PatrolFinding, earlier: FiledFinding | null): boolean {
+  if (!earlier) return true;
+  if (earlier.closedAt === null) return false;
+  if (finding.provenFrom > 0) return finding.provenFrom > earlier.closedAt;
+  return finding.about !== earlier.about;
 }
 
 export interface RecurringFailureEntry {
   readonly pattern: string;
   readonly stage: string;
   readonly seenCount: number;
+  /** Unix seconds of the last time that each issue met it, the newest first. */
+  readonly seenAt: readonly number[];
 }
 
 export interface PatrolSummary {
@@ -49,6 +73,8 @@ export function evaluateRecurringFailures(
       title: `[Patrol] Recurring failure in ${f.stage}: ${f.pattern.slice(0, 72)}`,
       body: `Failure pattern \`${f.pattern}\` occurred ${f.seenCount} times in stage \`${f.stage}\` (threshold: ${threshold}).`,
       labels,
+      about: `${f.stage}: ${f.pattern}`,
+      provenFrom: f.seenAt[threshold - 1] ?? 0,
     }));
 }
 
@@ -82,6 +108,8 @@ export function evaluateDoraDegradation(
     title: `[Patrol] DORA CFR degraded from ${prevGrade} (${prevCfr.toFixed(1)}%) to ${curGrade} (${curCfr.toFixed(1)}%)`,
     body: `Change failure rate regressed over the last 7 days (${curCfr.toFixed(1)}% vs ${prevCfr.toFixed(1)}% in the prior week).`,
     labels,
+    about: "change failure rate",
+    provenFrom: curStart,
   };
 }
 
@@ -102,6 +130,8 @@ export function evaluateUntestedScripts(
     title: `[Patrol] ${untested.length} script(s) without test suites`,
     body: `Scripts missing \`*-test.sh\` suites:\n${scripts}`,
     labels,
+    about: untested.join(" "),
+    provenFrom: 0,
   };
 }
 
@@ -119,11 +149,14 @@ export function evaluateRetryExhaustion(
     return (gaveUp || e.type === "daemon.retry_exhausted") && epochOf(e) >= cutoff;
   });
   if (exhausted.length < threshold) return null;
+  const times = exhausted.map(epochOf).toSorted((a, b) => b - a);
   const issues = [...new Set(exhausted.map((e) => `#${e.issue ?? "?"}`))].join(", ");
   return {
     check: "retry-exhaustion",
     title: `[Patrol] ${exhausted.length} pipeline(s) exhausted retries in last 7 days`,
     body: `Issues hitting max retries (${exhausted.length} >= threshold ${threshold}): ${issues}.`,
     labels,
+    about: "retries used up",
+    provenFrom: times[Math.max(threshold, 1) - 1] ?? 0,
   };
 }

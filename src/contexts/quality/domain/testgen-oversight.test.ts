@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
-  buildGateRecord,
+  DEFAULT_OVERSIGHT_CONFIG,
   DEFAULT_OVERSIGHT_MEMBERS,
+  type OversightReviewRecord,
   parseGateArgs,
-  parseReviewSubmission,
+  parseReviewArgs,
+  readBoard,
   renderOversightMembers,
   renderOversightStats,
 } from "./oversight";
@@ -34,31 +36,33 @@ describe("testgen domain", () => {
 });
 
 describe("oversight domain", () => {
-  test("parses review submissions and renders board members & statistics", () => {
+  test("parses its arguments", () => {
     expect(renderOversightMembers(DEFAULT_OVERSIGHT_MEMBERS)).toContain("Oversight Board Members");
-    expect(parseReviewSubmission([], "rev-1", "2026-12-18T00:00:00Z")).toBeNull();
-    const rec = parseReviewSubmission(
-      ["--pr", "42", "--description", "Security check"],
-      "rev-1",
-      "2026-12-18T00:00:00Z",
-    );
-    expect(rec?.pr).toBe("42");
-    expect(renderOversightStats(rec ? [rec] : [])).toContain("Total Reviews: 1");
+    expect(parseReviewArgs([])).toBeNull();
+    expect(parseReviewArgs(["--pr", "--json"])).toBeNull();
+    const asked = parseReviewArgs(["--pr", "42", "--description", "Security check"]);
+    expect(asked).toEqual({ pr: "42", description: "Security check" });
+    const gate = parseGateArgs(["--diff", "/tmp/a.patch", "--reject-if", "2 critical findings"]);
+    expect(gate).toMatchObject({ diffFile: "/tmp/a.patch", rejectIf: "2 critical findings" });
+    expect(parseGateArgs(["--unknown"]).error).toContain("Unknown option");
   });
 
-  test("parses gate arguments and builds approved/rejected verdicts", () => {
-    const okArgs = parseGateArgs([
-      "--diff",
-      "/tmp/a.patch",
-      "--description",
-      "Review",
-      "--reject-if",
-      "",
-    ]);
-    expect(okArgs.error).toBeUndefined();
-    expect(buildGateRecord(okArgs, "rev-2", "2026-12-19T00:00:00Z").status).toBe("approved");
-    const rejArgs = parseGateArgs(["--diff", "/tmp/a.patch", "--reject-if", "2 critical findings"]);
-    expect(buildGateRecord(rejArgs, "rev-3", "2026-12-19T00:00:00Z").status).toBe("rejected");
-    expect(parseGateArgs(["--unknown"]).error).toContain("Unknown option");
+  test("statistics count every verdict", () => {
+    const of = (status: OversightReviewRecord["status"]) => ({
+      ...{ id: "rev-1", pr: "4", description: "d", created_at: "2026-12-18T00:00:00Z", status },
+    });
+    const told = renderOversightStats([of("approved"), of("rejected"), of("deadlock")]);
+    expect(told).toMatch(/Total Reviews: 3\n +Approved: +1\n +Rejected: +1\n +Split: +1\n/);
+  });
+
+  test("settings that make no sense are refused, with what is wrong", () => {
+    const members = JSON.stringify(DEFAULT_OVERSIGHT_MEMBERS);
+    const config = (more: object) => JSON.stringify({ ...DEFAULT_OVERSIGHT_CONFIG, ...more });
+    expect(readBoard(members, config({}))).toMatchObject({ config: { quorum: 2 } });
+    expect(readBoard(members, config({ quorum: 0 }))).toContain("quorum");
+    expect(readBoard(members, config({ quorum: 4 }))).toContain("more than the 3 members");
+    expect(readBoard(members, config({ approval_threshold: 0 }))).toContain("approval_threshold");
+    expect(readBoard("[]", config({}))).not.toBeObject();
+    expect(readBoard(members, "{")).toContain("no valid JSON");
   });
 });

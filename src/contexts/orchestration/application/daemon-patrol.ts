@@ -1,14 +1,16 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
-import { ok, type Result } from "../../../shared/kernel/result";
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import type { DaemonEvent } from "../domain/daemon-metrics";
 import {
+  deservesIssue,
   evaluateDoraDegradation,
   evaluateRecurringFailures,
   evaluateRetryExhaustion,
   evaluateUntestedScripts,
+  type FiledFinding,
   type PatrolFinding,
   type PatrolSummary,
   patrolBuildLabels,
@@ -60,16 +62,46 @@ async function collectPatrolFindings(
   return findings;
 }
 
+/** The last issue that a patrol filed about the same thing, or null. */
+async function earlierIssue(
+  ports: DaemonPorts,
+  finding: PatrolFinding,
+): Promise<
+  Result<{ readonly issue: number; readonly now: FiledFinding | null } | null, AdapterError>
+> {
+  const journal = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
+  if (!journal.ok) return err({ kind: "failed", message: journal.error.message });
+  const recurring = finding.check === "recurring-failure";
+  const filed = journal.value.findLast(
+    ({ type, data }) =>
+      type === "patrol.issue_created" &&
+      data.check === finding.check &&
+      (!recurring || data.about === finding.about || data.title === finding.title),
+  )?.data;
+  if (!filed) return ok(null);
+  const issue = Number(filed.issue);
+  const now = await ports.issues.issueNow(issue);
+  if (!now.ok) return now;
+  // Another repository's daemon may have filed it, and there the number means another issue.
+  if (now.value.title !== filed.title) return ok({ issue, now: null });
+  const closedAt = now.value.closedAt ? Date.parse(now.value.closedAt) / 1000 : null;
+  return ok({ issue, now: { about: String(filed.about ?? finding.about), closedAt } });
+}
+
 async function fileFindingIssue(
   ports: DaemonPorts,
   finding: PatrolFinding,
   patrolLabel: string,
   nowIso: string,
 ): Promise<Result<boolean, AdapterError>> {
+  const earlier = await earlierIssue(ports, finding);
+  if (!earlier.ok) return earlier;
+  if (!deservesIssue(finding, earlier.value?.now ?? null)) return ok(false);
   const intake = await checkIntake(ports.safety, finding.title, patrolLabel);
   if (!intake.ok) return intake;
   if (!intake.value.allowed) return ok(false);
-  const key = idempotencyKey("daemon-patrol", finding.check, finding.title);
+  const after = earlier.value ? [`after-${earlier.value.issue}`] : [];
+  const key = idempotencyKey("daemon-patrol", finding.check, finding.title, ...after);
   return withDaemonLease(ports, DAEMON_EVENTS_STREAM, "patrol", async (fence) => {
     const created = await ports.githubWriter.createPatrolIssue(fence, key, {
       title: finding.title,
@@ -81,7 +113,10 @@ async function fileFindingIssue(
       await ports.durability.journal.append(fence, {
         type: "patrol.issue_created",
         at: nowIso,
-        data: { issue: created.value.issue, check: finding.check, title: finding.title },
+        data: {
+          issue: created.value.issue,
+          ...{ check: finding.check, title: finding.title, about: finding.about },
+        },
       });
     }
     return ok(created.value.action === "created");
