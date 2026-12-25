@@ -199,12 +199,11 @@ The build stage delegates to `shipwright loop` for autonomous multi-iteration de
 
 ### Build Loop Capabilities
 
-- **Session restart** (`--max-restarts N`): When the loop exhausts iterations without completing, it restarts with a fresh Claude session that reads progress from `progress.md`. Git state = resume point. Default 0 (off) for manual, 3 for daemon.
+- **More rounds**: A loop that runs out of iterations while it makes progress is extended by itself (`--extension-size`, `--max-extensions`). `--max-restarts` is accepted and has no effect.
 - **Progress persistence**: `progress.md` written after each iteration with goal, iteration count, test status, recent commits, changed files. Fresh sessions orient from this file.
 - **Structured error feedback**: `error-summary.json` written after test failures with machine-readable error lines. Injected into the next iteration prompt as structured context.
 - **Fast test mode** (`--fast-test-cmd "cmd"`): Alternates between a fast subset test and the full suite. Full test runs on iteration 1, every N iterations (`--fast-test-interval`, default 5), and the final iteration.
-- **Agent roles** (`--roles "builder,reviewer,tester"`): In multi-agent mode, assigns specialization per agent. Built-in roles: `builder`, `reviewer`, `tester`, `optimizer`, `docs`, `security`.
-- **Context exhaustion detection**: When the daemon detects a build loop failed due to iteration exhaustion (not a code error), it tags the failure as `context_exhaustion` and boosts `--max-restarts` on retry.
+- **Several agents** (`--agents N`, `--roles "api,ui,tests"`): Claude cuts the goal into parts, agents build them side by side in copies, and one more loop finishes the whole (ADR-0075).
 
 ## Pipeline Templates
 

@@ -39,6 +39,7 @@ const NOT_OWN: Readonly<Record<string, readonly string[]>> = {
   resume: ["--gate", "--no-github"],
   eval: ["--recursive"],
   guard: ["--recursive"],
+  loop: ["--version"],
   pipeline: [
     ...TRUST,
     "--sigstore",

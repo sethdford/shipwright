@@ -65,14 +65,13 @@ export async function runInPlace(
   return res;
 }
 
+export const NO_RESTARTS =
+  "--max-restarts has no effect: a build that needs more rounds is extended by itself";
+
 /** Options that older scripts still pass, and why nothing comes of them. */
 export function optionsWithoutEffect(opts: PipelineStartOptions): readonly string[] {
   const notes: string[] = [];
   if (opts.ignoreBudget) notes.push("--ignore-budget has no effect: the budget always holds");
-  if (opts.maxRestarts !== undefined) {
-    notes.push(
-      "--max-restarts has no effect: a build that needs more rounds is extended by itself",
-    );
-  }
+  if (opts.maxRestarts !== undefined) notes.push(NO_RESTARTS);
   return notes;
 }

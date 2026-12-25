@@ -41,16 +41,16 @@ Spawns a dedicated auditor agent that reviews the work agent's output each itera
 shipwright loop "Refactor auth to use refresh tokens" --audit-agent --model sonnet
 ```
 
-### `--quality-gates` (Automated Checks)
+### Quality gates (always on)
 
-Runs your test command, linter, or type-checker between iterations. The loop only advances if gates pass.
+Each iteration runs your test command, linter, or type-checker, and the loop is only complete when it passes. Without `--test-cmd` the project's own test command is used. `--quality-gates` is accepted, but there is nothing to switch on.
 
 **Cost:** Depends on your test suite. Adds wall-clock time but no extra API cost.
 
 **Best for:** Projects with existing CI checks you want to enforce locally.
 
 ```bash
-shipwright loop "Add pagination to API" --quality-gates --test-cmd "npm test && npm run lint"
+shipwright loop "Add pagination to API" --test-cmd "npm test && npm run lint"
 ```
 
 ### Combining Modes
@@ -60,7 +60,6 @@ Modes stack. The most rigorous setup combines all three:
 ```bash
 shipwright loop "Build payment integration" \
   --audit-agent \
-  --quality-gates \
   --test-cmd "npm test" \
   --definition-of-done dod.md
 ```
@@ -109,7 +108,7 @@ The most common failure mode is the agent declaring victory too early. Counterme
 | `--audit` | Agent re-reads its own output and catches obvious gaps |
 | `--audit-agent` | Second opinion catches blind spots the worker has |
 | `--definition-of-done` | Explicit checklist the agent must verify before completing |
-| `--quality-gates` | Hard gate — tests must pass or the loop continues |
+| `--test-cmd` | Hard gate — tests must pass or the loop continues |
 | `--test-cmd` | Even without quality gates, a test command gives the agent feedback |
 | `--max-iterations` | Safety net — prevents infinite loops if nothing else works |
 
@@ -124,14 +123,14 @@ The most common failure mode is the agent declaring victory too early. Counterme
 shipwright loop "Fix the N+1 query in user list" --audit --test-cmd "pytest tests/test_users.py"
 
 # Rigorous audit for production feature
-shipwright loop "Add RBAC to the API" --audit-agent --quality-gates \
+shipwright loop "Add RBAC to the API" --audit-agent \
   --test-cmd "npm test" --definition-of-done rbac-dod.md
 
 # Cost-conscious: quality gates only, no extra agent
-shipwright loop "Migrate DB schema" --quality-gates --test-cmd "npm run db:test"
+shipwright loop "Migrate DB schema" --test-cmd "npm run db:test"
 
 # Maximum rigor: all checks enabled
-shipwright loop "PCI compliance updates" --audit-agent --quality-gates \
+shipwright loop "PCI compliance updates" --audit-agent \
   --test-cmd "npm test && npm run lint && npm run typecheck" \
   --definition-of-done pci-dod.md --max-iterations 15
 ```
@@ -144,6 +143,6 @@ shipwright loop "PCI compliance updates" --audit-agent --quality-gates \
 |-------|-----|
 | Use `--audit-agent` for trivial tasks | 2x cost for a one-file fix is wasteful |
 | Write a 30-item DoD | The agent loses focus. Keep it under 15 items |
-| Skip `--test-cmd` with `--quality-gates` | Quality gates with no test command does nothing useful |
+| Run a loop in a project without tests | Nothing but the agent's own word says that the work is done |
 | Set `--max-iterations 1` with `--audit` | The audit has nowhere to send feedback if there's only one iteration |
-| Rely solely on `--audit` for critical work | Self-reflection catches ~60% of issues. Add `--quality-gates` for the rest |
+| Rely solely on `--audit` for critical work | Self-reflection catches ~60% of issues. A test command catches the rest |

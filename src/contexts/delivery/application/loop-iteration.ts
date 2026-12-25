@@ -175,6 +175,10 @@ export function agentLine(iter: {
   return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
 }
 
+/** Everything the agent said, for `--verbose`. Indented, so that no line passes for the loop's own. */
+export const fullOutput = (iter: { readonly exitCode: number; readonly outputText: string }) =>
+  `  Agent: ${iter.exitCode === 0 ? "ok" : "error"}\n${iter.outputText.replace(/^/gm, "    ")}`;
+
 /** The tool calls the policy refused, so a run shows what stopped its agent (#4566). */
 export function deniedLines(denied: readonly string[] = []): readonly string[] {
   if (denied.length === 0) return [];

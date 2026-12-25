@@ -4,9 +4,7 @@ export interface LoopOptions {
   readonly goal: string;
   readonly goalFile?: string;
   readonly repoOverride?: string;
-  readonly local: boolean;
   readonly maxIterations: number;
-  readonly maxIterationsExplicit: boolean;
   readonly testCmd: string;
   readonly fastTestCmd: string;
   readonly fastTestInterval: number;
@@ -15,7 +13,9 @@ export interface LoopOptions {
   readonly effort?: LoopEffort;
   readonly fallbackModel: string;
   readonly agents: number;
-  readonly roles: string;
+  /** What each agent should look after, one agent for each. */
+  readonly roles: readonly string[];
+  /** Work in a copy; the result lands in the folder once it is accepted. */
   readonly useWorktree: boolean;
   readonly maxTurns?: number;
   readonly resume: boolean;
@@ -23,13 +23,11 @@ export interface LoopOptions {
   readonly verbose: boolean;
   readonly audit: boolean;
   readonly auditAgent: boolean;
-  readonly qualityGates: boolean;
   readonly dodFile: string;
   readonly autoExtend: boolean;
-  readonly autoExtendExplicit: boolean;
   readonly extensionSize: number;
   readonly maxExtensions: number;
-  readonly maxRestarts: number;
+  readonly maxRestarts?: number;
   readonly circuitBreakerThreshold: number;
   readonly minProgressLines: number;
   readonly sleepBetweenIterationsMs: number;
@@ -56,7 +54,7 @@ export function renderLoopHelp(version: string): string {
     "OPTIONS",
     "  --repo <path>             Change to directory before running (must be a git repo)",
     "  --goal-file <path>        Read the goal from a file (keeps it out of the process list)",
-    "  --local                   Disable GitHub operations (local-only mode)",
+    "  --local                   Accepted for older scripts: the loop itself never uses GitHub",
     "  --max-iterations N        Max loop iterations (default: 20)",
     "  --max-cost USD            Stop once this loop has spent USD (default: daily cap only)",
     '  --test-cmd "cmd"          Test command to run between iterations',
@@ -65,17 +63,16 @@ export function renderLoopHelp(version: string): string {
     '  --additional-test-cmds "cmd" Extra test command (repeatable)',
     "  --model MODEL             Claude model to use (default: opus)",
     "  --effort low|medium|high|xhigh   Effort level for Claude reasoning",
-    "  --fallback-model MODEL    Fallback model on rate limits (default: sonnet)",
-    "  --agents N                Number of parallel agents (default: 1)",
-    '  --roles "r1,r2,..."       Role per agent',
-    "  --worktree                Use git worktrees for isolation (auto if agents > 1)",
+    "  --fallback-model MODEL    Use this model while the main one is busy (default: sonnet)",
+    "  --agents N                Cut the goal into parts and let up to N agents build them at once",
+    '  --roles "r1,r2,..."       What the parts are cut by, e.g. "api,ui,tests"; one agent for each',
+    "  --worktree                Work in a copy; the result lands here once it passes (always with --agents)",
     "  --max-turns N             Max API turns per Claude session",
     "  --resume                  Resume from existing durable state / .claude/loop-state.md",
-    "  --max-restarts N          Max session restarts on exhaustion (default: 0)",
     "  --verbose                 Show full Claude output (default: summary)",
     "  --audit                   Inject self-audit checklist into agent prompt",
     "  --audit-agent             Run separate auditor agent after each iteration",
-    "  --quality-gates           Enable automated quality gates before accepting completion",
+    "  --quality-gates           Accepted for older scripts: the gates are always on",
     "  --definition-of-done FILE DoD checklist file",
     "  --no-auto-extend          Disable auto-extension when max iterations reached",
     "  --auto-extend             Auto-extend even with an explicit --max-iterations",

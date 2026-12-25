@@ -37,6 +37,7 @@ import {
   agentLine,
   deniedLines,
   executeLoopIteration,
+  fullOutput,
   type IterationResult,
 } from "./loop-iteration";
 import { learnFromGate, noteLoopFinished, openWithLessons } from "./loop-lessons";
@@ -162,7 +163,8 @@ async function finishIteration(
   ctx: LoopContext,
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
-  for (const line of [agentLine(iter), ...deniedLines(iter.denied)]) ctx.emit(line);
+  const said = ctx.opts.verbose ? fullOutput(iter) : agentLine(iter);
+  for (const line of [said, ...deniedLines(iter.denied)]) ctx.emit(line);
   const { insertions, diffHash, fileHashes } = await readIterationGitSnapshot(
     prev.loopStartCommit || undefined,
     ctx,
