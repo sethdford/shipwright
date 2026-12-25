@@ -26,6 +26,7 @@ describe("a finished run leaves its pipeline.completed event for the shared even
     expect(e.result).toBe("success");
     expect(typeof e.outcome).toBe("string");
     expect(e.failed_stage).toBeUndefined();
+    expect([typeof e.input_tokens, typeof e.output_tokens]).toEqual(["number", "number"]);
   });
 
   test("a failed run records the stage and the reason the retro groups by", async () => {
