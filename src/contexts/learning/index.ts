@@ -11,6 +11,7 @@ export {
 export * from "./application/exp-graph-cli";
 export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
+export { memoryView } from "./application/memory-view";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export * from "./application/ouroboros-cli";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";

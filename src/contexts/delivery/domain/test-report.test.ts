@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { describeCoverage, readCoverage, testLines } from "./test-report";
+import { describeCoverage, readCoverage, readTestCounts, testLines } from "./test-report";
 
 test.each([
   ["Istanbul", "File | % Stmts | % Branch\nAll files |   90.1 |  70 |  80 |  85.71 |  ", 85.71],
@@ -19,6 +19,34 @@ test("a run that states no total has no coverage", () => {
   // One package of several: not a total.
   expect(readCoverage("ok  \tapp/a\t0.1s\tcoverage: 85.0% of statements")).toBeNull();
   expect(readCoverage("All files | 50 | 720 |")).toBeNull();
+});
+
+test.each([
+  ["Bun", " 368 pass\n 2 fail\n 1433 expect() calls\nRan 370 tests across 66 files.", 368, 2],
+  [
+    "Jest",
+    "Test Suites: 1 failed, 2 total\nTests:       1 failed, 1 skipped, 3 passed, 5 total",
+    3,
+    1,
+  ],
+  ["Vitest", " Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 7 passed (8)", 7, 1],
+  ["pytest", "===== 2 failed, 5 passed, 1 warning in 0.12s =====", 5, 2],
+  ["pytest with colours", "\u001b[32m==== \u001b[1m5 passed\u001b[0m in 1.02s ====\u001b[0m", 5, 0],
+  [
+    "cargo",
+    "test result: ok. 5 passed; 0 failed; 0 ignored\ntest result: ok. 2 passed; 0 failed;",
+    7,
+    0,
+  ],
+  ["Mocha", "  5 passing (12ms)\n  1 failing", 5, 1],
+  ["node", "# tests 6\n# pass 5\n# fail 1", 5, 1],
+])("counts the tests of %s", (_name, output, passed, failed) => {
+  expect(readTestCounts(output)).toEqual({ passed, failed });
+});
+
+test("a run that states no number of tests has none", () => {
+  expect(readTestCounts("ok  \tapp/a\t0.1s")).toBeNull();
+  expect(readTestCounts("expected 3 passed arguments, got 2 failed")).toBeNull();
 });
 
 test("coverage is held against the template's limit", () => {

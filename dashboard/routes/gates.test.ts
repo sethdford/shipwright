@@ -106,6 +106,7 @@ describe("extracted dashboard route modules", () => {
       memoryDir: home,
       readMemoryFiles: () => [{ pattern: "timeout", root_cause: "slow CI", fix: "retry" }],
       readEvents: () => [],
+      memory: () => null,
     });
     expect(memRes?.status).toBe(200);
     expect(((await memRes?.json()) as { patterns?: unknown[] } | undefined)?.patterns).toHaveLength(1);

@@ -1,6 +1,24 @@
 /** Thin CLI command for `shipwright dashboard`. */
+import { memoryView } from "../../contexts/learning";
 import { runDashboardCli } from "../../contexts/observability";
-import type { Command } from "../command";
+import type { Command, CommandContext } from "../command";
+
+/** Enough for the numbers of each tier; every run leaves two. */
+const NEWEST_ROUTING_RECORDS = 2000;
+
+/** A part that can't be read is left out, so the page still shows the runs. */
+async function keptBeside(ctx: CommandContext): Promise<object> {
+  const [memory, routing, model] = await Promise.all([
+    memoryView(ctx.memory()),
+    ctx.routing().log.read(),
+    ctx.verifier().store.load(),
+  ]);
+  return {
+    memory,
+    ...(routing.ok ? { routing: routing.value.slice(-NEWEST_ROUTING_RECORDS) } : {}),
+    ...(model.ok ? { verifier_model: model.value } : {}),
+  };
+}
 
 export const dashboardCommand: Command = {
   name: "dashboard",
@@ -12,8 +30,7 @@ export const dashboardCommand: Command = {
       out: (line: string) => ctx.io.out(`${line}\n`),
       err: (line: string) => ctx.io.err(`${line}\n`),
     };
-    return runDashboardCli(args, ctx.workspace(), io, () =>
-      ctx.observability().status.readDaemonState(),
-    );
+    const daemon = () => ctx.observability().status.readDaemonState();
+    return runDashboardCli(args, ctx.workspace(), io, daemon, () => keptBeside(ctx));
   },
 };
