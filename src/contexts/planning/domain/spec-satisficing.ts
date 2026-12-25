@@ -244,15 +244,19 @@ function verdictFor(blockers: number, warns: number) {
   return "SOUND_CONTRACT";
 }
 
+/** Shipwright's own marks in the issues it files: "split:create:<id>" does not ask to create anything. */
+const OWN_MARK = /<!-- shipwright-(?:idempotency-key|piece): [\w:=. -]{1,200} -->/g;
+
 /**
  * Evaluates a specification and candidate diff for specification satisficing (arXiv:2611.16289).
  * Strips comments and string contents for obligation scanning so comment- and string-spoofing
  * cannot bypass detection, while inspecting string/numeric literals for example overfitting.
  */
 export function detectSpecSatisficing(
-  specText: string,
+  request: string,
   diffText: string,
 ): SatisficingChallengeReport {
+  const specText = request.replaceAll(OWN_MARK, "");
   const { noComments, noCommentsOrStrings } = lexExecutableViews(addedText(diffText));
   const findings: SatisficingFinding[] = [];
   const checked: ImplicitObligationKind[] = [];
