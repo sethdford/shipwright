@@ -1,6 +1,7 @@
 import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
+import { appendDaemonEvent } from "./daemon-journal";
 
 /** The dispatch a GitHub write belongs to. */
 export interface DispatchRef {
@@ -64,4 +65,36 @@ export async function releaseIssue(
     );
   }
   await ports.durability.queue.complete(dispatch.fence, "failed");
+}
+
+/**
+ * A person stopped the run. That is no failure: nothing starts again, and it does not count toward
+ * the pause after failures in a row.
+ */
+export async function endStoppedRun(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  dispatch: DispatchRef,
+  why: { readonly reason: string; readonly durSec: number },
+  noGithub: boolean,
+): Promise<void> {
+  const at = new Date(ports.now()).toISOString();
+  const data = { issue: dispatch.issue, result: "rejected", duration_s: why.durSec };
+  await ports.durability.journal.append(dispatch.fence, { type: "daemon.reap", at, data });
+  await appendDaemonEvent(ports, "daemon.reap", at, data);
+  if (!noGithub) {
+    await ports.githubWriter.updateIssueLabels(
+      dispatch.fence,
+      dispatchKey("daemon-rejected-labels", dispatch),
+      dispatch.issue,
+      { remove: ["in-progress", config.watchLabel], add: [] },
+    );
+    await ports.githubWriter.commentOnIssue(
+      dispatch.fence,
+      dispatchKey("daemon-rejected-comment", dispatch),
+      dispatch.issue,
+      `A person stopped the pipeline of issue #${dispatch.issue}: ${why.reason}\n\nA pull request that it opened stays open. To start over, add the \`${config.watchLabel}\` label.`,
+    );
+  }
+  await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }

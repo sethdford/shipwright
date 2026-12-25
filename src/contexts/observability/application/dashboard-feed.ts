@@ -49,6 +49,18 @@ function daemonOf(daemon: DaemonStateSnapshot | null, events: readonly RunEvent[
   };
 }
 
+/** The runs that a person can answer by the number of their issue. */
+function waitingOf(events: readonly RunEvent[], titles: DaemonStateSnapshot["titles"]) {
+  return summarizeRuns(events)
+    .filter((run) => run.status === "waiting" && run.lastStage && Number(run.issue) > 0)
+    .map((run) => ({
+      issue: Number(run.issue),
+      title: titles?.[Number(run.issue)] || run.goal || "",
+      stage: run.lastStage,
+      requested_at: run.lastTs,
+    }));
+}
+
 /**
  * All that the web dashboard shows about runs, read as every other view reads it. The dashboard is a
  * program of its own that never imports this code, so it asks for this instead of reading the store.
@@ -61,6 +73,7 @@ export async function dashboardFeed(sources: MissionControlSources, now: Date) {
     daemon: daemonOf(daemon, events),
     costs: costsOf(events, midnight),
     daily_budget_usd: budget?.enabled === true ? amount(budget.daily_budget_usd) : null,
+    waiting: waitingOf(events, daemon?.titles),
     usage_limit: newest(events, (type) => USAGE_LIMIT.test(type)),
     events: events.filter((event) => event.type !== "daemon.poll").slice(-NEWEST_EVENTS),
   };

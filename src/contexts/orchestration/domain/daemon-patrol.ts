@@ -114,8 +114,9 @@ export function evaluateRetryExhaustion(
 ): PatrolFinding | null {
   const cutoff = nowEpochSec - 7 * 86400;
   const exhausted = events.filter((e) => {
-    if (e.type !== "daemon.retry_exhausted") return false;
-    return epochOf(e) >= cutoff;
+    // The older log had an event of its own for it.
+    const gaveUp = e.type === "daemon.reap" && e.decision === "escalate";
+    return (gaveUp || e.type === "daemon.retry_exhausted") && epochOf(e) >= cutoff;
   });
   if (exhausted.length < threshold) return null;
   const issues = [...new Set(exhausted.map((e) => `#${e.issue ?? "?"}`))].join(", ");

@@ -113,9 +113,10 @@ async function collect(stream: AsyncIterable<SDKMessage>): Promise<Collected> {
     }
   } catch (thrown) {
     // Single-shot query() throws after yielding an error result; keep both.
-    return { result, assistantError, thrown, spent: meter.spent() };
+    return { result, assistantError, thrown, spent: meter.spent(), context: meter.context() };
   }
-  return { result, assistantError, spent: meter.spent() };
+  const context = meter.context(result?.modelUsage);
+  return { result, assistantError, spent: meter.spent(), context };
 }
 
 export function tokensOf(r: SDKResultMessage): { input: number; output: number } {
@@ -143,7 +144,7 @@ export function tokensOf(r: SDKResultMessage): { input: number; output: number }
   };
 }
 
-function usageOf({ result: r, spent }: Collected, startedAt: number): AgentUsage {
+function usageOf({ result: r, spent, context }: Collected, startedAt: number): AgentUsage {
   const durationMs = Date.now() - startedAt;
   if (!r) return { ...(spent ?? ZERO_USAGE), durationMs };
   const t = tokensOf(r);
@@ -152,6 +153,7 @@ function usageOf({ result: r, spent }: Collected, startedAt: number): AgentUsage
     inputTokens: t.input,
     outputTokens: t.output,
     durationMs,
+    ...context,
   };
 }
 

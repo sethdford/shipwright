@@ -347,6 +347,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0073 Subtasks are built side by side, and the whole goal is built after them](adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md)
 - [0074 Speak A2A 1.0 as it is written](adr/0074-speak-a2a-1-0-as-it-is-written.md)
 - [0075 A loop can work in a copy, with several agents](adr/0075-a-loop-can-work-in-a-copy-with-several-agents.md)
+- [0076 A control acts on the run, or says that it cannot](adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

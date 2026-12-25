@@ -23,7 +23,7 @@ import {
 import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
 import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
-import { isMessageStream, spentInStream } from "./spend-meter";
+import { isMessageStream, meterStream } from "./spend-meter";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
 
@@ -54,7 +54,7 @@ const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 /** A call that ended without its last message: what it used is only in the messages before. */
 function unfinished(out: ProcessResult): AgentFailure {
-  const usage = spentInStream(out.stdout);
+  const usage = meterStream(out.stdout).spent();
   if (out.timedOut) return { kind: "timeout", message: "claude CLI timed out", usage };
   const message = out.stderr.trim() || `claude ended without an answer (exit ${out.exitCode})`;
   return { kind: classifyText(message), message, usage };
@@ -213,6 +213,7 @@ export class CliAgentRunner implements AgentRunner {
       outputTokens: output,
       costUsd: extracted.costUsd,
       durationMs: 0,
+      ...meterStream(out.stdout).context(record?.modelUsage),
     };
     const sessionId = extracted.sessionId ?? "";
     if (record?.subtype && !isCleanSuccess(record)) {

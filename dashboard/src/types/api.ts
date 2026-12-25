@@ -88,7 +88,11 @@ export interface FleetState {
   machines: MachineInfo[]; cost: CostInfo; dora: DoraGrades;
   breaker?: BreakerSnapshot; usageLimit?: UsageLimitSnapshot; economics?: FactoryEconomics;
   team?: TeamData;
+  /** Runs that wait for a person to approve a stage. */
+  waiting?: WaitingRun[];
 }
+
+export interface WaitingRun { issue: number; title: string; stage: string; requested_at: string; }
 
 /** The daemon's Claude usage-limit pause (#119). */
 export interface UsageLimitSnapshot {
@@ -115,7 +119,7 @@ export interface PipelineDetail {
 }
 
 export interface TimelineEntry { issue: number; title: string; segments: TimelineSegment[]; }
-export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "failed"; }
+export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "waiting" | "failed"; }
 
 export interface MetricsData {
   success_rate: number; avg_duration_s: number; throughput_per_hour: number;

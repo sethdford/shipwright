@@ -64,6 +64,11 @@ export function renderDoraDashboard(
   ].join("\n");
 }
 
+const percent = (value: number | null) =>
+  value === null ? " no data" : `${value.toFixed(1).padStart(6)} %`;
+
+const dollars = (usd: number | null): string => (usd === null ? "no data" : `$${usd.toFixed(2)}`);
+
 export function renderDxMetrics(dx: DxMetrics, hasEvents: boolean): string {
   const header = ["▸ Developer Experience (DX) Metrics", ""];
   if (!hasEvents) {
@@ -71,9 +76,9 @@ export function renderDxMetrics(dx: DxMetrics, hasEvents: boolean): string {
   }
   return [
     ...header,
-    `  First-Time Pass Rate     ${dx.ftpRate.toFixed(1).padStart(6)} %`,
-    `  Avg Iterations to Pass   ${dx.avgIterations.toFixed(2).padStart(6)}`,
-    `  Cost per Issue          $${dx.costPerIssue.toFixed(2)}`,
+    `  First-Time Pass Rate     ${percent(dx.totalRuns > 0 ? dx.ftpRate : null)}`,
+    `  Avg Iterations to Pass   ${(dx.avgIterations?.toFixed(2) ?? "no data").padStart(6)}`,
+    `  Cost per Issue           ${dollars(dx.totalRuns > 0 ? dx.costPerIssue : null)}`,
     `  Total Pipeline Runs      ${String(dx.totalRuns).padStart(6)}`,
     "",
   ].join("\n");
@@ -86,9 +91,9 @@ export function renderAiMetrics(ai: AiMetrics, hasEvents: boolean): string {
   }
   return [
     ...header,
-    `  Cache Hit Rate           ${ai.cacheHitRate.toFixed(1).padStart(6)} %  (${ai.cacheTotal} total)`,
-    `  Prediction Accuracy      ${ai.predictionAccuracy.toFixed(1).padStart(6)} %  (${ai.totalPredictions} predictions)`,
-    `  Model Routing Savings    $${ai.modelRoutingSavings.toFixed(2)}`,
+    `  Cache Hit Rate           ${percent(ai.cacheHitRate)}  (${ai.cacheTotal} input tokens)`,
+    `  Prediction Accuracy      ${percent(ai.predictionAccuracy)}  (${ai.totalPredictions} predictions)`,
+    `  Model Routing Savings    ${dollars(ai.modelRoutingSavings)}`,
     "",
   ].join("\n");
 }

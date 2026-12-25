@@ -157,7 +157,7 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
     assert(canaryRes.ok, `canary-status HTTP ${canaryRes.status}`);
     const canary = (await canaryRes.json()) as { status?: string; totalSpans?: number };
     assert(
-      canary.status === "rollback_triggered" && (canary.totalSpans ?? 0) >= 2,
+      canary.status === "rollback_suggested" && (canary.totalSpans ?? 0) >= 2,
       `unexpected canary: ${JSON.stringify(canary)}`,
     );
 

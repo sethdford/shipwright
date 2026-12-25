@@ -690,7 +690,15 @@
     },
     "daemon.scale": {
       "required": [],
-      "optional": []
+      "optional": [
+        "avail_mem_gb",
+        "cpu_cores",
+        "from",
+        "max_by_budget",
+        "max_by_cpu",
+        "max_by_mem",
+        "to"
+      ]
     },
     "daemon.skip_retry": {
       "required": [],
@@ -1680,8 +1688,17 @@
       ]
     },
     "loop.context_efficiency": {
-      "required": [],
-      "optional": []
+      "required": [
+        "budget_utilization"
+      ],
+      "optional": [
+        "cached_tokens",
+        "context_input_tokens",
+        "iteration",
+        "raw_prompt_chars",
+        "trim_ratio",
+        "trimmed_prompt_chars"
+      ]
     },
     "loop.context_exhaustion": {
       "required": [],

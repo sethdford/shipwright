@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
-  computeAutoScale,
+  autoScalePlan,
   isRateLimited,
   nextRateLimitState,
   trackConsecutiveFailure,
 } from "./daemon-health";
 
 describe("daemon-health", () => {
-  test("computeAutoScale bounds workers by CPU, memory, budget, and queue depth", () => {
-    const target = computeAutoScale({
+  test("autoScalePlan bounds workers by CPU, memory, budget, and queue depth", () => {
+    const plan = autoScalePlan({
       prevMax: 2,
       minWorkers: 1,
       maxWorkers: 8,
@@ -25,7 +25,8 @@ describe("daemon-health", () => {
       adaptiveGradual: false,
       targetParallelSuccessRatePct: 100,
     });
-    expect(target).toBe(3); // limited by budget 15 / 5 = 3
+    // Limited by the budget: 15 / 5 = 3.
+    expect(plan).toEqual({ workers: 3, maxByCpu: 6, maxByMem: 4, maxByBudget: 3 });
   });
 
   test("nextRateLimitState backs off after 3 failures and resets on success", () => {

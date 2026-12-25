@@ -3,6 +3,8 @@ export interface DaemonEvent {
   readonly ts?: string;
   readonly tsEpoch?: number;
   readonly result?: string;
+  /** Whether the daemon tries a failed run again (`retry`) or gave up on it (`escalate`). */
+  readonly decision?: string;
   readonly durationS?: number;
   readonly stage?: string;
   readonly issue?: string | number;

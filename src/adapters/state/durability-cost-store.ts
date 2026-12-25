@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   type ContextEfficiencyEvent,
@@ -36,26 +36,12 @@ function normalizeLegacyCostEntry(raw: Record<string, unknown>): CostRecord {
   };
 }
 
-function readLegacyContextEvents(eventsPath: string): ContextEfficiencyEvent[] {
-  if (!existsSync(eventsPath)) return [];
-  const out: ContextEfficiencyEvent[] = [];
-  for (const line of readFileSync(eventsPath, "utf8").split("\n")) {
-    if (!line.includes("loop.context_efficiency")) continue;
-    try {
-      const obj = JSON.parse(line) as Record<string, unknown>;
-      if (obj.type !== "loop.context_efficiency") continue;
-      out.push({
-        rawPromptChars: Number(obj.raw_prompt_chars ?? 0) || 0,
-        trimmedPromptChars: Number(obj.trimmed_prompt_chars ?? 0) || 0,
-        trimRatio: Number(obj.trim_ratio ?? 0) || 0,
-        budgetUtilization: Number(obj.budget_utilization ?? 0) || 0,
-      });
-    } catch {
-      /* ignore malformed line */
-    }
-  }
-  return out.slice(-200);
-}
+const toContextEvent = (event: RunEvent): ContextEfficiencyEvent => ({
+  rawPromptChars: Number(event.raw_prompt_chars ?? 0) || 0,
+  trimmedPromptChars: Number(event.trimmed_prompt_chars ?? 0) || 0,
+  trimRatio: Number(event.trim_ratio ?? 0) || 0,
+  budgetUtilization: Number(event.budget_utilization ?? 0) || 0,
+});
 
 /**
  * F5-compliant `CostStore` backed by `Durability` `RunJournal` (SQLite M1/M2 or Postgres M3).
@@ -220,7 +206,9 @@ export class DurabilityCostStore implements CostStore {
   }
 
   async readContextEfficiencyEvents(): Promise<readonly ContextEfficiencyEvent[]> {
-    return readLegacyContextEvents(join(this.legacyDir, "events.jsonl"));
+    const events = await this.history.events();
+    const used = events.filter((e) => e.type === "loop.context_efficiency");
+    return used.slice(-200).map(toContextEvent);
   }
 
   async readRunHistory(): Promise<readonly RunEvent[]> {

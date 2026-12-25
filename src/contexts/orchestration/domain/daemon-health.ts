@@ -35,21 +35,39 @@ function cpuWorkerCap(cpuCores: number, loadAvg1m: number, minWorkers: number): 
   return base;
 }
 
-function maxByBudgetFor(input: AutoScaleInput) {
-  if (input.remainingBudgetUsd === null) return input.maxWorkers;
+/** Null when there is no budget, or when nobody can read it. */
+function maxByBudgetFor(input: AutoScaleInput): number | null {
+  if (input.remainingBudgetUsd === null) return null;
   if (input.remainingBudgetUsd > 0 && input.estCostPerJobUsd > 0)
-    return Math.max(0, Math.round(input.remainingBudgetUsd / input.estCostPerJobUsd));
+    return Math.max(0, Math.floor(input.remainingBudgetUsd / input.estCostPerJobUsd));
   return 0;
 }
 
-/** Pure auto-scale worker calculation combining CPU, memory, budget, queue depth, and vitals. */
-export function computeAutoScale(input: AutoScaleInput): number {
+/** The next number of workers: all at once, or one at a time when the scaler goes gradually. */
+function stepTo(computed: number, input: AutoScaleInput): number {
+  if (!input.adaptiveGradual) return computed;
+  if (computed > input.prevMax) {
+    return input.targetParallelSuccessRatePct < 50 ? input.prevMax : input.prevMax + 1;
+  }
+  return computed < input.prevMax ? Math.max(input.minWorkers, input.prevMax - 1) : computed;
+}
+
+export interface AutoScalePlan {
+  readonly workers: number;
+  readonly maxByCpu: number;
+  readonly maxByMem: number;
+  readonly maxByBudget: number | null;
+}
+
+/** How many jobs may run at once, by CPU, memory, budget, queue depth and vitals, and the limits. */
+export function autoScalePlan(input: AutoScaleInput): AutoScalePlan {
   const maxByCpu = cpuWorkerCap(input.cpuCores, input.loadAvg1m, input.minWorkers);
   const maxByMem = Math.max(
     1,
     Math.floor(Math.max(1, input.availMemGb) / Math.max(1, input.workerMemGb)),
   );
   const maxByBudget = maxByBudgetFor(input);
+  const limits = { maxByCpu, maxByMem, maxByBudget };
   const maxByQueue = Math.max(1, input.queueDepth + input.activeCount);
   const maxByVitals =
     input.avgVitalsHealth !== null && input.avgVitalsHealth < 50
@@ -58,20 +76,13 @@ export function computeAutoScale(input: AutoScaleInput): number {
   let computed = Math.min(
     maxByCpu,
     maxByMem,
-    maxByBudget,
+    maxByBudget ?? input.maxWorkers,
     maxByQueue,
     maxByVitals,
     input.maxWorkers,
   );
   if (input.fleetMaxParallel !== null) computed = Math.min(computed, input.fleetMaxParallel);
-  computed = Math.max(input.minWorkers, computed);
-
-  if (!input.adaptiveGradual) return computed;
-  if (computed > input.prevMax) {
-    return input.targetParallelSuccessRatePct < 50 ? input.prevMax : input.prevMax + 1;
-  }
-  if (computed < input.prevMax) return Math.max(input.minWorkers, input.prevMax - 1);
-  return computed;
+  return { workers: stepTo(Math.max(input.minWorkers, computed), input), ...limits };
 }
 
 /** Exponential backoff for GitHub rate-limit circuit breaker (30s..300s after 3 failures). */

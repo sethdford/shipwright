@@ -18,18 +18,20 @@ export function renderPersonNotes(notes: readonly string[]): string {
 
 /**
  * - `goes_on`: the build still comes, and reads it there.
- * - `builds_again`: the build is over, but there is no pull request yet.
+ * - `builds_again`: the build is over, and there is no pull request yet or the run waited for this answer.
  * - `waits`: the change is already up for merging, so the person decides what happens to it.
  * - `too_late`: the change is merged. What watches it must not stop for a message.
  */
 export type NoteEffect = "goes_on" | "builds_again" | "waits" | "too_late";
 
-export function effectOfNote(state: PipelineState, stage: StageId): NoteEffect {
+/** `answers`: the person wrote it while the run waited for an answer. */
+export function effectOfNote(state: PipelineState, stage: StageId, answers: boolean): NoteEffect {
   const at = (id: StageId) => state.stages.findIndex((s) => s.id === id && s.enabled);
   const [build, pr, merge, now] = [at("build"), at("pr"), at("merge"), at(stage)];
   if (build !== -1 && now <= build) return "goes_on";
   if (build !== -1 && pr !== -1 && now <= pr) return "builds_again";
   if (merge !== -1 && now > merge) return "too_late";
+  if (answers && build !== -1) return "builds_again";
   // The person has just let this stage go on, and wrote the note before that.
   return state.approvedStage === stage ? "goes_on" : "waits";
 }
@@ -49,6 +51,7 @@ export function buildAgain(state: PipelineState): DecideOutcome {
       currentStage: "build",
       lastError: "",
       reviewApproved: false,
+      approvedStage: undefined,
       stageStatuses: { ...Object.fromEntries(kept), build: "running" },
     },
     effects: [{ type: "run_stage", stage: "build" }],

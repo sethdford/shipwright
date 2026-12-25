@@ -405,17 +405,7 @@ All intelligence features degrade gracefully when disabled or when Claude API ca
 
 ## Context Engineering Configuration
 
-Context engineering controls how pipeline agents compose and trim their context window. Configure in `config/defaults.json` under the `loop` key.
-
-| Field                             | Default  | Description                             |
-| --------------------------------- | -------- | --------------------------------------- |
-| `loop.context_budget_chars`       | `180000` | Maximum characters for composed prompts |
-| `loop.context_trim_memory_chars`  | `20000`  | Max characters from memory injection    |
-| `loop.context_trim_git_entries`   | `10`     | Max git log entries included in context |
-| `loop.context_trim_hotspot_files` | `5`      | Max hotspot files included              |
-| `loop.context_trim_test_lines`    | `50`     | Max lines of test output included       |
-
-The self-optimization loop monitors context efficiency events (`loop.context_efficiency`) and recommends budget adjustments automatically. See the [Intelligence guide](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for details.
+The build loop keeps its prompt small by itself, and there is nothing to configure: the agent gets the last 5 commits, a short folded memory of earlier iterations, and the end of the last test output. See [Context efficiency](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for how to see what an agent used.
 
 ## Auto-Scaling Configuration
 
@@ -572,7 +562,8 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_FULCIO_CHAIN` | unset | PEM file path | | CA chain of a private Fulcio, issuing CA first, for `shipwright trust verify`. Unset: the public Sigstore chain (ADR-0044) |
 | `SHIPWRIGHT_PROOF`               | `auto`                                                           | `auto`, `on`, `off`          |                                   | Run-the-app proof engine control (ADR-0019)                                                    |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`    | `1`                                                              | `0`, `1`                     |                                   | Scrubs git history in disposable agent worktrees to prevent holdout leakage (ADR-0027)         |
-| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`| `5`                                                              | percent                      |                                   | Canary error-rate threshold (%) for `POST /api/otlp/v1/traces` auto-rollback                   |
+| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`| `5`                                                              | percent                      |                                   | Canary error-rate threshold (%) above which `POST /api/otlp/v1/traces` suggests a rollback                   |
+| `SHIPWRIGHT_SRE_ISSUES` | off | `on` | none | File each P0 or P1 alert sent to `POST /api/sre/trigger` once as an issue for the daemon, which spends money on the fix |
 | `SHIPWRIGHT_DASHBOARD_PORT`      | `8767`                                                           | port number                  | `--port`                          | Control Plane Studio dashboard HTTP port                                                       |
 | `DASHBOARD_REPO`                 | unset                                                            | `owner/name`                 |                                   | GitHub admins of this repo are dashboard admins                                                |
 | `SW_DASHBOARD_HOST`              | `127.0.0.1`                                                      | host                         | `--host`                          | Dashboard bind address                                                                         |

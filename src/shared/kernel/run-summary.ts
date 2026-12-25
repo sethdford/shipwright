@@ -98,12 +98,12 @@ function applyEvent(run: Draft, e: RunEvent): void {
   run.pipeline = e.pipeline ?? run.pipeline;
   run.goal = e.goal || run.goal;
   run.model = e.model ?? run.model;
+  run.prUrl = e.pr_url ?? run.prUrl;
   if (starts(e)) run.status = "running";
   if (e.type === "pipeline.self_heal") run.selfHealCycles += 1;
   applyStage(run, e);
   if (!endsRun(e)) return;
   run.status = endStatus(e);
-  run.prUrl = e.pr_url ?? run.prUrl;
   const older = typeof e.duration_secs === "number" ? e.duration_secs : 0;
   run.durationS += e.duration_s ?? older;
   run.costUsd += e.cost_usd ?? 0;

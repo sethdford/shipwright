@@ -1,3 +1,4 @@
+import { stoppedByPerson } from "../../../shared/kernel/run-signals";
 import { formatDuration } from "../../../shared/kernel/text";
 import { usageLimitMarked } from "../../../shared/kernel/usage-limit-line";
 import { retryAllowed } from "../../../shared/kernel/verified-core";
@@ -15,10 +16,11 @@ import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { DEFAULT_FLOW_POLICY } from "../domain/flow";
 import { detectUsageLimit, type UsageLimitHit } from "../domain/usage-limit";
 import { resumeTime } from "../domain/usage-limit-pause";
-import { escalateFailure } from "./daemon-escalate";
+import { endStoppedRun, escalateFailure } from "./daemon-escalate";
 import { finishIssue, leaveWaiting } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { stopReason } from "./daemon-life";
+import { stoppedOrder } from "./daemon-orders";
 import { noteUsageLimitHit } from "./daemon-usage-limit";
 import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
@@ -149,7 +151,10 @@ async function reapExited(
     state.consecutiveFailures = { cls: null, count: 0 };
     return finishIssue(ports, config, worker, durSec, noGithub);
   }
-  const log = stopped ?? polled.logTail;
+  // The dashboard ends the process itself, right after the order: then the order is still there.
+  const log = stopped ?? (await stoppedOrder(ports, worker.issue)) ?? polled.logTail;
+  const reason = stoppedByPerson.last(log);
+  if (reason !== null) return endStoppedRun(ports, config, worker, { reason, durSec }, noGithub);
   return handleFailureExit(ports, config, state, worker, durSec, log, stopped !== null, run);
 }
 

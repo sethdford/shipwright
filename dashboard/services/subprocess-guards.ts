@@ -264,9 +264,9 @@ function shipwright(argv: readonly string[]): Promise<string> {
 /** The runs as this shipwright's own commands see them (services/factory-feed.ts). */
 export const readFactoryFeed = (): Promise<string> => shipwright(["dashboard", "feed"]);
 
-/** Hands a message to the open run of an issue; the error says why nobody would read it. */
-export async function sendRunMessage(issue: number, text: string): Promise<void> {
-  await shipwright(["pipeline", "message", "--issue", String(issue), `--text=${text}`]);
+/** Tells the open run of an issue: `text` is a message, the stage to approve, or why it is rejected. */
+export async function answerRun(verb: "approve" | "reject" | "message", issue: number, text = ""): Promise<void> {
+  await shipwright(["pipeline", verb, "--issue", String(issue), ...(text ? [`--text=${text}`] : [])]);
 }
 
 /** Acts on one verified event from GitHub; resolves with what the command says. */

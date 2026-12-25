@@ -142,7 +142,7 @@ function renderContextEfficiencyLines(eff: ContextEfficiencySummary): string[] {
     "",
     "  CONTEXT EFFICIENCY",
     `    Samples:          ${eff.count}`,
-    `    Avg budget used:  ${eff.avgBudgetUsedPct}%`,
+    `    Context window:   ${eff.avgBudgetUsedPct}% full on average`,
     `    Avg trim ratio:   ${eff.avgTrimRatioPct}%`,
     `    Chars discarded:  ${eff.charsDiscarded}`,
   ];

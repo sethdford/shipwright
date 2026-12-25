@@ -18,7 +18,7 @@ import { AGENT_DENIED_TOOLS, scopeAllowedTools } from "./agent-permissions";
 import { jsonSchemaOf } from "./json-schema";
 import { buildExecutionArgv } from "./sandbox-argv";
 import { type SandboxConfig, sanitizeSandboxEnv, type WorkspaceMount } from "./sandbox-policy";
-import { spentInStream } from "./spend-meter";
+import { meterStream } from "./spend-meter";
 import { wrapUntrusted } from "./untrusted";
 
 const RawResult = z.object({
@@ -237,7 +237,9 @@ export class SandboxAgentRunner implements AgentRunner {
     });
     const out = parseOutput(proc.stdout);
     const durationMs = Math.max(0, this.now() - startedAt);
-    const usage = out ? toUsage(out, durationMs) : { ...spentInStream(proc.stdout), durationMs };
+    const usage = out
+      ? toUsage(out, durationMs)
+      : { ...meterStream(proc.stdout).spent(), durationMs };
     if (!isSuccess(out, proc)) return err(toFailure(out, proc, usage));
     return ok({ out, usage });
   }

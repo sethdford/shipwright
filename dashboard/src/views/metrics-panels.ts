@@ -75,9 +75,9 @@ function buildContextEfficiencyHtml(data: ContextEfficiency): string {
   const totalK = Math.round(data.total_raw_chars / 1000);
   return (
     '<span class="metric-label">CONTEXT EFFICIENCY</span><div class="ctx-eff-grid">' +
-    `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Budget Utilization</span><div class="ctx-eff-gauge"><div class="ctx-eff-gauge-fill ${utilClass}" style="width:${utilPct.toFixed(0)}%"></div></div><span class="ctx-eff-value">${data.avg_utilization.toFixed(1)}%</span></div>` +
+    `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Context Window Used</span><div class="ctx-eff-gauge"><div class="ctx-eff-gauge-fill ${utilClass}" style="width:${utilPct.toFixed(0)}%"></div></div><span class="ctx-eff-value">${data.avg_utilization.toFixed(1)}%</span></div>` +
     `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Avg Trim Ratio</span><div class="ctx-eff-gauge"><div class="ctx-eff-gauge-fill ctx-eff-trim" style="width:${trimPct.toFixed(0)}%"></div></div><span class="ctx-eff-value">${data.avg_trim_ratio.toFixed(1)}%</span></div>` +
-    `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Chars Discarded</span><span class="ctx-eff-big">${fmtNum(savedK)}K</span><span class="ctx-eff-sub">of ${fmtNum(totalK)}K generated</span></div>` +
+    `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Chars Discarded</span><span class="ctx-eff-big">${fmtNum(savedK)}K</span><span class="ctx-eff-sub">of ${fmtNum(totalK)}K of prompts and test output</span></div>` +
     `<div class="ctx-eff-card"><span class="ctx-eff-card-label">Trim Events</span><span class="ctx-eff-big">${data.trim_events}</span><span class="ctx-eff-sub">of ${data.total_iterations} iterations</span></div>` +
     "</div>"
   );

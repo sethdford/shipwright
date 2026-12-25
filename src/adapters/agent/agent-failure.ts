@@ -8,6 +8,7 @@ export interface Collected {
   readonly thrown?: unknown;
   /** What the call used, for one that ended without a result. */
   readonly spent?: AgentUsage;
+  readonly context?: Pick<AgentUsage, "cachedTokens" | "contextPct">;
 }
 
 export const ZERO_USAGE: AgentUsage = {
