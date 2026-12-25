@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   aggregateBlameAuthors,
   parseCodeowners,
+  parseCount,
   parseGitRemoteSlug,
+  parseSearch,
   summarizeActionRuns,
   summarizeCommitHistory,
   truncateSearchText,
@@ -41,5 +43,19 @@ describe("integrations github-query domain", () => {
     );
     expect(runs[0]?.duration_seconds).toBe(300);
     expect(truncateSearchText("a".repeat(120))).toHaveLength(100);
+  });
+
+  test("refuses an answer of another form instead of reading nothing in it", () => {
+    const answer = '{"message":"Not Found"}';
+    for (const read of [
+      summarizeCommitHistory,
+      aggregateBlameAuthors,
+      summarizeActionRuns,
+      parseSearch,
+      parseCount,
+    ]) {
+      expect(() => read(answer)).toThrow();
+    }
+    expect(parseCount('{"data":{"repository":{"defaultBranchRef":null}}}')).toBe(0);
   });
 });

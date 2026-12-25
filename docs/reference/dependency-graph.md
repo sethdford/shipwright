@@ -141,7 +141,7 @@ flowchart LR
   adapters_durability --> adapters
   adapters_durability --> kernel
   adapters_env --> adapters
-  adapters_env --> adapters_agent
+  adapters_env --> adapters_delivery
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
@@ -304,8 +304,8 @@ flowchart LR
   learning_application --> learning_domain
   learning_domain --> kernel
   main --> adapters
-  main --> adapters_agent
   main --> adapters_bench
+  main --> adapters_delivery
   main --> adapters_durability
   main --> adapters_git
   main --> adapters_github

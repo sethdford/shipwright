@@ -137,8 +137,11 @@ function buildChecksPort(
   );
 }
 
-export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>): EnvPorts {
-  return buildEnvAdapters(env, REPO_ROOT);
+export function buildEnvPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): EnvPorts {
+  return buildEnvAdapters(env, REPO_ROOT, durability);
 }
 
 function buildWaveBPorts(
@@ -230,7 +233,7 @@ const pipelineRunPorts = (
   durability: () => Durability,
 ) => ({
   pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
-  pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT)),
+  pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT, durability)),
 });
 
 const daemonOf =
@@ -259,7 +262,7 @@ export function buildSharedPorts(
     cost: once(() => buildCostStore(env, durability())),
     steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
     repoModel: once(() => buildRepoModelPorts(env)),
-    environments: once(() => buildEnvPorts(env)),
+    environments: once(() => buildEnvPorts(env, durability)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),

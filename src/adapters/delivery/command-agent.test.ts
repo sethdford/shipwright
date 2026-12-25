@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Glob } from "bun";
 import { FakeProcessRunner } from "../../testing/fake-process-runner";
 import { createTestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
 import { DurabilityCostStore } from "../state/durability-cost-store";
 import { commandAgent } from "./command-agent";
+
+const SRC = join(import.meta.dir, "..", "..");
 
 test("what a command spends on the model is in the ledger that the daily budget reads", async () => {
   const env = createTestEnv();
@@ -28,4 +32,15 @@ test("what a command spends on the model is in the ledger that the daily budget 
   } finally {
     env.cleanup();
   }
+});
+
+test("every other command gets its agent here, so none spends unseen", () => {
+  const sources = [...new Glob("**/*.ts").scanSync(SRC)].filter((f) => !f.endsWith(".test.ts"));
+  const makers = sources.filter((f) =>
+    readFileSync(join(SRC, f), "utf8").includes("buildAgentRunner("),
+  );
+  expect(makers.sort()).toEqual([
+    "adapters/agent/build-agent-runner.ts",
+    "adapters/delivery/command-agent.ts",
+  ]);
 });

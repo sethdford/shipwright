@@ -181,6 +181,12 @@ const OUTSIDE: Pick<PipelinePorts, "notify" | "sleep" | "httpStatus"> = {
   httpStatus,
 };
 
+const installer = (
+  env: Readonly<Record<string, string | undefined>>,
+  shipwrightRoot: string,
+  durability: Durability,
+) => checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot, () => durability));
+
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -213,7 +219,7 @@ export function buildPipelinePorts(
     ...deployPorts(commands, env),
     ...watchersOf(env, cwd()),
     ...ciRunOf(env),
-    prepareCheckout: checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot)),
+    prepareCheckout: installer(env, shipwrightRoot, durability),
     ...OUTSIDE,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),

@@ -44,13 +44,15 @@ export interface Evidence {
   readonly stoppedCleanly: boolean;
 }
 
-function rowsOf<Row>(state: string, query: string): readonly Row[] {
+/** Rows of a table. A daemon that is just starting has the file before it has the tables. */
+function rowsOf<Row>(state: string, table: string, query: string): readonly Row[] {
   const file = join(state, "durability.db");
   if (!existsSync(file)) return [];
   const db = new Database(file, { readonly: true });
   db.run("PRAGMA busy_timeout = 5000");
   try {
-    return db.query(query).all() as Row[];
+    const known = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+    return known.get(table) === null ? [] : (db.query(query).all() as Row[]);
   } finally {
     db.close();
   }
@@ -59,7 +61,7 @@ function rowsOf<Row>(state: string, query: string): readonly Row[] {
 export function readJournal(state: string): readonly JournalEntry[] {
   type Row = { run_id: string; type: string; at: string; data: string };
   const query = "SELECT run_id, type, at, data FROM journal_entries ORDER BY at, run_id, seq";
-  return rowsOf<Row>(state, query).map((r) => ({
+  return rowsOf<Row>(state, "journal_entries", query).map((r) => ({
     stream: r.run_id,
     type: r.type,
     at: Date.parse(r.at),
@@ -72,7 +74,7 @@ export function readQueue(state: string): readonly QueuedStart[] {
   type Row = { payload: string; outcome: string | null; epoch: number };
   const query =
     "SELECT payload, outcome, epoch FROM work_items WHERE run_id LIKE 'issue-%' ORDER BY seq";
-  return rowsOf<Row>(state, query).map(({ payload, outcome, epoch }) => {
+  return rowsOf<Row>(state, "work_items", query).map(({ payload, outcome, epoch }) => {
     const { issue, retryAttempt } = JSON.parse(payload);
     return { issue, attempt: retryAttempt, outcome, claims: epoch };
   });

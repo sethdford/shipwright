@@ -54,22 +54,18 @@ export function parseCodeowners(content: string): CodeownerEntry[] {
   return entries;
 }
 
+/** Throws, like every reader here, when the answer has another form: "no commits" must be true. */
 export function summarizeCommitHistory(rawJson: string): CommitSummary[] {
-  try {
-    const parsed = JSON.parse(rawJson) as Array<{
-      sha?: string;
-      commit?: { message?: string; author?: { name?: string; date?: string } };
-    }>;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((c) => ({
-      sha: (c.sha ?? "").slice(0, 7),
-      message: (c.commit?.message ?? "").split("\n")[0] ?? "",
-      author: c.commit?.author?.name ?? "unknown",
-      date: c.commit?.author?.date ?? "",
-    }));
-  } catch {
-    return [];
-  }
+  const parsed = JSON.parse(rawJson) as readonly {
+    sha?: string;
+    commit?: { message?: string; author?: { name?: string; date?: string } };
+  }[];
+  return parsed.map((c) => ({
+    sha: (c.sha ?? "").slice(0, 7),
+    message: (c.commit?.message ?? "").split("\n")[0] ?? "",
+    author: c.commit?.author?.name ?? "unknown",
+    date: c.commit?.author?.date ?? "",
+  }));
 }
 
 export function aggregateBlameAuthors(rawJson: string): AuthorBlameSummary[] {
@@ -91,31 +87,27 @@ export function aggregateBlameAuthors(rawJson: string): AuthorBlameSummary[] {
     .sort((a, b) => b.commits - a.commits);
 }
 
+interface ActionRuns {
+  readonly workflow_runs: readonly {
+    id?: number;
+    conclusion?: string;
+    created_at?: string;
+    updated_at?: string;
+  }[];
+}
+
 export function summarizeActionRuns(rawJson: string): ActionRunSummary[] {
-  try {
-    const parsed = JSON.parse(rawJson) as {
-      workflow_runs?: Array<{
-        id?: number;
-        conclusion?: string;
-        created_at?: string;
-        updated_at?: string;
-      }>;
+  const { workflow_runs: runs } = JSON.parse(rawJson) as ActionRuns;
+  return runs.map((r) => {
+    const start = r.created_at ? Date.parse(r.created_at) : 0;
+    const end = r.updated_at ? Date.parse(r.updated_at) : start;
+    const seconds = Math.round((end - start) / 1000);
+    return {
+      id: Number(r.id ?? 0),
+      conclusion: r.conclusion ?? "unknown",
+      duration_seconds: Math.max(0, seconds || 0),
     };
-    const runs = parsed.workflow_runs ?? [];
-    return runs.map((r) => {
-      const start = r.created_at ? Date.parse(r.created_at) : 0;
-      const end = r.updated_at ? Date.parse(r.updated_at) : start;
-      const dur =
-        Number.isFinite(end - start) && end >= start ? Math.round((end - start) / 1000) : 0;
-      return {
-        id: Number(r.id ?? 0),
-        conclusion: r.conclusion ?? "unknown",
-        duration_seconds: dur,
-      };
-    });
-  } catch {
-    return [];
-  }
+  });
 }
 
 /** The text of a file from GitHub's contents API, which sends it in base64. */
@@ -132,21 +124,22 @@ export interface SimilarIssue {
 }
 
 export function parseSearch(rawJson: string): SimilarIssue[] {
-  const { items = [] } = JSON.parse(rawJson) as { items?: readonly SimilarIssue[] };
+  const { items } = JSON.parse(rawJson) as { items: readonly SimilarIssue[] };
   return items.map(({ number, title, state }) => ({ number, title, state }));
 }
 
 interface HistoryCount {
-  readonly data?: {
-    readonly repository?: {
-      readonly defaultBranchRef?: {
-        readonly target?: { readonly history?: { readonly totalCount?: number } };
-      };
+  readonly data: {
+    readonly repository: {
+      /** Null in an empty repository. */
+      readonly defaultBranchRef: {
+        readonly target: { readonly history: { readonly totalCount: number } };
+      } | null;
     };
   };
 }
 
 export function parseCount(rawJson: string): number {
   const { data } = JSON.parse(rawJson) as HistoryCount;
-  return data?.repository?.defaultBranchRef?.target?.history?.totalCount ?? 0;
+  return data.repository.defaultBranchRef?.target.history.totalCount ?? 0;
 }

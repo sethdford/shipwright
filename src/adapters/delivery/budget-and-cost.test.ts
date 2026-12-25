@@ -29,8 +29,8 @@ describe("DurabilityCostRecorder and CommandPipelineDeployAdapter", () => {
       inputTokens: 100_000,
       outputTokens: 20_000,
       model: "sonnet",
-      issueNumber: "#9067",
       costUsd: 0,
+      issueNumber: "#9067",
     });
     const store = new DurabilityCostStore(durability, env.home);
     const rows = await store.readCostEntries();
@@ -50,9 +50,6 @@ describe("DurabilityCostRecorder and CommandPipelineDeployAdapter", () => {
     const res = await okAdapter.deploy({
       repoRoot: "/repo",
       branch: "feat/x",
-      baseBranch: "main",
-      prUrl: "https://github.com/org/repo/pull/1",
-      issueNumber: "1",
       environment: "production",
     });
     expect(res.ok).toBe(true);
@@ -68,9 +65,6 @@ describe("DurabilityCostRecorder and CommandPipelineDeployAdapter", () => {
     const failed = await failAdapter.deploy({
       repoRoot: "/repo",
       branch: "feat/x",
-      baseBranch: "main",
-      prUrl: "https://github.com/org/repo/pull/1",
-      issueNumber: "1",
       environment: "production",
     });
     expect(failed.ok).toBe(false);

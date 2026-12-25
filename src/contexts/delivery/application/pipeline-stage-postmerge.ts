@@ -30,9 +30,6 @@ export async function runDeployStage(state: PipelineState, ctx: StageContext): P
   const res = await ctx.ports.deploy.deploy({
     repoRoot: ctx.repoRoot,
     branch: state.branch,
-    baseBranch: ctx.opts.baseBranch,
-    prUrl: state.prUrl,
-    issueNumber: state.issueNumber,
     environment: "production",
   });
   if (!res.ok) return res;
