@@ -9,13 +9,13 @@ import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { retriageReadyIssues } from "./daemon-retriage";
 import { loadUsageLimit } from "./daemon-usage-limit";
 import { claimAndDispatchOne, createWorkerLoopState, pollAndEnqueueIssues } from "./daemon-worker";
-import { repoScoped } from "./repo-scope";
+import { homeScoped, repoScoped } from "./repo-scope";
 
 /** Two repositories on one store, each with an issue #7. */
-function twoRepos() {
-  const store = createInMemoryDurability(() => 1_000_000);
+function twoRepos(scoped = repoScoped, clock = { ms: 1_000_000 }) {
+  const store = createInMemoryDurability(() => clock.ms);
   const daemon = (repo: string) => {
-    const { ports, controls } = createFakeDaemonPorts({ durability: repoScoped(store, repo) });
+    const { ports, controls } = createFakeDaemonPorts({ durability: scoped(store, repo) });
     const title = `Work on ${repo}`;
     controls.openIssues = [{ number: 7, title, body: "", labels: ["shipwright"] }];
     const state = createWorkerLoopState(1);
@@ -74,4 +74,39 @@ test("a usage limit of the Claude account holds back the daemons of all reposito
   const data = { state: "paused_usage_limit", hit_count: 1 };
   await appendDaemonEvent(calc.ports, "daemon.usage_limit_paused", "2026-12-25T10:00:00Z", data);
   expect((await loadUsageLimit(web.ports, web.state)).state).toBe("paused_usage_limit");
+});
+
+const unnamed = (clock: { ms: number }) =>
+  twoRepos(
+    (store, repo) =>
+      homeScoped(
+        store,
+        async () => repo,
+        () => clock.ms,
+      ),
+    clock,
+  );
+
+test("a daemon without a name builds no issue that one of another repository left", async () => {
+  const { calc, web } = unnamed({ ms: 1_000_000 });
+  await calc.poll();
+  // The daemon of calc ends here, and somebody starts one in the folder of web.
+  expect(await web.start()).toBe(false);
+  await web.poll();
+  expect(await web.start()).toBe(true);
+  expect(web.controls.spawned.map((s) => s.title)).toEqual(["Work on acme/web"]);
+});
+
+test("a person's go-ahead waits for the daemon of its repository", async () => {
+  const clock = { ms: 1_000_000 };
+  const { calc, web } = unnamed(clock);
+  const payload = { issue: 7, title: "Work on acme/calc", resume: true };
+  const item = { pool: "daemon:approved", runId: "issue-7", dedupeKey: "issue:7:resume", payload };
+  await calc.ports.durability.queue.enqueue(item);
+  const claimBy = (d: typeof calc) =>
+    d.ports.durability.queue.claim("daemon:approved", "w", 60_000);
+  expect(await claimBy(web)).toMatchObject({ ok: true, value: null });
+  expect(await claimBy(calc)).toMatchObject({ ok: true, value: null });
+  clock.ms += 10 * 60_000;
+  expect(await claimBy(calc)).toMatchObject({ value: { payload: { issue: 7, resume: true } } });
 });
