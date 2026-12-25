@@ -42,7 +42,7 @@ import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
-  a2aCommands, answerRun, checkRemoteDaemonHealth, fetchGithubIssueSummary, processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff, scaleRemoteDaemon, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
+  a2aCommands, answerRun, checkRemoteDaemonHealth, fetchGithubIssueSummary, processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff, scaleRemoteDaemon, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
@@ -172,11 +172,11 @@ function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response
 
 async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
   // Stopping a run needs the runs of this moment, not those of the last page update.
-  if (/^\/(a2a$|api\/(intervention\/|emergency-brake|approval-gates|frontier\/hitl))/.test(pathname)) await feed.refresh();
+  if (/^\/(a2a$|api\/(intervention\/|daemon\/stop|emergency-brake|approval-gates|frontier\/hitl))/.test(pathname)) await feed.refresh();
   const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
-    home: HOME, daemonStatePath: fleet.daemonStatePath, readDaemonState: fleet.readDaemonState,
+    home: HOME, readDaemonState: fleet.readDaemonState,
     activeJob: fleet.activeJob, runBulkIntervention, runActions, answerRun, treeOk, runEmergencyBrake,
-    startLocalDaemon, stopLocalDaemon, signalPid, auditActor: sessions.auditActor, appendAuditLog: sessions.appendAuditLog,
+    startLocalDaemon, stopLocalDaemon, auditActor: sessions.auditActor, appendAuditLog: sessions.appendAuditLog,
   });
   if (interventionRes) return interventionRes;
   const logsRes = handleLogsAndInspectRoute(req, pathname, {
@@ -202,7 +202,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
 
 async function handleAdminRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
   const machinesRes = await handleMachinesAndTokensRoute(req, pathname, url, {
-    daemonStatePath: fleet.daemonStatePath, machineHealthFile: machinesStore.machineHealthFile,
+    readDaemonState: fleet.readDaemonState, machineHealthFile: machinesStore.machineHealthFile,
     joinTokensFile: machinesStore.joinTokensFile, readFileOr: fleet.readFileOr,
     readMachinesFile: machinesStore.readMachinesFile, writeMachinesFile: machinesStore.writeMachinesFile,
     getMachines: fleet.getMachines, getAgents: fleet.getAgents, enrichMachineHealth: machinesStore.enrichMachineHealth,
@@ -218,7 +218,7 @@ async function handleAdminRoutes(req: Request, pathname: string, url: URL): Prom
   });
   if (notifRes) return notifRes;
   const gatesRes = await handleGatesAndDaemonRoute(req, pathname, {
-    home: HOME, budgetFile: fleet.budgetFile, readFileOr: fleet.readFileOr,
+    home: HOME, readFileOr: fleet.readFileOr,
     findWorktreeBase: fleet.findWorktreeBase, auditActor: sessions.auditActor, answerRun, waitingRuns: () => feed.latest()?.waiting ?? [],
     appendAuditLog: sessions.appendAuditLog, getCostInfo: fleet.getCostInfo, triggerDaemonPatrol,
   });
@@ -256,7 +256,7 @@ const server = Bun.serve<WsData>({
   port: PORT,
   hostname: HOST,
   async fetch(req, srv) {
-    if (/^\/(a2a$|api\/(intervention\/|emergency-brake|approval-gates|frontier\/hitl))/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
+    if (/^\/(a2a$|api\/(intervention\/|daemon\/stop|emergency-brake|approval-gates|frontier\/hitl))/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
     const presented = presentedToken(req);
     const workerValid = verifyWorkerCredential(machinesStore.readWorkerCredentialsFile(), presented) !== null;
     const fleetValid = tokenMatches(GUARD.fleetToken, presented) || workerValid;

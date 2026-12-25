@@ -75,20 +75,15 @@ export function computeFactoryEconomics(events: readonly DaemonEvent[]): Factory
   };
 }
 
-/** Normalizes budget.json into UI-expected fields while retaining raw keys. */
-export function normalizeBudgetView(
-  raw: Record<string, unknown>,
-  spentToday: number,
-): Record<string, unknown> {
-  const dailyLimit = Number(raw.daily_budget_usd ?? raw.daily_limit ?? 0);
-  const remaining = dailyLimit > 0 ? Math.max(0, Math.round((dailyLimit - spentToday) * 100) / 100) : 0;
+/** The daily budget as the page wants it. */
+export function budgetView({ today_spent, daily_budget }: { today_spent: number; daily_budget: number }) {
+  const round = (usd: number) => Math.round(usd * 100) / 100;
   return {
-    ...raw,
-    daily_limit: dailyLimit,
-    daily_budget_usd: dailyLimit,
-    spent_today: Math.round(spentToday * 100) / 100,
-    remaining,
-    enabled: raw.enabled === true || dailyLimit > 0,
+    daily_limit: daily_budget,
+    daily_budget_usd: daily_budget,
+    spent_today: round(today_spent),
+    remaining: Math.max(0, round(daily_budget - today_spent)),
+    enabled: daily_budget > 0,
   };
 }
 

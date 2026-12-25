@@ -4,17 +4,16 @@ import { jsonRes } from "../middleware/json.js";
 import type { WaitingRun } from "../services/factory-feed.js";
 import type { HitlActs } from "../services/hitl-acts.js";
 import { type IssueRef, issueInPath } from "../services/issue-ref.js";
-import { normalizeBudgetView } from "../services/metrics-transforms.js";
+import { budgetView } from "../services/metrics-transforms.js";
 import { writeJson } from "../services/write-json.js";
 
 export interface GatesRouteDeps {
   home: string;
-  budgetFile: string;
   readFileOr: (path: string, fallback: string) => string;
   findWorktreeBase: (issue: IssueRef) => string | null;
   auditActor: (req: Request) => string;
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
-  getCostInfo: () => { today_spent: number };
+  getCostInfo: () => { today_spent: number; daily_budget: number };
   triggerDaemonPatrol: () => void;
   answerRun: HitlActs["answerRun"];
   waitingRuns: () => readonly WaitingRun[];
@@ -116,9 +115,7 @@ function handleDaemonConfigAndPatrol(req: Request, pathname: string, deps: Gates
       for (const p of paths) {
         if (existsSync(p)) { config = JSON.parse(readFileSync(p, "utf-8")); break; }
       }
-      let rawBudget: Record<string, unknown> = {};
-      try { if (existsSync(deps.budgetFile)) rawBudget = JSON.parse(readFileSync(deps.budgetFile, "utf-8")); } catch { /* ignore */ }
-      const budget = normalizeBudgetView(rawBudget, deps.getCostInfo().today_spent);
+      const budget = budgetView(deps.getCostInfo());
       const paused = existsSync(join(deps.home, ".shipwright", "daemon-pause.flag"));
       return jsonRes({ config, budget, paused });
     } catch (err) {

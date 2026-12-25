@@ -8,7 +8,6 @@ import { handleInterventionsAndDaemonRoute, type InterventionsRouteDeps } from "
 function makeDeps(home: string, worktreeRepo: string): InterventionsRouteDeps {
   return {
     home,
-    daemonStatePath: join(home, ".shipwright", "daemon-state.json"),
     readDaemonState: () => ({
       active_jobs: [{ issue: 42, pid: 9999, repo: worktreeRepo, worktree: "wt-42" }],
     }),
@@ -18,9 +17,8 @@ function makeDeps(home: string, worktreeRepo: string): InterventionsRouteDeps {
     answerRun: vi.fn(async () => {}),
     treeOk: () => true,
     runEmergencyBrake: vi.fn(async () => ({ ok: true })),
-    startLocalDaemon: vi.fn(),
-    stopLocalDaemon: vi.fn(),
-    signalPid: vi.fn(),
+    startLocalDaemon: vi.fn(async () => {}),
+    stopLocalDaemon: vi.fn(async () => {}),
     auditActor: () => "operator",
     appendAuditLog: vi.fn(),
   };
@@ -41,6 +39,23 @@ describe("handleInterventionsAndDaemonRoute (#8721)", () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  const stop = async (deps: InterventionsRouteDeps) => {
+    const path = "/api/daemon/stop";
+    const res = await handleInterventionsAndDaemonRoute(new Request(`http://127.0.0.1:8767${path}`, { method: "POST" }), path, deps);
+    return { status: res?.status, body: await res?.json() };
+  };
+
+  it("stops the daemon through shipwright, and says so when that failed", async () => {
+    const deps = { ...makeDeps("/nowhere", "/nowhere"), readDaemonState: () => ({ pid: 12, running: true }) };
+    expect(await stop(deps)).toEqual({ status: 200, body: { ok: true, action: "stopped", pid: 12 } });
+    const stopLocalDaemon = async () => Promise.reject(new Error("No daemon PID file found"));
+    expect(await stop({ ...deps, stopLocalDaemon })).toEqual({
+      status: 500,
+      body: { ok: false, error: "No daemon PID file found" },
+    });
+    expect(deps.appendAuditLog).toHaveBeenCalledTimes(1);
   });
 
   const send = (deps: InterventionsRouteDeps, message: unknown) => {
