@@ -182,7 +182,7 @@ export function approveSpecDag(
   actor: string,
   nowIso: string,
 ): ExecutableSpecDag {
-  return { ...dag, approvedBy: actor.trim() || "human-reviewer", approvedAt: nowIso };
+  return { ...dag, approvedBy: actor, approvedAt: nowIso };
 }
 
 function pathAllowedBySpec(changed: string, declared: readonly string[]): boolean {

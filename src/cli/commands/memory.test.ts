@@ -5,14 +5,19 @@ import {
   type MemoryCliPort,
   type RepoMemorySnapshot,
 } from "../../contexts/learning";
-import { ok } from "../../shared/kernel/result";
+import { err, ok } from "../../shared/kernel/result";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { memoryCommand } from "./memory";
+
+const USAGE = { inputTokens: 1, outputTokens: 1, costUsd: 0, durationMs: 1 };
 
 function fakeMemoryPort(): MemoryCliPort {
   let repo: RepoMemorySnapshot = emptyRepoMemory("abc123456789", "test-org/test-repo");
   let global: GlobalMemorySnapshot = { common_patterns: [] };
   return {
+    agent: {
+      decide: async () => err({ kind: "auth", message: "not signed in", usage: USAGE }),
+    },
     repoIdentity: async () => ({ repoHash: repo.repo_hash, repoName: repo.repo_name }),
     loadRepoMemory: async () => repo,
     saveRepoMemory: async (next) => {
@@ -78,5 +83,94 @@ describe("memory CLI command", () => {
 
     expect(await memoryCommand.run(["stats"], ctx)).toBe(0);
     expect(await memoryCommand.run(["forget", "--all"], ctx)).toBe(0);
+  });
+
+  const remembering = async (picks?: readonly number[]) => {
+    const asked: string[] = [];
+    const decide: MemoryCliPort["agent"]["decide"] = async (req) => {
+      asked.push(req.data);
+      const value = req.schema.parse({ entries: picks });
+      return ok({ value, usage: USAGE });
+    };
+    const memory = { ...fakeMemoryPort(), ...(picks ? { agent: { decide } } : {}) };
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory });
+    const run = async (...args: string[]) => {
+      expect(await memoryCommand.run(args, ctx)).toBe(0);
+      return io.outLines.at(-1) ?? "";
+    };
+    await run("decision", "auth", "A session ends after 15 minutes");
+    await run("pattern", "errors", "Return", "a", "Result", "and", "never", "throw");
+    return { run, io, asked };
+  };
+
+  test("search finds an entry by its words, in any order", async () => {
+    const { run } = await remembering();
+    expect(await run("search", "minutes", "session")).toBe(
+      "  [decisions] auth: A session ends after 15 minutes",
+    );
+    expect(await run("search", "throwing")).toContain("errors pattern: Return a Result");
+    expect(await run("search", "kubernetes")).toBe('No memories matching "kubernetes"');
+  });
+
+  test("search --semantic gives the entries that Claude picked", async () => {
+    const { run, asked } = await remembering([1, 1, 99]);
+    const found = await run("search", "--semantic", "why am I logged out?");
+    expect(asked[0]).toContain("why am I logged out?");
+    const first = asked[0]?.split("\n").find((l) => l.startsWith("1. ")) ?? "";
+    expect(found).toBe(`  ${first.slice(3)}`);
+  });
+
+  test("search --semantic goes by words and says so when Claude gives no answer", async () => {
+    const { run, io } = await remembering();
+    expect(await run("search", "--semantic", "session")).toContain("ends after 15 minutes");
+    expect(io.errLines.join("")).toContain("not signed in");
+  });
+
+  const analyzing = async (value?: unknown) => {
+    const decide: MemoryCliPort["agent"]["decide"] = async (req) =>
+      ok({ value: req.schema.parse(value), usage: USAGE });
+    const fake = fakeMemoryPort();
+    const log = "(fail) logs in [2ms]\nerror: expected 200, received 401\nexit code 1";
+    const memory: MemoryCliPort = {
+      ...{ ...fake, ...(value ? { agent: { decide } } : {}) },
+      readTextFile: async (path) =>
+        path === "test.log" ? ok(log) : err({ kind: "not_found", message: "no such file" }),
+    };
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory });
+    const run = (...args: string[]) => memoryCommand.run(["analyze-failure", ...args], ctx);
+    return { io, run, search: () => memoryCommand.run(["search", "401"], ctx) };
+  };
+
+  test("analyze-failure asks Claude and remembers the fix", async () => {
+    const answer = { class: "execution", root_cause: "The token is stale", fix: "Renew it" };
+    const { io, run, search } = await analyzing(answer);
+    expect(await run("test.log", "test")).toBe(0);
+    expect(JSON.parse(io.outLines.at(-1) ?? "")).toEqual({
+      ...{ stage: "test", source: "claude" },
+      ...answer,
+    });
+    await search();
+    expect(io.outLines.at(-1)).toContain("received 401");
+    expect(io.outLines.at(-1)).toContain("(fix: Renew it)");
+  });
+
+  test("analyze-failure goes by rules without Claude, and fails without its log", async () => {
+    const { io, run } = await analyzing();
+    expect(await run("test.log", "test")).toBe(0);
+    const said = JSON.parse(io.outLines.at(-1) ?? "");
+    expect(said).toMatchObject({ source: "rules", reason: "No answer: not signed in" });
+    expect(await run("missing.log")).toBe(1);
+    expect(io.errLines.at(-1)).toContain("File not found: missing.log");
+  });
+
+  test("a metric that grows by more than a fifth is pointed out", async () => {
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory: fakeMemoryPort() });
+    for (const seconds of ["100", "115", "150"]) {
+      await memoryCommand.run(["metric", "build_s", seconds], ctx);
+    }
+    expect(io.errLines).toEqual(["⚠ build_s grew by 30%: it was 115"]);
   });
 });

@@ -6,11 +6,7 @@ import {
   recordFixOutcome,
   upsertFailureEntry,
 } from "./memory";
-import {
-  detectProjectPatterns,
-  extractArtifactsLearnings,
-  searchWeightedMemory,
-} from "./memory-analysis";
+import { detectProjectPatterns, extractArtifactsLearnings } from "./memory-analysis";
 import { parseMemoryArgs } from "./memory-render";
 
 describe("memory domain", () => {
@@ -66,9 +62,6 @@ describe("memory domain", () => {
     const snap = { ...emptyRepoMemory("abc123", "acme/app"), failures };
     const decayed = decayMemoryEntries(snap, 30, 30 * 86_400 + 1000);
     expect(decayed.failures[0]?.weight).toBe(0.5);
-
-    const hits = searchWeightedMemory(snap, "ENOENT", 500, 5);
-    expect(hits.length).toBe(1);
   });
 
   test("extracts artifact learnings and parses memory CLI args", () => {

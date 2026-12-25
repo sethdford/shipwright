@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { agentStop } from "./adapters/agent/stoppable-agent";
 import { allAgentGuards } from "./adapters/agent/timeout-guard";
 import { allRunPulses } from "./adapters/delivery/heartbeat-run-pulse";
 import { allProcessRunners } from "./adapters/process/bun-process-runner";
@@ -13,6 +14,8 @@ import {
 } from "./shutdown";
 
 const shutdown = new ShutdownRegistry();
+// First: a caller that sees its call die must not start another one.
+shutdown.register(agentStop);
 shutdown.register(allProcessRunners);
 shutdown.register(allAgentGuards);
 shutdown.register(allRunPulses);

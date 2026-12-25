@@ -26,6 +26,7 @@ import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { DurabilityMemoryCliStore } from "../state/durability-memory-cli-store";
 import { withStateLease } from "../state/state-lease";
+import { commandAgent } from "./command-agent";
 
 const CONTEXT_EVENTS_RUN = "delivery:context:events";
 const PREVIEW_EXTS = new Set([".sh", ".md", ".ts", ".json"]);
@@ -198,6 +199,7 @@ export class FsContextEnginePort implements ContextEnginePort {
       this.runner,
       () => this.repoDir(),
       home,
+      commandAgent(this.env, this.runner, this.durability, "context"),
     );
     const memory = await store.loadRepoMemory(await store.repoIdentity());
     const learned = foldLessons(await store.runLessonRecords()).filter((l) => !isRetired(l));
