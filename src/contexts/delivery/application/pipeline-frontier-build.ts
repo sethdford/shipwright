@@ -64,6 +64,7 @@ function buildWorkerLoopRequest(
     ...(build.fastCmd ? { fastTestCmd: build.fastCmd } : {}),
     maxIterations: ctx.opts.maxIterations ?? stageCount(state, "build", "max_iterations", 20),
     model: stageModel(state, "build", ctx.opts.model, role?.model),
+    ...(ctx.opts.fallbackModel ? { fallbackModel: ctx.opts.fallbackModel } : {}),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
     ...loopCostCap(state, ctx, rt.taskCount),

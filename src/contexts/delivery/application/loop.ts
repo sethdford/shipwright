@@ -10,6 +10,7 @@ import {
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import { renderLoopUsage } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
+import { withFallbackModel } from "./fallback-model";
 import { checkBudgets } from "./loop-budget";
 import {
   acceptAlreadyDone,
@@ -278,7 +279,7 @@ export async function runLoop(
   unmetered: LoopPorts,
   emit: (line: string) => void,
 ): Promise<Result<LoopResult, AdapterError>> {
-  const ports = withMeteredAgent(unmetered, opts.costIssue);
+  const ports = withMeteredAgent(withFallbackModel(unmetered, opts.fallbackModel), opts.costIssue);
   const prepared = await prepareLoopRun(opts, ports);
   if (!prepared.ok) return prepared;
   const { repoRoot, initial, dod } = prepared.value;

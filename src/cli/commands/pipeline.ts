@@ -1,6 +1,9 @@
 import {
+  optionsWithoutEffect,
+  type PipelineCommand,
   parsePipelineArgs,
   renderPipelineHelp,
+  runInPlace,
   runPipelineCommand,
   sendPersonNote,
   validateModelFlags,
@@ -52,15 +55,21 @@ export const pipelineCommand: Command = {
       ctx.io.out(renderPipelineHelp());
       return 0;
     }
-    if (parsed.value.kind === "start" || parsed.value.kind === "resume") {
-      const valid = validateModelFlags(parsed.value.options, ctx.env);
+    const cmd = parsed.value;
+    if (cmd.kind === "message") return sendMessage(cmd, ctx);
+    const emit = (line: string) => ctx.io.out(line);
+    // Built when the run begins: these ports take the folder that the process is in then.
+    const run = (what: PipelineCommand) => runPipelineCommand(what, ctx.pipeline(), emit);
+    let res: Awaited<ReturnType<typeof run>>;
+    if (cmd.kind === "start" || cmd.kind === "resume") {
+      const valid = validateModelFlags(cmd.options, ctx.env);
       if (!valid.ok) {
         ctx.io.err(`✗ ${valid.error}`);
         return 1;
       }
-    }
-    if (parsed.value.kind === "message") return sendMessage(parsed.value, ctx);
-    const res = await runPipelineCommand(parsed.value, ctx.pipeline(), (line) => ctx.io.out(line));
+      for (const note of optionsWithoutEffect(cmd.options)) ctx.io.err(`⚠ ${note}`);
+      res = await runInPlace(cmd, args, ctx.pipelinePlace(), run, emit);
+    } else res = await run(cmd);
     if (!res.ok) {
       ctx.io.err(`✗ ${res.error.message}`);
       return 1;

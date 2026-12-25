@@ -51,9 +51,12 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
     ```
 
     ```bash
-    # Parallel-safe — each pipeline runs in its own git worktree
-    shipwright pipeline start --issue 123 --worktree
+    # Several at once — each in a checkout of its own, in the background
+    shipwright pipeline start --issue 123 --worktree --detach
+    shipwright pipeline start --issue 124 --worktree --detach
     ```
+
+    The checkouts are in `~/shipwright-worktrees` and your own folder stays as it is. A checkout goes away when its run is complete. It stays when the run failed or waits for you, so that you can approve or resume it there.
 
   </TabItem>
   <TabItem label="From a Goal">

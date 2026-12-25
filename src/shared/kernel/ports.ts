@@ -103,6 +103,8 @@ export interface DecideRequest<T> {
   readonly data: string;
   readonly schema: ZodType<T>;
   readonly model: string;
+  /** Takes over while `model` is busy or unavailable. */
+  readonly fallbackModel?: string;
   readonly effort: Effort;
   readonly maxBudgetUsd: number;
   readonly timeoutMs: number;
@@ -124,6 +126,8 @@ export interface TaskSpec {
    */
   readonly memoryRef?: string;
   readonly model: string;
+  /** Takes over while `model` is busy or unavailable. */
+  readonly fallbackModel?: string;
   readonly effort: Effort;
   /** Tools auto-approved for this task; everything else is denied. */
   readonly allowedTools: readonly string[];

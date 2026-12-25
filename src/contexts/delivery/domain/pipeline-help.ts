@@ -65,6 +65,9 @@ export function renderPipelineHelp(): string {
     "  --self-heal <n>         Build->test retry cycles on failure (default: 2)",
     "  --acceptance <mode>     Locked acceptance tests: enforce (default), warn, off",
     "  --tdd                   Same as --acceptance enforce",
-    "  --worktree [=name]      Run in isolated git worktree",
+    "  --worktree [=name]      Run in a checkout of its own, so that several runs can work at once",
+    "  --detach                Run in the background and write to a log file",
+    "  --slack-webhook <url>   Tell a Slack channel when the run starts, waits, stops or finishes",
+    "  --fallback-model <m>    Use this model while the main one is busy (default: sonnet)",
   ].join("\n");
 }

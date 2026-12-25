@@ -9,6 +9,7 @@ import {
 } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
+import { bothMerged, startTwoAtOnce } from "./own-checkouts";
 import { hasWhatWasAsked, listeningEngineer, writeToRun } from "./person-writes";
 import {
   askedForMoreBudget,
@@ -306,6 +307,17 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedInPieces,
     over: bigIssueClosed,
     deadlineS: 420,
+  },
+  {
+    name: "own-checkouts",
+    shows:
+      "two background pipelines work at once in checkouts of their own, and tell a chat channel",
+    world: { respond: goodEngineer },
+    issues: [],
+    beside: startTwoAtOnce,
+    expect: bothMerged,
+    over: (w) => w.github.store.listPulls("all").filter((p) => p.state === "merged").length === 2,
+    deadlineS: 300,
   },
   {
     name: "webhook",
