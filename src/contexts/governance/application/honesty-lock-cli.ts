@@ -8,6 +8,8 @@
  *  - Passes `--` to `sha256sum` and strips GNU leading `\` on escaped filenames.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import {
@@ -43,37 +45,10 @@ const DEMO_RESULTS = [
   "```",
 ].join("\n");
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] !== undefined ? args[idx + 1] : undefined;
-}
-
 function resolveSafePath(ws: WorkspaceStore, raw: string): string | null {
   const norm = normalizeRepoRelPath(raw);
   if (!norm) return null;
   return `${ws.cwd}/${norm}`;
-}
-
-async function bumpV13Telemetry(ws: WorkspaceStore | undefined, field: string): Promise<void> {
-  if (!ws?.home) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prev =
-    typeof cur[field] === "number" && Number.isFinite(cur[field]) ? (cur[field] as number) : 0;
-  cur[field] = prev + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function computeFileSha256(ws: WorkspaceStore, relPath: string): Promise<string | null> {
@@ -100,17 +75,17 @@ function validateCreateArgs(args: readonly string[]):
       readonly lockCommit?: string;
     }
   | string {
-  const specPath = normalizeRepoRelPath(flagVal(args, "--spec"));
-  const governsPath = normalizeRepoRelPath(flagVal(args, "--governs"));
+  const specPath = normalizeRepoRelPath(optionValue(args, "--spec"));
+  const governsPath = normalizeRepoRelPath(optionValue(args, "--governs"));
   if (!specPath || !governsPath) {
     return "Usage: shipwright guard lock create --spec <repo-rel-file> --governs <repo-rel-file> [--commit <sha>] [--out <lock.json>] [--json]";
   }
-  const lockCommit = flagVal(args, "--commit");
+  const lockCommit = optionValue(args, "--commit");
   if (lockCommit !== undefined && !GIT_SHA_RE.test(lockCommit)) {
     return `Invalid --commit SHA '${lockCommit}' (expected 7..40 hex chars)`;
   }
   const outRel = normalizeRepoRelPath(
-    flagVal(args, "--out") ?? flagVal(args, "--lock") ?? `${specPath}.lock.json`,
+    optionValue(args, "--out") ?? optionValue(args, "--lock") ?? `${specPath}.lock.json`,
   );
   if (!outRel) return "Invalid --out path (must be repo-relative without traversal)";
   return { specPath, governsPath, outRel, ...(lockCommit ? { lockCommit } : {}) };
@@ -139,7 +114,7 @@ async function handleLockCreate(
     ...(parsed.lockCommit ? { lockCommit: parsed.lockCommit } : {}),
   });
   await ws.writeText(`${ws.cwd}/${parsed.outRel}`, `${JSON.stringify(record, null, 2)}\n`);
-  await bumpV13Telemetry(ws, "specLocksCreated");
+  await addCounts(ws, "v13", { specLocksCreated: 1 });
   io.out(
     args.includes("--json")
       ? JSON.stringify({ lock: record, writtenTo: parsed.outRel }, null, 2)
@@ -170,7 +145,7 @@ async function handleLockVerify(
   io: GuardLockIO,
   ws: WorkspaceStore,
 ): Promise<number> {
-  const lockPath = flagVal(args, "--lock");
+  const lockPath = optionValue(args, "--lock");
   const fullLock = lockPath ? resolveSafePath(ws, lockPath) : null;
   if (!lockPath || !fullLock) {
     io.err("Usage: shipwright guard lock verify --lock <repo-rel-lock.json> [--json]");
@@ -197,7 +172,7 @@ async function handleLockVerify(
     typeof lock.specPath === "string" ? await computeFileSha256(ws, lock.specPath) : null;
   const lockCommitFiles = await readCommitFiles(ws, lock.lockCommit);
   const verdict = verifySpecLock({ lock, currentSpecSha256, lockCommitFiles });
-  await bumpV13Telemetry(ws, "specLocksVerified");
+  await addCounts(ws, "v13", { specLocksVerified: 1 });
   io.out(
     args.includes("--json")
       ? JSON.stringify(verdict, null, 2)
@@ -215,8 +190,8 @@ async function handleLockArms(
   let prereg = demo ? DEMO_PREREG : null;
   let results = demo ? DEMO_RESULTS : null;
   if (!demo) {
-    const preregArg = flagVal(args, "--prereg");
-    const resultsArg = flagVal(args, "--results");
+    const preregArg = optionValue(args, "--prereg");
+    const resultsArg = optionValue(args, "--results");
     const preregFull = ws && preregArg ? resolveSafePath(ws, preregArg) : null;
     const resultsFull = ws && resultsArg ? resolveSafePath(ws, resultsArg) : null;
     if (!ws || !preregFull || !resultsFull) {
@@ -233,7 +208,7 @@ async function handleLockArms(
     }
   }
   const audit = auditPreregArms(prereg ?? "", results ?? "");
-  await bumpV13Telemetry(ws, "preregArmsAudited");
+  await addCounts(ws, "v13", { preregArmsAudited: 1 });
   io.out(
     args.includes("--json")
       ? JSON.stringify(audit, null, 2)

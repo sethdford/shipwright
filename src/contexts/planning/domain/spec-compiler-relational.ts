@@ -1,4 +1,4 @@
-import { trimChars } from "../../../shared/kernel/text";
+import { normalizeVarName } from "./spec-numbers";
 
 /**
  * Pillar 1 (v7.0+): Multi-variable linear relational & finite state-machine (FSM)
@@ -46,11 +46,6 @@ const STOP_WORDS = new Set([
   "zero",
   "one",
 ]);
-
-function normIdent(raw: string): string {
-  const clean = trimChars(raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_"), "_");
-  return /^[a-z]/.test(clean) ? clean : `v_${clean || "x"}`;
-}
 
 function isValidVar(raw: string): boolean {
   const lower = raw.toLowerCase();
@@ -108,9 +103,9 @@ function extractThreeVarRelational(line: string): SymbolicConstraint | undefined
   if (!isValidVar(m3[1]) || !isValidVar(m3[3])) return undefined;
   const isNum = /^-?\d+$/.test(m3[5]);
   if (!isNum && !isValidVar(m3[5])) return undefined;
-  const lhs = normIdent(m3[1]);
-  const r1 = normIdent(m3[3]);
-  const r2 = isNum ? m3[5] : normIdent(m3[5]);
+  const lhs = normalizeVarName(m3[1]);
+  const r1 = normalizeVarName(m3[3]);
+  const r2 = isNum ? m3[5] : normalizeVarName(m3[5]);
   const vars = isNum ? [lhs, r1] : [lhs, r1, r2];
   return {
     smtExpr: formatSmtComparison(normOp(m3[2]), lhs, `(${m3[4]} ${r1} ${r2})`),
@@ -125,8 +120,8 @@ export function extractRelationalConstraint(line: string): SymbolicConstraint | 
   if (three) return three;
   const m2 = TWO_VAR_MATH_RE.exec(line);
   if (m2?.[1] && m2[2] && m2[3] && isValidVar(m2[1]) && isValidVar(m2[3])) {
-    const lhs = normIdent(m2[1]);
-    const rhs = normIdent(m2[3]);
+    const lhs = normalizeVarName(m2[1]);
+    const rhs = normalizeVarName(m2[3]);
     return {
       smtExpr: formatSmtComparison(normOp(m2[2]), lhs, rhs),
       variables: [...new Set([lhs, rhs])],
@@ -136,8 +131,8 @@ export function extractRelationalConstraint(line: string): SymbolicConstraint | 
   for (const { re, op } of TWO_VAR_PHRASES) {
     const mp = re.exec(line);
     if (mp?.[1] && mp[2] && isValidVar(mp[1]) && isValidVar(mp[2])) {
-      const lhs = normIdent(mp[1]);
-      const rhs = normIdent(mp[2]);
+      const lhs = normalizeVarName(mp[1]);
+      const rhs = normalizeVarName(mp[2]);
       return {
         smtExpr: formatSmtComparison(op, lhs, rhs),
         variables: [...new Set([lhs, rhs])],
@@ -164,7 +159,7 @@ const FSM_ALLOWED_RES = [
 ];
 
 function makeTransitionConstraint(from: string, to: string, allowed: 0 | 1): SymbolicConstraint {
-  const v = `tr_${normIdent(from)}_to_${normIdent(to)}`;
+  const v = `tr_${normalizeVarName(from)}_to_${normalizeVarName(to)}`;
   return { smtExpr: `(= ${v} ${allowed})`, variables: [v], kind: "state_transition" };
 }
 

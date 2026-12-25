@@ -1,3 +1,4 @@
+import { appendRow } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { RunEvent } from "../../../shared/kernel/run-history";
 import { summarizeRuns } from "../../../shared/kernel/run-summary";
@@ -22,11 +23,6 @@ const HELP_TEXT = [
   "  health [days]                                         Show merge health statistics",
   "  help                                                  Show this help message",
 ].join("\n");
-
-async function appendJsonl(ws: WorkspaceStore, path: string, obj: unknown): Promise<void> {
-  const prev = (await ws.readText(path)) ?? "";
-  await ws.writeText(path, `${prev}${JSON.stringify(obj)}\n`);
-}
 
 async function resolveRepoRoot(ws: WorkspaceStore): Promise<string> {
   try {
@@ -93,7 +89,7 @@ async function handleIncidents(
       io.err("Usage: shipwright feedback learn <title> <fix>");
       return 1;
     }
-    await appendJsonl(ws, file, { timestamp: new Date().toISOString(), title, fix });
+    await appendRow(ws, file, { timestamp: new Date().toISOString(), title, fix });
     io.out(`Incident captured: ${title}`);
     return 0;
   }
@@ -171,7 +167,7 @@ async function handleOutcomes(
     return 1;
   }
   io.out(`Recording merge outcome for PR #${pr}...`);
-  await appendJsonl(ws, mergeOutcomesPath(ws), {
+  await appendRow(ws, mergeOutcomesPath(ws), {
     timestamp: new Date().toISOString(),
     pr_number: pr,
     merge_result: merge,

@@ -6,41 +6,20 @@
  * its compiled ELF64 binary with Pillar 4 (`native/binary-verifier-rs --audit`),
  * and proves bit-exact `selfSha256 === binarySha256` cross-attestation.
  */
+
+import { addCounts } from "../../../shared/kernel/counters";
+import { resolveNativeBinary } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
 import { parseNativeTcbOutput, verifyTcbBinaryAttestation } from "../domain/tcb-kernel";
-import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface TcbKernelIO {
   out(line: string): void;
   err(line: string): void;
 }
 
-async function bumpV14TcbTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevTcb = typeof cur.nativeTcbChecks === "number" ? cur.nativeTcbChecks : 0;
-  const prevElf = typeof cur.elfBinariesVerified === "number" ? cur.elfBinariesVerified : 0;
-  cur.nativeTcbChecks = prevTcb + 1;
-  cur.elfBinariesVerified = prevElf + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function ensureNativeBinary(ws: WorkspaceStore, crateName: string): Promise<string | null> {
-  const res = await resolveNativeCrateBinary(ws, crateName);
+  const res = await resolveNativeBinary(ws, crateName);
   return res.ok ? res.binaryPath : null;
 }
 
@@ -106,7 +85,7 @@ export async function runProveTcb(
     elfBin,
     sandboxBin,
   );
-  if (passed) await bumpV14TcbTelemetry(ws);
+  if (passed) await addCounts(ws, "v14", { nativeTcbChecks: 1, elfBinariesVerified: 1 });
   const payload = {
     schema: "tcb-kernel-report-1",
     passed,

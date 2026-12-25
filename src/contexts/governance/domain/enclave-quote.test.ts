@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { complianceSha256Hex } from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   createBoundEnclaveQuote,
   type EnclaveQuotePolicy,
@@ -7,8 +7,8 @@ import {
 } from "./enclave-quote";
 
 describe("enclave-quote (v18.0 Pillar 3 — Hardware Attestation Quote Verifier)", () => {
-  const measurement = complianceSha256Hex("shipwright-sev-snp-image-v18");
-  const receipt = complianceSha256Hex("proof-receipt-v18");
+  const measurement = sha256Hex("shipwright-sev-snp-image-v18");
+  const receipt = sha256Hex("proof-receipt-v18");
   const policy: EnclaveQuotePolicy = {
     allowedPlatforms: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"],
     allowedMeasurements: [measurement],

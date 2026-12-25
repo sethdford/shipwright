@@ -5,6 +5,8 @@
  * the change cannot merge without a person.
  */
 
+import { isTestPath, mayBeTestFile } from "../../../shared/kernel/test-path";
+
 export interface DiffFile {
   readonly path: string;
   readonly added: string[];
@@ -39,12 +41,6 @@ const ASSERTIONS: readonly RegExp[] = [
   /\bt\.(?:Error|Fatal|Fail)\w*\s*\(/,
 ];
 
-export function isTestFilePath(path: string): boolean {
-  return /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$|-test\.sh$/i.test(
-    path,
-  );
-}
-
 /** Splits a unified diff into files with their added and removed lines. */
 export function parseDiffFiles(diffText: string): DiffFile[] {
   const files: DiffFile[] = [];
@@ -76,7 +72,7 @@ function countAssertions(lines: readonly string[]): number {
 export function testGamingFindings(file: DiffFile): string[] {
   const findings: string[] = [];
   const addedBody = file.added.join("\n");
-  if (!isTestFilePath(file.path)) {
+  if (!isTestPath(file.path) && !mayBeTestFile(file.path)) {
     if (TEST_RUNNER_CHECKS.some((re) => re.test(addedBody))) {
       findings.push(`product code checks whether tests are running in ${file.path}`);
     }

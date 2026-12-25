@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import { durationText } from "../services/run-interventions.js";
 
 export interface AlertItem {
@@ -60,13 +60,6 @@ const ALL_STAGES = [
   "validate",
   "monitor",
 ];
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
-}
 
 function collectStaleHeartbeatAlerts(heartbeatDir: string, now: number): AlertItem[] {
   const alerts: AlertItem[] = [];

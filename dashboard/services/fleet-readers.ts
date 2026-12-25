@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseEpochSec } from "./epoch.js";
 import {
   extractDaemonFleetSlice,
   extractEventFleetSlice,
@@ -40,16 +41,6 @@ export interface DaemonStateSources {
     completed: Array<Record<string, unknown>>;
   } | null;
   stateFile: string;
-}
-
-function parseEpochSec(ts: string): number {
-  if (!ts) return 0;
-  try {
-    const ms = new Date(ts).getTime();
-    return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
-  } catch {
-    return 0;
-  }
 }
 
 function mapActiveJobRow(j: Record<string, unknown>): Record<string, unknown> {

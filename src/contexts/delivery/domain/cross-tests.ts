@@ -38,14 +38,3 @@ export function renderMatrix(m: TestMatrix): string {
   );
   return [head, ...rows].join("\n");
 }
-
-const TEST_PATH = [
-  /(^|\/)(test|tests|__tests__|spec|specs)\//,
-  /\.(test|spec)\.[a-z0-9]+$/i,
-  /_test\.(go|py|rb|exs?)$/,
-  /(^|\/)test_[^/]+\.py$/,
-  /-test\.sh$/,
-];
-
-/** True for paths that conventionally hold tests in JS/TS, Python, Go, Ruby, Elixir and bash repos. */
-export const isTestPath = (path: string): boolean => TEST_PATH.some((re) => re.test(path));

@@ -4,7 +4,10 @@
  * live Z3 proofs, and null-safe v12 telemetry persistence.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   compileEnvelopeSoundnessSmt2,
@@ -28,45 +31,15 @@ export interface GuardV12IO {
   err(line: string): void;
 }
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
-async function bumpV12Telemetry(ws: WorkspaceStore | undefined, field: string): Promise<void> {
-  if (!ws?.home) return;
-  const path = `${ws.home}/.shipwright/v12-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  try {
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      cur = parsed as Record<string, unknown>;
-    }
-  } catch {
-    cur = {};
-  }
-  const prev =
-    typeof cur[field] === "number" && Number.isFinite(cur[field]) ? (cur[field] as number) : 0;
-  cur[field] = prev + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function proveSmtUnsat(
   ws: WorkspaceStore | undefined,
   smt2: string,
 ): Promise<{ readonly solver: "z3" | "unavailable"; readonly proved: boolean }> {
   if (!ws) return { solver: "unavailable", proved: false };
-  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
-    exitCode: 127,
-    stdout: "",
-    stderr: "z3 unavailable",
-    timedOut: false,
-  }));
-  const first = res.stdout.split(/\r?\n/).find((l) => l.trim() === "sat" || l.trim() === "unsat");
-  if (!first) return { solver: "unavailable", proved: false };
-  return { solver: "z3", proved: first.trim() === "unsat" };
+  const res = await runZ3(ws, smt2);
+  const answer = solverAnswer(res.stdout);
+  if (answer === "unknown") return { solver: "unavailable", proved: false };
+  return { solver: "z3", proved: answer === "unsat" };
 }
 
 export async function runGuardIfc(
@@ -76,8 +49,8 @@ export async function runGuardIfc(
 ): Promise<number> {
   const json = args.includes("--json");
   const demo = args.includes("--demo");
-  const rawSink = flagVal(args, "--sink") ?? (demo ? "git_push" : "");
-  const rawLabel = flagVal(args, "--label") ?? (demo ? "untrusted" : "");
+  const rawSink = optionValue(args, "--sink") ?? (demo ? "git_push" : "");
+  const rawLabel = optionValue(args, "--label") ?? (demo ? "untrusted" : "");
   if (!VALID_PRIVILEGED_SINKS.includes(rawSink as PrivilegedSink)) {
     io.err(`Invalid --sink '${rawSink}'. Allowed: ${VALID_PRIVILEGED_SINKS.join(", ")}`);
     return 2;
@@ -88,13 +61,13 @@ export async function runGuardIfc(
   }
   const sink = rawSink as PrivilegedSink;
   const label = rawLabel as IntegrityLabel;
-  const endorseId = flagVal(args, "--endorse") ?? "";
+  const endorseId = optionValue(args, "--endorse") ?? "";
 
   let datum = { id: "d1", source: demo ? "github-issue-body" : "cli", label };
   if (endorseId) datum = endorseDatum(datum, endorseId);
 
   const decision = evaluateIfcFlow(DEFAULT_PURPOSE_POLICY, [datum], sink);
-  if (!decision.allowed) await bumpV12Telemetry(ws, "ifcFlowsDenied");
+  if (!decision.allowed) await addCounts(ws, "v12", { ifcFlowsDenied: 1 });
   const proof = await proveSmtUnsat(ws, compileIfcNonInterferenceSmt2(DEFAULT_PURPOSE_POLICY));
   const payload = { decision, proof };
 
@@ -135,16 +108,18 @@ async function resolveEnvelopeInput(
   ws?: WorkspaceStore,
 ): Promise<EnvelopeInput> {
   const demo = args.includes("--demo");
-  const explicitPaths = flagVal(args, "--paths")
+  const explicitPaths = optionValue(args, "--paths")
     ?.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   const liveDiff = !demo && !explicitPaths ? await inspectLiveDiffStats(ws) : null;
   return {
-    estimatedFiles: Number(flagVal(args, "--files") ?? (demo ? "4" : liveDiff?.files)),
-    estimatedLocDelta: Number(flagVal(args, "--loc") ?? (demo ? "180" : liveDiff?.loc)),
-    verifierSoundnessScore: Number(flagVal(args, "--verifier-score") ?? (demo ? "92" : undefined)),
-    historicalFailureRate: Number(flagVal(args, "--fail-rate") ?? (demo ? "0.08" : undefined)),
+    estimatedFiles: Number(optionValue(args, "--files") ?? (demo ? "4" : liveDiff?.files)),
+    estimatedLocDelta: Number(optionValue(args, "--loc") ?? (demo ? "180" : liveDiff?.loc)),
+    verifierSoundnessScore: Number(
+      optionValue(args, "--verifier-score") ?? (demo ? "92" : undefined),
+    ),
+    historicalFailureRate: Number(optionValue(args, "--fail-rate") ?? (demo ? "0.08" : undefined)),
     reversible: !args.includes("--irreversible"),
     touchesProtectedPaths: args.includes("--protected"),
     candidatePaths: explicitPaths ?? liveDiff?.paths,
@@ -179,7 +154,7 @@ export async function runGuardEnvelope(
       protectedPathAttempted: false,
     });
   }
-  await bumpV12Telemetry(ws, "envelopesComputed");
+  await addCounts(ws, "v12", { envelopesComputed: 1 });
   const proof = await proveSmtUnsat(ws, compileEnvelopeSoundnessSmt2());
   const payload = { envelope, proof };
   io.out(

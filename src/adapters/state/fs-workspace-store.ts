@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  appendFileSync,
   chmodSync,
   closeSync,
   existsSync,
@@ -13,6 +14,7 @@ import type { ProcessResult, ProcessRunner, WorkspaceStore } from "../../shared/
 import type { RunEvent } from "../../shared/kernel/run-history";
 import { FileReceiptKeyring } from "../delivery/receipt-keyring";
 import { resolvePaths } from "../paths";
+import { childEnv } from "../process/child-env";
 import { NodeArtifactStore } from "./node-artifact-store";
 import { RunHistoryReader } from "./run-history-reader";
 
@@ -37,17 +39,8 @@ export class FsWorkspaceStore implements WorkspaceStore {
     this.packageRoot = resolve(import.meta.dir, "../../..");
   }
 
-  private procEnv(extra?: Readonly<Record<string, string | undefined>>): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const [k, v] of Object.entries(this.env)) {
-      if (v !== undefined) out[k] = v;
-    }
-    if (extra) {
-      for (const [k, v] of Object.entries(extra)) {
-        if (v !== undefined) out[k] = v;
-      }
-    }
-    return out;
+  private procEnv(extra: Readonly<Record<string, string | undefined>> = {}) {
+    return { ...childEnv(this.env), ...childEnv(extra) };
   }
 
   async runEvents(): Promise<readonly RunEvent[]> {
@@ -68,6 +61,11 @@ export class FsWorkspaceStore implements WorkspaceStore {
         // ignore chmod failures on filesystems without POSIX permissions
       }
     }
+  }
+
+  async appendText(path: string, text: string): Promise<void> {
+    mkdirSync(dirname(path), { recursive: true });
+    appendFileSync(path, text, "utf8");
   }
 
   async exists(path: string): Promise<boolean> {

@@ -69,7 +69,7 @@ export * from "./domain/claim-dag";
 export * from "./domain/context-engine";
 export * from "./domain/context-folding";
 export * from "./domain/critic-rubric";
-export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
+export { renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export * from "./domain/debruijn-ast";
 export * from "./domain/decision-diff";
 export * from "./domain/dro-tailcvar";

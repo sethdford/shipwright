@@ -8,6 +8,7 @@
  *   1. A standalone fail-closed TypeScript runtime guard function
  *   2. A live Z3 QF_LIA SMT-LIB2 theorem proving `¬∃x. contract_violated(x) ∧ guard_allows(x)`
  */
+import { solverAnswer } from "../../../shared/kernel/solver";
 
 export interface LockedGuardContract {
   readonly id: string;
@@ -100,7 +101,7 @@ export function synthesizeVerifiedGuard(contract: LockedGuardContract): Synthesi
   };
 }
 
-function verdictFor(firstLine: "unsat" | "sat" | "unknown" | undefined) {
+function verdictFor(firstLine: "unsat" | "sat" | "unknown") {
   if (firstLine === "unsat") return "PROVED_BYPASS_FREE";
   if (firstLine === "sat") return "COUNTEREXAMPLE_FOUND";
   return "INCOMPLETE";
@@ -108,10 +109,7 @@ function verdictFor(firstLine: "unsat" | "sat" | "unknown" | undefined) {
 
 /** Parses live `z3 -in` output for the synthesized guard soundness query. */
 export function parseGuardProofResult(contractId: string, z3Stdout: string): GuardProofVerdict {
-  const firstLine = z3Stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
+  const firstLine = solverAnswer(z3Stdout);
   const verdict = verdictFor(firstLine);
   return { schema: 1, contractId, solver: "z3", verdict, rawOutput: z3Stdout.trim() };
 }

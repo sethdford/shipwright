@@ -1,13 +1,3 @@
-/** FNV-1a, 32-bit: a pure, dependency-free hash for grouping identical failures. */
-export function fnv1a(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
 /** A line without what differs between two sightings of one failure: paths, times, hashes, numbers. */
 export function normalizeErrorLine(line: string): string {
   return line

@@ -1,3 +1,4 @@
+import { fnv1a } from "../../../shared/kernel/fnv";
 import { byCodeUnit } from "../../../shared/kernel/order";
 
 /**
@@ -70,15 +71,6 @@ export interface ShadowReplayReport {
   readonly allowedDrifts: number;
   readonly drifts: readonly ShadowDrift[];
   readonly digest: string;
-}
-
-function fnv1aHex(input: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
 }
 
 /** Extracts sorted top-level and 1-level nested JSON keys for structural schema comparison. */
@@ -211,8 +203,8 @@ function checkBodyAndLatency(
       path: trace.path,
       kind: "body_mismatch",
       allowed,
-      baseline: fnv1aHex(baseline.body.trim()),
-      candidate: fnv1aHex(candidate.body.trim()),
+      baseline: fnv1a(baseline.body.trim()),
+      candidate: fnv1a(candidate.body.trim()),
       detail: `Response payload digest changed on ${trace.path}`,
     });
   }
@@ -277,7 +269,7 @@ export function evaluateShadowReplay(
   const allowedDrifts = allDrifts.filter((d) => d.allowed).length;
   const passed = totalReplayed > 0 && unexpectedDrifts === 0 && equivalencePct >= minEq;
   const driftKeys = allDrifts.map((d) => `${d.traceId}:${d.kind}`).join("|");
-  const digest = fnv1aHex(`${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${driftKeys}`);
+  const digest = fnv1a(`${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${driftKeys}`);
   return {
     schema: 1,
     passed,

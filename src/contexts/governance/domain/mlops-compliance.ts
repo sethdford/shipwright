@@ -7,13 +7,11 @@
  * financial conservation-of-value proofs, and signs offline-verifiable WOTS-SHA256-w16
  * compliance evidence bundles mapped to SOC 2 / ISO 27001 / HIPAA controls.
  */
+
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import {
-  complianceSha256Hex,
-  signDigestWots,
-  verifyDigestWots,
-  type WotsSignatureBundle,
-} from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { solverAnswer } from "../../../shared/kernel/solver";
+import { signWots, type WotsSignature, wotsProblems } from "../../../shared/kernel/wots";
 
 export interface MlReleaseCandidate {
   readonly modelId: string;
@@ -57,7 +55,7 @@ export interface ComplianceBundleClaims {
   readonly controls: readonly ComplianceControlEvidence[];
 }
 
-export interface SignedComplianceBundle extends WotsSignatureBundle {
+export interface SignedComplianceBundle extends WotsSignature {
   readonly schema: "compliance-evidence-bundle-v1";
   readonly algorithm: "WOTS-SHA256-w16";
   readonly issuedAt: string;
@@ -139,7 +137,7 @@ export function computeComplianceDigest(c: ComplianceBundleClaims): string {
   const ctrl = c.controls
     .map((x) => `${x.framework}:${x.controlId}:${x.passed}:${x.evidenceDigest}`)
     .join(";");
-  return complianceSha256Hex(
+  return sha256Hex(
     [
       "compliance-evidence-bundle-v1",
       c.organization,
@@ -157,7 +155,7 @@ export function signComplianceBundle(
   issuedAt = new Date().toISOString(),
 ): SignedComplianceBundle {
   const canonicalDigest = computeComplianceDigest(claims);
-  const sig = signDigestWots(canonicalDigest, seed);
+  const sig = signWots("cmp", canonicalDigest, seed);
   return {
     schema: "compliance-evidence-bundle-v1",
     algorithm: "WOTS-SHA256-w16",
@@ -191,7 +189,7 @@ export function verifyComplianceBundle(bundle: SignedComplianceBundle): {
   if (bundle.canonicalDigest !== recomputed) {
     violations.push("canonicalDigest mismatch (tampered compliance evidence).");
   }
-  violations.push(...verifyDigestWots(bundle, recomputed));
+  violations.push(...wotsProblems("cmp", bundle, recomputed));
   return { verified: violations.length === 0, violations };
 }
 
@@ -200,7 +198,7 @@ export function parseZ3ComplianceVerdict(
   stdout: string,
   stderr: string,
 ): Z3ComplianceVerdict {
-  const first = stdout.trim().split(/\r?\n/)[0]?.trim().toLowerCase() ?? "";
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && first === "unsat") {
     return {
       verdict: "PROVED_UNSAT",

@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { byCodeUnit } from "./order";
-import { anyOf, trimChars, trimEndChars, wordFor } from "./text";
+import {
+  addedText,
+  anyOf,
+  braceBlock,
+  formatDuration,
+  oneLine,
+  slugOf,
+  trimChars,
+  trimEndChars,
+  wordFor,
+} from "./text";
 
 describe("text", () => {
   test("trims only the given characters, and only at the ends", () => {
@@ -34,4 +44,34 @@ describe("text", () => {
 test("byCodeUnit orders like Array.prototype.sort does by default", () => {
   const words = ["b", "a", "B", "é", "a1", "a", "Z", "😀", "\uffff"];
   expect([...words].sort(byCodeUnit)).toEqual([...words].sort());
+});
+
+test("formatDuration names hours only when there are some", () => {
+  expect([45, 125, 3665, -3, 59.9].map(formatDuration)).toEqual([
+    "45s",
+    "2m 5s",
+    "1h 1m 5s",
+    "0s",
+    "59s",
+  ]);
+});
+
+test("oneLine joins lines and cuts at the limit", () => {
+  expect(oneLine(" a\n  b ", 10)).toBe("a b");
+  expect(oneLine("abcdef", 4)).toBe("abc…");
+});
+
+test("addedText keeps what a diff adds, and a text that is no diff", () => {
+  expect(addedText("+++ b/x.ts\n@@ -1 +1,2 @@\n-old\n+new\n+two\n same")).toBe("new\ntwo");
+  expect(addedText("+ a list item\nplain")).toBe("+ a list item\nplain");
+});
+
+test("braceBlock ends at the brace that closes the block", () => {
+  expect(braceBlock("f() { a { b } c } d", 4)).toBe("{ a { b } c }");
+  expect(braceBlock("f() { open", 4)).toBe("{ open");
+});
+
+test("slugOf makes a short name", () => {
+  expect(slugOf("Fix: the  Login!")).toBe("fix-the-login");
+  expect(slugOf("a".repeat(50))).toHaveLength(32);
 });

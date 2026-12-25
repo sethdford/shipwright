@@ -8,9 +8,12 @@
  *  - Inductive step: ∀ s_0..s_k, T(s_0..s_k) ∧ (∀ i < k, Inv(s_i)) ⇒ Inv(s_k)
  *  - Lean 4 export: zero-sorry, zero-axiom structural induction theorem over List Action.
  */
+
+import { allOf } from "../../../shared/kernel/solver";
 import {
   type ProtocolSpec,
   type ProtocolTransition,
+  substStep,
   validateProtocolSpec,
   validateSmtExpr,
 } from "./protocol-bmc";
@@ -23,19 +26,6 @@ export interface KInductionQueries {
   readonly nonVacuitySmt2: string;
   readonly baseSmt2: string;
   readonly stepSmt2: string;
-}
-
-function substStep(expr: string, varNames: readonly string[], step: number): string {
-  let out = expr;
-  for (const name of varNames) {
-    out = out.replaceAll(`{{${name}}}`, `${name}_${step}`);
-  }
-  return out;
-}
-
-function conj(parts: readonly string[]): string {
-  if (parts.length === 0) return "true";
-  return parts.length === 1 ? (parts[0] ?? "true") : `(and ${parts.join(" ")})`;
 }
 
 function compileStepTransition(
@@ -52,7 +42,7 @@ function compileStepTransition(
         : `(= ${v}_${step + 1} ${v}_${step})`,
     );
   }
-  return conj(parts);
+  return allOf(parts);
 }
 
 function combinedInvariant(spec: ProtocolSpec, auxInvariantSmt?: string): string {
@@ -69,7 +59,7 @@ function declareAndLinkTransitions(spec: ProtocolSpec, maxStep: number): string[
   }
   for (let t = 0; t < maxStep; t++) {
     const disj = spec.transitions.map((tr) => compileStepTransition(tr, varNames, t));
-    const stutter = conj(varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`));
+    const stutter = allOf(varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`));
     lines.push(`(assert (or ${disj.join(" ")} ${stutter}))`);
   }
   return lines;
@@ -123,7 +113,7 @@ export function compileKInductionQueries(
     baseLines.push(`(assert (= ${v.name}_0 ${lit}))`);
   }
   const baseInvs = Array.from({ length: bound }, (_, t) => substStep(inv, varNames, t));
-  baseLines.push(`(assert (not ${conj(baseInvs)}))`, "(check-sat)");
+  baseLines.push(`(assert (not ${allOf(baseInvs)}))`, "(check-sat)");
   const stepLines = declareAndLinkTransitions(spec, bound);
   for (let t = 0; t < bound; t++) stepLines.push(`(assert ${substStep(inv, varNames, t)})`);
   stepLines.push(`(assert (not ${substStep(inv, varNames, bound)}))`, "(check-sat)");

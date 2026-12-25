@@ -1,4 +1,4 @@
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import { buildCapacityResponse, buildStagePerfResponse } from "../services/metrics-transforms.js";
 
 export interface AnalyticsEvent {
@@ -14,12 +14,6 @@ export interface AnalyticsEvent {
 export interface AnalyticsDeps {
   readEvents: () => AnalyticsEvent[];
   readDaemonState: () => Record<string, unknown> | null;
-}
-
-function jsonRes(payload: unknown): Response {
-  return new Response(JSON.stringify(payload), {
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 function buildFailureHeatmap(events: AnalyticsEvent[]) {

@@ -5,6 +5,8 @@
  * ternaries), division sites & zero-divisor guards, and `@requires`/`@ensures` JSDoc contracts.
  */
 
+import { braceBlock } from "../../../shared/kernel/text";
+
 export interface ExtractedParam {
   readonly name: string;
   readonly type: string;
@@ -133,19 +135,6 @@ function parseReturnExprToSmt(body: string, params: ReadonlySet<string>): string
   return undefined;
 }
 
-function findBalancedBlock(src: string, openBraceIdx: number): string {
-  let depth = 0;
-  for (let i = openBraceIdx; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) return src.slice(openBraceIdx, i + 1);
-    }
-  }
-  return src.slice(openBraceIdx);
-}
-
 function hasZeroGuardInBody(body: string, denom: string): boolean {
   const esc = denom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pats = [
@@ -245,7 +234,7 @@ export function extractFunctionSpecs(tsSource: string): readonly ExtractedFuncti
     const returnType = (m[3] ?? "unknown").trim();
     const startIdx = m.index ?? 0;
     const openBrace = startIdx + m[0].length - 1;
-    const body = findBalancedBlock(tsSource, openBrace);
+    const body = braceBlock(tsSource, openBrace);
     const line = tsSource.slice(0, startIdx).split("\n").length;
     const paramSet = new Set(params.map((p) => p.name));
     const bounds = extractClampBounds(body);

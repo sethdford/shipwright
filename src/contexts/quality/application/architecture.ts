@@ -1,4 +1,5 @@
 /** Use case for `shipwright architecture` (F2 — depends on ports only). */
+import { eventLine } from "../../../shared/kernel/event-log";
 import type { ArchitecturePort } from "../architecture-ports";
 import {
   evolveArchitectureModel,
@@ -7,7 +8,7 @@ import {
   renderArchitectureHelp,
   validateDiffAgainstModel,
 } from "../domain/architecture";
-import { serializeEventLine, serializeJsonPretty } from "../domain/regression";
+import { serializeJsonPretty } from "../domain/regression";
 
 export interface ArchitectureIO {
   out(line: string): void;
@@ -40,7 +41,7 @@ async function handleBuild(
     "architecture.model_built",
     ts,
     fields,
-    serializeEventLine(ts, "architecture.model_built", fields),
+    eventLine(ts, "architecture.model_built", fields),
   );
   io.err(
     `✓ Architecture model built: ${model.layers.length} layers, ${model.patterns.length} patterns`,
@@ -79,7 +80,7 @@ async function handleValidate(
       "architecture.violation",
       ts,
       fields,
-      serializeEventLine(ts, "architecture.violation", fields),
+      eventLine(ts, "architecture.violation", fields),
     );
   }
   if (violations.length === 0) io.err("✓ No architecture violations found");
@@ -118,7 +119,7 @@ async function handleEvolve(
       "architecture.evolved",
       ts,
       fields,
-      serializeEventLine(ts, "architecture.evolved", fields),
+      eventLine(ts, "architecture.evolved", fields),
     );
     io.err("✓ Architecture model evolved");
   } else {

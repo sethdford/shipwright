@@ -85,6 +85,7 @@ describe("eval mine (W2-23)", () => {
       cwd: "/fake/repo",
       env: {},
       runEvents: async () => [],
+      appendText: async () => {},
       readText: async () => null,
       writeText: async (p: string, c: string) => {
         written.set(p, c);
@@ -152,6 +153,7 @@ describe("eval run (W2-22)", () => {
       cwd: "/fake/repo",
       env: {},
       runEvents: async () => [],
+      appendText: async () => {},
       readText: async (p: string) => (p === "/manifest.json" ? manifestJson : null),
       writeText: async (p: string, c: string) => {
         written.set(p, c);

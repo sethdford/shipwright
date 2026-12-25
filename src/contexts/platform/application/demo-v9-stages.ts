@@ -2,6 +2,7 @@
  * Shipwright v9.0 live demo stages (Pillars 1–6, ADR-0034) for `shipwright demo`.
  * Executes real CLI commands via `WorkspaceStore` + live F1 v9.0 domain engines.
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { selectBestEquivalentCandidate, verifyBehavioralEquivalence } from "../../intelligence";
 import {
@@ -16,6 +17,7 @@ import {
   scorePrTasteAlignment,
 } from "../../observability";
 import type { DemoStageResult } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 import type { CliResolver } from "./demo-v7-stages";
 
 const DEMO_HARNESS_TRACE = {
@@ -119,34 +121,15 @@ const DEMO_SPANS: readonly CausalSpan[] = [
   },
 ];
 
-async function timed(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  const { passed, detail } = await fn();
-  return { id, title, passed, durationMs: Math.max(1, Date.now() - start), detail };
-}
-
-function parseJson(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 export async function stageV9SweFuzz(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v9-fuzz", "v9 SWE-Fuzz Autonomous Fuzzer & Crash Minimizer", async () => {
+  return timedStage("v9-fuzz", "v9 SWE-Fuzz Autonomous Fuzzer & Crash Minimizer", async () => {
     const res = await ws.run(await resolveArgv(ws, ["fuzz", "self-test", "--json"]), {
       timeoutMs: 20_000,
     });
-    const data = parseJson(res.stdout);
+    const data = parseObject(res.stdout);
     const first = (Array.isArray(data.findings) ? data.findings[0] : {}) as Record<string, unknown>;
     const passed =
       res.exitCode === 2 && data.verdict === "CRASH_FOUND" && first.minimizedInput === "..";
@@ -161,14 +144,14 @@ export async function stageV9HarnessTax(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v9-harness", "v9 HarnessTax Overhead Profiler & Auto-Pruner", async () => {
+  return timedStage("v9-harness", "v9 HarnessTax Overhead Profiler & Auto-Pruner", async () => {
     const p = `${ws.home}/.shipwright/demo-v9-trace.json`;
     await ws.writeText(p, JSON.stringify(DEMO_HARNESS_TRACE));
     try {
       const res = await ws.run(await resolveArgv(ws, ["harness", "prune", "--file", p, "--json"]), {
         timeoutMs: 20_000,
       });
-      const data = parseJson(res.stdout);
+      const data = parseObject(res.stdout);
       const report = (data.report ?? {}) as Record<string, unknown>;
       const actions = Array.isArray(data.actions) ? data.actions : [];
       const passed =
@@ -186,7 +169,7 @@ export async function stageV9HarnessTax(
 }
 
 export async function stageV9ExpGraph(): Promise<DemoStageResult> {
-  return timed("v9-expgraph", "v9 Anti-Inflation Code-Invalidated ExpGraph", async () => {
+  return timedStage("v9-expgraph", "v9 Anti-Inflation Code-Invalidated ExpGraph", async () => {
     const inv = invalidateStaleExperienceNodes(DEMO_EXP_NODES, {
       "src/auth.ts": "sha-new",
       "src/app.ts": "sha-live",
@@ -208,11 +191,11 @@ export async function stageV9GuardSynthesize(
   ws: WorkspaceStore,
   resolveArgv: CliResolver,
 ): Promise<DemoStageResult> {
-  return timed("v9-guard-z3", "v9 Z3 Machine-Checked Runtime Guard Synthesizer", async () => {
+  return timedStage("v9-guard-z3", "v9 Z3 Machine-Checked Runtime Guard Synthesizer", async () => {
     const res = await ws.run(await resolveArgv(ws, ["guard", "synthesize", "--demo", "--json"]), {
       timeoutMs: 20_000,
     });
-    const data = parseJson(res.stdout);
+    const data = parseObject(res.stdout);
     const proof = (data.proof ?? {}) as Record<string, unknown>;
     const passed =
       res.exitCode === 0 && proof.verdict === "PROVED_BYPASS_FREE" && proof.rawOutput === "unsat";
@@ -224,7 +207,7 @@ export async function stageV9GuardSynthesize(
 }
 
 export async function stageV9BlameAndTom(): Promise<DemoStageResult> {
-  return timed("v9-blame-tom", "v9 Counterfactual Multi-Agent Credit & ToM-SWE", async () => {
+  return timedStage("v9-blame-tom", "v9 Counterfactual Multi-Agent Credit & ToM-SWE", async () => {
     const report = assignCounterfactualCredit("demo-inc", DEMO_SPANS, "canary");
     const profile = buildMaintainerProfile("shipwright", [
       {
@@ -250,7 +233,7 @@ export async function stageV9BlameAndTom(): Promise<DemoStageResult> {
 }
 
 export async function stageV9AlphaEvolve(): Promise<DemoStageResult> {
-  return timed("v9-alphaevolve", "v9 AlphaEvolve Equivalence-Proved Evolution", async () => {
+  return timedStage("v9-alphaevolve", "v9 AlphaEvolve Equivalence-Proved Evolution", async () => {
     const base = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[xs.length - 1] ?? 0;
     const fastOk = (xs: readonly number[]) => xs.reduce((m, x) => Math.max(x, m), xs[0] ?? 0);
     const fastBuggy = (xs: readonly number[]) => xs[0] ?? 0;

@@ -1,3 +1,5 @@
+import { appendRow, recordEvent } from "../../../shared/kernel/event-log";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 
 export interface InstrumentIO {
@@ -29,21 +31,6 @@ const HELP_TEXT = [
   "  help                                                          Show this help message",
 ].join("\n");
 
-function flagVal(args: readonly string[], name: string): string | undefined {
-  const idx = args.indexOf(name);
-  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
-}
-
-async function appendLine(ws: WorkspaceStore, path: string, line: string): Promise<void> {
-  const existing = (await ws.readText(path)) ?? "";
-  await ws.writeText(path, `${existing}${line}\n`);
-}
-
-async function emitEvent(ws: WorkspaceStore, payload: Record<string, unknown>): Promise<void> {
-  const ev = { ts: new Date().toISOString(), ts_epoch: Math.floor(Date.now() / 1000), ...payload };
-  await appendLine(ws, `${ws.home}/.shipwright/events.jsonl`, JSON.stringify(ev));
-}
-
 async function loadActiveRun(ws: WorkspaceStore, runId: string): Promise<ActiveRun | null> {
   const raw = await ws.readText(`${ws.home}/.shipwright/instrumentation/active/${runId}.json`);
   if (!raw) return null;
@@ -65,7 +52,7 @@ async function handleRunMutation(
   ws: WorkspaceStore,
   io: InstrumentIO,
 ): Promise<number> {
-  const runId = flagVal(args, "--run-id");
+  const runId = optionValue(args, "--run-id");
   if (!runId) {
     io.err(`Usage: shipwright instrument ${cmd} --run-id <id> ...`);
     return 1;
@@ -73,13 +60,13 @@ async function handleRunMutation(
   if (cmd === "start") {
     const run: ActiveRun = {
       run_id: runId,
-      issue: flagVal(args, "--issue") ?? "0",
+      issue: optionValue(args, "--issue") ?? "0",
       started_at: new Date().toISOString(),
       stages: {},
       metrics: [],
     };
     await saveActiveRun(ws, run);
-    await emitEvent(ws, { type: "instrument.started", run_id: runId, issue: run.issue });
+    await recordEvent(ws, "instrument.started", { run_id: runId, issue: run.issue });
     io.out(`Instrumentation started: ${runId}`);
     return 0;
   }
@@ -97,9 +84,9 @@ async function recordMetric(
   ws: WorkspaceStore,
   io: InstrumentIO,
 ): Promise<number> {
-  const stage = flagVal(args, "--stage");
-  const metric = flagVal(args, "--metric");
-  const rawVal = flagVal(args, "--value");
+  const stage = optionValue(args, "--stage");
+  const metric = optionValue(args, "--metric");
+  const rawVal = optionValue(args, "--value");
   if (!stage || !metric || rawVal === undefined) {
     io.err(
       "Usage: shipwright instrument record --run-id <id> --stage <s> --metric <m> --value <v>",
@@ -114,13 +101,7 @@ async function recordMetric(
     ts: new Date().toISOString(),
   });
   await saveActiveRun(ws, run);
-  await emitEvent(ws, {
-    type: "instrument.metric",
-    run_id: run.run_id,
-    stage,
-    metric,
-    value: rawVal,
-  });
+  await recordEvent(ws, "instrument.metric", { run_id: run.run_id, stage, metric, value: rawVal });
   io.out(`Recorded metric ${metric}=${rawVal} for ${run.run_id}/${stage}`);
   return 0;
 }
@@ -133,7 +114,7 @@ async function applyRunUpdate(
   io: InstrumentIO,
 ): Promise<number> {
   if (cmd === "record") return recordMetric(args, run, ws, io);
-  const stage = flagVal(args, "--stage");
+  const stage = optionValue(args, "--stage");
   if (cmd === "stage-start" || cmd === "stage-end") {
     if (!stage) {
       io.err(`Usage: shipwright instrument ${cmd} --run-id <id> --stage <s>`);
@@ -144,17 +125,17 @@ async function applyRunUpdate(
     if (cmd === "stage-start") slot.started_at = new Date().toISOString();
     else {
       slot.ended_at = new Date().toISOString();
-      slot.result = flagVal(args, "--result") ?? "success";
+      slot.result = optionValue(args, "--result") ?? "success";
     }
     await saveActiveRun(ws, run);
     io.out(`${cmd}: ${run.run_id}/${stage}`);
     return 0;
   }
-  const result = flagVal(args, "--result") ?? "success";
+  const result = optionValue(args, "--result") ?? "success";
   const completed = { ...run, result, finished_at: new Date().toISOString() };
-  await appendLine(ws, `${ws.home}/.shipwright/instrumentation.jsonl`, JSON.stringify(completed));
+  await appendRow(ws, `${ws.home}/.shipwright/instrumentation.jsonl`, completed);
   await ws.remove(`${ws.home}/.shipwright/instrumentation/active/${run.run_id}.json`);
-  await emitEvent(ws, { type: "instrument.finished", run_id: run.run_id, result });
+  await recordEvent(ws, "instrument.finished", { run_id: run.run_id, result });
   io.out(`Instrumentation finished: ${run.run_id} (${result})`);
   return 0;
 }

@@ -7,8 +7,10 @@
  * auditors WITHOUT disclosing confidential leaves (proprietary SBOM lists, raw
  * customer revenue figures, source diffs, or internal schemas).
  */
+
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import { complianceSha256Hex, signDigestWots, type WotsSignatureBundle } from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { signWots, type WotsSignature } from "../../../shared/kernel/wots";
 
 export interface ZkClaimEntry {
   readonly key: string;
@@ -40,7 +42,7 @@ export interface ZkDisclosureProof {
   readonly merkleRoot: string;
   readonly fiatShamirChallenge: string;
   readonly disclosures: readonly ZkDisclosedClaim[];
-  readonly wotsSignature: WotsSignatureBundle;
+  readonly wotsSignature: WotsSignature;
   readonly seal?: ReceiptSeal;
 }
 
@@ -48,11 +50,11 @@ export const ZK_HASH_RE = /^(?!0{64}$)[0-9a-f]{64}$/;
 export const ZK_COMMITMENT_SCHEME = "SALTED-SHA256-MERKLE+FIAT-SHAMIR+WOTS-w16";
 
 export function zkLeafHash(key: string, value: string, salt: string): string {
-  return complianceSha256Hex(JSON.stringify(["zk-leaf-v1", key, value, salt]));
+  return sha256Hex(JSON.stringify(["zk-leaf-v1", key, value, salt]));
 }
 
 export function zkNodeHash(left: string, right: string): string {
-  return complianceSha256Hex(JSON.stringify(["zk-node-v1", left, right]));
+  return sha256Hex(JSON.stringify(["zk-node-v1", left, right]));
 }
 
 export function expectedTreeDepth(totalLeaves: number): number {
@@ -70,7 +72,7 @@ function buildMerkleLevels(leaves: readonly string[]): readonly (readonly string
   while (size < Math.max(1, leaves.length)) size *= 2;
   const padded = [...leaves];
   while (padded.length < size) {
-    padded.push(complianceSha256Hex(`zk-pad:${padded.length}`));
+    padded.push(sha256Hex(`zk-pad:${padded.length}`));
   }
   const levels: string[][] = [padded];
   let cur = padded;
@@ -108,9 +110,7 @@ export function computeFiatShamirChallenge(
   disclosures: readonly ZkDisclosedClaim[],
 ): string {
   const canonical = disclosures.map((d) => [d.leafIndex, d.key, d.value, d.leafCommitment]);
-  return complianceSha256Hex(
-    JSON.stringify(["zk-fs-v1", statementId, merkleRoot, totalLeaves, canonical]),
-  );
+  return sha256Hex(JSON.stringify(["zk-fs-v1", statementId, merkleRoot, totalLeaves, canonical]));
 }
 
 export function computeRootSigningDigest(
@@ -118,7 +118,7 @@ export function computeRootSigningDigest(
   merkleRoot: string,
   challenge: string,
 ): string {
-  return complianceSha256Hex(JSON.stringify(["zk-root-v1", statementId, merkleRoot, challenge]));
+  return sha256Hex(JSON.stringify(["zk-root-v1", statementId, merkleRoot, challenge]));
 }
 
 /** What the seal signs: the signed root (statement, Merkle root, disclosures) plus the issue time. */
@@ -130,7 +130,7 @@ export function disclosureSealDigest(p: ZkDisclosureProof): string {
     p.disclosures,
   );
   const root = computeRootSigningDigest(p.statementId, p.merkleRoot, challenge);
-  return complianceSha256Hex(JSON.stringify(["zk-seal-v1", root, p.issuedAt]));
+  return sha256Hex(JSON.stringify(["zk-seal-v1", root, p.issuedAt]));
 }
 
 function selectDisclosures(
@@ -165,7 +165,7 @@ export function createZkDisclosureProof(input: {
   readonly issuedAt?: string;
 }): ZkDisclosureProof {
   const salts = input.claims.map((c, idx) =>
-    complianceSha256Hex(JSON.stringify(["zk-salt-v1", input.witnessSeed, idx, c.key])),
+    sha256Hex(JSON.stringify(["zk-salt-v1", input.witnessSeed, idx, c.key])),
   );
   const leaves = input.claims.map((c, idx) => zkLeafHash(c.key, c.value, salts[idx] ?? ""));
   const levels = buildMerkleLevels(leaves);
@@ -194,6 +194,6 @@ export function createZkDisclosureProof(input: {
     merkleRoot,
     fiatShamirChallenge,
     disclosures,
-    wotsSignature: signDigestWots(signDigest, `zk-wots:${input.witnessSeed}`),
+    wotsSignature: signWots("cmp", signDigest, `zk-wots:${input.witnessSeed}`),
   };
 }

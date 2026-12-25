@@ -5,7 +5,8 @@
  * It is made to say yes when in doubt: it reads whole hunks, so a condition around a call, a retry count
  * and a removed guard count too. Only an answer of no takes a question away.
  */
-import { isTestPath } from "./test-path";
+
+import { isTestPath } from "../../../shared/kernel/test-path";
 
 /** Beginnings of the words in names, commands and queries that do something outside the function. */
 const EFFECTS = [

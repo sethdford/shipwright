@@ -183,3 +183,9 @@ export async function migratePostgres(
     );
   });
 }
+
+/** A JSON column: some drivers give its text, others the object. */
+export const jsonColumn = (
+  value: string | Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> =>
+  typeof value === "string" ? (JSON.parse(value) as Record<string, unknown>) : value;

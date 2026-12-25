@@ -67,14 +67,6 @@ export function serializeJsonPretty(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-export function serializeEventLine(
-  ts: string,
-  type: string,
-  fields: Readonly<Record<string, string | number>>,
-): string {
-  return `${JSON.stringify({ ts, type, ...fields })}\n`;
-}
-
 export function baselineFileName(timestamp: string): string {
   const compact = timestamp.replace(/[:T-]/g, "").replace(/Z$/, "");
   return `baseline-${compact}.json`;

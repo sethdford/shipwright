@@ -20,9 +20,10 @@ import type { DoctorCmdResult, DoctorPort } from "../../contexts/platform";
 import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import { err, ok } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { agentEnv } from "../agent/agent-sdk-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
-import { toAdapterError, withStateLease } from "../state/state-lease";
+import { withStateLease } from "../state/state-lease";
 
 const EVENTS_FILENAME = ["events", "jsonl"].join(".");
 
@@ -266,7 +267,7 @@ export class FsDoctorPort implements DoctorPort {
           at: this.nowIso(),
           data: { ...fields },
         });
-        return res.ok ? ok(undefined) : err(toAdapterError(res.error));
+        return res.ok ? ok(undefined) : err(durabilityFailure(res.error));
       });
     }
   }

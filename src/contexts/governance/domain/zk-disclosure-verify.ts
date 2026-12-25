@@ -2,7 +2,7 @@
  * Shipwright v17.0 Pillar 2 (ADR-0042): Pure F1 Fail-Closed Verifier for
  * Zero-Knowledge Selective-Disclosure Audit Proofs.
  */
-import { verifyDigestWots } from "./compliance-wots";
+import { wotsProblems } from "../../../shared/kernel/wots";
 import {
   computeFiatShamirChallenge,
   computeRootSigningDigest,
@@ -157,7 +157,7 @@ function checkProofEnvelope(proof: ZkDisclosureProof, violations: string[]): voi
     proof.merkleRoot ?? "",
     challenge,
   );
-  violations.push(...verifyDigestWots(proof.wotsSignature, signDigest));
+  violations.push(...wotsProblems("cmp", proof.wotsSignature, signDigest));
 }
 
 /** Fail-closed offline verifier for ZkDisclosureProof (Merkle paths + Fiat-Shamir + WOTS + Policy). */

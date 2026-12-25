@@ -114,6 +114,7 @@ describe("Pipeline v6.0 live governance & formal proof wiring", () => {
       cwd: "/tmp/guard-audit-home",
       env: {},
       runEvents: async () => [],
+      appendText: async () => {},
       readText: async (p) => store.get(p) ?? null,
       writeText: async (p, c) => {
         store.set(p, c);

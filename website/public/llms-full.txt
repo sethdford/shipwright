@@ -7206,10 +7206,10 @@ All Shipwright CLI commands are implemented in strict TypeScript on Bun (`src/cl
 
 ## `a2a`
 
-Linux Foundation A2A v1.0 outbound client (discover, send, stream)
+Hand a task to another agent over A2A v1.0, or take one on
 
 ```text
-shipwright a2a <discover|send|stream> <origin> [options]
+shipwright a2a <discover|send|stream|get|cancel|task> [options]
 ```
 
 ## `acceptance`

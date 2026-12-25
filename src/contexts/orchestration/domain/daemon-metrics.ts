@@ -52,13 +52,6 @@ export interface DaemonMetricsReport {
   readonly first_pass_total: number;
 }
 
-export function formatDuration(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
-  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
-  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
-  return `${s}s`;
-}
-
 function eventEpochSec(e: DaemonEvent): number | null {
   if (typeof e.tsEpoch === "number" && Number.isFinite(e.tsEpoch)) return e.tsEpoch;
   if (typeof e.ts === "string") {

@@ -3,7 +3,8 @@ import type { ScoreLog, ScoreRecord } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-import { appendStateEntry, toAdapterError } from "./state-lease";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
+import { appendStateEntry } from "./state-lease";
 
 export const VERIFIER_SCORES_RUN_ID = "state:verifier-scores";
 
@@ -27,7 +28,7 @@ export class DurabilityScoreLog implements ScoreLog {
 
   async all(): Promise<Result<readonly ScoreRecord[], AdapterError>> {
     const entries = await this.durability.journal.read(VERIFIER_SCORES_RUN_ID);
-    if (!entries.ok) return err(toAdapterError(entries.error));
+    if (!entries.ok) return err(durabilityFailure(entries.error));
     const out: ScoreRecord[] = [];
     for (const entry of entries.value) {
       const parsed = ScoreEntry.safeParse(entry.data);

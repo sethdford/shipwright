@@ -1,4 +1,4 @@
-import { anyOf } from "../../../shared/kernel/text";
+import { anyOf, braceBlock } from "../../../shared/kernel/text";
 
 /**
  * Tracks 34 & 38 (`ProofGlass` & `ProofGlass-Kernel` from `sethdford/ai-research`):
@@ -77,19 +77,6 @@ function collectIdentifiers(text: string, ownName: string): ReadonlySet<string> 
   return out;
 }
 
-function sliceBraceBlock(src: string, openBraceIdx: number): string {
-  let depth = 0;
-  for (let i = openBraceIdx; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) return src.slice(openBraceIdx, i + 1);
-    }
-  }
-  return src.slice(openBraceIdx);
-}
-
 function lineNumberAt(src: string, offset: number): number {
   let line = 1;
   for (let i = 0; i < offset && i < src.length; i++) {
@@ -105,7 +92,7 @@ function parseSymbols(src: string): readonly ParsedSymbol[] {
   for (const m of src.matchAll(fnRe)) {
     if (!m[1] || m.index === undefined) continue;
     const braceIdx = src.indexOf("{", m.index);
-    const body = braceIdx >= 0 ? sliceBraceBlock(src, braceIdx) : "";
+    const body = braceIdx >= 0 ? braceBlock(src, braceIdx) : "";
     symbols.push({
       name: m[1],
       line: lineNumberAt(src, m.index),
@@ -116,7 +103,7 @@ function parseSymbols(src: string): readonly ParsedSymbol[] {
   const varRe = /\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*([^\n;]+)/g;
   for (const m of src.matchAll(varRe)) {
     if (!m[1] || !m[2] || m.index === undefined) continue;
-    const rhs = m[2].includes("{") ? sliceBraceBlock(src, src.indexOf("{", m.index)) : m[2];
+    const rhs = m[2].includes("{") ? braceBlock(src, src.indexOf("{", m.index)) : m[2];
     symbols.push({
       name: m[1],
       line: lineNumberAt(src, m.index),
@@ -185,7 +172,7 @@ function scanTopLevelTestCalls(
   for (const m of src.matchAll(testRe)) {
     if (m.index === undefined) continue;
     const braceIdx = src.indexOf("{", m.index);
-    const body = braceIdx >= 0 ? sliceBraceBlock(src, braceIdx) : src.slice(m.index, m.index + 160);
+    const body = braceIdx >= 0 ? braceBlock(src, braceIdx) : src.slice(m.index, m.index + 160);
     const refs = collectIdentifiers(body, "");
     for (const ref of refs) {
       const hit = tainted.get(ref);

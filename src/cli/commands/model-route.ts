@@ -1,4 +1,5 @@
 /** Thin CLI command for `shipwright model-route`. */
+
 import {
   type CascadeVerifierKind,
   type ComplexityTier,
@@ -12,6 +13,7 @@ import {
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
+import { optionValue } from "../../shared/kernel/flags";
 import { asksForHelp } from "../asks-for-help";
 import type { Command, CommandContext } from "../command";
 
@@ -19,13 +21,8 @@ const STAGES = new Set<PipelineStage>(["triage", "plan", "build", "test", "revie
 const TIERS = new Set<ComplexityTier>(["S", "M", "L", "XL"]);
 const PROVIDERS = new Set<ModelProvider>(["anthropic", "openai", "google", "local"]);
 
-function flagVal(args: readonly string[], name: string): string | undefined {
-  const idx = args.indexOf(name);
-  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
-}
-
 function numFlag(args: readonly string[], name: string, fallback: number): number {
-  const raw = flagVal(args, name);
+  const raw = optionValue(args, name);
   const parsed = raw !== undefined ? Number(raw) : Number.NaN;
   return Number.isFinite(parsed) ? parsed : fallback;
 }
@@ -95,7 +92,7 @@ function runCascadeSubcommand(
   };
   const escalationRate = numFlag(args, "--escalation-rate", 0.2233);
   const plan = planCertifiedCascade(stage, tier, providers, { ...risk, escalationRate });
-  const verifierRaw = flagVal(args, "--verifier-passed");
+  const verifierRaw = optionValue(args, "--verifier-passed");
   const decision =
     verifierRaw !== undefined
       ? decideCascadeStep({
@@ -104,7 +101,7 @@ function runCascadeSubcommand(
           fastModel: plan.fastCandidate.id,
           frontierModel: plan.frontierFallback.id,
           verifierPassed: verifierRaw === "true" || verifierRaw === "1",
-          verifierKind: (flagVal(args, "--verifier") ?? "z3") as CascadeVerifierKind,
+          verifierKind: (optionValue(args, "--verifier") ?? "z3") as CascadeVerifierKind,
           ...risk,
         })
       : undefined;
@@ -168,10 +165,10 @@ export const modelRouteCommand: Command = {
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";
     if (sub === "catalog") return renderCatalog(ctx, json);
     if (sub === "evolve") return runAlgoEvolveCommand(args.slice(1), ctx.workspace(), ctx.io);
-    const stage = (flagVal(args, "--stage") ?? "build") as PipelineStage;
-    const tier = (flagVal(args, "--tier") ?? "M").toUpperCase() as ComplexityTier;
+    const stage = (optionValue(args, "--stage") ?? "build") as PipelineStage;
+    const tier = (optionValue(args, "--tier") ?? "M").toUpperCase() as ComplexityTier;
     const setUp = configuredProviders(ctx.env);
-    const providers = parseProviders(flagVal(args, "--providers"), setUp);
+    const providers = parseProviders(optionValue(args, "--providers"), setUp);
     const notSetUp = providers.filter((p) => !setUp.includes(p));
     if (!STAGES.has(stage) || !TIERS.has(tier)) {
       ctx.io.err(`Invalid --stage (${stage}) or --tier (${tier})\n`);
@@ -179,7 +176,7 @@ export const modelRouteCommand: Command = {
     }
     if (sub === "cascade") return runCascadeSubcommand(args, ctx, stage, tier, providers);
     const decision = selectModelForStage(stage, tier, providers);
-    const author = (flagVal(args, "--author-provider") ?? decision.provider) as ModelProvider;
+    const author = (optionValue(args, "--author-provider") ?? decision.provider) as ModelProvider;
     const review = selectCrossFamilyReviewer(
       PROVIDERS.has(author) ? author : decision.provider,
       providers,

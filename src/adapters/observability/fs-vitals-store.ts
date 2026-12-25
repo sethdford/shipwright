@@ -9,8 +9,9 @@ import type {
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { totalSpend } from "../../shared/kernel/run-history";
+import { readJsonFile } from "../files";
 import { RunHistoryReader } from "../state/run-history-reader";
-import { isRecord, readJsonSafe } from "./fs-status-files";
+import { isRecord } from "./fs-status-files";
 
 /**
  * One error-log line's identity: its own `signature` if it has one, otherwise
@@ -63,7 +64,7 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readProgress(issueNum: string): Promise<ProgressRecord | null> {
-    const parsed = readJsonSafe(this.progressPath(issueNum));
+    const parsed = readJsonFile(this.progressPath(issueNum));
     if (!isRecord(parsed)) return null;
     const snapshots = Array.isArray(parsed.snapshots)
       ? (parsed.snapshots.filter(isRecord) as ProgressSnapshotEntry[])
@@ -76,7 +77,7 @@ export class FsVitalsStore implements VitalsStore {
 
   async writeLastHealthScore(issueNum: string, score: number): Promise<void> {
     const file = this.progressPath(issueNum);
-    const parsed = readJsonSafe(file);
+    const parsed = readJsonFile(file);
     if (!isRecord(parsed)) return;
     const tmp = `${file}.tmp.${process.pid}`;
     try {
@@ -105,7 +106,7 @@ export class FsVitalsStore implements VitalsStore {
       const daily = typeof set.daily_budget_usd === "number" ? set.daily_budget_usd : 0;
       return { enabled: set.enabled === true, dailyBudgetUsd: daily };
     }
-    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "budget.json"));
+    const parsed = readJsonFile(join(this.homeDir, ".shipwright", "budget.json"));
     if (!isRecord(parsed)) return null;
     return {
       enabled: parsed.enabled === true,
@@ -119,7 +120,7 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   private legacySpendUsd(todayEpochSec: number): number {
-    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "costs.json"));
+    const parsed = readJsonFile(join(this.homeDir, ".shipwright", "costs.json"));
     if (!isRecord(parsed) || !Array.isArray(parsed.entries)) return 0;
     let total = 0;
     for (const entry of parsed.entries) {

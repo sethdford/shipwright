@@ -1,5 +1,5 @@
 import { lookUp } from "../../../shared/kernel/flags";
-import { trimChars } from "../../../shared/kernel/text";
+import { formatDuration, trimChars } from "../../../shared/kernel/text";
 
 /** Pure domain logic for `shipwright fix` (bulk fix across multiple repos). */
 
@@ -49,13 +49,6 @@ export function sanitizeBranchName(raw: string): string {
       .replace(/-+/g, "-"),
     "-",
   ).slice(0, 50);
-}
-
-export function formatFixDuration(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
-  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
-  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
-  return `${s}s`;
 }
 
 export function parseReposFile(content: string): string[] {
@@ -155,14 +148,6 @@ export function parseFixState(raw: string): FixSessionState | null {
   }
 }
 
-export function formatFixEventJsonl(
-  ts: string,
-  type: string,
-  fields: Readonly<Record<string, string | number>>,
-): string {
-  return `${JSON.stringify({ ts, type, ...fields })}\n`;
-}
-
 export function renderFixHeader(
   opts: FixRunOptions,
   repoCount: number,
@@ -216,7 +201,7 @@ export function renderFixSummary(
   }
   lines.push(
     "",
-    `  Success: ${successCount}/${repos.length}  |  Duration: ${formatFixDuration(totalDur)} (parallel)`,
+    `  Success: ${successCount}/${repos.length}  |  Duration: ${formatDuration(totalDur)} (parallel)`,
   );
   if (failCount > 0) lines.push("", `  Logs: ${logDir}`);
   lines.push("");

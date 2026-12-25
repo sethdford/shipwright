@@ -14,6 +14,7 @@ function createMemoryWorkspace(home: string): {
     cwd: home,
     env: { HOME: home },
     runEvents: async () => [],
+    appendText: async () => {},
     readText: async (p) => store.get(p) ?? null,
     writeText: async (p, content) => {
       store.set(p, content);

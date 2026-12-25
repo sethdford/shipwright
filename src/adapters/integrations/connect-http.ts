@@ -4,16 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 
-export function toStringEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
-}
-
 export function readOptionalFile(filePath: string): string | null {
   try {
     return existsSync(filePath) ? readFileSync(filePath, "utf8") : null;

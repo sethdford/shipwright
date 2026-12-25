@@ -6,6 +6,8 @@
  * axioms), and fails closed if `lean` is unavailable or any theorem fails verification.
  */
 
+import { updateCounters } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import { emitLeanCore, LEAN_CORE_PATH, VERIFIED_CORE_PATH } from "../domain/core-emit";
@@ -29,11 +31,6 @@ const KERNEL_MODULES = [
   "LratSoundness",
 ] as const;
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 async function resolveLeanBin(ws: WorkspaceStore): Promise<{
   readonly bin: string;
   readonly version: string;
@@ -50,28 +47,12 @@ async function resolveLeanBin(ws: WorkspaceStore): Promise<{
   return null;
 }
 
-async function bumpV14LeanTelemetry(ws: WorkspaceStore, theoremsProved: number): Promise<void> {
-  if (!ws.home || theoremsProved <= 0) return;
-  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevRuns = typeof cur.leanKernelRuns === "number" ? cur.leanKernelRuns : 0;
-  const prevThms = typeof cur.leanTheoremsProved === "number" ? cur.leanTheoremsProved : 0;
-  cur.leanKernelRuns = prevRuns + 1;
-  cur.leanTheoremsProved = Math.max(prevThms, theoremsProved);
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
+/** Counts the run, and keeps the highest number of theorems that one run proved. */
+const countLeanRun = (ws: WorkspaceStore, theorems: number): Promise<void> =>
+  updateCounters(ws, "v14", (soFar) => ({
+    leanKernelRuns: soFar("leanKernelRuns") + 1,
+    leanTheoremsProved: Math.max(soFar("leanTheoremsProved"), theorems),
+  }));
 
 async function resolveOleanDir(ws: WorkspaceStore): Promise<string | null> {
   if (ws.home) return `${ws.home}/.shipwright/lean-olean-cache`;
@@ -197,7 +178,7 @@ export async function runProveLean(
   io: LeanProverIO,
 ): Promise<number> {
   const json = args.includes("--json");
-  const targetFile = flagVal(args, "--file");
+  const targetFile = optionValue(args, "--file");
   const lean = await resolveLeanBin(ws);
   if (!lean) {
     const msg = "Lean 4 binary not found on PATH or ~/.local/lean4/bin/lean (fail-closed).";
@@ -216,6 +197,6 @@ export async function runProveLean(
   const audit = targetFile
     ? await runTargetLeanFile(lean.bin, targetFile, ws)
     : (await compileAndVerifyKernel(lean.bin, ws)).audit;
-  if (audit.passed) await bumpV14LeanTelemetry(ws, audit.theoremsAudited);
+  if (audit.passed && audit.theoremsAudited > 0) await countLeanRun(ws, audit.theoremsAudited);
   return emitLeanReport(audit, lean.version, targetLabel, json, io);
 }
