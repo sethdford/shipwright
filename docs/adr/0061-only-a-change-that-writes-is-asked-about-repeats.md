@@ -19,7 +19,10 @@ request that waited for this reason only. The change counts the errors in a log.
 2. **In doubt it asks.** Whole hunks are read, so a new condition around an old write counts, and so does a
    guard that was taken away. A diff that can't be read, or a file without a readable hunk, counts as a write.
    Tests, Markdown, imports and comments do not count.
-3. **Everything else stays.** The words in the request still have to be there. The questions about a failure
+3. **Shipwright's own marks are not part of the request.** The issues it files end with a hidden mark such as
+   `split:create:<id>`. The word "create" in it made piece 2 of #356 wait, a change that only counts. The
+   exact marks are left out; other hidden comments still count (added 2026-12-25).
+4. **Everything else stays.** The words in the request still have to be there. The questions about a failure
    halfway and about two callers at once do not look at this, and neither does any other merge rule.
 
 ## Consequences
