@@ -1,5 +1,5 @@
 /**
- * Builds the subtasks of an issue in waves (ADR-0072). The subtasks of a wave are built at the same
+ * Builds the subtasks of an issue in waves (ADR-0073). The subtasks of a wave are built at the same
  * time, each in a workspace of its own, and land one after the other. The next wave starts from what
  * landed, so a subtask finds the code of the ones it depends on. One that fails, or whose patch does
  * not fit, is left open for the build that follows, and so are the subtasks that depend on it.

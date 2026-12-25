@@ -1,4 +1,4 @@
-/** The `build` stage of an issue that was cut into subtasks: they are built first, in waves (ADR-0072). */
+/** The `build` stage of an issue that was cut into subtasks: they are built first, in waves (ADR-0073). */
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";

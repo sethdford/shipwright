@@ -249,7 +249,7 @@ shipwright pipeline start --issue 119 --parallel
 
 The first command cuts the issue into subtasks and keeps them. The run then builds them in waves of at most four, each in a clone of its own. A subtask that needs another one starts after that one has landed, and finds its code. A subtask that fails or does not fit is left open. After the last wave, the normal build finishes what is open and has to pass every test and gate as usual.
 
-This saves time, not money. The change still follows the merge rule above, so a big one waits for you. See [ADR-0072](https://github.com/sethdford/shipwright/blob/main/docs/adr/0072-subtasks-are-built-side-by-side-and-then-as-one.md).
+This saves time, not money. The change still follows the merge rule above, so a big one waits for you. See [ADR-0073](https://github.com/sethdford/shipwright/blob/main/docs/adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md).
 
 ## When a run has spent its budget
 

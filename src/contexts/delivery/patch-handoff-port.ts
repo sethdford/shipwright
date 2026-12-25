@@ -12,7 +12,7 @@ export interface PatchHandoffPort {
   ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>>;
   /**
    * A new clone at `head` with the work of `agentDir`, which was made on `baseSha`. Fails when it does
-   * not fit there. So a patch still only lands on the commit it is for (ADR-0072).
+   * not fit there. So a patch still only lands on the commit it is for (ADR-0073).
    */
   carryOver(
     trustedRepo: string,

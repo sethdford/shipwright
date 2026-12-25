@@ -1,4 +1,4 @@
-# 0072. Subtasks are built side by side, and the whole goal is built after them
+# 0073. Subtasks are built side by side, and the whole goal is built after them
 
 Status: accepted
 Date: 2026-12-25

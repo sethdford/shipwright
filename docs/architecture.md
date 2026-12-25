@@ -343,7 +343,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0069 One size for one issue](adr/0069-one-size-for-one-issue.md)
 - [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
 - [0071 A task of another agent is an issue](adr/0071-a-task-of-another-agent-is-an-issue.md)
-- [0072 Subtasks are built side by side, and the whole goal is built after them](adr/0072-subtasks-are-built-side-by-side-and-then-as-one.md)
+- [0073 Subtasks are built side by side, and the whole goal is built after them](adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).
