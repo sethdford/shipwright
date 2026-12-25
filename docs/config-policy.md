@@ -1,40 +1,28 @@
 # Shipwright Policy Configuration
 
-**Location:** `config/policy.json` (repo) or `~/.shipwright/policy.json` (user override)
+`config/policy.json` holds the settings of the Code Factory checks: which files are risky, which checks a change
+needs, which docs go with which code, and what counts as evidence. It belongs to the repository; there is no
+per-user copy.
 
-All tunable policy — timeouts, limits, thresholds — should live in policy config. Scripts may still have in-code defaults for backwards compatibility but should prefer policy when present. Adaptive/learned values (e.g. from `~/.shipwright/adaptive-*.json`, optimization outputs) override policy when available.
+Daemon and pipeline settings are not here. They are in `.claude/daemon-config.json`, the pipeline templates and the
+switches in [`reference/switches.md`](reference/switches.md).
 
-## Why centralize policy?
+## Sections
 
-- **AGI-level self-improvement:** Strategic agent and platform-refactor scans can suggest moving more values here instead of hardcoding.
-- **Single place to tune:** Daemon, pipeline, quality, strategic, and sweep behavior can be adjusted without editing scripts.
-- **Clean architecture:** Policy is data, not code; easier to validate, document, and evolve.
+| Section           | What it sets                                                                        | Read by                                                           |
+| ----------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `riskTierRules`   | File patterns for each risk tier; the highest tier that matches wins                | `risk-policy-gate.yml`                                            |
+| `mergePolicy`     | `requiredChecks` per tier, shown in the gate's summary                              | `risk-policy-gate.yml`                                            |
+| `docsDriftRules`  | Docs that should change with a source file, and whether a miss warns or fails       | `risk-policy-gate.yml`                                            |
+| `evidence`        | Collectors for `shipwright evidence`, and how old a result may be                   | `src/contexts/quality`                                            |
+| `codeReviewAgent` | Marker and time limit of a review rerun, and which review threads close by themselves | `src/adapters/quality/gh-review-rerun-port.ts`, `auto-resolve-threads.yml` |
+| `sweep`           | Hours after which the sweep calls a run stuck                                       | `shipwright-sweep.yml`                                            |
 
-## Schema (high level)
+`mergePolicy` also has `requiredReviewers`, `requiredEvidence` and `requireDocsDriftCheck`. Nothing reads these
+three, so they do not hold back a merge. GitHub's branch protection decides how many reviews a merge needs.
 
-| Section     | Purpose                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `daemon`    | Poll interval, health timeouts per stage, auto-scale/optimize/stale-reaper intervals, stale thresholds, `stale_timeout_multiplier`, `stale_state_hours` |
-| `pipeline`  | Max iterations, coverage/quality gate thresholds, memory baseline fallbacks, `max_cycles_convergence_cap`                                               |
-| `quality`   | Coverage and gate score thresholds, `audit_weights` (test_pass, coverage, security, etc.)                                                               |
-| `strategic` | Max issues per cycle, cooldown, overlap threshold, strategy line limit                                                                                  |
-| `sweep`     | Cron interval, stuck threshold, retry template and iteration caps                                                                                       |
-| `hygiene`   | Artifact age for cleanup                                                                                                                                |
-| `recruit`   | Agent recruitment: self_tune, match thresholds, model, promote thresholds                                                                               |
-| `riskTierRules`, `mergePolicy`, `docsDriftRules`, `evidence`, `harnessGapPolicy`, `codeReviewAgent` | Code Factory contract: risk tiers, merge policy, docs drift rules, evidence specs, harness-gap SLAs, review agent settings |
-| `decision`  | Decision engine tiers (not yet listed in `policy.schema.json`)                                                                                          |
+## Adding or removing a setting
 
-## Usage
-
-- **From bash:** Prefer `jq` to read values, e.g. `jq -r '.daemon.poll_interval_seconds // 60' config/policy.json`.
-- **Adaptive overrides:** Daemon/pipeline already use learned timeouts and iteration counts when present; those continue to override policy.
-
-## Schema
-
-- **config/policy.schema.json** — JSON Schema (draft-07) for policy. Validate in CI with `jq empty config/policy.json`; optional full validation with `ajv validate -s config/policy.schema.json -d config/policy.json`.
-
-## Roadmap
-
-- ~~Migrate daemon/pipeline/quality/strategic/hygiene defaults to read from policy~~ (done)
-- Strategic agent can recommend issues like "Move more tunables to config/policy.json."
-- Add the `decision` section to `policy.schema.json`: the schema sets `additionalProperties: false`, so full validation currently rejects `config/policy.json`.
+Change `config/policy.json`, `config/policy.schema.json` and the code that reads the setting in one pull request.
+`bun test tools/arch/policy-settings.test.ts` (part of `bun run check`) fails when the file does not match the
+schema, or when no code reads a setting.
