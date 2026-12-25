@@ -82,6 +82,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0066](0066-a-model-of-another-company-reviews-last.md) | When another company's model is set up, it reviews each change after Claude; without its verdict there is no approval | accepted | Delivery |
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
+| [0069](0069-one-size-for-one-issue.md) | One function says how big and how risky an issue is; the router, triage, pm, intelligence and the daemon's queue all use it | accepted | Intelligence |
 
 ## How the records fit together
 

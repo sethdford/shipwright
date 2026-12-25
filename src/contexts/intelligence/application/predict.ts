@@ -2,11 +2,9 @@
  * Port of `scripts/sw-predictive.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import {
-  assessPredictiveRisk,
-  detectDurationAnomaly,
-  updateEmaBaseline,
-} from "../domain/decision-engine";
+import { detectDurationAnomaly, updateEmaBaseline } from "../domain/decision-engine";
+import { riskOfIssue } from "../domain/issue-risk";
+import { parseIssueText, readIssue } from "./issue-text";
 
 export interface PredictIO {
   out(line: string): void;
@@ -87,14 +85,6 @@ async function handleBaseline(
   return 0;
 }
 
-/** The issue's title and body from GitHub, or null when they can't be read. */
-async function issueText(ws: WorkspaceStore, issue: string): Promise<string | null> {
-  const res = await ws.run(["gh", "issue", "view", issue, "--json", "title,body"]);
-  if (res.exitCode !== 0) return null;
-  const { title = "", body = "" } = JSON.parse(res.stdout) as { title?: string; body?: string };
-  return `${title}\n${body}`.trim();
-}
-
 async function handleRisk(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -106,10 +96,10 @@ async function handleRisk(
     io.err(`--issue needs an issue number, not "${issue}"`);
     return 2;
   }
-  const text = issue
-    ? await issueText(ws, issue)
-    : args.filter((arg) => arg !== "--json").join(" ");
-  if (!text?.trim()) {
+  const read = issue
+    ? await readIssue(ws, issue)
+    : parseIssueText(args.filter((arg) => arg !== "--json").join(" "));
+  if (!read || !(read.title + read.body).trim()) {
     io.err(
       issue
         ? `Cannot read issue ${issue} from GitHub, so no risk was scored.`
@@ -117,7 +107,7 @@ async function handleRisk(
     );
     return 1;
   }
-  const res = assessPredictiveRisk(text);
+  const res = riskOfIssue(read);
   await emitEvent(ws, "predictive.risk_assessed", {
     risk_score: res.risk_score,
     level: res.level,

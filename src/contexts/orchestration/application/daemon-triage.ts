@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { assessIssue } from "../../intelligence";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { renderTriageTable, type TriageRowView } from "../domain/daemon-render";
@@ -37,7 +38,11 @@ async function scoreOneIssue(
 ): Promise<TriageRowView> {
   const nowSec = Math.floor(ports.now() / 1000);
   const isBlocked = await isBlockedIssue(ports, issue);
-  const breakdown = scoreIssue(issue, { nowEpochSec: nowSec, isBlocked });
+  const breakdown = scoreIssue(issue, {
+    nowEpochSec: nowSec,
+    isBlocked,
+    effort: assessIssue(issue).effort,
+  });
   const template = selectPipelineTemplate({
     autoTemplate: config.autoTemplate,
     defaultTemplate: config.pipelineTemplate,

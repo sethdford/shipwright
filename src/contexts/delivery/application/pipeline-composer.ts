@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-pipeline-composer.sh` (F2 — pure domain + IO only).
  */
+import { tierFromPoints, tierFromWord } from "../../intelligence";
 import {
   type ComposedPipeline,
   type ComposedStage,
@@ -38,6 +39,26 @@ function parseJson(raw: string | undefined): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** The size that the analysis gives as a word (`high`, `complex`, `l`) or as 1 to 10. */
+function sizeOf(raw: unknown) {
+  if (typeof raw === "number") return tierFromPoints(raw);
+  if (typeof raw !== "string") return undefined;
+  if (raw.toLowerCase() === "fast") return "trivial";
+  return raw.toLowerCase() === "critical" ? "xl" : tierFromWord(raw);
+}
+
+/** Takes an analysis as `triage analyze`, `intelligence analyze` or a person writes it. */
+function readAnalysis(raw: string | undefined) {
+  const { complexity, risk, risk_level, security } = parseJson(raw) ?? {};
+  const size = sizeOf(complexity);
+  const level = risk ?? risk_level;
+  return {
+    ...(size ? { size } : {}),
+    ...(typeof level === "string" ? { risk: level } : {}),
+    security: Boolean(security),
+  };
 }
 
 function handleInsertOrDowngrade(sub: string, args: readonly string[], io: ComposerIO): number {
@@ -85,15 +106,14 @@ export async function runPipelineComposer(
     return 1;
   }
   if (sub === "create") {
-    const analysis = parseJson(args[1]) ?? {};
+    const analysis = readAnalysis(args[1]);
     const budget = args[2] ? Number(args[2]) : undefined;
     io.out(JSON.stringify(composePipeline(analysis, Number.isFinite(budget) ? budget : undefined)));
     return 0;
   }
   if (sub === "insert" || sub === "downgrade") return handleInsertOrDowngrade(sub, args, io);
   if (sub === "estimate") {
-    const analysis = parseJson(args[1]) ?? {};
-    io.out(String(estimateIterations(String(analysis.complexity ?? "standard"))));
+    io.out(String(estimateIterations(readAnalysis(args[1]).size)));
     return 0;
   }
   if (sub === "validate") {

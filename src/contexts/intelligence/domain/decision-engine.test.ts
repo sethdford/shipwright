@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  analyzeIssueIntelligence,
-  assessPredictiveRisk,
   classifyDecisionTier,
   detectDurationAnomaly,
   scoreCandidate,
@@ -42,19 +40,12 @@ describe("intelligence decision-engine domain", () => {
     ).toBeGreaterThan(50);
   });
 
-  test("computes predictive risk, anomalies (2x/3x), EMA baselines, and issue analysis", () => {
-    expect(assessPredictiveRisk("Fix typo").risk_score).toBeLessThan(30);
-    expect(
-      assessPredictiveRisk("Refactor auth database migration").risk_score,
-    ).toBeGreaterThanOrEqual(70);
+  test("computes anomalies (2x/3x) and EMA baselines", () => {
     expect(detectDurationAnomaly(181, 60).status).toBe("critical");
     expect(detectDurationAnomaly(150, 60).status).toBe("warning");
     expect(detectDurationAnomaly(119, 60).status).toBe("normal");
     expect(detectDurationAnomaly(100, null).status).toBe("normal");
     expect(updateEmaBaseline(null, 100)).toBe(100);
     expect(updateEmaBaseline(100, 200)).toBe(110);
-    const intel = analyzeIssueIntelligence("Auth database schema migration");
-    expect(intel.recommended_template).toBe("full");
-    expect(intel.recommended_model).toBe("opus");
   });
 });

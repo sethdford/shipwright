@@ -105,6 +105,14 @@ describe("TeamPlanner", () => {
     expect(sizeOnlyRoute("s", unsized)?.budgetUsd).toBe(12);
   });
 
+  test("a size that `triage label` wrote never makes the run dearer", () => {
+    expect(inferTierFromComplexity(5, ["complexity:simple", "type:bug"])).toBe("m");
+    expect(inferTierFromComplexity(5, ["complexity:complex"])).toBe("m");
+    expect(inferTierFromComplexity(5, ["complexity:epic"])).toBe("m");
+    expect(inferTierFromComplexity(5, ["complexity:trivial"])).toBe("xs");
+    expect(inferTierFromComplexity(5, ["complexity:simple", "security"])).toBe("l");
+  });
+
   test("a route for size alone never replaces what a person set", () => {
     const unsized = { complexity: 5, labels: [], requestedAgents: 1 };
     expect(sizeOnlyRoute("m", unsized)).toBeUndefined();

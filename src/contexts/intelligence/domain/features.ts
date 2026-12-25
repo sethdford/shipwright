@@ -59,21 +59,28 @@ const KIND_TITLES: readonly [RegExp, IssueKind][] = [
   [/^(feat|feature)(\(|:|\s)/, "feature"],
 ];
 
-const SIZE_WORDS: Readonly<Record<string, Tier>> = {
-  xs: "trivial",
-  trivial: "trivial",
-  s: "small",
-  small: "small",
-  easy: "small",
-  m: "medium",
-  medium: "medium",
-  l: "large",
-  large: "large",
-  hard: "large",
-  xl: "xl",
-  xxl: "xl",
-  epic: "xl",
-};
+const SIZE_WORDS: ReadonlyMap<string, Tier> = new Map(
+  Object.entries({
+    xs: "trivial",
+    trivial: "trivial",
+    s: "small",
+    small: "small",
+    easy: "small",
+    simple: "small",
+    low: "small",
+    m: "medium",
+    medium: "medium",
+    moderate: "medium",
+    l: "large",
+    large: "large",
+    hard: "large",
+    complex: "large",
+    high: "large",
+    xl: "xl",
+    xxl: "xl",
+    epic: "xl",
+  }),
+);
 
 export const EASY_SIGNALS = [
   "typo",
@@ -108,8 +115,15 @@ const PATH_TOKEN =
 const TRACE_LINE =
   /^[ \t]*(at \S+ \(|File "[^"]+", line \d+|Traceback \(most recent call last\)|panic: )/m;
 
+/** `type:bug` and `kind/bug` say the same as `bug`. */
+const bareKind = (label: string): string =>
+  label
+    .toLowerCase()
+    .trim()
+    .replace(/^(type|kind)\s*[/:]\s*/, "");
+
 function kindOf(issue: IssueText): IssueKind {
-  for (const label of issue.labels.map((l) => l.toLowerCase().trim())) {
+  for (const label of issue.labels.map(bareKind)) {
     for (const [re, kind] of KIND_LABELS) if (re.test(label)) return kind;
   }
   const title = issue.title.toLowerCase().trim();
@@ -117,11 +131,15 @@ function kindOf(issue: IssueText): IssueKind {
   return "unknown";
 }
 
+/** A size word that a person or a command uses, such as `s`, `small` or `simple`. */
+export const tierFromWord = (word: string): Tier | undefined =>
+  SIZE_WORDS.get(word.trim().toLowerCase());
+
 /** `size/M`, `size: L`, `difficulty:hard`, `effort/xs`: the first one wins. */
 export function sizeFromLabels(labels: readonly string[]): Tier | undefined {
   for (const label of labels) {
     const m = /^(?:size|difficulty|effort|complexity)\s*[/:]\s*([a-z]+)$/i.exec(label.trim());
-    const tier = m ? SIZE_WORDS[(m[1] ?? "").toLowerCase()] : undefined;
+    const tier = m ? tierFromWord(m[1] ?? "") : undefined;
     if (tier !== undefined) return tier;
   }
   return undefined;

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DaemonGithubWriter } from "../../contexts/integrations";
-import type { TriageIssue, TriagePort, TriageTeamRecommendation } from "../../contexts/planning";
+import type { TriageIssue, TriagePort } from "../../contexts/planning";
 import {
   type Durability,
   type DurabilityError,
@@ -40,41 +40,6 @@ function parseIssuePayload(issue: string, raw: string): Result<TriageIssue, Adap
   }
 }
 
-function parseRecruitJson(raw: string): TriageTeamRecommendation | null {
-  try {
-    const obj = JSON.parse(raw) as Record<string, unknown>;
-    if (!Array.isArray(obj.team)) return null;
-    const agents = typeof obj.agents === "number" ? obj.agents : 2;
-    const model = typeof obj.model === "string" && obj.model ? obj.model : "sonnet";
-    let template = typeof obj.template === "string" ? obj.template : "";
-    let maxIterations = typeof obj.max_iterations === "number" ? obj.max_iterations : 0;
-    if (!template) {
-      if (agents >= 4) {
-        template = "full";
-        maxIterations ||= 15;
-      } else if (agents >= 3) {
-        template = "standard";
-        maxIterations ||= 8;
-      } else if (agents <= 1) {
-        template = "fast";
-        maxIterations ||= 2;
-      } else {
-        template = "standard";
-        maxIterations ||= 5;
-      }
-    }
-    return {
-      pipeline_template: template,
-      model,
-      max_iterations: maxIterations || 5,
-      agents,
-      source: "recruit",
-    };
-  } catch {
-    return null;
-  }
-}
-
 function hasBinary(name: string, pathEnv: string | undefined): boolean {
   const dirs = (pathEnv ?? "").split(":").filter(Boolean);
   return dirs.some((d) => existsSync(join(d, name)));
@@ -83,12 +48,6 @@ function hasBinary(name: string, pathEnv: string | undefined): boolean {
 function kindFor(appended: Err<DurabilityError>) {
   if (appended.error.kind === "transient") return "transient";
   return "failed";
-}
-
-function argvFor(legacyPath: string, issueTitle: string, swPath: string) {
-  if (existsSync(legacyPath)) return ["bash", legacyPath, "team", "--json", issueTitle];
-  if (existsSync(swPath)) return ["bash", swPath, "recruit", "team", "--json", issueTitle];
-  return null;
 }
 
 export class GhTriagePort implements TriagePort {
@@ -165,18 +124,6 @@ export class GhTriagePort implements TriagePort {
       const written = await this.writer.updateIssueLabels(fence, key, issueNum, { add: labels });
       return written.ok ? ok(undefined) : written;
     });
-  }
-
-  async tryRecruitTeam(issueTitle: string): Promise<TriageTeamRecommendation | null> {
-    const scriptDir = this.env.SCRIPT_DIR;
-    if (!scriptDir) return null;
-    const legacyPath = join(scriptDir, "sw-recruit.sh");
-    const swPath = join(scriptDir, "sw");
-    const argv = argvFor(legacyPath, issueTitle, swPath);
-    if (!argv) return null;
-    const res = await this.runner.run({ argv, timeoutMs: 10_000 });
-    if (res.exitCode !== 0 || !res.stdout.trim()) return null;
-    return parseRecruitJson(res.stdout.trim());
   }
 
   async recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void> {

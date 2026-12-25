@@ -2,7 +2,13 @@
  * Port of `scripts/sw-pm.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { buildPmAnalysis, orchestratePmStages, recommendPmTeam } from "../domain/pm-planner";
+import { assessIssue, parseIssueText, readIssue } from "../../intelligence";
+import {
+  buildPmAnalysis,
+  orchestratePmStages,
+  type PmIssueAnalysis,
+  recommendPmTeam,
+} from "../domain/pm-planner";
 
 export interface PmIO {
   out(line: string): void;
@@ -66,14 +72,12 @@ async function handleLearn(args: readonly string[], ws: WorkspaceStore, io: PmIO
   return 0;
 }
 
-/** The issue's title and body from GitHub, or null when they can't be read. */
-async function readIssueText(ws: WorkspaceStore, issue: string): Promise<string | null> {
-  if (!/^#?\d+$/.test(issue)) return issue;
-  const number = issue.replace("#", "");
-  const res = await ws.run(["gh", "issue", "view", number, "--json", "title,body"]);
-  if (res.exitCode !== 0) return null;
-  const { title = "", body = "" } = JSON.parse(res.stdout) as { title?: string; body?: string };
-  return `${title}\n${body}`.trim();
+async function analyze(issue: string, ws: WorkspaceStore): Promise<PmIssueAnalysis | null> {
+  const read = /^#?\d+$/.test(issue)
+    ? await readIssue(ws, issue.replace("#", ""))
+    : parseIssueText(issue);
+  if (!read) return null;
+  return buildPmAnalysis(issue, read.title, `${read.title}\n${read.body}`, assessIssue(read));
 }
 
 async function handlePlanSub(
@@ -86,12 +90,11 @@ async function handlePlanSub(
     io.err(`Usage: shipwright pm ${sub} <issue>`);
     return 1;
   }
-  const text = await readIssueText(ws, issue);
-  if (!text) {
+  const analysis = await analyze(issue, ws);
+  if (!analysis) {
     io.err(`Cannot read issue ${issue} from GitHub. Pass its text instead of its number.`);
     return 1;
   }
-  const analysis = buildPmAnalysis(issue, text);
   if (sub === "analyze") {
     io.out(JSON.stringify(analysis, null, 2));
     return 0;

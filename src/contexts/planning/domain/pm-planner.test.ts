@@ -9,12 +9,23 @@ import {
 
 describe("planning pm-planner domain", () => {
   test("analyzes issues, recommends teams, and orchestrates stages", () => {
-    const a = buildPmAnalysis("42", "Harden auth token validation");
+    const a = buildPmAnalysis("42", "Harden login", "Harden login", {
+      kind: "unknown",
+      points: 7,
+      word: "complex",
+      effort: "l",
+      files: 2,
+      risk: { level: "high", factors: ["security-sensitive"] },
+      route: { template: "full", model: "opus" },
+    });
+    expect(a).toMatchObject({ complexity: 7, effort: "l", risk: "high", files_named: 2 });
     expect(a.characteristics.is_security).toBe(true);
     const team = recommendPmTeam(a);
     expect(team.roles).toContain("security-auditor");
+    expect(team.template).toBe("full");
     const stages = orchestratePmStages(a);
     expect(stages[0]?.name).toBe("intake");
+    expect(stages.find((s) => s.name === "build")?.model).toBe("opus");
   });
 
   test("enforces strategic cooldown and parses strategic proposals", () => {
