@@ -15,12 +15,7 @@ import {
 } from "../domain/daemon-patrol";
 import { renderPatrolSummary } from "../domain/daemon-render";
 import { loadDaemonConfig } from "./daemon-control";
-import {
-  appendDaemonEvent,
-  DAEMON_EVENTS_STREAM,
-  readDaemonJournalEvents,
-  withDaemonLease,
-} from "./daemon-journal";
+import { appendDaemonEvent, DAEMON_EVENTS_STREAM, withDaemonLease } from "./daemon-journal";
 import { checkIntake } from "./intake";
 
 export interface PatrolRunResult {
@@ -101,11 +96,9 @@ export async function runDaemonPatrol(
   const loaded = await loadDaemonConfig(ports, opts.configPath);
   if (!loaded.ok) return loaded;
   const config = loaded.value.config;
-  const [jRes, lRes] = await Promise.all([
-    readDaemonJournalEvents(ports.durability),
-    ports.obs.readLegacyEvents(),
-  ]);
-  const events = [...(lRes.ok && lRes.value ? lRes.value : []), ...(jRes.ok ? jRes.value : [])];
+  const history = await ports.obs.events();
+  if (!history.ok) return history;
+  const events = history.value;
   const findings = await collectPatrolFindings(ports, config, events);
   const nowIso = new Date(ports.now()).toISOString();
 

@@ -73,12 +73,12 @@ export async function recallRunLessons(
 export async function recordCheckFailure(
   ports: RunLessonPorts,
   run: LessonRun,
-  error: string,
+  { stage, error }: { readonly stage: string; readonly error: string },
 ): Promise<void> {
   const symptom = codeSymptom(ports, error);
   if (!symptom) return;
   const signature = symptomSignature(symptom);
-  await ports.log.append({ ...base(ports, run), kind: "failure", signature });
+  await ports.log.append({ ...base(ports, run), kind: "failure", signature, symptom, stage });
 }
 
 export interface Repair {

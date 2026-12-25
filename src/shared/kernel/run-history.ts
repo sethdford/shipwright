@@ -19,6 +19,8 @@ export interface RunEvent {
   readonly pipeline?: string;
   readonly goal?: string;
   readonly title?: string;
+  /** The repository that the run worked on: `owner/name`, or the folder's name. */
+  readonly repo?: string;
   readonly pr_url?: string;
   readonly [key: string]: unknown;
 }
@@ -87,13 +89,18 @@ interface RunFacts {
   issue?: number | string;
   pipeline?: string;
   model?: string;
+  repo?: string;
 }
 
 function factsPerRun(rows: readonly JournalRow[]): Map<string, RunFacts> {
   const facts = new Map<string, RunFacts>();
   for (const { run_id, type, data } of rows) {
     if (type === "pipeline.started") {
-      facts.set(run_id, { issue: issueOf(data), pipeline: text(data.template) });
+      facts.set(run_id, {
+        issue: issueOf(data),
+        pipeline: text(data.template),
+        repo: text(data.repo),
+      });
     } else if (type === "pipeline.cost") {
       facts.set(run_id, { ...facts.get(run_id), model: text(data.model) });
     }

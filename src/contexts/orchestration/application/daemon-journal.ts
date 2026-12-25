@@ -1,4 +1,4 @@
-import type { Durability, FenceToken, JournalEntry } from "../../../shared/kernel/durability";
+import type { Durability, FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { claimStream } from "../../../shared/kernel/stream-lease";
@@ -22,6 +22,10 @@ export const DAEMON_APPROVED_POOL = "daemon:approved";
  */
 export const onMachine = (name: string, machine: string): string =>
   machine === "" ? name : `${name}@${machine}`;
+
+/** The tmux session of a daemon that runs in the background. */
+export const daemonSession = ({ repo }: Pick<DaemonPorts, "repo">): string =>
+  repo ? `sw-daemon-${repo.replaceAll(/[^\w-]/g, "-")}` : "sw-daemon";
 
 const SYSTEM_LEASE_MS = 10_000;
 
@@ -68,14 +72,16 @@ function tsEpochFor(d: Readonly<Record<string, unknown>>, parsedMs: number) {
   return undefined;
 }
 
-/** Converts a `RunJournal` entry into a `DaemonEvent` for DORA metrics and patrol checks. */
-export function journalEntryToEvent(entry: JournalEntry): DaemonEvent {
-  const d = entry.data;
-  const parsedMs = Date.parse(entry.at);
-  const tsEpoch = tsEpochFor(d, parsedMs);
+/** One event of the history as the daemon's metrics, patrol and limits read it. */
+export function toDaemonEvent(
+  type: string,
+  at: string,
+  d: Readonly<Record<string, unknown>>,
+): DaemonEvent {
+  const tsEpoch = tsEpochFor(d, Date.parse(at));
   return {
-    type: entry.type,
-    ts: entry.at,
+    type,
+    ts: at,
     ...(tsEpoch !== undefined ? { tsEpoch } : {}),
     ...(typeof d.result === "string" ? { result: d.result } : {}),
     ...(typeof d.decision === "string" ? { decision: d.decision } : {}),
@@ -94,5 +100,5 @@ export async function readDaemonJournalEvents(
 ): Promise<Result<readonly DaemonEvent[], AdapterError>> {
   const res = await durability.journal.read(DAEMON_EVENTS_STREAM);
   if (!res.ok) return err({ kind: "failed", message: res.error.message });
-  return ok(res.value.map(journalEntryToEvent));
+  return ok(res.value.map((e) => toDaemonEvent(e.type, e.at, e.data)));
 }

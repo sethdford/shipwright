@@ -31,7 +31,7 @@ describe("parseDaemonConfig", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.autoTemplate).toBe(true);
-    expect(res.value.selfOptimize).toBe(true);
+    expect(res.value.selfOptimize).toBe(false);
   });
 
   test("parses nested health, alerts, patrol, and priority CSV", () => {

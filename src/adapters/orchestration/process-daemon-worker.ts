@@ -13,7 +13,7 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { PREPARE_ENV } from "../env/prepare-checkout";
 import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
-import { daemonWorktree } from "./daemon-worktree";
+import { daemonIssueLog, daemonWorktree } from "./daemon-worktree";
 import { jobLifeMark } from "./job-life-mark";
 
 const ATTEMPT_MARK = "\n══ Shipwright daemon, attempt ";
@@ -77,6 +77,8 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly scriptDir: string,
     private readonly stateDir: string,
     private readonly env: Readonly<Record<string, string | undefined>>,
+    /** Set when daemons of several repositories share the state folder. */
+    private readonly repo = "",
   ) {}
 
   async waitingRun(issue: number): Promise<WaitingRun | null> {
@@ -104,7 +106,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
   }
 
   private placeOf(issue: number) {
-    const worktree = daemonWorktree(this.stateDir, issue);
+    const worktree = daemonWorktree(this.stateDir, issue, this.repo);
     return { worktree, branch: `daemon/issue-${issue}` };
   }
 
@@ -137,9 +139,8 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
   async spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>> {
     const wt = await this.ensureWorktree(spec);
     if (!wt.ok) return wt;
-    const logDir = join(this.stateDir, "logs");
-    mkdirSync(logDir, { recursive: true });
-    const logPath = join(logDir, `issue-${spec.issue}.log`);
+    const logPath = daemonIssueLog(this.stateDir, spec.issue, this.repo);
+    mkdirSync(dirname(logPath), { recursive: true });
     // Appended, so a retry keeps the log of the attempt it repeats. One handle for both streams:
     // opened twice, stdout and stderr write over each other.
     const log = openSync(logPath, "a");

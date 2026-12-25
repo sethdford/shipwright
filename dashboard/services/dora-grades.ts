@@ -1,3 +1,4 @@
+import type { IssueRef } from "./issue-ref.js";
 import { computeFactoryEconomics } from "./metrics-transforms.js";
 
 export type DoraGrade = "Elite" | "High" | "Medium" | "Low" | "N/A";
@@ -20,7 +21,7 @@ export interface DoraEventLike {
   ts: string;
   type: string;
   ts_epoch?: number;
-  issue?: number;
+  issue?: IssueRef;
   result?: string;
   [key: string]: unknown;
 }
@@ -41,8 +42,8 @@ function collectDoraSamples(recent: DoraEventLike[]) {
   let failed = 0;
   const leadTimes: number[] = [];
   const recoveryTimes: number[] = [];
-  const startEpochs: Record<number, number> = {};
-  const failureEpochs: Record<number, number> = {};
+  const startEpochs: Record<IssueRef, number> = {};
+  const failureEpochs: Record<IssueRef, number> = {};
   for (const e of recent) {
     const epoch = e.ts_epoch || 0;
     if (e.type === "pipeline.started" && e.issue) startEpochs[e.issue] = epoch;
@@ -80,12 +81,12 @@ export function computeDoraGrades(events: DoraEventLike[], periodDays: number): 
   const avgMttr = recoveryTimes.length > 0 ? round2(recoveryTimes.reduce((a, b) => a + b, 0) / recoveryTimes.length) : 0;
   const mttrGrade: DoraGrade =
     total === 0 ? "N/A" : recoveryTimes.length === 0 ? (failed === 0 ? "Elite" : "N/A") : gradeHours(avgMttr, recoveryTimes.length);
-  const econ = computeFactoryEconomics(recent, 0);
+  const econ = computeFactoryEconomics(recent);
   return {
     deploy_freq: { value: deploysPerDay, unit: "per day", grade: deployGrade },
     lead_time: { value: avgLead, unit: "hours", grade: gradeHours(avgLead, leadTimes.length) },
     cfr: { value: cfr, unit: "%", grade: cfrGrade },
     mttr: { value: avgMttr, unit: "hours", grade: mttrGrade },
-    rework_rate: { value: econ.rework_rate_pct, unit: "%", grade: econ.dora_rework_grade as DoraGrade },
+    rework_rate: { value: econ.rework_rate_pct ?? 0, unit: "%", grade: econ.dora_rework_grade as DoraGrade },
   };
 }

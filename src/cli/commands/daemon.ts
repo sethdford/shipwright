@@ -2,6 +2,7 @@ import {
   type DaemonCliOptions,
   type DaemonPorts,
   DEFAULT_DAEMON_CONFIG,
+  daemonSession,
   parseDaemonArgs,
   renderDaemonHelp,
   renderDaemonStatus,
@@ -18,7 +19,11 @@ import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { CliIO, Command, CommandContext } from "../command";
 
-function printResult<T>(res: Result<T, AdapterError>, io: CliIO, onOk: (value: T) => void): number {
+function printResult<T>(
+  res: Result<T, AdapterError>,
+  io: CliIO,
+  onOk: (value: T) => unknown,
+): number {
   if (!res.ok) {
     io.err(`✗ ${res.error.message}`);
     return 1;
@@ -47,7 +52,6 @@ async function runControlSubcommand(
   }
   return printResult(await runDaemonLogs(ports, opts.follow, (line) => io.out(line)), io, (v) => {
     if (!v.found) io.out("No daemon log found yet");
-    else for (const line of v.lines) io.out(line);
   });
 }
 
@@ -86,9 +90,8 @@ async function runActiveSubcommand(
     once: opts.once,
     onLog: (line) => io.out(line),
   });
-  return printResult(res, io, (v) => {
-    if (v.mode === "detached") io.out("Daemon started in detached tmux session: sw-daemon");
-  });
+  const detached = `Daemon started in detached tmux session: ${daemonSession(ports)}`;
+  return printResult(res, io, (v) => v.mode === "detached" && io.out(detached));
 }
 
 export const daemonCommand: Command = {
@@ -108,7 +111,7 @@ export const daemonCommand: Command = {
       ctx.io.out(renderDaemonHelp(ctx.version, DEFAULT_DAEMON_CONFIG.watchLabel));
       return 0;
     }
-    const ports = ctx.daemon();
+    const ports = ctx.daemon(opts.repo);
     const control =
       opts.subcommand === "init" ||
       opts.subcommand === "status" ||

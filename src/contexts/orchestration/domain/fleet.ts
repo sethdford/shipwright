@@ -31,6 +31,8 @@ export interface FleetConfig {
 
 export interface FleetRepoState {
   readonly path: string;
+  /** Under this name its daemon keeps its queue. */
+  readonly repo?: string;
   readonly session: string;
   readonly template: string;
   readonly max_parallel: number;

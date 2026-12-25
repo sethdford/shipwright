@@ -1,13 +1,14 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { DaemonEvent } from "../types/index.js";
+import { type IssueRef, issueLabel, parseIssueRef } from "./issue-ref.js";
 
 export type HitlActionKind = "approve" | "request_changes" | "rollback_canary" | "kill_switch";
 
 export interface HitlActionRecord {
   readonly id: string;
   readonly action: HitlActionKind;
-  readonly issue?: number;
+  readonly issue?: IssueRef;
   readonly reason: string;
   readonly actor: string;
   readonly recordedAt: string;
@@ -19,7 +20,7 @@ export interface HitlActionRecord {
 
 export interface HitlRequest {
   readonly action: HitlActionKind;
-  readonly issue?: number;
+  readonly issue?: IssueRef;
   readonly reason: string;
   readonly actor: string;
 }
@@ -43,11 +44,11 @@ export function validateHitlRequest(body: unknown): ({ ok: true } & HitlRequest)
     return { ok: false, error: `Invalid action; expected one of: ${[...VALID_ACTIONS].join(", ")}` };
   }
   const issueVal = raw.issue;
-  let issue: number | undefined;
+  let issue: IssueRef | undefined;
   if (issueVal !== undefined && issueVal !== null && issueVal !== "") {
-    const n = Number(issueVal);
-    if (!Number.isInteger(n) || n <= 0) return { ok: false, error: "issue must be a positive integer" };
-    issue = n;
+    const ref = parseIssueRef(issueVal);
+    if (!ref) return { ok: false, error: "issue must be a positive integer, or owner/name#5" };
+    issue = ref;
   }
   const reason = String(raw.reason ?? "").trim().slice(0, 400);
   if (reason.length === 0) return { ok: false, error: "reason is required" };
@@ -103,7 +104,7 @@ function readRecentTraceFrames(home: string, events: readonly DaemonEvent[]): Tr
     frames.push({
       kind: "trace",
       ts: ev.ts ?? new Date().toISOString(),
-      summary: `${ev.type}${ev.stage ? ` (${ev.stage})` : ""}${ev.issue ? ` #${ev.issue}` : ""}`,
+      summary: `${ev.type}${ev.stage ? ` (${ev.stage})` : ""}${ev.issue ? ` ${issueLabel(ev.issue)}` : ""}`,
       data: { ...ev },
     });
   }
@@ -111,7 +112,7 @@ function readRecentTraceFrames(home: string, events: readonly DaemonEvent[]): Tr
     frames.push({
       kind: "hitl",
       ts: h.recordedAt,
-      summary: `HITL ${h.action}${h.issue ? ` #${h.issue}` : ""} (${h.status}): ${h.outcome ?? h.reason}`,
+      summary: `HITL ${h.action}${h.issue ? ` ${issueLabel(h.issue)}` : ""} (${h.status}): ${h.outcome ?? h.reason}`,
       data: h as unknown as Record<string, unknown>,
     });
   }

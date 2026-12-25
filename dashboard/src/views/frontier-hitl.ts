@@ -12,7 +12,7 @@ export function renderHitlAndTraceCard(): string {
       `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
       `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
       `<div class="a2a-controls">` +
-      `<input id="hitl-issue-input" type="number" min="1" placeholder="Issue #" aria-label="Issue number" style="width:92px" />` +
+      `<input id="hitl-issue-input" type="text" placeholder="Issue #" aria-label="Issue, such as 5 or owner/name#5" style="width:92px" />` +
       `<input id="hitl-reason-input" type="text" placeholder="Reason, or the change you ask for" aria-label="Reason, or the change you ask for" style="flex:1;min-width:160px" />` +
       `<button type="button" class="btn-primary" data-hitl-action="approve">Approve</button>` +
       `<button type="button" class="btn-secondary" data-hitl-action="request_changes">Request Changes</button>` +
@@ -65,7 +65,7 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
       const typed = (reasonEl?.value || "").trim();
       if (action === "request_changes" && !typed) return appendTraceLine(out, "[HITL] Write the change you ask for first");
       const reason = typed || `Operator clicked ${action}`;
-      const issue = issueEl?.value ? Number(issueEl.value) : undefined;
+      const issue = issueEl?.value.trim() || undefined;
       fetch("/api/frontier/hitl", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

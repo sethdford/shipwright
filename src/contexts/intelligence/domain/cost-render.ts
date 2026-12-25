@@ -8,6 +8,7 @@ import {
   parseBudgetNumber,
   type RawBudgetState,
 } from "./cost";
+import { costEntryStats, renderCostEntryStatsLines } from "./cost-entry-stats";
 import { type LearningSummary, learningJson, renderLearningLines } from "./learning-summary";
 
 export interface CostSummary {
@@ -170,14 +171,13 @@ function renderCostJson(
   learning: LearningSummary,
 ): string {
   const count = summary.entries.length;
-  const avg = count > 0 ? Number((summary.totalCostUsd / count).toFixed(4)) : 0;
-  const max = summary.entries.reduce((m, e) => Math.max(e.costUsd, m), 0);
+  const stats = costEntryStats(summary.entries, summary.totalCostUsd);
   return `${JSON.stringify(
     {
       period: `${summary.periodDays}d`,
       total_cost_usd: summary.totalCostUsd,
-      avg_cost_usd: avg,
-      max_cost_usd: Number(max.toFixed(4)),
+      avg_cost_usd: stats.avgCostUsd,
+      max_cost_usd: stats.maxCostUsd,
       total_input_tokens: summary.totalInputTokens,
       total_output_tokens: summary.totalOutputTokens,
       entries: count,
@@ -215,9 +215,13 @@ export function renderCostDashboard(
   learning: LearningSummary,
 ): string {
   if (options.json) return renderCostJson(summary, ctxEff, learning);
+  const statsLines = renderCostEntryStatsLines(
+    costEntryStats(summary.entries, summary.totalCostUsd),
+  );
   if (summary.entries.length === 0) {
     const body = [
       `⚠ No cost entries in the last ${summary.periodDays} day(s).`,
+      ...statsLines,
       ...renderContextEfficiencyLines(ctxEff),
       ...renderLearningLines(learning),
     ].join("\n");
@@ -229,6 +233,7 @@ export function renderCostDashboard(
     "  ══════════════════════════════════════════",
     "  SPENDING",
     `    Total spend:    $${summary.totalCostUsd.toFixed(2)}`,
+    ...statsLines,
     `    Entries:        ${summary.entries.length}`,
     "  TOKENS",
     `    Input tokens:   ${summary.totalInputTokens}`,

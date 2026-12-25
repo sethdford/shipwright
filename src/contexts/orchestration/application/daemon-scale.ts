@@ -24,6 +24,7 @@ export async function rescale(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
+  active = state.active.size,
 ): Promise<void> {
   if (!config.autoScale) return;
   if (ports.now() - (state.scaledAt ?? -Infinity) < config.autoScaleInterval * 1000) return;
@@ -38,7 +39,7 @@ export async function rescale(
     remainingBudgetUsd: await budgetLeft(ports),
     estCostPerJobUsd: config.estCostPerJobUsd,
     queueDepth: config.maxWorkers,
-    activeCount: state.active.size,
+    activeCount: active,
     avgVitalsHealth: null,
     fleetMaxParallel: null,
     adaptiveGradual: config.adaptiveThresholds,

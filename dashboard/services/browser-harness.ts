@@ -1,6 +1,6 @@
 // What the browser tests share: a real Chromium, the live dashboard and the built website.
 import type { ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { type AddressInfo, createServer as createNetServer } from "node:net";
 import { extname, join } from "node:path";
@@ -68,6 +68,20 @@ export async function startDashboard(
   }
   proc.kill("SIGKILL");
   throw new Error("the dashboard server did not start within 20 seconds");
+}
+
+/** Ends the dashboard and removes its home folder, into which a command it started may still write. */
+export async function endDashboard(proc: ChildProcess | null, home: string): Promise<void> {
+  proc?.kill("SIGKILL");
+  for (let tries = 100; ; tries--) {
+    try {
+      rmSync(home, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (tries === 0) throw error;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
 }
 
 /** Serves the built website under /shipwright/, as GitHub Pages does. */

@@ -22,6 +22,7 @@ import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import type { RunEvent } from "../../shared/kernel/run-history";
+import { lessonRepo } from "../delivery/run-lessons";
 import { resolvePaths } from "../paths";
 import { childEnv as envForChild, findInPath } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
@@ -95,6 +96,10 @@ export class TmuxFleetPort implements FleetPort {
     return this.dirExists(join(this.resolve(dirPath), ".git"));
   }
 
+  repoName(dirPath: string): Promise<string> {
+    return lessonRepo(this.runner, this.resolve(dirPath));
+  }
+
   readTextFile(filePath: string): string | null {
     const abs = this.resolve(filePath);
     try {
@@ -141,6 +146,7 @@ export class TmuxFleetPort implements FleetPort {
     sessionName: string,
     repoPath: string,
     daemonConfigPath: string,
+    repo: string,
   ): Promise<void> {
     const swBin = findInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
     await this.runner.run({
@@ -151,6 +157,7 @@ export class TmuxFleetPort implements FleetPort {
         "-s",
         sessionName,
         ...["-c", repoPath, swBin, "daemon", "start", "--config", daemonConfigPath],
+        ...["--repo", repo],
       ],
       env: this.childEnv,
       timeoutMs: 10_000,
@@ -182,12 +189,12 @@ export class TmuxFleetPort implements FleetPort {
     }
   }
 
-  async readDaemonSnapshot(): Promise<FleetDaemonSnapshot> {
-    const { startedAt, lastPoll, active, ended } = await this.history.daemon();
+  async readDaemonSnapshot(repo?: string): Promise<FleetDaemonSnapshot> {
+    const { startedAt, lastPoll, active, ended } = await this.history.daemon(repo);
     if (startedAt === null) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
     return {
       active: String(active.length),
-      queued: String((await this.history.queuedIssues()).length),
+      queued: String((await this.history.queuedIssues(repo)).length),
       done: String(ended.filter(({ event }) => event.result === "success").length),
       lastPoll: lastPoll?.slice(11, 19) ?? "-",
     };

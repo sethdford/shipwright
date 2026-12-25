@@ -17,13 +17,13 @@ interface ApiCall {
 const NOT_FOUND = "gh: Not Found (HTTP 404)";
 const json = (value: unknown): ProcessResult => okProc(`${JSON.stringify(value)}\n`);
 
-const checkRow = (run: TwinCheckRun) => ({
+const checkRow = (repo: string, run: TwinCheckRun) => ({
   id: run.id,
   name: run.name,
   status: run.status,
   conclusion: run.conclusion,
   head_sha: run.headSha,
-  html_url: `https://github.com/acme/calc/runs/${run.id}`,
+  html_url: `https://github.com/${repo}/runs/${run.id}`,
   app: { slug: run.app },
 });
 
@@ -31,7 +31,7 @@ function checkRuns({ twin, git, argv, found: [ref = ""] }: ApiCall): ProcessResu
   const jq = flagValue(argv, "--jq");
   if (jq && jq !== ".check_runs") return null;
   const sha = ref === "HEAD" ? (git.head("main") ?? "") : ref;
-  const rows = twin.store.listCheckRuns(sha).map(checkRow);
+  const rows = twin.store.listCheckRuns(sha).map((run) => checkRow(twin.store.repo, run));
   if (jq) return json(rows);
   return argv.includes("--silent")
     ? okProc("")
@@ -79,7 +79,7 @@ function graphql({ git, argv }: ApiCall): ProcessResult {
 }
 
 const none = () => json([]);
-const REPO = "^repos/acme/calc/";
+const REPO = "^repos/[^/]+/[^/]+/";
 const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | null])[] = [
   [new RegExp(`${REPO}commits/([^/]+)/check-runs$`), checkRuns],
   [new RegExp(`${REPO}commits$`), commits],

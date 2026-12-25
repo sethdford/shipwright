@@ -14,7 +14,7 @@ import {
 import { type DecideOutcome, decide } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
-import { openRunOf } from "./person-answers";
+import { openRunOf, type PersonAnswer } from "./person-answers";
 
 const SENT = "person-note";
 /** Sent on by the build loop, which has a journal of its own: the engineer has it, the pipeline keeps it. */
@@ -42,7 +42,7 @@ const textsOf = (notes: readonly Note[]) => notes.map((note) => note.text);
 export async function sendPersonNote(
   signals: Signals,
   history: readonly RunEvent[],
-  { issue, text }: { readonly issue: string; readonly text: string },
+  { issue, text, here }: Pick<PersonAnswer, "issue" | "here"> & { readonly text: string },
   at: string,
 ): Promise<Result<string, AdapterError>> {
   const refuse = (message: string) => err({ kind: "failed" as const, message });
@@ -51,9 +51,9 @@ export async function sendPersonNote(
   if (note.length > MAX_NOTE_CHARS) {
     return refuse(`The message has ${note.length} characters; the limit is ${MAX_NOTE_CHARS}.`);
   }
-  const number = issue.replace(/^#/, "");
-  const run = openRunOf(history, number);
-  if (!run) return refuse(`No run of issue #${number} is open, so nobody would read the message.`);
+  const found = openRunOf(history, issue, here);
+  if (!found.ok) return found;
+  const run = found.value;
   const answers = run.status === "waiting";
   const payload = { text: note, at, answers };
   const sent = await signals.send({ runId: run.id, name: SENT, payload });

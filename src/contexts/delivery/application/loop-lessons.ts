@@ -57,7 +57,7 @@ export async function learnFromGate(
   }
   if (isExpected(gate.output, ctx)) return;
   ctx.openFailure = { error: gate.output, files };
-  await lessons.checkFailed(run, gate.output);
+  await lessons.checkFailed(run, { stage: "build", error: gate.output });
   const advice = await lessons.recall(run, { error: gate.output });
   if (advice) ctx.testFeedback = `${ctx.testFeedback}\n\n${advice}`;
 }

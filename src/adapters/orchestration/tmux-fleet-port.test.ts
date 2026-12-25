@@ -20,18 +20,18 @@ beforeEach(() => {
 afterEach(() => world.env.cleanup());
 
 test("starts a daemon in a session of its own and stops it again", async () => {
-  await port().tmuxStartDaemonSession("fleet-api", "/repos/api", "/tmp/c.json");
+  await port().tmuxStartDaemonSession("fleet-api", "/repos/api", "/tmp/c.json", "acme/api");
   await port().settle();
   await port().tmuxStopSession("fleet-api");
   expect(world.typed()).toEqual([
-    "tmux new-session -d -s fleet-api -c /repos/api /src/sw/scripts/sw daemon start --config /tmp/c.json",
+    "tmux new-session -d -s fleet-api -c /repos/api /src/sw/scripts/sw daemon start --config /tmp/c.json --repo acme/api",
     "tmux send-keys -t fleet-api C-c",
     "tmux kill-session -t fleet-api",
   ]);
   world.state.answer = () => ({ exitCode: 1 });
   expect(await port().tmuxHasSession("fleet-api")).toBe(false);
   const bin = world.file("bin/shipwright", "", 0o755);
-  await port({ PATH: world.path("bin") }).tmuxStartDaemonSession("s", "/r", "/c");
+  await port({ PATH: world.path("bin") }).tmuxStartDaemonSession("s", "/r", "/c", "r");
   expect(world.typed().at(-1)).toContain(bin);
 });
 

@@ -1,23 +1,6 @@
 // Typed REST client for all dashboard API endpoints
 
-import type {
-  AlertInfo,
-  ContextEfficiency,
-  CostBreakdown,
-  DaemonConfig,
-  HeatmapData,
-  InsightsData,
-  JoinToken,
-  MachineInfo,
-  MetricsData,
-  PipelineDetail,
-  QualitySummary,
-  StagePerformance,
-  TeamActivityEvent,
-  TeamData,
-  TimelineEntry,
-  UserInfo,
-} from "../types/api";
+import type { AlertInfo, ContextEfficiency, CostBreakdown, DaemonConfig, HeatmapData, InsightsData, IssueRef, JoinToken, MachineInfo, MetricsData, PipelineDetail, QualitySummary, StagePerformance, TeamActivityEvent, TeamData, TimelineEntry, UserInfo } from "../types/api";
 import type { BrakeResult, TreeSignal } from "../types/intervention";
 import { del, patch, post, request } from "./api-client";
 
@@ -27,7 +10,7 @@ export type { BrakeResult, TreeSignal };
 export const fetchMe = () => request<UserInfo>("/api/me");
 
 // Pipeline detail
-export const fetchPipelineDetail = (issue: number | string) =>
+export const fetchPipelineDetail = (issue: IssueRef) =>
   request<PipelineDetail>(`/api/pipeline/${encodeURIComponent(issue)}`);
 
 // Metrics
@@ -115,12 +98,12 @@ export const emergencyBrake = () =>
 
 // Intervention
 export const sendIntervention = (
-  issue: number | string,
+  issue: IssueRef,
   action: string,
   body?: unknown,
 ) =>
   post<{ ok: boolean } & Partial<TreeSignal>>(
-    `/api/intervention/${issue}/${action}`,
+    `/api/intervention/${encodeURIComponent(issue)}/${action}`,
     body,
   );
 
@@ -141,13 +124,13 @@ export const fetchHeatmap = () =>
   request<HeatmapData>("/api/metrics/failure-heatmap").catch(() => null);
 
 // Artifacts
-export const fetchArtifact = (issue: number | string, type: string) =>
+export const fetchArtifact = (issue: IssueRef, type: string) =>
   request<{ content: string }>(
     `/api/artifacts/${encodeURIComponent(issue)}/${encodeURIComponent(type)}`,
   );
 
 // GitHub
-export const fetchGitHubStatus = (issue: number | string) =>
+export const fetchGitHubStatus = (issue: IssueRef) =>
   request<Record<string, unknown>>(`/api/github/${encodeURIComponent(issue)}`);
 
 // Metrics detail
@@ -192,12 +175,12 @@ export const fetchTeamActivity = () =>
     .catch(() => [] as TeamActivityEvent[]);
 
 // Pipeline reasoning and failures
-export const fetchPipelineReasoning = (issue: number | string) =>
+export const fetchPipelineReasoning = (issue: IssueRef) =>
   request<{ reasoning: Array<Record<string, unknown>> }>(
     `/api/pipeline/${encodeURIComponent(issue)}/reasoning`,
   );
 
-export const fetchPipelineFailures = (issue: number | string) =>
+export const fetchPipelineFailures = (issue: IssueRef) =>
   request<{ failures: Array<Record<string, unknown>> }>(
     `/api/pipeline/${encodeURIComponent(issue)}/failures`,
   );
