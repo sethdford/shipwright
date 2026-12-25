@@ -101,7 +101,7 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
     expect(lrat.clauses.length).toBe(56);
   });
 
-  test("#11-#12: binary-verifier-rs passes 7/7 including stripped e_shnum=0 ELF with DT_RUNPATH", async () => {
+  test("#11-#12: binary-verifier-rs passes 9/9 including stripped e_shnum=0 ELF with DT_RUNPATH", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
@@ -110,8 +110,8 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
       expect(res.exitCode).toBe(0);
       const parsed = JSON.parse(res.stdout.trim()) as { total: number; tp: number; PASS: boolean };
       expect(parsed.PASS).toBe(true);
-      expect(parsed.total).toBe(7);
-      expect(parsed.tp).toBe(6);
+      expect(parsed.total).toBe(9);
+      expect(parsed.tp).toBe(7);
 
       // Truncated / OOB ELF must error out cleanly (fail closed)
       const bogus = join(env.root, "bogus.elf");
