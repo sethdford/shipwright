@@ -8,6 +8,7 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { BaseConflict, BaseMerge, BaseMergePort } from "../base-merge-port";
 import type { PipelineState } from "../domain/pipeline-types";
+import { branchRejectedReason } from "../domain/push-rejection";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import { addUsage, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { conflictBrief, type FixBrief } from "../domain/steward-brief";
@@ -51,7 +52,7 @@ async function pushHead(
   if (!branch) return fail("steward: no branch to push");
   const key = idempotencyKey("pipeline", state.runId, "steward-push", sha);
   const pushed = await ctx.ports.githubWriter.pushBranch(ctx.fence, key, ctx.repoRoot, branch);
-  return pushed.ok ? ok(true) : pushed;
+  return pushed.ok ? ok(true) : err(branchRejectedReason(branch, pushed.error) ?? pushed.error);
 }
 
 /** The checkout must be at the commit the PR shows, or the round would work on something else. */
