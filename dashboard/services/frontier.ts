@@ -171,6 +171,10 @@ export function loadModelRoiSummary(events: readonly RawEvent[], windowDays: num
   };
 }
 
+/** The skill that builds what a text asks for, and ends in a pull request. */
+export const PIPELINE_SKILL = "autonomous-pipeline";
+
+/** Lists the skills that `POST /a2a` answers (a2a-tasks.ts), and no others. */
 export function buildDashboardAgentCard(origin: string, version = "5.0.0") {
   const baseUrl = origin.replace(/\/+$/, "");
   const core = {
@@ -194,13 +198,8 @@ export function buildDashboardAgentCard(origin: string, version = "5.0.0") {
     defaultInputModes: ["application/json", "text/plain"],
     defaultOutputModes: ["application/json", "text/markdown"],
     skills: [
-      { id: "spec-check", name: "Pre-Code Specification Verifier & Property Synthesizer", tags: ["planning", "verification"] },
-      { id: "triage-and-decompose", name: "Issue Triage & Parallel DAG Planner", tags: ["planning", "dag"] },
-      { id: "autonomous-pipeline", name: "Durable Delivery Pipeline", tags: ["delivery", "autonomous"] },
-      { id: "mutate", name: "Diff-Scoped Mutation Testing Gate", tags: ["quality", "mutation"] },
-      { id: "diff-verify", name: "Differential Behavior Prover", tags: ["quality", "differential"] },
-      { id: "trust-attestation", name: "SLSA/in-toto Signed ProofReceipt & Trust Gate", tags: ["delivery", "slsa", "trust"] },
-      { id: "exploit-redteam", name: "Exploit-Gated Security Verifier & MCP Pinning", tags: ["security", "redteam"] },
+      { id: PIPELINE_SKILL, name: "Durable Delivery Pipeline", tags: ["delivery", "autonomous"] },
+      { id: "spec-check", name: "Pre-Code Specification Verifier", tags: ["planning", "verification"] },
       { id: "model-roi", name: "Per-Model ROI & Risk Attribution", tags: ["observability", "roi"] },
     ],
   };

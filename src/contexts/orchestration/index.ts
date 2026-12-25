@@ -7,11 +7,13 @@ export {
 export { checkBudget } from "./application/budget";
 export * from "./application/compose-cli";
 export {
+  loadDaemonConfig,
   runDaemonInit,
   runDaemonLogs,
   runDaemonStatus,
   runDaemonStop,
 } from "./application/daemon-control";
+export { withDaemonLease } from "./application/daemon-journal";
 export { runDaemonMetrics } from "./application/daemon-metrics";
 export { runDaemonPatrol } from "./application/daemon-patrol";
 export { reapAndHeartbeatActive } from "./application/daemon-reaper";

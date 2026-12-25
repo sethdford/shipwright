@@ -38,77 +38,33 @@ export interface A2AAgentCard {
   readonly skills: readonly A2ASkill[];
 }
 
+/** What `POST /a2a` on the dashboard answers. The gates of the pipeline are no skills of their own. */
 const DEFAULT_SKILLS: readonly A2ASkill[] = [
   {
-    id: "spec-check",
-    name: "Pre-Code Specification Verifier & Property Synthesizer",
-    description:
-      "Detects contradictions, vague qualifiers, and missing acceptance criteria and synthesizes Bun property tests before build tokens are spent.",
-    tags: ["planning", "verification", "properties"],
-    inputModes: ["text/plain", "text/markdown"],
-    outputModes: ["application/json", "text/plain"],
-  },
-  {
-    id: "triage-and-decompose",
-    name: "Issue Triage & Parallel Task DAG Planner",
-    description:
-      "Scores complexity/risk, recommends team topology, and decomposes issues into parallel file-isolated subtasks.",
-    tags: ["planning", "triage", "dag"],
-    inputModes: ["application/json", "text/markdown"],
-    outputModes: ["application/json"],
-  },
-  {
     id: "autonomous-pipeline",
-    name: "Durable End-to-End Delivery Pipeline",
+    name: "Durable Delivery Pipeline",
     description:
-      "Executes plan, sandboxed build, test, mutation gate, exploit-gated redteam, live app proof, and fenced PR handoff.",
-    tags: ["delivery", "autonomous", "ci"],
-    inputModes: ["application/json"],
-    outputModes: ["application/json", "text/markdown"],
-  },
-  {
-    id: "mutate",
-    name: "Diff-Scoped Mutation Testing Gate",
-    description:
-      "Injects surgical faults on changed lines only to verify tests catch real regressions.",
-    tags: ["quality", "mutation-testing", "verification"],
-    inputModes: ["text/x-diff", "application/json"],
+      "Files the text as an issue and builds it: plan, sandboxed build, tests, mutation gate, exploit-gated redteam and a pull request with a signed receipt.",
+    tags: ["delivery", "autonomous"],
+    inputModes: ["text/plain", "text/markdown"],
     outputModes: ["application/json"],
   },
   {
-    id: "diff-verify",
-    name: "Differential Behavior Prover",
+    id: "spec-check",
+    name: "Pre-Code Specification Verifier",
     description:
-      "Runs deterministic probes against isolated base worktree vs head to prove behavioral equivalence.",
-    tags: ["quality", "differential-testing"],
-    inputModes: ["application/json"],
-    outputModes: ["application/json"],
-  },
-  {
-    id: "trust-attestation",
-    name: "SLSA/in-toto Signed ProofReceipt & 3-Tier Auto-Merge Gate",
-    description:
-      "Signs ProofReceipts with Ed25519/HMAC-SHA256 and classifies PRs into Tier 0 auto-merge, Tier 1 spec sign-off, or Tier 2 full review.",
-    tags: ["delivery", "attestation", "slsa", "trust"],
-    inputModes: ["application/json"],
-    outputModes: ["application/json"],
-  },
-  {
-    id: "exploit-redteam",
-    name: "Exploit-Gated Security Verifier & MCP Supply-Chain Pinning",
-    description:
-      "Confirms security threats via sandboxed PoC execution (zero false positives) and verifies SHA-256 pins on skills/MCP configs.",
-    tags: ["security", "redteam", "supply-chain"],
-    inputModes: ["text/x-diff", "application/json"],
+      "Finds contradictions, vague qualifiers and missing acceptance criteria in a text before anyone builds it.",
+    tags: ["planning", "verification"],
+    inputModes: ["text/plain", "text/markdown"],
     outputModes: ["application/json"],
   },
   {
     id: "model-roi",
     name: "Per-Model ROI & Risk Attribution",
     description:
-      "Attributes cost per merged PR, first-pass merge rate, rework rate, and mutation kill score by model.",
-    tags: ["observability", "economics", "roi"],
-    inputModes: ["application/json"],
+      "Tells cost per merged PR, first-pass merge rate, rework rate and mutation kill score by model, for the number of days in the text.",
+    tags: ["observability", "roi"],
+    inputModes: ["text/plain"],
     outputModes: ["application/json"],
   },
 ];

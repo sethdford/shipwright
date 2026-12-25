@@ -1,5 +1,6 @@
 import { daemonWorktree } from "../../src/adapters/orchestration/daemon-worktree";
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
+import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
@@ -314,6 +315,16 @@ export const SCENARIOS: readonly Scenario[] = [
     beside: issueByWebhook,
     expect: shipped,
     over: (w) => issuesOf(w).length > 0 && allSettled(w),
+    deadlineS: 300,
+  },
+  {
+    name: "a2a",
+    shows: "another agent's task is built and followed to its merged PR; one it cancels is not",
+    world: { respond: goodEngineer, daemon: { poll_interval: LONG_POLL_S, max_parallel: 1 } },
+    issues: [],
+    beside: askOverA2A,
+    expect: askedOverA2A,
+    over: bothTasksEnded,
     deadlineS: 300,
   },
   {

@@ -84,7 +84,8 @@ what agents are told, so do it in its own reviewed PR.
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
 | [0069](0069-one-size-for-one-issue.md) | One function says how big and how risky an issue is; the router, triage, pm, intelligence and the daemon's queue all use it | accepted | Intelligence |
 | [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
-| [0071](0071-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
+| [0071](0071-a-task-of-another-agent-is-an-issue.md) | A task sent over A2A becomes a labelled issue that the daemon builds; its state is read from the runs, and what cannot be done is refused | accepted | Interop |
+| [0072](0072-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
 
 ## How the records fit together
 

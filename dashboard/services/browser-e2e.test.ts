@@ -178,6 +178,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     );
     expect(await page.locator("#v9-engines-grid > div").count()).toBe(6);
     expect((await page.locator('[data-frontier-studio="1"]').textContent()) || "").toContain("SLSA Trust");
+    await page.selectOption("#a2a-skill-select", "model-roi");
     await page.click("#a2a-send-btn");
     await page.waitForFunction(
       () => (document.getElementById("a2a-console-output")?.textContent || "").includes('"jsonrpc": "2.0"'),

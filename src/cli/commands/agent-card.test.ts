@@ -16,6 +16,6 @@ describe("agent-card CLI command", () => {
     expect(card.protocolVersion).toBe("1.0.0");
     expect(card.url).toBe("http://localhost:8767");
     expect(card.rpcEndpoint).toBe("http://localhost:8767/a2a");
-    expect(card.skills.some((s) => s.id === "trust-attestation")).toBe(true);
+    expect(card.skills.some((s) => s.id === "autonomous-pipeline")).toBe(true);
   });
 });
