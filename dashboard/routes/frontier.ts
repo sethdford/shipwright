@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
-import { createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
+import { type A2AEnv, createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
 import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { eventLogPath, readEventLog } from "../services/event-log.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
@@ -23,7 +23,14 @@ export interface FrontierEnv {
   readonly home: string;
   readonly version?: string;
   readEvents?(): readonly DaemonEvent[];
+  /** The commands behind the skills of `POST /a2a`. */
+  readonly a2a?: Pick<A2AEnv, "runTask" | "checkSpec" | "pollMs">;
 }
+
+const NO_COMMANDS = {
+  runTask: () => Promise.reject(new Error("no pipeline is connected")),
+  checkSpec: () => Promise.reject(new Error("no pipeline is connected")),
+};
 
 const eventsOf = (env: FrontierEnv) => env.readEvents?.() ?? readEventLog(eventLogPath(env.home));
 
@@ -52,10 +59,17 @@ async function handleFrontierPost(
   const { pathname } = url;
   if (pathname === "/a2a") {
     const body = await readJsonBody(req);
+    const agent: A2AEnv = {
+      ...(env.a2a ?? NO_COMMANDS),
+      readEvents: () => eventsOf(env),
+      origin: url.origin,
+      version: env.version,
+      budgetUsd: req.headers.get("x-shipwright-max-budget-usd"),
+    };
     if (body && typeof body === "object" && (body as { method?: unknown }).method === "tasks/sendSubscribe") {
-      return createA2AStreamResponse(body, { readEvents: () => eventsOf(env), origin: url.origin, version: env.version }, CORS_HEADERS);
+      return createA2AStreamResponse(body, agent, CORS_HEADERS);
     }
-    const { status, payload } = dispatchA2ARpc(body, { readEvents: () => eventsOf(env), origin: url.origin, version: env.version });
+    const { status, payload } = await dispatchA2ARpc(body, agent);
     return jsonResponse(payload, status);
   }
   if (pathname === "/api/frontier/hitl") {

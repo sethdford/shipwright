@@ -83,6 +83,7 @@ export {
 } from "./domain/spec-verify";
 export { renderSpecCheckHelp, renderSpecReport } from "./domain/spec-verify-render";
 export {
+  RUN_BUDGET_USD,
   type RunCost,
   SPLIT_BUDGET_USD,
   SPLIT_LABELS,

@@ -3,8 +3,11 @@ export {
   type A2AClientPort,
   type A2ARequestParams,
   type A2AStreamFrame,
+  type A2ATaskRef,
   runA2A,
 } from "./application/a2a";
+export { runA2ATask } from "./application/a2a-task-cli";
+export type { A2ATaskPorts } from "./application/a2a-tasks";
 export { runAuth } from "./application/auth";
 export { runChecks } from "./application/checks";
 export { runCi } from "./application/ci";

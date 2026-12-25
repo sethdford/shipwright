@@ -244,7 +244,7 @@ export function triggerDaemonPatrol(): void {
     stdio: "ignore",
   });
   patrol.on("error", () => {
-    // e.g. shipwright not on PATH: nothing to report after the response has gone
+    // not on PATH: nothing to report after the response has gone
   });
   patrol.unref();
 }
@@ -272,7 +272,11 @@ export async function sendRunMessage(issue: number, text: string): Promise<void>
 /** Acts on one verified event from GitHub; resolves with what the command says. */
 export const processWebhook = (event: string, payload: string): Promise<string> =>
   shipwright(["webhook", "process", event, payload]);
-
+/** What other agents may ask of this factory (services/a2a-tasks.ts). */
+export const a2aCommands = {
+  runTask: (argv: readonly string[]) => shipwright(["a2a", "task", ...argv]),
+  checkSpec: (text: string) => shipwright(["spec-check", `--text=${text}`, "--json"]),
+};
 const PS_ARGS = ["-A", "-o", "pid=,ppid=,pgid=,uid=,stat=,lstart=,command="];
 const PS_OPTS = {
   encoding: "utf8" as const,

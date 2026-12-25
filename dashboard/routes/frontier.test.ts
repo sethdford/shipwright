@@ -33,8 +33,7 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(body.cardIntegrity.alg).toBe("sha256");
     expect(body.cardIntegrity.digest.length).toBe(64);
     expect(body.capabilities.signedAttestations).toBe(true);
-    expect(body.skills.some((s) => s.id === "trust-attestation")).toBe(true);
-    expect(body.skills.some((s) => s.id === "exploit-redteam")).toBe(true);
+    expect(body.skills.map((s) => s.id)).toEqual(["autonomous-pipeline", "spec-check", "model-roi"]);
   });
 
   it("computes live per-model ROI and routing recommendations at GET /api/roi", async () => {
@@ -103,8 +102,8 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
       url,
       { home: "/tmp/none" },
     );
-    const canceled = (await cancelRes?.json()) as { result: { state: string } };
-    expect(canceled.result.state).toBe("canceled");
+    // It has its answer already, so there is nothing to cancel.
+    expect(cancelRes?.status).toBe(409);
 
     const unknownRes = await handleFrontierRoute(
       new Request(url, {
@@ -166,7 +165,7 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(res?.headers.get("Content-Type")).toContain("text/event-stream");
     const text = await res?.text();
     expect(text).toContain("event: task.status");
-    expect(text).toContain('"state":"working"');
+    expect(text).toContain('"state":"completed"');
     expect(text).toContain("event: task.artifact");
     expect(text).toContain('"final":true');
   });

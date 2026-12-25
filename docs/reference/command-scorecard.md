@@ -18,7 +18,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 
 | Command | Meets the bar | Lines tested | Sonar findings | Proved rules |
 | --- | --- | --- | --- | --- |
-| `a2a` | yes | 85.7% | 0 | |
+| `a2a` | yes | 85.7% | 0 | yes |
 | `acceptance` | yes | 97.3% | 0 | |
 | `activity` | yes | 81% | 0 | |
 | `agent-card` | yes | 100% | 0 | |
