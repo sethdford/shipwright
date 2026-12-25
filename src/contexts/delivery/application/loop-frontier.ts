@@ -24,12 +24,10 @@ import type { OpenLoopFailure } from "../lesson-ports";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
 import { runLoopExplorer } from "./explorer";
 import type { IterationResult, LoopIterationInput } from "./loop-iteration";
+import { type GateOutput, noteTestFeedback } from "./loop-test-gate";
 import { type ProbeCheckOutcome, runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;
-/** Enough to see which test failed and why; the agent gets the whole output. */
-const SHOWN_TEST_LINES = 8;
-
 export interface LoopFrontierState {
   readonly opts: LoopOptions;
   readonly repoRoot: string;
@@ -45,6 +43,8 @@ export interface LoopFrontierState {
   foldedMemory: FoldedWorkingMemory;
   memTrace: MemTraceGraph;
   testFeedback: string;
+  /** How much of that output was cut. */
+  cutChars?: number;
   stucknessHint: string;
   /** What the quality gate said last, and how often in a row. */
   gateRefusal: { readonly why: string; readonly count: number };
@@ -109,6 +109,7 @@ export function buildIterationInput(
     Boolean(ctx.builderSessionId) && (ctx.opts.sessionContinuity || ctx.probeResumePending);
   return {
     testFeedback: ctx.testFeedback,
+    cutChars: ctx.cutChars,
     stucknessHint: ctx.stucknessHint,
     dod: ctx.dod,
     batsBlock: renderBatsBudgetBlock(snap, alloc),
@@ -139,23 +140,17 @@ export async function readIterationGitSnapshot(
   return { insertions, diffHash, fileHashes };
 }
 
-function testFailure(output: string): string {
-  const lines = output.trim().split("\n").slice(-SHOWN_TEST_LINES);
-  return ["  ✗ Tests failed:", ...lines.map((l) => `    ${l}`)].join("\n");
-}
-
 /** Records test feedback, folded trajectory memory, MemTrace provenance graph, stuckness sample, and zero-diff diagnostic. */
 export function recordIterationSignals(
   state: LoopRunState,
   iter: IterationResult,
   insertions: number,
   diffHash: string,
-  gate: { readonly passed: boolean; readonly output: string },
+  gate: GateOutput,
   ctx: LoopFrontierState,
   liveFileHashes: Readonly<Record<string, string>> = {},
 ): void {
-  ctx.testFeedback = gate.passed ? "" : gate.output;
-  if (!gate.passed) ctx.emit(testFailure(gate.output));
+  noteTestFeedback(gate, ctx);
   if (iter.sessionId) ctx.builderSessionId = iter.sessionId;
   ctx.probeResumePending = false;
   ctx.foldedMemory = foldIterationMemory(ctx.foldedMemory, {

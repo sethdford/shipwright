@@ -17,6 +17,8 @@ function toDoraEvent(event: RunEvent): DoraEvent {
     iterationNum: [event.iteration_num, event.iterations, event.iteration]
       .map(asNumber)
       .find(Boolean),
+    inputTokens: asNumber(event.context_input_tokens),
+    cachedTokens: asNumber(event.cached_tokens),
     costUsd: event.cost_usd,
     amountUsd: asNumber(event.amount_usd),
     selfHealCycles: asNumber(event.self_heal_cycles),

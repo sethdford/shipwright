@@ -20,6 +20,8 @@ const PASS_VERDICT: TestGateDiffVerdict = {
 export interface TestGateOutcome {
   readonly passed: boolean;
   readonly output: string;
+  /** How much of the test output the agent does not get to see. */
+  readonly cutChars?: number;
   readonly verdict: TestGateDiffVerdict;
   readonly evidenceJson: string;
 }
@@ -27,6 +29,7 @@ export interface TestGateOutcome {
 interface GateRun {
   readonly cmd: string;
   readonly output: string;
+  readonly cutChars?: number;
   readonly outcome: TestGateDiffVerdict;
 }
 
@@ -69,7 +72,7 @@ async function runSingleTestCmd(
     hasBase,
     lockedTests,
   );
-  return { cmd, output, outcome };
+  return { cmd, output, outcome, cutChars: Math.max(0, all.length - output.length) };
 }
 
 function tagFor(verdict: TestGateDiffVerdict) {
@@ -138,7 +141,31 @@ export async function runLoopTestGate(
   return {
     passed: runs.every((r) => r.outcome.passed),
     output: runs.map((r) => formatGateLine(r.outcome, r.output)).join("\n"),
+    cutChars: runs.reduce((sum, r) => sum + (r.cutChars ?? 0), 0),
     verdict,
     evidenceJson,
   };
+}
+
+/** Enough to see which test failed and why; the agent gets the whole output. */
+const SHOWN_TEST_LINES = 8;
+
+function testFailure(output: string): string {
+  const lines = output.trim().split("\n").slice(-SHOWN_TEST_LINES);
+  return ["  ✗ Tests failed:", ...lines.map((l) => `    ${l}`)].join("\n");
+}
+
+export type GateOutput = Pick<TestGateOutcome, "passed" | "output" | "cutChars">;
+
+interface Feedback {
+  testFeedback: string;
+  cutChars?: number;
+  readonly emit: (line: string) => void;
+}
+
+/** What the engineer reads next about its tests: nothing when they pass. */
+export function noteTestFeedback({ passed, output, cutChars }: GateOutput, to: Feedback): void {
+  to.testFeedback = passed ? "" : output;
+  to.cutChars = passed ? 0 : cutChars;
+  if (!passed) to.emit(testFailure(output));
 }

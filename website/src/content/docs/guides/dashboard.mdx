@@ -70,9 +70,10 @@ In **Runs**, clicking any pipeline opens the **Proof** and **Team Plan** tabs so
 
 ### Context Efficiency
 
-Visualizes how pipeline agents use their context budgets (`GET /api/context-efficiency`):
+Shows how much of the model's context window the build agent used (`GET /api/context-efficiency`), measured after each iteration of the build loop:
 
-- **Budget Utilization**, **Avg Trim Ratio**, **Chars Discarded**, and **Trim Events** from `loop.context_efficiency` telemetry.
+- **Context Window Used**: how full the window was at its fullest, in percent.
+- **Avg Trim Ratio**, **Chars Discarded** and **Trim Events**: how much test output was cut before the agent saw it. The agent gets the end of a long output.
 
 ### Quality & Trust Boundary
 

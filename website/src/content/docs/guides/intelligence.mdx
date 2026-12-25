@@ -303,11 +303,11 @@ the sole model authority.
 
 ### Context Efficiency Closed Loop
 
-The self-optimization module includes a context efficiency feedback loop that analyzes how well pipeline agents use their context budgets:
+After each iteration of the build loop, Shipwright writes down how the agent used the model's context (`loop.context_efficiency`):
 
-- **Budget utilization tracking** — Measures what percentage of the context budget each iteration uses
-- **Trim ratio monitoring** — Tracks how much content gets trimmed by the context engineering layer
-- **Automatic recommendations** — When utilization is consistently high (>90%), recommends increasing budget; when low (under 50%), recommends decreasing to save tokens; when trim ratio is high (>30%), recommends reducing verbose context sections
+- **Window used**: how full the context window was at its fullest. From 85% on average, `optimize` recommends smaller issues or a model with a larger window.
+- **Test output cut**: how much of the test output the agent did not see. From 30%, `optimize` recommends a quieter test command.
+- **Cached input**: how much of the input the model had read before, which costs a tenth. `shipwright dora ai` shows the share.
 
 ```bash
 shipwright optimize tune  # Includes context efficiency analysis

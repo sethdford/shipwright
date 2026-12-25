@@ -13,6 +13,8 @@ export interface DoraEvent {
   readonly durationS?: number;
   readonly issueId?: string;
   readonly iterationNum?: number;
+  readonly inputTokens?: number;
+  readonly cachedTokens?: number;
   readonly costUsd?: number;
   readonly amountUsd?: number;
   readonly selfHealCycles?: number;
@@ -38,12 +40,14 @@ export interface DxMetrics {
   readonly totalRuns: number;
 }
 
+/** Each number is null while nothing has been measured. */
 export interface AiMetrics {
-  readonly cacheHitRate: number;
+  /** The share of the input tokens that the model had read before. */
+  readonly cacheHitRate: number | null;
   readonly cacheTotal: number;
-  readonly predictionAccuracy: number;
+  readonly predictionAccuracy: number | null;
   readonly totalPredictions: number;
-  readonly modelRoutingSavings: number;
+  readonly modelRoutingSavings: number | null;
 }
 
 export type DoraRequest =
@@ -211,22 +215,28 @@ export function computeDxMetrics(events: readonly DoraEvent[]): DxMetrics {
   };
 }
 
+const sumOf = (events: readonly DoraEvent[], of: (e: DoraEvent) => number | undefined) =>
+  events.reduce((sum, e) => sum + (of(e) ?? 0), 0);
+
 export function computeAiMetrics(events: readonly DoraEvent[]): AiMetrics {
-  const hits = events.filter((e) => e.type === "intelligence.cache_hit").length;
-  const misses = events.filter((e) => e.type === "intelligence.cache_miss").length;
-  const cacheTotal = hits + misses;
-  const cacheHitRate = cacheTotal > 0 ? (hits / cacheTotal) * 100 : 0;
-  const predictions = events.filter((e) => e.type === "intelligence.prediction").length;
-  const accurate = events.filter((e) => e.result === "accurate").length;
-  const predAcc = predictions > 0 ? (accurate / predictions) * 100 : 0;
-  const savings = events
-    .filter((e) => e.type === "cost.savings")
-    .reduce((s, e) => s + (e.amountUsd ?? 0), 0);
+  const measured = events.filter((e) => e.type === "loop.context_efficiency");
+  const input = sumOf(measured, (e) => e.inputTokens);
+  const cached = sumOf(measured, (e) => e.cachedTokens);
+  const predictions = events.filter((e) => e.type === "intelligence.prediction");
+  const accurate = predictions.filter((e) => e.result === "accurate").length;
+  const savings = events.filter((e) => e.type === "cost.savings");
   return {
-    cacheHitRate: floorDec(cacheHitRate, 1),
-    cacheTotal,
-    predictionAccuracy: floorDec(predAcc, 1),
-    totalPredictions: predictions,
-    modelRoutingSavings: floorDec(savings, 2),
+    cacheHitRate: input > 0 ? floorDec((cached / input) * 100, 1) : null,
+    cacheTotal: input,
+    predictionAccuracy:
+      predictions.length > 0 ? floorDec((accurate / predictions.length) * 100, 1) : null,
+    totalPredictions: predictions.length,
+    modelRoutingSavings:
+      savings.length > 0
+        ? floorDec(
+            sumOf(savings, (e) => e.amountUsd),
+            2,
+          )
+        : null,
   };
 }

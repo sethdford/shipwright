@@ -405,17 +405,7 @@ All intelligence features degrade gracefully when disabled or when Claude API ca
 
 ## Context Engineering Configuration
 
-Context engineering controls how pipeline agents compose and trim their context window. Configure in `config/defaults.json` under the `loop` key.
-
-| Field                             | Default  | Description                             |
-| --------------------------------- | -------- | --------------------------------------- |
-| `loop.context_budget_chars`       | `180000` | Maximum characters for composed prompts |
-| `loop.context_trim_memory_chars`  | `20000`  | Max characters from memory injection    |
-| `loop.context_trim_git_entries`   | `10`     | Max git log entries included in context |
-| `loop.context_trim_hotspot_files` | `5`      | Max hotspot files included              |
-| `loop.context_trim_test_lines`    | `50`     | Max lines of test output included       |
-
-The self-optimization loop monitors context efficiency events (`loop.context_efficiency`) and recommends budget adjustments automatically. See the [Intelligence guide](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for details.
+The build loop keeps its prompt small by itself, and there is nothing to configure: the agent gets the last 5 commits, a short folded memory of earlier iterations, and the end of the last test output. See [Context efficiency](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for how to see what an agent used.
 
 ## Auto-Scaling Configuration
 

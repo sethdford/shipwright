@@ -55,6 +55,20 @@ export class SpendMeter {
     this.seen.set(message.id, { ...message, chars });
   }
 
+  /** How full the context window got, when the last message of the call says how large it is. */
+  context(models: Readonly<Record<string, { contextWindow?: number }>> = {}) {
+    let [cachedTokens, contextPct] = [0, 0];
+    for (const { model, usage } of this.seen.values()) {
+      const { cache_read_input_tokens: read, cache_creation_input_tokens: written } = usage;
+      const window = models[model]?.contextWindow;
+      const held = usage.input_tokens + read + written;
+      cachedTokens += read;
+      if (window) contextPct = Math.max(contextPct, (held / window) * 100);
+    }
+    const pct = Math.round(contextPct * 10) / 10;
+    return { cachedTokens, ...(pct > 0 ? { contextPct: pct } : {}) };
+  }
+
   spent(): AgentUsage {
     let total = ZERO_USAGE;
     for (const { model, usage, chars } of this.seen.values()) {
@@ -73,8 +87,8 @@ export class SpendMeter {
   }
 }
 
-/** What a call used, from the messages that `--output-format=stream-json` printed, one per line. */
-export function spentInStream(stdout: string): AgentUsage {
+/** The messages that `--output-format=stream-json` printed, one per line. */
+export function meterStream(stdout: string): SpendMeter {
   const meter = new SpendMeter();
   for (const line of stdout.split("\n")) {
     if (!line.includes('"assistant"')) continue;
@@ -84,7 +98,7 @@ export function spentInStream(stdout: string): AgentUsage {
       // The last line of a call that was stopped can be cut off.
     }
   }
-  return meter.spent();
+  return meter;
 }
 
 /** Whether claude printed its messages, and not a plain text error. */
