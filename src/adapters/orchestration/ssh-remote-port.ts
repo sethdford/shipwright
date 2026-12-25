@@ -22,6 +22,7 @@ import { resolvePaths } from "../paths";
 import { childEnv as envForChild } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
+import { daemonPidFile } from "./daemon-worktree";
 
 const REMOTE_EVENTS_RUN_ID = "remote-events";
 const MACHINES_FILE_NAME = "machines" + ".json";
@@ -152,7 +153,7 @@ export class SshRemotePort implements RemotePort {
 
   private async probeLocalHealth(): Promise<string> {
     let daemonPid = "none";
-    const pidFile = join(this.shipwrightDir, "daemon.pid");
+    const pidFile = daemonPidFile(this.shipwrightDir);
     if (existsSync(pidFile)) {
       const raw = readFileSync(pidFile, "utf8").trim();
       if (/^\d+$/.test(raw)) {

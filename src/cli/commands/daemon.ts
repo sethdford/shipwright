@@ -2,6 +2,7 @@ import {
   type DaemonCliOptions,
   type DaemonPorts,
   DEFAULT_DAEMON_CONFIG,
+  daemonSession,
   parseDaemonArgs,
   renderDaemonHelp,
   renderDaemonStatus,
@@ -86,7 +87,9 @@ async function runActiveSubcommand(
     onLog: (line) => io.out(line),
   });
   return printResult(res, io, (v) => {
-    if (v.mode === "detached") io.out("Daemon started in detached tmux session: sw-daemon");
+    if (v.mode === "detached") {
+      io.out(`Daemon started in detached tmux session: ${daemonSession(ports)}`);
+    }
   });
 }
 
@@ -107,7 +110,7 @@ export const daemonCommand: Command = {
       ctx.io.out(renderDaemonHelp(ctx.version, DEFAULT_DAEMON_CONFIG.watchLabel));
       return 0;
     }
-    const ports = ctx.daemon();
+    const ports = ctx.daemon(opts.repo);
     const control =
       opts.subcommand === "init" ||
       opts.subcommand === "status" ||

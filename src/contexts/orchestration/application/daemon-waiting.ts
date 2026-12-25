@@ -1,9 +1,9 @@
-import { goOnSignal, PIPELINE_FACTS_EVENT } from "../../../shared/kernel/run-signals";
+import { goOnSignal, issueRunId, PIPELINE_FACTS_EVENT } from "../../../shared/kernel/run-signals";
 import type { DaemonPorts, WaitingRun } from "../daemon-ports";
 import { DAEMON_APPROVED_POOL, onMachine } from "./daemon-journal";
 
 async function lastDispatch(ports: DaemonPorts, issue: number) {
-  const journal = await ports.durability.journal.read(`issue-${issue}`);
+  const journal = await ports.durability.journal.read(issueRunId(issue));
   const entries = journal.ok ? journal.value : [];
   const spawn = entries.filter((e) => e.type === "daemon.spawn").at(-1);
   const last = entries.filter((e) => e === spawn || e.type === "daemon.reap").at(-1);
@@ -32,7 +32,7 @@ export async function queueApprovedRuns(ports: DaemonPorts, noGithub: boolean): 
     const { title, template } = spawn.data;
     await ports.durability.queue.enqueue({
       pool: onMachine(DAEMON_APPROVED_POOL, ports.machine),
-      runId: `issue-${run.issue}`,
+      runId: issueRunId(run.issue),
       dedupeKey: `issue:${run.issue}:resume`,
       payload: { issue: run.issue, title, template, retryAttempt: 0, attempts: [], resume: true },
     });

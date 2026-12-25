@@ -23,6 +23,10 @@ export const DAEMON_APPROVED_POOL = "daemon:approved";
 export const onMachine = (name: string, machine: string): string =>
   machine === "" ? name : `${name}@${machine}`;
 
+/** The tmux session of a daemon that runs in the background. */
+export const daemonSession = ({ repo }: Pick<DaemonPorts, "repo">): string =>
+  repo ? `sw-daemon-${repo.replaceAll(/[^\w-]/g, "-")}` : "sw-daemon";
+
 const SYSTEM_LEASE_MS = 10_000;
 
 type StreamPorts = Pick<DaemonPorts, "durability" | "runtime">;

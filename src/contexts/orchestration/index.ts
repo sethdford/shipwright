@@ -14,6 +14,7 @@ export {
   runDaemonStop,
 } from "./application/daemon-control";
 export {
+  daemonSession,
   readDaemonJournalEvents,
   toDaemonEvent,
   withDaemonLease,
@@ -44,6 +45,7 @@ export { runLaunchd } from "./application/launchd";
 export * from "./application/ops-cli";
 export { pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
+export { repoScoped } from "./application/repo-scope";
 export * from "./application/runtime-cli";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";

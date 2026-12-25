@@ -23,6 +23,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { daemonHistory, summarizeRuns } from "../../shared/kernel/run-summary";
+import { daemonPidFile } from "../orchestration/daemon-worktree";
 import { resolvePaths } from "../paths";
 import { childEnv as envForChild } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
@@ -61,7 +62,7 @@ export class FsConnectPort implements ConnectPort {
       pidFile: join(this.shipwrightDir, "connect.pid"),
       teamConfigFile: join(this.shipwrightDir, TEAM_CONFIG_NAME),
       connectLog: join(this.shipwrightDir, "connect.log"),
-      daemonPidFile: join(this.shipwrightDir, "daemon.pid"),
+      daemonPidFile: daemonPidFile(this.shipwrightDir),
     };
   }
 

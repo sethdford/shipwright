@@ -6,7 +6,7 @@ import type { FakeGitRemote } from "./git-remote";
 
 /** The `gh` commands a whole pipeline run needs that the in-process twin does not answer. */
 
-const REPO_URL = "https://github.com/acme/calc";
+const urlOf = ({ store }: GithubTwin): string => `https://github.com/${store.repo}`;
 
 const flagValues = (argv: readonly string[], name: string): string[] =>
   argv.flatMap((arg, i) => (arg === name && argv[i + 1] !== undefined ? [argv[i + 1] ?? ""] : []));
@@ -27,7 +27,7 @@ export function applyJq(value: unknown, jq: string | undefined): ProcessResult {
 const commentRows = (comments: TwinIssue["comments"]) =>
   comments.map((c) => ({ body: c.body, author: { login: c.author }, createdAt: c.createdAt }));
 
-const issueRow = (i: TwinIssue) => ({
+const issueRow = (twin: GithubTwin, i: TwinIssue) => ({
   number: i.number,
   title: i.title,
   body: i.body,
@@ -35,7 +35,7 @@ const issueRow = (i: TwinIssue) => ({
   stateReason: i.state === "closed" ? "COMPLETED" : "",
   createdAt: i.createdAt,
   closedAt: i.closedAt,
-  url: `https://github.com/acme/calc/issues/${i.number}`,
+  url: `${urlOf(twin)}/issues/${i.number}`,
   author: { login: i.author },
   milestone: null,
   labels: i.labels.map((name) => ({ name })),
@@ -47,7 +47,7 @@ const pullRow = (twin: GithubTwin, p: TwinPull) => ({
   title: p.title,
   body: p.body,
   state: p.state.toUpperCase(),
-  url: `https://github.com/acme/calc/pull/${p.number}`,
+  url: `${urlOf(twin)}/pull/${p.number}`,
   headRefName: p.headRef,
   headRefOid: p.headSha,
   baseRefName: "main",
@@ -98,7 +98,7 @@ function editIssue(twin: GithubTwin, argv: readonly string[]): ProcessResult {
   if (!missing(remove)) for (const label of remove) store.removeIssueLabel(num, label);
   const unknown = missing(add) ?? missing(remove);
   if (unknown === undefined) return okProc("");
-  return failProc(`failed to update ${REPO_URL}/issues/${num}: '${unknown}' not found`);
+  return failProc(`failed to update ${urlOf(twin)}/issues/${num}: '${unknown}' not found`);
 }
 
 function issueCommand(twin: GithubTwin, argv: readonly string[]): ProcessResult | null {
@@ -106,12 +106,16 @@ function issueCommand(twin: GithubTwin, argv: readonly string[]): ProcessResult 
   if (argv[2] === "list") {
     const label = flagValue(argv, "--label");
     const found = twin.store.listIssues({ state: stateOf(argv), ...(label ? { label } : {}) });
-    return answerRows(argv, found.slice(0, limitOf(argv)).map(issueRow), false);
+    return answerRows(
+      argv,
+      found.slice(0, limitOf(argv)).map((i) => issueRow(twin, i)),
+      false,
+    );
   }
   if (argv[2] === "view") {
     const issue = twin.store.getIssue(Number(argv[3]));
     return issue
-      ? answerRows(argv, [issueRow(issue)], true)
+      ? answerRows(argv, [issueRow(twin, issue)], true)
       : failProc(`issue #${argv[3]} not found`);
   }
   return null;
@@ -136,7 +140,7 @@ function createPull(twin: GithubTwin, git: FakeGitRemote, argv: readonly string[
     baseSha,
     files: git.files(baseSha, headSha),
   });
-  return okProc(`https://github.com/acme/calc/pull/${pull.number}\n`);
+  return okProc(`${urlOf(twin)}/pull/${pull.number}\n`);
 }
 
 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #(\d+)/gi;
@@ -202,7 +206,7 @@ export function answerGh(
   if (argv[1] === "auth" && argv[2] === "token") return okProc("fake-token\n");
   if (argv[1] === "auth") return okProc("Logged in to github.com\n");
   if (argv[1] === "repo") {
-    return answerRows(argv, [{ nameWithOwner: twin.store.repo, url: REPO_URL }], true);
+    return answerRows(argv, [{ nameWithOwner: twin.store.repo, url: urlOf(twin) }], true);
   }
   if (argv[1] === "api") return answerApi(twin, git, argv);
   if (argv[1] === "issue") return issueCommand(twin, argv);

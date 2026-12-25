@@ -1,3 +1,4 @@
+import { issueRunId } from "../../../shared/kernel/run-signals";
 import { formatDuration } from "../../../shared/kernel/text";
 import type { DaemonPorts, WaitingRun } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -75,7 +76,7 @@ export async function leaveWaiting(
       dispatch.fence,
       dispatchKey("daemon-waiting-comment", dispatch),
       dispatch.issue,
-      waitingComment(dispatch.issue, waiting, config.watchLabel),
+      waitingComment(dispatch.issue, waiting, config.watchLabel, ports.repo),
     );
   }
   const at = new Date(ports.now()).toISOString();
@@ -91,10 +92,11 @@ export async function leaveWaiting(
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
-function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): string {
+function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string, repo = ""): string {
   const { stage, worktree } = waiting;
   const folder = worktree.split("/").at(-1);
-  const answer = (what: string) => `shipwright pipeline ${what} --issue ${issue}`;
+  const answer = (what: string) =>
+    `shipwright pipeline ${what} --issue ${repo && `${repo}#`}${issue}`;
   return [
     `The pipeline for issue #${issue} is waiting for a person to approve its \`${stage}\` stage.`,
     ...(stage === "merge" ? ["A comment on the pull request says why."] : []),
@@ -121,7 +123,7 @@ function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): 
  * be read: waiting costs time, a second pipeline costs the work.
  */
 async function orphanOf(ports: DaemonPorts, config: DaemonConfig, issue: number) {
-  const journal = await ports.durability.journal.read(`issue-${issue}`);
+  const journal = await ports.durability.journal.read(issueRunId(issue));
   if (!journal.ok) return { alive: true, ageMs: 0 };
   const last = journal.value
     .filter((e) => e.type === "daemon.spawn" || e.type === "daemon.reap")

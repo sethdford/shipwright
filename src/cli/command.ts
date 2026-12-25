@@ -107,7 +107,7 @@ export interface CommandContext {
   /** Read-only observability adapters for `logs`, `status`, and `vitals`, built on first call. */
   readonly observability: () => ObservabilityPorts;
   /** Durable worker loop, GitHub, and runtime adapters for `daemon`, built on first call. */
-  readonly daemon: () => DaemonPorts;
+  readonly daemon: (repo?: string) => DaemonPorts;
   /** OS service supervision adapters for `shipwright launchd` (macOS launchd / Linux systemd). */
   readonly supervisor: () => SupervisorPort;
   /** Remote machine registry and SSH deploy ports for `shipwright remote`. */

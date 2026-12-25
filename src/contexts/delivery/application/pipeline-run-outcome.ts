@@ -61,9 +61,11 @@ export async function emitDoraCompletionEvent(
 ): Promise<void> {
   const waits = final.status === "waiting_approval";
   const nowMs = ports.now();
-  const data = waits
+  const repo = await ports.intelligence?.repoName?.(repoRoot ?? ".");
+  const facts = waits
     ? waitingEvent(final, startedAt, nowMs)
     : completionEvent(final, startedAt, nowMs);
+  const data = { ...facts, ...(repo ? { repo } : {}) };
   const at = new Date(nowMs).toISOString();
   if (repoRoot) {
     const line = JSON.stringify({

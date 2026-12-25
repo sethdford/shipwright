@@ -13,6 +13,10 @@ import type {
   WorktreePipelineMeta,
 } from "./status-types";
 
+/** `acme/calc#5` where several repositories are at work, else `#5`. */
+const issueName = ({ issue, repo }: { readonly issue?: unknown; readonly repo?: unknown }) =>
+  `${repo ?? ""}#${issue ?? ""}`;
+
 const RULE = "  ──────────────────────────────────────────";
 
 export interface HumanStatusData {
@@ -98,7 +102,7 @@ function renderActiveJob(
   nowMs: number,
 ): string[] {
   const title = job.title || titles?.[String(job.issue)] || "";
-  const lines = [`    #${job.issue}  ${title}`];
+  const lines = [`    ${issueName(job)}  ${title}`];
   const goal = job.goal || meta?.goal;
   if (goal && goal !== title) lines.push(`           Delivering: ${goal}`);
   if (meta?.currentStage) {
@@ -119,17 +123,17 @@ function renderDaemonEvent(evt: StatusEventRecord): string | null {
   const time = formatEventTime(evt.ts);
   switch (evt.type) {
     case "daemon.spawn":
-      return `    ${time}  ↳ Spawned pipeline for #${evt.issue ?? ""}`;
+      return `    ${time}  ↳ Spawned pipeline for ${issueName(evt)}`;
     case "daemon.reap": {
       const dur = evt.duration_s && evt.duration_s > 0 ? ` (${formatElapsed(evt.duration_s)})` : "";
       const ended = evt.result === "success" ? "completed" : "failed";
       const outcome = evt.result === "waiting" ? "waits for approval" : ended;
-      return `    ${time}  ● #${evt.issue ?? ""} ${outcome}${dur}`;
+      return `    ${time}  ● ${issueName(evt)} ${outcome}${dur}`;
     }
     case "stage.started":
-      return `    ${time}  ● #${evt.issue ?? ""} started ${evt.stage ?? ""}`;
+      return `    ${time}  ● ${issueName(evt)} started ${evt.stage ?? ""}`;
     case "stage.completed":
-      return `    ${time}  ● #${evt.issue ?? ""} completed ${evt.stage ?? ""}`;
+      return `    ${time}  ● ${issueName(evt)} completed ${evt.stage ?? ""}`;
     case "daemon.poll":
       return `    ${time}  ⟳ Polled — ${evt.issues_found ?? 0} issue(s) found`;
     default:
@@ -161,7 +165,7 @@ function renderDaemonLists(
   if (daemon.recent_completions.length > 0) {
     lines.push("", "  Recent Completions");
     for (const c of daemon.recent_completions.slice(0, 5)) {
-      lines.push(`    ${endMark(c.result)} #${c.issue}  ${c.result}  (${c.duration ?? "—"})`);
+      lines.push(`    ${endMark(c.result)} ${issueName(c)}  ${c.result}  (${c.duration ?? "—"})`);
     }
   }
   const eventLines = events.map(renderDaemonEvent).filter((l): l is string => l !== null);

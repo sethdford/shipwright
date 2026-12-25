@@ -9,18 +9,44 @@ import {
   issueRunId,
   stoppedByPerson,
 } from "../../../shared/kernel/run-signals";
-import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
+import {
+  daemonHistory,
+  type RunSummary,
+  sameRepo,
+  summarizeRuns,
+} from "../../../shared/kernel/run-summary";
 import { type DecideOutcome, decide } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 
 const refuse = (message: string) => err({ kind: "failed" as const, message });
 
-/** The newest run of an issue, if it still works or waits. */
-export function openRunOf(history: readonly RunEvent[], issue: string): RunSummary | null {
-  const number = issue.replace(/^#/, "");
-  const run = summarizeRuns(history).findLast((r) => r.issue?.replace(/^#/, "") === number);
-  return run?.status === "running" || run?.status === "waiting" ? run : null;
+/** What a person typed: `7`, `#7`, or `acme/calc#7` when several repositories have such an issue. */
+const numberOf = (issue: string): string => issue.slice(issue.lastIndexOf("#") + 1);
+const repoIn = (issue: string): string => issue.slice(0, Math.max(0, issue.lastIndexOf("#")));
+
+/**
+ * The newest run of an issue, if it still works or waits. Of runs in several repositories the one
+ * in `here` is meant, the repository in which the person typed the command.
+ */
+export function openRunOf(
+  history: readonly RunEvent[],
+  issue: string,
+  here?: string,
+): Result<RunSummary, AdapterError> {
+  const [number, repo] = [numberOf(issue), repoIn(issue).toLowerCase()];
+  const newest = new Map<string, RunSummary>();
+  for (const run of summarizeRuns(history)) {
+    if (numberOf(run.issue ?? "") === number) newest.set(run.repo ?? "", run);
+  }
+  const open = [...newest.values()].filter(
+    (run) => /^(?:running|waiting)$/.test(run.status) && (!repo || run.repo === repo),
+  );
+  const [first, another] = open;
+  if (!first) return refuse(`No run of issue ${repo}#${number} is open.`);
+  const run = another ? open.find((r) => r.repo === here) : first;
+  const names = open.map((r) => `${r.repo ?? ""}#${number}`).join(", ");
+  return run ? ok(run) : refuse(`Several repositories have such a run; name one of ${names}.`);
 }
 
 export interface PersonAnswer {
@@ -28,6 +54,8 @@ export interface PersonAnswer {
   readonly issue: string;
   /** The stage that the person looked at. Without it, the one where the run waits now. */
   readonly stage?: string;
+  /** The repository in which the person is. */
+  readonly here?: string;
   /** Why, for a rejection. */
   readonly text?: string;
 }
@@ -47,9 +75,10 @@ export async function answerRun(
   answer: PersonAnswer,
   at: string,
 ): Promise<Result<Answered, AdapterError>> {
-  const issue = answer.issue.replace(/^#/, "");
-  const run = openRunOf(history, issue);
-  if (!run) return refuse(`No run of issue #${issue} is open.`);
+  const found = openRunOf(history, answer.issue, answer.here);
+  if (!found.ok) return found;
+  const run = found.value;
+  const issue = numberOf(answer.issue);
   const stage = run.lastStage ?? "";
   const reason = answer.text?.trim() || "no reason given";
   const send = async (runId: string, name: string, payload: Signal["payload"]) => {
@@ -61,7 +90,10 @@ export async function answerRun(
       return refuse(`The run of issue #${issue} is working; it does not wait for a person.`);
     }
     // A daemon ends the process at once; without one the run ends before its next stage.
-    await send(issueRunId(issue), CANCEL_SIGNAL, { reason });
+    const job = daemonHistory(history).active.find(
+      (j) => String(j.issue) === issue && sameRepo(j.repo, run.repo),
+    );
+    await send(issueRunId(issue, job?.repo), CANCEL_SIGNAL, { reason });
     return send(run.id, CANCEL_SIGNAL, { reason });
   }
   if (answer.stage && answer.stage !== stage) {

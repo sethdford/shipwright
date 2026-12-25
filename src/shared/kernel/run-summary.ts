@@ -1,5 +1,6 @@
 /** Each run of a history as one line: which issue, how far it came, and how it ended. Pure (F1). */
 import { endsRun, type RunEvent } from "./run-history";
+import { issueRunId } from "./run-signals";
 
 /** `stopped`: a newer run of the same issue replaced it before it ended. */
 export type RunStatus = "running" | "waiting" | "success" | "failure" | "stopped";
@@ -7,6 +8,7 @@ export type RunStatus = "running" | "waiting" | "success" | "failure" | "stopped
 export interface RunSummary {
   readonly id: string;
   readonly issue?: string;
+  readonly repo?: string;
   readonly status: RunStatus;
   readonly pipeline?: string;
   readonly goal?: string;
@@ -28,6 +30,10 @@ const isOpen = (run: Draft): boolean => run.status === "running" || run.status =
 const starts = (e: RunEvent): boolean =>
   e.type === "pipeline.started" || e.type === "pipeline_start";
 
+/** Two repositories can both have an issue #5. An event that names none may be about either. */
+export const sameRepo = (a: string | undefined, b: string | undefined): boolean =>
+  !a || !b || a === b;
+
 class Runs {
   readonly all: Draft[] = [];
   private readonly byId = new Map<string, Draft>();
@@ -35,12 +41,14 @@ class Runs {
   private open(e: RunEvent): Draft {
     const issue = e.issue === undefined ? undefined : String(e.issue);
     for (const older of this.all) {
-      if (issue !== undefined && older.issue === issue && isOpen(older)) older.status = "stopped";
+      const again = older.issue === issue && sameRepo(older.repo, e.repo);
+      if (issue !== undefined && again && isOpen(older)) older.status = "stopped";
     }
     const id = e.run_id ?? (typeof e.job_id === "string" ? e.job_id : undefined);
     const run: Draft = {
       id: id ?? (issue === undefined ? `run-${this.all.length + 1}` : `issue-${issue}`),
       ...(issue === undefined ? {} : { issue }),
+      ...(e.repo ? { repo: e.repo } : {}),
       status: "running",
       merged: false,
       stages: [],
@@ -59,7 +67,9 @@ class Runs {
   find(e: RunEvent): Draft | undefined {
     if (e.run_id) return this.byId.get(e.run_id);
     const issue = e.issue === undefined ? undefined : String(e.issue);
-    return this.all.findLast((run) => isOpen(run) && run.issue === issue);
+    return this.all.findLast(
+      (run) => isOpen(run) && run.issue === issue && sameRepo(run.repo, e.repo),
+    );
   }
 
   forEvent(e: RunEvent): Draft | undefined {
@@ -143,6 +153,8 @@ export function countRuns(runs: readonly RunSummary[]): RunCounts {
 
 export interface DaemonJob {
   readonly issue: number;
+  /** Only from a daemon that works next to those of other repositories. */
+  readonly repo?: string;
   readonly title: string;
   readonly pid?: number;
   readonly startedAt: string;
@@ -158,20 +170,22 @@ export interface DaemonHistory {
 
 /** What the daemon has in hand, and what it finished. */
 export function daemonHistory(events: readonly RunEvent[]): DaemonHistory {
-  const active = new Map<number, DaemonJob>();
+  const active = new Map<string, DaemonJob>();
   const ended: { job: DaemonJob; event: RunEvent }[] = [];
   let startedAt: string | null = null;
   let lastPoll: string | null = null;
   for (const e of events) {
     const issue = Number(e.issue);
+    const key = issueRunId(issue, e.repo);
+    const named = { issue, ...(e.repo ? { repo: e.repo } : {}) };
     if (e.type === "daemon.started") startedAt = e.ts;
     else if (e.type === "daemon.poll") lastPoll = e.ts;
     else if (e.type === "daemon.spawn") {
       const pid = typeof e.pid === "number" ? { pid: e.pid } : {};
-      active.set(issue, { issue, title: e.title ?? "", ...pid, startedAt: e.ts });
+      active.set(key, { ...named, title: e.title ?? "", ...pid, startedAt: e.ts });
     } else if (e.type === "daemon.reap") {
-      const job = active.get(issue) ?? { issue, title: "", startedAt: e.ts };
-      active.delete(issue);
+      const job = active.get(key) ?? { ...named, title: "", startedAt: e.ts };
+      active.delete(key);
       ended.push({ job, event: e });
     }
   }

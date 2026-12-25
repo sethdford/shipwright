@@ -4,7 +4,12 @@ import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
-import { appendDaemonEvent, DAEMON_CONTROL_STREAM, onMachine } from "./daemon-journal";
+import {
+  appendDaemonEvent,
+  DAEMON_CONTROL_STREAM,
+  daemonSession,
+  onMachine,
+} from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { rescale } from "./daemon-scale";
 import { upkeep } from "./daemon-upkeep";
@@ -231,7 +236,8 @@ export async function runDaemonStart(
   if (opts.detach) {
     const args = ["daemon", "start", ...(opts.noGithub ? ["--no-github"] : [])];
     if (opts.configPath) args.push("--config", opts.configPath);
-    const launched = await ports.runtime.launchDetachedTmux("sw-daemon", args);
+    if (ports.repo) args.push("--repo", ports.repo);
+    const launched = await ports.runtime.launchDetachedTmux(daemonSession(ports), args);
     return launched.ok ? untilItRuns(ports) : launched;
   }
   return startForeground(ports, config, opts);

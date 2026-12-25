@@ -35,6 +35,7 @@ import {
   signInRefused,
   waitsForPerson,
 } from "./rules";
+import { bothSettled, listInFleet, shipsInOther } from "./several-repos";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -59,6 +60,8 @@ export interface Scenario {
   };
   /** Goes on beside the daemon until `until` holds; returns what went wrong. */
   readonly beside?: (world: World, until: () => boolean) => Promise<readonly string[]>;
+  /** What starts and stops the work, when it is not `daemon start` itself. */
+  readonly commands?: { readonly start: readonly string[]; readonly stop: readonly string[] };
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
@@ -74,6 +77,7 @@ const waitingWorktree = (w: World) => daemonWorktree(w.state, 1);
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
 const reaches = named("reaches");
+const [below] = named("below") as [Feature];
 const twoFeatures = named("reaches", "below");
 
 const issuesOf = (w: World) => w.github.store.listIssues({ state: "all" });
@@ -440,6 +444,17 @@ export const SCENARIOS: readonly Scenario[] = [
     beside: learnsFromRuns,
     expect: () => [],
     over: learned,
+    deadlineS: 300,
+  },
+  {
+    name: "fleet",
+    shows: "a fleet builds issue #1 of two repositories at the same time, each in its own place",
+    world: { respond: goodEngineer, alongside: ["web"], prepare: listInFleet },
+    issues: reaches,
+    commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
+    beside: shipsInOther(below),
+    expect: shipped,
+    over: bothSettled,
     deadlineS: 300,
   },
   {

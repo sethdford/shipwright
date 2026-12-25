@@ -252,7 +252,8 @@ export function buildSharedPorts(
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
-    daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
+    daemon: (repo?: string) =>
+      buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety(), repo),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     ...pipelineRunPorts(env, durability),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),

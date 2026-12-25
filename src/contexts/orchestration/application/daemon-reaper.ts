@@ -1,4 +1,4 @@
-import { stoppedByPerson } from "../../../shared/kernel/run-signals";
+import { issueRunId, stoppedByPerson } from "../../../shared/kernel/run-signals";
 import { formatDuration } from "../../../shared/kernel/text";
 import { usageLimitMarked } from "../../../shared/kernel/usage-limit-line";
 import { retryAllowed } from "../../../shared/kernel/verified-core";
@@ -35,7 +35,7 @@ async function scheduleRetry(
   await ports.durability.queue.complete(worker.fence, "failed");
   await ports.durability.queue.enqueue({
     pool: issuePool(worker.priorityLane),
-    runId: `issue-${worker.issue}`,
+    runId: issueRunId(worker.issue),
     dedupeKey: `issue:${worker.issue}:attempt:${worker.retryAttempt + 1}`,
     ...(delayMs > 0 ? { notBefore: nowMs + delayMs } : {}),
     payload: {

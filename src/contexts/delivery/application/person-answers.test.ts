@@ -51,6 +51,24 @@ describe("a person answers the waiting run of an issue", () => {
     expect(await works.took("issue-7", "cancel")).toMatchObject({ reason: "too big" });
   });
 
+  test("of issue #7 in two repositories, the one that the person means is answered", async () => {
+    const spawned = { run_id: undefined, repo: "acme/web" };
+    const history = [
+      event("pipeline.started", { repo: "acme/calc" }),
+      event("daemon.spawn", spawned),
+      event("pipeline.started", { repo: "acme/web", run_id: "r2" }),
+    ];
+    const no = { kind: "reject", text: "too big" } as const;
+    const unclear = await answered(history, { ...no, issue: "7" });
+    expect(unclear.said).toContain("name one of acme/calc#7, acme/web#7");
+    const here = await answered(history, { ...no, issue: "7", here: "acme/calc" });
+    expect(await here.took("r1", "cancel")).not.toBeNull();
+    const named = await answered(history, { ...no, issue: "Acme/web#7", here: "acme/calc" });
+    expect(await named.took("r2", "cancel")).not.toBeNull();
+    expect(await named.took("issue-7#acme/web", "cancel")).not.toBeNull();
+    expect((await answered(history, { ...no, issue: "acme/api#7" })).said).toContain("No run");
+  });
+
   test("the command line reads the issue, the stage and the reason", () => {
     const parse = (...args: string[]) => {
       const parsed = parsePipelineArgs(args);

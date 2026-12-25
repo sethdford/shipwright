@@ -17,7 +17,7 @@ import {
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { readJsonFile } from "../files";
-import { daemonWorktree } from "../orchestration/daemon-worktree";
+import { daemonPidFile, daemonWorktree } from "../orchestration/daemon-worktree";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { daemonSnapshot, recentDaemonEvents } from "./daemon-snapshot";
 import {
@@ -100,11 +100,14 @@ export class FsStatusReader implements StatusReader {
   }
 
   private withFolder(job: DaemonJobRecord): DaemonJobRecord {
-    return { ...job, worktree: daemonWorktree(join(this.homeDir, ".shipwright"), job.issue) };
+    return {
+      ...job,
+      worktree: daemonWorktree(join(this.homeDir, ".shipwright"), job.issue, job.repo),
+    };
   }
 
   private async daemonPid(): Promise<number | null> {
-    const pidPath = join(this.homeDir, ".shipwright", "daemon.pid");
+    const pidPath = daemonPidFile(join(this.homeDir, ".shipwright"));
     if (!existsSync(pidPath)) return null;
     const pid = Number.parseInt(readFileSync(pidPath, "utf8").trim(), 10);
     return pid > 0 && (await this.isPidAlive(pid)) ? pid : null;

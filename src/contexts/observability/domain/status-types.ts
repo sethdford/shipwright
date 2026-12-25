@@ -25,6 +25,8 @@ export interface TaskListRecord {
 
 export interface DaemonJobRecord {
   readonly issue: number;
+  /** Only where daemons of several repositories work next to each other. */
+  readonly repo?: string;
   readonly pid?: number;
   readonly worktree?: string;
   readonly title?: string;
@@ -35,6 +37,7 @@ export interface DaemonJobRecord {
 
 export interface DaemonCompletionRecord {
   readonly issue: number;
+  readonly repo?: string;
   readonly result: string;
   readonly duration?: string;
   readonly completed_at?: string;

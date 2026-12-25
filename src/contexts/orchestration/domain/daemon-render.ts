@@ -65,6 +65,7 @@ export function renderDaemonHelp(version: string, watchLabel: string): string {
     "",
     "OPTIONS",
     "  --config <path>   Path to daemon-config.json (default: .claude/daemon-config.json)",
+    "  --repo <name>     The daemon of owner/name, next to those of other repositories",
     "  --detach, -d      Run in a detached tmux session",
     "  --follow, -f      Follow log output (with logs command)",
     "  --no-github       Disable GitHub API calls (dry-run mode)",

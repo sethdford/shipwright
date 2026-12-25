@@ -33,7 +33,6 @@ function readJsonFile(path: string): unknown | null {
   }
 }
 
-/** Read-only observability adapter for legacy daemon files, logs, memory, and scripts. */
 /** Read-only: the run history, and the files of the older daemon and of the project. */
 export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   constructor(
@@ -44,10 +43,12 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     private readonly history: RunHistoryReader,
     /** The name under which runs of this repository are written. */
     private readonly repo: () => Promise<string>,
+    /** Set when daemons of several repositories share the state folder. */
+    private readonly scope = "",
   ) {}
 
   queuedIssues(): Promise<readonly number[]> {
-    return this.history.queuedIssues();
+    return this.history.queuedIssues(this.scope);
   }
 
   private pickExisting(filename: string): string | null {
