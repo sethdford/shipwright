@@ -190,7 +190,7 @@ export const MORE_TEAM: readonly Stop[] = [
   { argv: "decide status", says: /Status: halted/ },
   { argv: "decide run --once", code: 1, says: /engine is halted/i },
   { argv: "decide resume", says: /resumed/ },
-  { argv: "strategic outcomes", says: /No issue was filed yet/ },
+  { argv: "strategic outcomes", code: 1, says: /gh exited 1/ },
   { argv: "strategic context", says: /SUCCESS_RATE=50%/ },
   { argv: "strategic prompt", says: /## Current Codebase/ },
   { argv: "strategic cooldown", says: /ready/ },

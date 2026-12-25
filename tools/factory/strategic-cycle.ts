@@ -42,6 +42,8 @@ export async function fileFromStrategy(w: World): Promise<readonly string[]> {
   const again = await strategic("run", "--file");
   if (again.code !== 1 || !again.said.includes("less than 4 hours ago"))
     return [`a second cycle was not refused:\n${again.said}`];
+  const outcomes = await strategic("outcomes");
+  if (!outcomes.said.includes("open: 1")) return [`the outcomes are wrong:\n${outcomes.said}`];
   if (w.github.store.listPulls("all").length > 0) return ["it was built before a person chose it"];
   w.github.store.addIssueLabel(issue.number, "shipwright");
   return [];
