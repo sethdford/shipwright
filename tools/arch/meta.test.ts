@@ -403,6 +403,7 @@ const SUBPROCESS_GUARDS_EXPORTS = [
   "parsePsTable",
   "pauseTrees",
   "processTree",
+  "processWebhook",
   "protectedPids",
   "readFactoryFeed",
   "readProcessTable",

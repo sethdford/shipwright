@@ -3396,6 +3396,17 @@
       "required": [],
       "optional": []
     },
+    "webhook.received": {
+      "required": [
+        "event",
+        "action"
+      ],
+      "optional": [
+        "repository",
+        "issue",
+        "label"
+      ]
+    },
     "webhook.push": {
       "required": [],
       "optional": [

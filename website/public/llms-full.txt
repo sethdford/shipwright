@@ -755,6 +755,25 @@ shipwright daemon logs --follow
 shipwright daemon stop
 ```
 
+## Start at once with a webhook
+
+The daemon looks at GitHub every `poll_interval` seconds. With a webhook, GitHub tells the [dashboard](/shipwright/guides/dashboard/) about new work, and the dashboard wakes the daemon of the same machine within a second. The daemon then looks as it always does, with its own label, limits and gates, so an event can start nothing that a poll would not.
+
+```bash
+shipwright webhook secret show   # the secret to give GitHub
+shipwright webhook status        # whether a secret is set, and the last event
+shipwright webhook logs          # the events that woke the daemon
+```
+
+On GitHub, open **Settings → Webhooks → Add webhook** in your repository:
+
+- **Payload URL**: `https://<your dashboard>/api/webhook/github`. GitHub must be able to reach it, and its address must be in `SW_DASHBOARD_ORIGINS`.
+- **Content type**: `application/json`
+- **Secret**: the one from `shipwright webhook secret show`
+- **Events**: Issues and Pull requests
+
+A pull request that you merge wakes the daemon too, so the run that waited for it ends at once.
+
 ## DORA Metrics
 
 The daemon tracks delivery performance using the four DORA metrics:
@@ -1194,7 +1213,7 @@ Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier 
 
 - **v8 to v15 (`GET /api/frontier/v8`, `v9`, `v12`, `v13`, `v14`, `v15`)** — One JSON scorecard per release, for example `curl -s http://127.0.0.1:8767/api/frontier/v15`. v10 and v11 have none.
 - **v7.0 Zero-Human-Review Readiness (`GET /api/frontier/v7`)** — Tracks all 6 v7.0 pillars (`spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`), `6/6` live Z3 theorems (incl. `PCC-001`), `< 250`-LOC PCC merge kernel `8/8` verdicts (`~/.shipwright/pcc-latest.json`), Shadow-Twin equivalence (`~/.shipwright/shadow-latest.json`), and progressive canary stage (`~/.shipwright/canary-latest.json`).
-- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
+- **GitHub webhooks (`POST /api/webhook/github`)** — Checks the `X-Hub-Signature-256` signature and wakes the daemon, so that a labeled issue starts at once instead of at the next poll. See [Start at once with a webhook](/shipwright/guides/daemon/#start-at-once-with-a-webhook).
 - **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
 - **Self-Evolving Factory (MGM + SAGE)** — Interactive SVG Pareto Frontier scatter plot (`Cost / Merged PR` vs `First-Pass Yield %`, bubble radius = `Mutation Kill %`), MGM cross-lineage generation & slashed directive counts (`~/.shipwright/mgm-archive.json`), grounded 4-agent SAGE self-play rounds (`~/.shipwright/self-play-state.json`), and Temporal Code-Failure Graph skill recommendations.
 - **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge (`hold_stable` vs `trip_breaker_and_rollback`), and HITL pause/approve controls.
@@ -9114,7 +9133,7 @@ SIGNALS
 
 ## `webhook`
 
-GitHub Webhook Receiver and event dispatcher
+GitHub's webhooks: wake the daemon at once when there may be new work
 
 ```text
 shipwright webhook <status|secret|logs|process|help>

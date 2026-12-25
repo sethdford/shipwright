@@ -9,6 +9,7 @@ import { appendDaemonEvent, DAEMON_CONTROL_STREAM, onMachine } from "./daemon-jo
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
+import { takeWakes } from "./daemon-wake";
 import {
   claimAndDispatchOne,
   createWorkerLoopState,
@@ -56,11 +57,12 @@ async function shouldStop(ports: DaemonPorts): Promise<boolean> {
   }
 }
 
-/** Waits for the next poll, and notices `daemon stop` within a second. */
+/** Waits for the next poll, and notices `daemon stop` or a wake within a second. */
 async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): Promise<void> {
   for (let left = config.pollInterval * 1000; left > 0; left -= 1000) {
     await ports.runtime.sleep(Math.min(left, 1000));
     if (await ports.runtime.hasShutdownFlag()) return;
+    if (await takeWakes(ports)) return;
   }
 }
 

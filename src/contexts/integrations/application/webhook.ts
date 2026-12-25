@@ -1,102 +1,99 @@
-/**
- * Port of `scripts/sw-webhook.sh` (F2 — uses WorkspaceStore port only).
- */
-import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { generateHexSecret, parseWebhookEvent } from "../domain/webhook";
+/** GitHub's webhooks: the dashboard receives and verifies them, this command acts on them. */
+import type { AdapterError, WorkspaceStore } from "../../../shared/kernel/ports";
+import type { Result } from "../../../shared/kernel/result";
+import { generateHexSecret, parseWebhookEvent, type WebhookSummary } from "../domain/webhook";
 
 export interface WebhookIO {
   out(line: string): void;
   err(line: string): void;
 }
 
+/** Records the event and wakes this machine's daemon. False when no daemon runs here. */
+export type WakeDaemon = (event: WebhookSummary) => Promise<Result<boolean, AdapterError>>;
+
+export const WEBHOOK_EVENT = "webhook.received";
+const SECRET_FILE = ".shipwright/webhook-secret";
+const SECRET_MODE = 0o600;
+
 const HELP_TEXT = [
-  "shipwright webhook — GitHub Webhook Receiver & event dispatcher",
+  "shipwright webhook — GitHub tells the daemon at once about new work",
   "",
   "USAGE",
   "  shipwright webhook <command> [args]",
   "",
   "COMMANDS",
-  "  status               Show webhook server status and configuration",
-  "  secret <show|regenerate>  Show or regenerate HMAC webhook secret",
-  "  logs                 Show recent webhook receiver logs",
-  "  process <ev> <json>  Process a webhook event payload",
+  "  status               Show where GitHub must send its events, and the last one",
+  "  secret <show|regenerate>  Show or regenerate the secret that signs them",
+  "  logs                 Show the events that woke the daemon",
+  "  process <ev> <json>  Act on one event, as the dashboard does for each it receives",
   "  help                 Show this help message",
 ].join("\n");
 
-function secretPath(ws: WorkspaceStore): string {
-  return `${ws.home}/.shipwright/webhook-secret`;
-}
-
-function makeSecret(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return generateHexSecret(bytes);
-}
+const secretPath = (ws: WorkspaceStore): string => `${ws.home}/${SECRET_FILE}`;
 
 async function handleSecret(action: string, ws: WorkspaceStore, io: WebhookIO): Promise<number> {
   const path = secretPath(ws);
-  if (action === "regenerate") {
-    const fresh = makeSecret();
-    await ws.writeText(path, `${fresh}\n`);
-    io.out(`Webhook secret regenerated: ${fresh}`);
-    return 0;
-  }
-  const existing = (await ws.readText(path))?.trim();
-  if (existing && existing.length >= 32) {
+  const existing = (await ws.readText(path))?.trim() ?? "";
+  if (action !== "regenerate" && existing.length >= 32) {
     io.out(existing);
     return 0;
   }
-  const created = makeSecret();
-  await ws.writeText(path, `${created}\n`);
-  io.out(created);
+  const fresh = generateHexSecret(crypto.getRandomValues(new Uint8Array(32)));
+  await ws.writeText(path, `${fresh}\n`, SECRET_MODE);
+  io.out(action === "regenerate" ? `Webhook secret regenerated: ${fresh}` : fresh);
   return 0;
 }
 
-async function handleStatusAndLogs(
-  sub: string,
-  ws: WorkspaceStore,
-  io: WebhookIO,
-): Promise<number> {
-  if (sub === "status") {
-    const pid = (await ws.readText(`${ws.home}/.shipwright/webhook.pid`))?.trim();
-    const port = ws.env.WEBHOOK_PORT ?? "8788";
-    const running = Boolean(pid);
-    io.out(
-      [
-        running ? `Webhook server is running (PID ${pid})` : "Webhook server is NOT running",
-        "Configuration:",
-        `  Port:   ${port}`,
-        `  Secret: ${secretPath(ws)}`,
-      ].join("\n"),
-    );
-    return 0;
-  }
-  const log = await ws.readText(`${ws.home}/.shipwright/webhook.log`);
-  io.out(log?.trim() ? log.trim() : "No webhook logs found.");
+/** The events that woke the daemon, oldest first, one line each. */
+export async function webhookLines(ws: WorkspaceStore): Promise<readonly string[]> {
+  const received = (await ws.runEvents()).filter((e) => e.type === WEBHOOK_EVENT);
+  return received.map(({ ts, event, action, issue, label }) => {
+    const about = [`${event}.${action}`, issue ? `#${issue}` : "", label ?? ""];
+    return `${ts}  ${about.filter(Boolean).join("  ")}`;
+  });
+}
+
+async function handleStatus(ws: WorkspaceStore, io: WebhookIO): Promise<number> {
+  const secret = ws.env.SHIPWRIGHT_WEBHOOK_SECRET?.trim() || (await ws.readText(secretPath(ws)));
+  const last = (await webhookLines(ws)).at(-1);
+  io.out("Receiver: POST /api/webhook/github on the dashboard (shipwright dashboard start)");
+  io.out(
+    secret?.trim()
+      ? "Secret:   set"
+      : "Secret:   NOT set, so every event is refused (shipwright webhook secret show)",
+  );
+  io.out(`Last:     ${last ?? "no event yet"}`);
   return 0;
 }
 
 async function handleProcess(
-  args: readonly string[],
-  ws: WorkspaceStore,
+  [eventType, payload]: readonly string[],
+  wake: WakeDaemon,
   io: WebhookIO,
 ): Promise<number> {
-  const [, eventType, payload] = args;
   if (!eventType || !payload) {
     io.err("Usage: shipwright webhook process <event> <json>");
     return 1;
   }
-  const summary = parseWebhookEvent(eventType, payload);
-  if (!summary) {
+  const event = parseWebhookEvent(eventType, payload);
+  if (!event) {
     io.err("Invalid webhook JSON payload");
     return 1;
   }
-  const evLine = `${JSON.stringify({ type: "webhook.received", ...summary, ts: new Date().toISOString() })}\n`;
-  const evPath = `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(evPath)) ?? "";
-  await ws.writeText(evPath, `${prev}${evLine}`);
+  const name = event.action === "" ? event.event : `${event.event}.${event.action}`;
+  if (!event.wakes) {
+    io.out(`Ignored ${name}: it brings no new work`);
+    return 0;
+  }
+  const woken = await wake(event);
+  if (!woken.ok) {
+    io.err(`Could not wake the daemon: ${woken.error.message}`);
+    return 1;
+  }
   io.out(
-    summary.shouldDispatch ? `PROCESSED issue #${summary.issueNumber}` : `IGNORED ${summary.event}`,
+    woken.value
+      ? `Woke the daemon for ${name}`
+      : `Noted ${name}, but no daemon runs on this machine (shipwright daemon start)`,
   );
   return 0;
 }
@@ -104,6 +101,7 @@ async function handleProcess(
 export async function runWebhook(
   args: readonly string[],
   ws: WorkspaceStore,
+  wake: WakeDaemon,
   io: WebhookIO,
 ): Promise<number> {
   const sub = args[0] ?? "help";
@@ -111,11 +109,14 @@ export async function runWebhook(
     io.out(HELP_TEXT);
     return 0;
   }
-  if (sub === "status" || sub === "logs") {
-    return handleStatusAndLogs(sub, ws, io);
-  }
+  if (sub === "status") return handleStatus(ws, io);
   if (sub === "secret") return handleSecret(args[1] ?? "show", ws, io);
-  if (sub === "process") return handleProcess(args, ws, io);
+  if (sub === "process") return handleProcess(args.slice(1), wake, io);
+  if (sub === "logs") {
+    const lines = await webhookLines(ws);
+    io.out(lines.length === 0 ? "No webhook events yet." : lines.slice(-50).join("\n"));
+    return 0;
+  }
   io.err(`Unknown command: ${sub}`);
   return 1;
 }
