@@ -327,6 +327,7 @@ flowchart LR
   orchestration_application --> learning
   orchestration_application --> orchestration
   orchestration_application --> orchestration_domain
+  orchestration_application --> quality
   orchestration_domain --> kernel
   planning --> kernel
   planning --> planning_application

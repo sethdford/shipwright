@@ -30,7 +30,7 @@ export function inTriageOrder(
   const points = (issue: DaemonIssue) =>
     scoreIssue(issue, { nowEpochSec, effort: assessIssue(issue).effort }).score;
   const scored = issues.map((issue) => ({ issue, score: points(issue) }));
-  const best = scored.sort((a, b) => b.score - a.score || a.issue.number - b.issue.number);
+  const best = scored.toSorted((a, b) => b.score - a.score || a.issue.number - b.issue.number);
   return sortByPriority(
     best.map(({ issue }) => issue),
     config.priorityLabels,
