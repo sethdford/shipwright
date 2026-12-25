@@ -2,8 +2,8 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T14:49:35.767Z",
-  "running": 0,
+  "generatedAt": "2026-12-25T15:24:09.051Z",
+  "running": 1,
   "all": {
     "tried": 27,
     "mergedAlone": 4,
@@ -146,6 +146,24 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9339,
+      "title": "cost show: print the average, trend and daily budget that the guide promises",
+      "group": "main",
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-25T14:50:40Z",
+      "runIds": [
+        51802460778
+      ],
+      "handRestarts": 0,
+      "runMinutes": 2,
+      "costUsd": null,
+      "pieces": [
+        9344
+      ]
+    },
     {
       "issue": 9320,
       "title": "retro: build stops runs: … still running after 10 min; waiting on 1 child process(es) or agent call(s):",
