@@ -1,4 +1,5 @@
 /** Pure F2 application use case for `shipwright cost`. */
+import { summarizeRuns } from "../../../shared/kernel/run-summary";
 import {
   type CostCommandRequest,
   type CostRecord,
@@ -16,6 +17,7 @@ import {
   summarizeCosts,
   summarizeOutcomes,
 } from "../domain/cost-render";
+import { githubRunCosts } from "../domain/github-spend";
 import { summarizeLearning } from "../domain/learning-summary";
 import type { CostStore } from "../ports";
 
@@ -97,15 +99,16 @@ async function handleShow(
   req: Extract<CostCommandRequest, { kind: "show" }>,
   store: CostStore,
 ): Promise<CostRunOutcome> {
-  const [entries, ctxEvents, runs] = await Promise.all([
+  const [ledger, ctxEvents, history] = await Promise.all([
     store.readCostEntries(),
     store.readContextEfficiencyEvents(),
-    store.readRunSummaries(),
+    store.readRunHistory(),
   ]);
+  const entries = [...ledger, ...githubRunCosts(history, ledger)];
   const nowMs = store.now().getTime();
   const summary = summarizeCosts(entries, req.periodDays, Math.floor(nowMs / 1000));
   const eff = summarizeContextEfficiency(ctxEvents);
-  const learning = summarizeLearning(runs, entries, nowMs);
+  const learning = summarizeLearning(summarizeRuns(history), entries, nowMs);
   return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
 }
 
