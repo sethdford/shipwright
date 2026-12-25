@@ -21,5 +21,6 @@ export function endNotice(state: PipelineState): string {
     return `Shipwright waits for a person at ${state.currentStage}: ${goalOf(state)}${pr}`;
   }
   const why = plain(state.lastError.split("\n")[0]?.slice(0, 300) ?? "");
-  return `Shipwright stopped at ${state.currentStage || "the start"}: ${goalOf(state)}${pr}${why ? `\n${why}` : ""}`;
+  const head = `Shipwright stopped at ${state.currentStage || "the start"}: ${goalOf(state)}${pr}`;
+  return why ? `${head}\n${why}` : head;
 }
