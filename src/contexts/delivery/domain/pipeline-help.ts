@@ -31,6 +31,31 @@ export function validateModelFlags(
   return ok(undefined);
 }
 
+const START_OPTIONS = [
+  "START OPTIONS",
+  '  --goal "description"    What to build (required unless --issue)',
+  "  --issue <number>        Fetch goal from GitHub issue",
+  "  --repo <path>           Change to directory before running",
+  "  --local                 Alias for --no-github --no-github-label",
+  "  --pipeline <name>       Pipeline template (default: standard)",
+  '  --test-cmd "command"    Override test command',
+  "  --model <model>         Override AI model (opus, sonnet, haiku)",
+  "  --agents <n>            Override agent count",
+  "  --parallel              Build the issue's kept subtasks (`shipwright decompose`) side by side",
+  "  --skip-gates            Auto-approve all gates",
+  "  --headless              Full headless mode",
+  "  --base <branch>         Base branch for PR (default: main)",
+  "  --no-github             Disable GitHub integration",
+  "  --dry-run               Show what would happen without executing",
+  "  --self-heal <n>         Build->test retry cycles on failure (default: 2)",
+  "  --acceptance <mode>     Locked acceptance tests: enforce (default), warn, off",
+  "  --tdd                   Same as --acceptance enforce",
+  "  --worktree [=name]      Run in a checkout of its own, so that several runs can work at once",
+  "  --detach                Run in the background and write to a log file",
+  "  --slack-webhook <url>   Tell a Slack channel when the run starts, waits, stops or finishes",
+  "  --fallback-model <m>    Use this model while the main one is busy (default: sonnet)",
+];
+
 export function renderPipelineHelp(): string {
   return [
     "shipwright pipeline — Autonomous Feature Delivery",
@@ -48,27 +73,6 @@ export function renderPipelineHelp(): string {
     "  list                    Show available pipeline templates",
     "  show    <name>          Display pipeline stages",
     "",
-    "START OPTIONS",
-    '  --goal "description"    What to build (required unless --issue)',
-    "  --issue <number>        Fetch goal from GitHub issue",
-    "  --repo <path>           Change to directory before running",
-    "  --local                 Alias for --no-github --no-github-label",
-    "  --pipeline <name>       Pipeline template (default: standard)",
-    '  --test-cmd "command"    Override test command',
-    "  --model <model>         Override AI model (opus, sonnet, haiku)",
-    "  --agents <n>            Override agent count",
-    "  --parallel              Build the issue's kept subtasks (`shipwright decompose`) side by side",
-    "  --skip-gates            Auto-approve all gates",
-    "  --headless              Full headless mode",
-    "  --base <branch>         Base branch for PR (default: main)",
-    "  --no-github             Disable GitHub integration",
-    "  --dry-run               Show what would happen without executing",
-    "  --self-heal <n>         Build->test retry cycles on failure (default: 2)",
-    "  --acceptance <mode>     Locked acceptance tests: enforce (default), warn, off",
-    "  --tdd                   Same as --acceptance enforce",
-    "  --worktree [=name]      Run in a checkout of its own, so that several runs can work at once",
-    "  --detach                Run in the background and write to a log file",
-    "  --slack-webhook <url>   Tell a Slack channel when the run starts, waits, stops or finishes",
-    "  --fallback-model <m>    Use this model while the main one is busy (default: sonnet)",
+    ...START_OPTIONS,
   ].join("\n");
 }
