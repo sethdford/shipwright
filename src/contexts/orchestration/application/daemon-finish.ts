@@ -94,17 +94,20 @@ export async function leaveWaiting(
 function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): string {
   const { stage, worktree } = waiting;
   const folder = worktree.split("/").at(-1);
+  const answer = (what: string) => `shipwright pipeline ${what} --issue ${issue}`;
   return [
     `The pipeline for issue #${issue} is waiting for a person to approve its \`${stage}\` stage.`,
     ...(stage === "merge" ? ["A comment on the pull request says why."] : []),
     "",
-    `${stage === "merge" ? "To go on, merge the pull request. Or run" : "To go on, run"} this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
+    `${stage === "merge" ? "To go on, merge the pull request, or" : "To go on,"} press Approve on the dashboard, or run this on the machine of the daemon:`,
     "",
     "```",
-    `shipwright pipeline approve ${stage}`,
+    `${answer(`approve ${stage}`)}`,
     "```",
     "",
-    "The daemon then goes on by itself. When it is not running, also run `shipwright pipeline resume`.",
+    `To ask for a change instead: \`${answer("message")} "what to change"\`. To stop the run: \`${answer("reject")} "why"\`.`,
+    "",
+    `The daemon then goes on by itself. When it is not running, also run \`shipwright pipeline resume\` in the \`${folder}\` folder of its worktrees.`,
     "",
     `To start over instead, add the \`${watchLabel}\` label.`,
   ].join("\n");

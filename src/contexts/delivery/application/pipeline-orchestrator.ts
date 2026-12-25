@@ -16,6 +16,7 @@ import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
 import { withFallbackModel } from "./fallback-model";
 import { withMeteredAgent, withMeteredReviewer } from "./metered-agent";
+import { stoppedRun } from "./person-answers";
 import { hearPerson } from "./person-notes";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
@@ -61,11 +62,13 @@ async function persistState(state: PipelineState, env: OrchestratorEnv): Promise
 }
 
 async function handleApprovalEffect(
-  state: PipelineState,
+  before: PipelineState,
   stage: StageId,
   signalName: string,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
+  const { state, went } = await followPerson(before, stage, env);
+  if (went) return went;
   const sig = await env.ports.durability.signals.take(state.runId, signalName);
   if (sig.ok && sig.value) {
     env.emit(`  ✓ Durable approval received for stage ${stage}`);
@@ -148,10 +151,14 @@ async function recordStageResult(
   return applyEffects(next.state, next.effects, env);
 }
 
-async function cancelled(state: PipelineState, env: OrchestratorEnv) {
-  const cancel = await env.ports.durability.signals.take(state.runId, "cancel");
-  if (!cancel.ok || !cancel.value) return undefined;
-  return decide(state, { type: "signal_cancelled", reason: "cancel signal" });
+/** Hears what a person sent since the last look, and follows it when it changes where the run goes. */
+async function followPerson(before: PipelineState, stage: StageId, env: OrchestratorEnv) {
+  const { state, turn } = await hearPerson(before, stage, env);
+  const elsewhere = (await stoppedRun(state, env)) ?? turn;
+  const next = elsewhere?.state ?? state;
+  if (next !== before) await recordResumeFacts(next, env.fence, env.ports);
+  if (!elsewhere) return { state };
+  return { state, went: await applyEffects(elsewhere.state, elsewhere.effects, env) };
 }
 
 async function runStageEffect(
@@ -159,12 +166,8 @@ async function runStageEffect(
   stage: StageId,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
-  const { state: entered, turn } = await hearPerson(before, stage, env);
-  const elsewhere = (await cancelled(entered, env)) ?? turn;
-  if (elsewhere) {
-    await recordResumeFacts(elsewhere.state, env.fence, env.ports);
-    return applyEffects(elsewhere.state, elsewhere.effects, env);
-  }
+  const { state: entered, went } = await followPerson(before, stage, env);
+  if (went) return went;
   await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
   const state = await withinRunBudget(entered, stage, env);
   if (state === null) {

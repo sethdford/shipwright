@@ -1,7 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { toRunEvents } from "../../../shared/kernel/run-history";
-import { goOnSignal } from "../../../shared/kernel/run-signals";
+import { CANCEL_SIGNAL, goOnSignal } from "../../../shared/kernel/run-signals";
 import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
 import { resolveAcceptance } from "../domain/acceptance-mode";
 import {
@@ -111,8 +111,8 @@ async function handleAbort(
   if (parsed.runId) {
     await ports.durability.signals.send({
       runId: parsed.runId,
-      name: "cancel",
-      payload: { at: new Date(ports.now()).toISOString() },
+      name: CANCEL_SIGNAL,
+      payload: { at: new Date(ports.now()).toISOString(), reason: "pipeline abort" },
     });
   }
   await ports.artifacts.write(statePath, md.value.replace(/^status:\s*.*/m, "status: aborted"));

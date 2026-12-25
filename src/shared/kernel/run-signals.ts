@@ -1,4 +1,5 @@
 /** What the pipeline and the daemon tell each other about one run, through the durability ports. */
+import { markedLine } from "./marked-line";
 
 /** Journal event with what the finished stages learned, such as `prUrl`. */
 export const PIPELINE_FACTS_EVENT = "pipeline.facts";
@@ -8,3 +9,12 @@ export const PIPELINE_FACTS_EVENT = "pipeline.facts";
  * takes it starts the run: the daemon, or a person who types `pipeline resume`.
  */
 export const goOnSignal = (stage: string): string => `go-on:${stage}`;
+
+/** The daemon's own journal and signals about its work on one issue. */
+export const issueRunId = (issue: number | string): string => `issue-${issue}`;
+
+/** Tells a run to stop, or the daemon when it is sent to `issueRunId`. Its payload may say why, as `reason`. */
+export const CANCEL_SIGNAL = "cancel";
+
+/** What a pipeline prints when a person stopped it: the daemon then does not start it again. */
+export const stoppedByPerson = markedLine("⏹ Stopped by a person:");
