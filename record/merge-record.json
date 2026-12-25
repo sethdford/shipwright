@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T21:23:56.602Z",
+  "generatedAt": "2026-12-25T06:33:46.215Z",
   "running": 0,
   "all": {
-    "tried": 24,
+    "tried": 25,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 13,
+    "ratePercent": 12,
     "intervalPercent": [
       4,
-      31
+      30
     ]
   },
   "last30Days": {
-    "tried": 24,
+    "tried": 25,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 13,
+    "ratePercent": 12,
     "intervalPercent": [
       4,
-      31
+      30
     ]
   },
   "last7Days": {
-    "tried": 16,
+    "tried": 17,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 13,
+    "ratePercent": 12,
     "intervalPercent": [
       3,
-      36
+      34
     ]
   },
   "harder": {
@@ -89,6 +89,13 @@
       ]
     },
     {
+      "why": "The change touches a high-risk file",
+      "issues": [
+        9247,
+        9277
+      ]
+    },
+    {
       "why": "The PR changed after its review (a fix round)",
       "issues": [
         9225,
@@ -105,12 +112,6 @@
       "why": "The change is over the size limit",
       "issues": [
         9280
-      ]
-    },
-    {
-      "why": "The change touches a high-risk file",
-      "issues": [
-        9277
       ]
     },
     {
@@ -139,6 +140,21 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9247,
+      "title": "cost record: a token count that isn't a number is saved as 0",
+      "group": "main",
+      "outcome": "pr_open",
+      "why": "The change touches a high-risk file",
+      "pr": 9305,
+      "firstRunAt": "2026-12-25T05:24:31Z",
+      "runIds": [
+        51731572879
+      ],
+      "handRestarts": 0,
+      "runMinutes": 32,
+      "costUsd": 2.3
+    },
     {
       "issue": 356,
       "title": "Add RL learning dashboard to shipwright cost show",
