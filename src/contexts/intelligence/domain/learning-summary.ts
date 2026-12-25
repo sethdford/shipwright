@@ -1,6 +1,7 @@
-/** Pure F1 learning summary for `shipwright cost show`: the recent trend, finished runs, best template. */
+/** Pure F1 learning summary for `shipwright cost show`: trend, finished runs, templates, models by stage. */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { RunSummary } from "../../../shared/kernel/run-summary";
+import type { CostRecord } from "./cost";
 
 export type FinishedStatus = "success" | "failure";
 export type TrendArrow = "↑" | "↓" | "→";
@@ -13,6 +14,14 @@ export interface TemplateStat {
   readonly rate: number;
 }
 
+/** Cost entries of one (stage, model) pair; `costUsd` is rounded to 4 decimals. */
+export interface ModelStageStat {
+  readonly stage: string;
+  readonly model: string;
+  readonly calls: number;
+  readonly costUsd: number;
+}
+
 export interface LearningSummary {
   /** The last `TREND_WINDOW` finished runs, oldest first; `arrow` is null with fewer than two. */
   readonly trend: { readonly runs: readonly FinishedStatus[]; readonly arrow: TrendArrow | null };
@@ -21,6 +30,8 @@ export interface LearningSummary {
   readonly firstRunDate: string | null;
   /** Highest rate first; ties go to more runs, then template name, so the order is stable. */
   readonly templates: readonly TemplateStat[];
+  /** By stage name, then highest cost first, then model name. */
+  readonly modelsByStage: readonly ModelStageStat[];
 }
 
 export const TREND_WINDOW = 10;
@@ -63,8 +74,33 @@ export function templateStats(finished: readonly RunSummary[]): TemplateStat[] {
     .sort((a, b) => b.rate - a.rate || b.runs - a.runs || byCodeUnit(a.template, b.template));
 }
 
-/** `runs` is oldest first, as `summarizeRuns` gives it. */
-export function summarizeLearning(runs: readonly RunSummary[]): LearningSummary {
+/** Groups cost entries by (stage, model); an empty stage or model counts as "unknown". */
+export function modelsByStage(entries: readonly CostRecord[]): ModelStageStat[] {
+  const tally = new Map<string, { stage: string; model: string; calls: number; cost: number }>();
+  for (const e of entries) {
+    const stage = e.stage || "unknown";
+    const model = e.model || "unknown";
+    const key = JSON.stringify([stage, model]);
+    const t = tally.get(key) ?? { stage, model, calls: 0, cost: 0 };
+    t.calls += 1;
+    t.cost += e.costUsd;
+    tally.set(key, t);
+  }
+  return [...tally.values()]
+    .map((t) => ({ stage: t.stage, model: t.model, calls: t.calls, costUsd: round4(t.cost) }))
+    .sort(
+      (a, b) =>
+        byCodeUnit(a.stage, b.stage) || b.costUsd - a.costUsd || byCodeUnit(a.model, b.model),
+    );
+}
+
+const round4 = (n: number): number => Math.round(n * 10000) / 10000;
+
+/** `runs` is oldest first, as `summarizeRuns` gives it; `entries` is the whole cost ledger. */
+export function summarizeLearning(
+  runs: readonly RunSummary[],
+  entries: readonly CostRecord[] = [],
+): LearningSummary {
   const finished = runs.filter((r) => isFinished(r.status));
   const statuses = finished.map((r) => r.status as FinishedStatus);
   const recent = statuses.slice(-TREND_WINDOW);
@@ -74,6 +110,7 @@ export function summarizeLearning(runs: readonly RunSummary[]): LearningSummary 
     finishedRuns: finished.length,
     firstRunDate: first ? (/^\d{4}-\d{2}-\d{2}/.exec(first.startedAt)?.[0] ?? null) : null,
     templates: templateStats(finished),
+    modelsByStage: modelsByStage(entries),
   };
 }
 
@@ -83,6 +120,12 @@ export function learningJson(l: LearningSummary): Record<string, unknown> {
     finished_runs: l.finishedRuns,
     first_run_date: l.firstRunDate,
     templates: l.templates.map((t) => ({ ...t })),
+    models_by_stage: l.modelsByStage.map((m) => ({
+      stage: m.stage,
+      model: m.model,
+      calls: m.calls,
+      cost_usd: m.costUsd,
+    })),
   };
 }
 
@@ -100,6 +143,7 @@ export function renderLearningLines(l: LearningSummary): string[] {
     `    Last ${TREND_WINDOW} runs:   ${trend}`,
     `    Finished runs:  ${count}`,
     ...templateLines(l.templates),
+    ...modelLines(l.modelsByStage),
   ];
 }
 
@@ -111,6 +155,19 @@ function templateLines(templates: readonly TemplateStat[]): string[] {
     ...templates.map(
       (t) =>
         `      ${t.template.padEnd(width)}  ${String(Math.round(t.rate * 100)).padStart(3)}%  (${t.runs} ${t.runs === 1 ? "run" : "runs"})`,
+    ),
+  ];
+}
+
+function modelLines(rows: readonly ModelStageStat[]): string[] {
+  if (rows.length === 0) return ["    Models by stage: no data"];
+  const stageWidth = Math.max(...rows.map((r) => r.stage.length));
+  const modelWidth = Math.max(...rows.map((r) => r.model.length));
+  return [
+    "    Models by stage: calls and cost",
+    ...rows.map(
+      (r, i) =>
+        `      ${(rows[i - 1]?.stage === r.stage ? "" : r.stage).padEnd(stageWidth)}  ${r.model.padEnd(modelWidth)}  ${String(r.calls).padStart(3)} ${r.calls === 1 ? "call " : "calls"}  $${r.costUsd.toFixed(2)}`,
     ),
   ];
 }
