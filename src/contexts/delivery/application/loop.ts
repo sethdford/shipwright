@@ -239,14 +239,11 @@ async function runIterationCycle(before: LoopRunState, ctx: LoopContext): Promis
 }
 
 async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
+  const { goal, maxIterations, loopStartCommit } = initial;
   await ctx.ports.durability.journal.append(ctx.fence, {
     type: "loop.started",
     at: new Date(ctx.ports.now()).toISOString(),
-    data: {
-      goal: initial.goal,
-      maxIterations: initial.maxIterations,
-      loopStartCommit: initial.loopStartCommit,
-    },
+    data: { goal, maxIterations, loopStartCommit, pipeline_run: ctx.ports.pipelineRunId },
   });
   // An agent turn or a test run can outlast the lease, so it is renewed all through the work.
   const held = <T>(fn: () => Promise<T>) => withLeaseKeepAlive(ctx.ports, ctx.fence, fn);

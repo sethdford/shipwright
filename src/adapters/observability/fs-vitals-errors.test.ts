@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProcessRunner } from "../../shared/kernel/ports";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { FsVitalsStore } from "./fs-vitals-store";
 
@@ -11,15 +10,11 @@ afterEach(() => {
   env = undefined;
 });
 
-const runner: ProcessRunner = {
-  run: async () => ({ exitCode: 0, stdout: "", stderr: "", timedOut: false }),
-};
-
 async function stats(lines: readonly string[], raw?: string) {
   env = createTestEnv();
   const file = join(env.root, "error-log.jsonl");
   writeFileSync(file, raw ?? lines.map((l) => `${l}\n`).join(""));
-  return new FsVitalsStore(runner, env.home, env.root).readErrorStats(file);
+  return new FsVitalsStore(env.home, env.root).readErrorStats(file);
 }
 
 const hookLine = (type: string, error: string) =>
@@ -101,7 +96,7 @@ describe("FsVitalsStore.readErrorStats signatures", () => {
 
   test("AC-5: missing log gives zeros", async () => {
     env = createTestEnv();
-    const store = new FsVitalsStore(runner, env.home, env.root);
+    const store = new FsVitalsStore(env.home, env.root);
     expect(await store.readErrorStats(join(env.root, "nope.jsonl"))).toEqual({
       total: 0,
       unique: 0,

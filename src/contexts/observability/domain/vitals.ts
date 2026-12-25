@@ -10,7 +10,6 @@ export interface ProgressSnapshotEntry {
 export interface ProgressRecord {
   readonly snapshots: readonly ProgressSnapshotEntry[];
   readonly no_progress_count: number;
-  readonly last_health_score?: number | null;
 }
 
 export interface BudgetConfigRecord {
@@ -40,6 +39,8 @@ export interface ParsedPipelineState {
   readonly iteration: number;
   readonly elapsed: string;
   readonly issue: string;
+  readonly status: string;
+  readonly runId: string;
 }
 
 export interface VitalsReport {
@@ -57,6 +58,7 @@ export interface VitalsReport {
     readonly iteration: number;
     readonly elapsed: string;
     readonly issue: string;
+    readonly status: string;
   };
   readonly budget: {
     readonly remaining: string;
@@ -88,48 +90,37 @@ export function resolveVitalsWeights(
 }
 
 export function parseVitalsPipelineState(markdown: string | null): ParsedPipelineState {
-  if (!markdown) return { stage: "unknown", iteration: 0, elapsed: "0s", issue: "" };
   const field = (key: string): string => {
-    const m = new RegExp(`^${key}: *(.*)$`, "m").exec(markdown);
-    return m?.[1]?.trim() ?? "";
+    const m = new RegExp(`^${key}: *(.*)$`, "m").exec(markdown ?? "");
+    return m?.[1]?.trim().replaceAll('"', "") ?? "";
   };
-  const stage = field("current_stage") || "unknown";
-  const progress = field("stage_progress");
-  const iterMatch = /iteration (\d+)/.exec(progress);
-  const iteration = iterMatch?.[1] ? Number.parseInt(iterMatch[1], 10) : 0;
-  const elapsed = field("elapsed") || "0s";
-  const issue = field("issue").replaceAll('"', "");
-  return { stage, iteration, elapsed, issue };
+  const iteration = /iteration (\d+)/.exec(field("stage_progress"))?.[1] ?? "0";
+  return {
+    stage: field("current_stage") || "unknown",
+    iteration: Number.parseInt(iteration, 10),
+    elapsed: field("elapsed") || "0s",
+    issue: field("issue"),
+    status: field("status") || "unknown",
+    runId: field("run_id"),
+  };
 }
 
 function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.trunc(value)));
 }
 
-export function computeMomentum(
-  progress: ProgressRecord | null,
-  currentStage: string,
-  currentIteration: number,
-  currentDiff: number,
-): number {
-  if (!progress) return 50;
-  const snaps = progress.snapshots;
-  if (snaps.length < 2) {
-    if (snaps.length === 1) {
-      const stage = snaps[0]?.stage ?? "";
-      if (stage && stage !== "intake" && stage !== "unknown") return 60;
-    }
-    return 50;
-  }
-  const prev = snaps[snaps.length - 1];
+/** What the last step of the run brought, compared with the one before. */
+export function computeMomentum(progress: ProgressRecord | null): number {
+  const [last, prev] = (progress?.snapshots ?? []).slice(-2).reverse();
+  if (!progress || !last) return 50;
+  if (!prev) return last.stage && last.stage !== "intake" ? 60 : 50;
   let score = 50;
-  if (currentStage !== (prev?.stage ?? "unknown") && currentStage !== "unknown") score += 30;
-  const iterDelta = currentIteration - (prev?.iteration ?? 0);
-  if (iterDelta > 0) score += Math.min(30, iterDelta * 10);
-  const diffDelta = currentDiff - (prev?.diff_lines ?? 0);
-  if (diffDelta > 0) score += Math.min(20, Math.floor(diffDelta / 50) * 5);
-  if (progress.no_progress_count > 0) score -= progress.no_progress_count * 20;
-  return clampScore(score);
+  if (last.stage !== prev.stage) score += 30;
+  if ((last.iteration ?? 0) > (prev.iteration ?? 0)) score += 10;
+  const grew = (last.diff_lines ?? 0) - (prev.diff_lines ?? 0);
+  if (grew > 0) score += Math.min(20, Math.floor(grew / 50) * 5);
+  if (last.last_error) score -= last.last_error === prev.last_error ? 30 : 10;
+  return clampScore(score - progress.no_progress_count * 20);
 }
 
 /** By how many percent the snapshots with an error became fewer. Null when there is no trend. */
@@ -145,6 +136,9 @@ function errorReduction(progress: ProgressRecord): number | null {
 export function computeConvergence(totalErrors: number, progress: ProgressRecord | null): number {
   if (totalErrors <= 0) return 100;
   if (!progress) return 40;
+  const last = progress.snapshots.slice(-2).map((s) => Boolean(s.last_error));
+  // What failed before is mended: once may be luck, twice in a row is not.
+  if (last.length === 2 && !last[1]) return last[0] ? 75 : 100;
   const reduction = errorReduction(progress);
   if (reduction !== null && reduction > 50) return 100;
   if (reduction !== null && reduction > 0) return 75;

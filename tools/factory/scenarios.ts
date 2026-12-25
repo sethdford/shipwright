@@ -44,6 +44,7 @@ import {
   shareWorkers,
   shipsInOther,
 } from "./several-repos";
+import { slowEngineer, steep, vitalsCountRounds } from "./slow-progress";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -161,6 +162,16 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: handedBack,
     over: allSettled,
     deadlineS: 420,
+  },
+  {
+    name: "slow-progress",
+    shows: "an agent that mends one failing test per round is not stopped as stalled, and ships",
+    world: { respond: slowEngineer(), daemon: { max_retries: 0 } },
+    issues: steep,
+    beside: vitalsCountRounds,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
   },
   {
     name: "cheating-agent",

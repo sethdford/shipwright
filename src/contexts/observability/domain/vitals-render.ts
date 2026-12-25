@@ -79,11 +79,10 @@ export function renderVitalsDashboard(
   const traj = trajectoryLine(report.prev_score, report.health_score);
   if (traj) lines.push(traj);
   lines.push(`  Recommendation:  ${report.recommended_action}`, "");
-  if (report.pipeline.stage !== "unknown") {
-    lines.push(
-      `  Active: stage=${report.pipeline.stage} iter=${report.pipeline.iteration} elapsed=${report.pipeline.elapsed}`,
-      "",
-    );
+  const { stage, iteration, elapsed, status } = report.pipeline;
+  if (stage !== "unknown") {
+    const lead = status === "running" || status === "unknown" ? "Active" : `Ended (${status})`;
+    lines.push(`  ${lead}: stage=${stage} iter=${iteration} elapsed=${elapsed}`, "");
   }
   return [...lines, ...budgetTrajectoryNote(budgetTrajectory)].join("\n");
 }

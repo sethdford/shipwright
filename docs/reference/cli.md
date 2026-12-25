@@ -1925,14 +1925,14 @@ EXIT CODES
 
 ## `vitals`
 
-Real-time pipeline health scoring, adaptive limits, and budget trajectory
+How healthy a pipeline run is, from its stages, build rounds and budget
 
 ```text
 USAGE
   shipwright vitals [options]
 
 OPTIONS
-  --issue <N>           Issue number to check
+  --issue <N>           The last run of this issue (default: the run of this checkout)
   --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
   --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
   --json                Output raw JSON instead of dashboard
@@ -1942,8 +1942,9 @@ OPTIONS
   --help                Show this help
 
 SIGNALS
-  Momentum       (35%)  Stage advancement, iteration progress, diff growth
-  Convergence    (30%)  Error count trend across cycles
+  Read from the run history: every finished stage and every tested round of the build loop.
+  Momentum       (35%)  Stage advancement, build rounds, diff growth
+  Convergence    (30%)  Whether what failed before works now
   Budget         (20%)  Remaining budget vs burn rate
   Error Maturity (15%)  Unique errors vs total errors
 ```
