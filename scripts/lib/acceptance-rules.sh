@@ -6,6 +6,22 @@
 [[ -n "${_ACCEPTANCE_RULES_LOADED:-}" ]] && return 0
 _ACCEPTANCE_RULES_LOADED=1
 
+# _acceptance_size_check MANIFEST — returns 1 and prints why when the test files together are longer than
+# SW_ACCEPTANCE_MAX_LINES (set for a piece of a split issue, ADR-0064). Unset or 0: no limit.
+_acceptance_size_check() {
+    local manifest="$1" max="${SW_ACCEPTANCE_MAX_LINES:-0}" total=0 n p
+    [[ "$max" =~ ^[1-9][0-9]*$ ]] || return 0
+    while IFS= read -r p; do
+        [[ -z "$p" || "$p" == /* || "$p" == -* || "$p" == *..* || ! -f "$PROJECT_ROOT/$p" ]] && continue
+        n=$(wc -l < "$PROJECT_ROOT/$p")
+        total=$((total + n))
+    done < <(jq -r '.tests[]?.path // empty' "$manifest" 2>/dev/null || true)
+    [[ "$total" -le "$max" ]] && return 0
+    echo "✗ the test files have ${total} lines; at most ${max} leave room for the change itself."
+    echo "  Cover the same criteria in fewer lines: one table of cases, one short helper, no repeated setup."
+    return 1
+}
+
 # _acceptance_rules_check MANIFEST — runs SW_ACCEPTANCE_RULES_CMD (found by the pipeline in the trusted
 # checkout: the package.json script `arch:tests`) on the manifest's test files. The command is split
 # into words and run as an argv in PROJECT_ROOT, never through a shell, with only safe repo-relative
