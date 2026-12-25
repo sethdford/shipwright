@@ -8,6 +8,7 @@ import { buildEnvPorts } from "../env/build-env-ports";
 import { checkoutPreparer } from "../env/prepare-checkout";
 import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
+import { FetchDaemonNotifier } from "../orchestration/fetch-daemon-notifier";
 import { resolvePaths } from "../paths";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -170,6 +171,12 @@ function gitPorts(
   };
 }
 
+const OUTSIDE: Pick<PipelinePorts, "notify" | "sleep" | "httpStatus"> = {
+  notify: (url, text) => new FetchDaemonNotifier().notify(url, text),
+  sleep,
+  httpStatus,
+};
+
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -203,8 +210,7 @@ export function buildPipelinePorts(
     ...progressMarkerOf(env),
     ...ciRunOf(env),
     prepareCheckout: checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot)),
-    sleep,
-    httpStatus,
+    ...OUTSIDE,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),
     cwd,

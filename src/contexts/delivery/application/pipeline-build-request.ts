@@ -89,6 +89,7 @@ export async function buildLoopRequest(
     maxIterations: ctx.opts.maxIterations ?? stageCount(state, "build", "max_iterations", 20),
     ...(maxMinutes ? { maxMinutes } : {}),
     model: stageModel(state, "build", ctx.opts.model, role?.model),
+    ...(ctx.opts.fallbackModel ? { fallbackModel: ctx.opts.fallbackModel } : {}),
     ...(effort ? { effort } : {}),
     ...(hasDod ? { dodPath } : {}),
     local: ctx.opts.noGithub,

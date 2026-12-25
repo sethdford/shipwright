@@ -14,11 +14,13 @@ import type {
 import { describeRunOutcome } from "../domain/run-outcome";
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
+import { withFallbackModel } from "./fallback-model";
 import { withMeteredAgent, withMeteredReviewer } from "./metered-agent";
 import { hearPerson } from "./person-notes";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
+import { tellEnd, tellStart } from "./pipeline-notify";
 import { recordResumeFacts } from "./pipeline-resume";
 import { explainSpentBudget, withinRunBudget } from "./pipeline-run-budget";
 import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outcome";
@@ -247,6 +249,7 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
   }
   env.emit(describeRunOutcome(final));
   await env.ports.durability.queue.complete(env.fence, succeeded ? "succeeded" : "failed");
+  await tellEnd(env, final);
   return { exitCode: succeeded ? 0 : 1, runId: final.runId, status: final.status };
 }
 
@@ -259,7 +262,11 @@ export async function runOrchestrator(
   unmetered: PipelinePorts,
   emit: (line: string) => void,
 ): Promise<Result<PipelineRunResult, AdapterError>> {
-  const ports = withMeteredReviewer(withMeteredAgent(unmetered, initial.issueNumber), initial);
+  const metered = withMeteredAgent(
+    withFallbackModel(unmetered, opts.fallbackModel),
+    initial.issueNumber,
+  );
+  const ports = withMeteredReviewer(metered, initial);
   const fenceRes = await acquirePipelineLease(ports, initial.runId);
   if (!fenceRes.ok) return fenceRes;
   const startedAt = new Date(ports.now()).toISOString();
@@ -278,6 +285,7 @@ export async function runOrchestrator(
       at: startedAt,
       data: { template: template.name, goal: initial.goal, issue: initial.issueNumber },
     });
+    await tellStart(env, initial);
     const first = decide(initial, { type: "start" });
     const final = await applyEffects(first.state, first.effects, env);
     return ok(await finalizeRun(final, env));

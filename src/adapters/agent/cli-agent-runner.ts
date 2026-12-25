@@ -33,6 +33,7 @@ interface CliInvokeReq {
   readonly prompt: string;
   readonly cwd?: string;
   readonly model?: string;
+  readonly fallbackModel?: string;
   readonly effort?: string;
   readonly maxTurns?: number;
   readonly maxBudgetUsd?: number;
@@ -99,6 +100,7 @@ export class CliAgentRunner implements AgentRunner {
     const res = await this.invoke({
       prompt,
       model: req.model,
+      fallbackModel: req.fallbackModel,
       effort: req.effort,
       maxTurns: 3,
       maxBudgetUsd: req.maxBudgetUsd,
@@ -131,6 +133,7 @@ export class CliAgentRunner implements AgentRunner {
       prompt,
       cwd: spec.cwd,
       model: spec.model,
+      fallbackModel: spec.fallbackModel,
       effort: spec.effort,
       maxTurns: spec.maxTurns,
       maxBudgetUsd: spec.maxBudgetUsd,
@@ -159,6 +162,7 @@ export class CliAgentRunner implements AgentRunner {
       argv.push("--resume", req.resumeSessionId);
     }
     if (req.model) argv.push("--model", req.model);
+    if (req.fallbackModel) argv.push("--fallback-model", req.fallbackModel);
     if (req.effort) argv.push("--effort", req.effort);
     if (req.maxTurns !== undefined) argv.push("--max-turns", String(req.maxTurns));
     if (req.maxBudgetUsd !== undefined && req.maxBudgetUsd > 0) {

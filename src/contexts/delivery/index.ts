@@ -18,6 +18,7 @@ export * from "./application/migrate-cli";
 export { sendPersonNote } from "./application/person-notes";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
+export { optionsWithoutEffect, runInPlace } from "./application/pipeline-place";
 export {
   BUILDER_TOOLS,
   GRADER_INSTRUCTIONS,
@@ -238,6 +239,7 @@ export {
 } from "./domain/worktree";
 export type * from "./lesson-ports";
 export type * from "./loop-ports";
+export type * from "./pipeline-place-port";
 export type * from "./pipeline-ports";
 export type {
   CandidateVerifier,

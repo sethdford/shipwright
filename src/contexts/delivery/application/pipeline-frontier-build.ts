@@ -74,6 +74,7 @@ function subtaskRequest(b: SubtaskBuild, dir: string, goal: string): PipelineBui
     ...(build.fastCmd ? { fastTestCmd: build.fastCmd } : {}),
     maxIterations: ctx.opts.maxIterations ?? stageCount(state, "build", "max_iterations", 20),
     model: stageModel(state, "build", ctx.opts.model, role?.model),
+    ...(ctx.opts.fallbackModel ? { fallbackModel: ctx.opts.fallbackModel } : {}),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
     // One share of the budget stays for the build that follows.

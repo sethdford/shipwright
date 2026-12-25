@@ -130,6 +130,7 @@ export interface PipelineBuildLoopRequest extends LockedTestsRef {
   readonly maxIterations: number;
   readonly maxMinutes?: number;
   readonly model: string;
+  readonly fallbackModel?: string;
   readonly effort?: string;
   readonly dodPath?: string;
   readonly local: boolean;
@@ -270,6 +271,8 @@ export interface PipelinePorts {
   readonly ciRunId?: string;
   /** Installs the packages of a worktree made for this run; returns what to tell the person. */
   readonly prepareCheckout?: (repoRoot: string) => Promise<string>;
+  /** Tells a chat channel; a message that does not arrive is no fault of the run. */
+  readonly notify?: (webhookUrl: string, text: string) => Promise<void>;
   readonly sleep?: (ms: number) => Promise<void>;
   /** The status a URL answers a GET with, after redirects; null when it does not answer. */
   readonly httpStatus?: (url: string) => Promise<number | null>;

@@ -10,6 +10,7 @@ import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-ru
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
 import { LocalTwinRuntime } from "./delivery/local-twin-runtime";
+import { buildPipelinePlace } from "./delivery/pipeline-place";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
@@ -220,6 +221,15 @@ function buildCostStore(
   return new DurabilityCostStore(durability, home, () => new Date(), RunHistoryReader.fromEnv(env));
 }
 
+/** What a run of `shipwright pipeline` uses. Its ports look for the folder it is in when it begins. */
+const pipelineRunPorts = (
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+) => ({
+  pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
+  pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT)),
+});
+
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -244,7 +254,7 @@ export function buildSharedPorts(
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
     daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
-    pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
+    ...pipelineRunPorts(env, durability),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
     memory: once(() => buildMemoryPort(env, durability)),
     triage: once(() => buildTriagePort(env, durability)),

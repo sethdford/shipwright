@@ -126,6 +126,7 @@ flowchart LR
   adapters_delivery --> adapters_git
   adapters_delivery --> adapters_github
   adapters_delivery --> adapters_observability
+  adapters_delivery --> adapters_orchestration
   adapters_delivery --> adapters_process
   adapters_delivery --> adapters_proof
   adapters_delivery --> adapters_state

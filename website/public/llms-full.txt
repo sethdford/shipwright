@@ -2686,9 +2686,12 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
     ```
 
     ```bash
-    # Parallel-safe — each pipeline runs in its own git worktree
-    shipwright pipeline start --issue 123 --worktree
+    # Several at once — each in a checkout of its own, in the background
+    shipwright pipeline start --issue 123 --worktree --detach
+    shipwright pipeline start --issue 124 --worktree --detach
     ```
+
+    The checkouts are in `~/shipwright-worktrees` and your own folder stays as it is. A checkout goes away when its run is complete. It stays when the run failed or waits for you, so that you can approve or resume it there.
 
   </TabItem>
   <TabItem label="From a Goal">
@@ -5190,9 +5193,12 @@ shipwright pipeline start [flags]
 | `--parallel`            | Build the subtasks that `shipwright decompose` kept for the issue side by side |
 | `--self-heal <n>`       | Max self-healing cycles                                      |
 | `--skip-gates`          | Auto-approve all gates                                       |
-| `--worktree`            | Run pipeline in a git worktree for isolation                 |
-| `--worktree=<name>`     | Named worktree for parallel execution                        |
-| `--slack-webhook <url>` | Slack notification webhook                                   |
+| `--worktree`            | Run in a checkout of its own, so that several runs can work at once |
+| `--worktree=<name>`     | The same, with a name of your choice                         |
+| `--detach`, `-d`        | Run in the background and write to a log file                |
+| `--slack-webhook <url>` | Tell a Slack channel when the run starts, waits, stops or finishes |
+| `--fallback-model <m>`  | Use this model while the main one is busy or unavailable (default: `sonnet`) |
+| `--repo <path>`         | Work in another folder                                       |
 | `--acceptance <mode>`   | Spec-first acceptance tests: `enforce` (default), `warn`, `off` |
 | `--tdd`                 | Same as `--acceptance enforce`                               |
 

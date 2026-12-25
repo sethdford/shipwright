@@ -4,6 +4,7 @@ import type {
   ContextEnginePort,
   DeliveryPorts,
   LoopPorts,
+  PipelinePlacePort,
   PipelinePorts,
   StewardPorts,
   TrustPort,
@@ -92,6 +93,7 @@ export interface HarnessPorts {
   readonly fleet?: FleetPort;
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
+  readonly pipelinePlace?: PipelinePlacePort;
   readonly decompose?: DecomposePort;
   readonly split?: SplitPort;
   readonly memory?: MemoryCliPort;
@@ -168,6 +170,7 @@ function extraPorts(ports: HarnessPorts) {
     fleet: given(ports.fleet, "fleet ports"),
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
+    pipelinePlace: given(ports.pipelinePlace, "pipeline place"),
     decompose: given(ports.decompose, "decompose ports"),
     split: given(ports.split, "split ports"),
     memory: given(ports.memory, "memory ports"),

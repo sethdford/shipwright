@@ -13,8 +13,8 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright pipeline start --issue <N>`            | Full delivery pipeline for an issue               |
 | `shipwright pipeline start --issue <N> --worktree` | Pipeline in isolated git worktree (parallel-safe) |
 | `shipwright pipeline start --goal "..."`           | Pipeline from a goal description                  |
-| `shipwright pipeline start --detach`               | Start pipeline in background (tmux detached)      |
-| `shipwright pipeline start --foreground`           | Force foreground even with `--worktree`           |
+| `shipwright pipeline start --detach`               | Start pipeline in background, with a log file     |
+| `shipwright pipeline start --foreground`           | Stay in the foreground (the default)              |
 | `shipwright pipeline resume`                       | Resume from last stage                            |
 | `shipwright pipeline attach [issue]`               | Attach to running pipeline's tmux window          |
 | `shipwright pipeline tail [issue]`                 | Stream live pipeline output (like `tail -f`)      |

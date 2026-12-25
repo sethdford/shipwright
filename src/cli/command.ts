@@ -3,6 +3,7 @@ import type {
   ContextEnginePort,
   DeliveryPorts,
   LoopPorts,
+  PipelinePlacePort,
   PipelinePorts,
   StewardPorts,
   TrustPort,
@@ -119,6 +120,8 @@ export interface CommandContext {
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */
   readonly pipeline: () => PipelinePorts;
+  /** The folder and the background process of a pipeline run, built on first call. */
+  readonly pipelinePlace: () => PipelinePlacePort;
   /** Issue complexity and DAG scheduling ports for `shipwright decompose`, built on first call. */
   readonly decompose: () => DecomposePort;
   /** GitHub as `shipwright decompose split` uses it (ADR-0064), built on first call. */

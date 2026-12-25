@@ -171,6 +171,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
     if (req.testCmd) argv.push("--test-cmd", req.testCmd);
     if (req.fastTestCmd) argv.push("--fast-test-cmd", req.fastTestCmd);
     if (req.model) argv.push("--model", req.model);
+    if (req.fallbackModel) argv.push("--fallback-model", req.fallbackModel);
     if (req.effort) argv.push("--effort", req.effort);
     if (req.dodPath) argv.push("--definition-of-done", req.dodPath);
     if (req.local) argv.push("--local");

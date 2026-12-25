@@ -89,7 +89,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await browser?.close().catch(() => {});
     try { if (dashProc?.pid) process.kill(dashProc.pid, "SIGKILL"); } catch { /* gone */ }
     siteSrv?.close();
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it("renders all 6 dashboard destinations, ProofReceipt, Fleet grid, 5 DORA + DX Core 4, with 0 errors and no 2s HTTP storm", async () => {
