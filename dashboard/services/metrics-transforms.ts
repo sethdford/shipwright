@@ -1,10 +1,11 @@
 import type { DaemonEvent } from "../types/index.js";
 
+/** A rate is null while no run has ended: nothing was measured yet. */
 export interface FactoryEconomics {
   readonly cost_per_pr: number;
-  readonly first_pass_yield_pct: number;
-  readonly rework_rate_pct: number;
-  readonly autonomy_rate_pct: number;
+  readonly first_pass_yield_pct: number | null;
+  readonly rework_rate_pct: number | null;
+  readonly autonomy_rate_pct: number | null;
   readonly total_cost_usd: number;
   readonly shipped_prs: number;
   readonly rework_runs: number;
@@ -42,36 +43,35 @@ function runsWithPerson(events: readonly DaemonEvent[]): number {
   return new Set(helped.map((e) => e.issue || e.run_id || e.ts)).size;
 }
 
-/** Computes DORA 5th metric (Rework Rate) + DX Core 4 / Uber factory economics from events & spend. */
-export function computeFactoryEconomics(
-  events: readonly DaemonEvent[],
-  totalSpendUsd: number,
-): FactoryEconomics {
+const share = (part: number, whole: number): number | null =>
+  whole > 0 ? Math.round((Math.min(whole, Math.max(0, part)) / whole) * 1000) / 10 : null;
+
+/** What the runs of these events cost: each cost record, or what a run says at its end. */
+function spendOf(events: readonly DaemonEvent[]): number {
+  const usd = (type: string) =>
+    events.filter((e) => e.type === type).reduce((sum, e) => sum + (Number(e.cost_usd ?? 0) || 0), 0);
+  return usd("cost.record") || usd("pipeline.completed");
+}
+
+/** Computes DORA 5th metric (Rework Rate) + DX Core 4 / Uber factory economics from the events. */
+export function computeFactoryEconomics(events: readonly DaemonEvent[]): FactoryEconomics {
   const completed = events.filter((e) => e.type === "pipeline.completed");
   const shipped = completed.filter((e) => e.result === "success").length;
   const total = completed.length;
   const reworkRuns = countReworkRuns(events, total);
-  const reworkPct = total > 0 ? Math.round((reworkRuns / total) * 1000) / 10 : 0;
-  const firstPassPct = total > 0 ? Math.round((Math.max(0, shipped - reworkRuns) / total) * 1000) / 10 : 0;
+  const rework = share(reworkRuns, total);
   const spawns = events.filter((e) => e.type === "daemon.spawn").length;
-  const interventions = runsWithPerson(events);
-  const denom = Math.max(total, spawns);
-  const autonomyPct =
-    denom > 0 ? Math.max(0, Math.min(100, Math.round(((denom - interventions) / denom) * 1000) / 10)) : 100;
-  const spend =
-    totalSpendUsd > 0
-      ? totalSpendUsd
-      : completed.reduce((acc, e) => acc + (Number(e.cost_usd ?? 0) || 0), 0);
-  const costPerPr = shipped > 0 ? Math.round((spend / shipped) * 100) / 100 : 0;
+  const started = Math.max(total, spawns);
+  const spend = spendOf(events);
   return {
-    cost_per_pr: costPerPr,
-    first_pass_yield_pct: firstPassPct,
-    rework_rate_pct: reworkPct,
-    autonomy_rate_pct: autonomyPct,
+    cost_per_pr: shipped > 0 ? Math.round((spend / shipped) * 100) / 100 : 0,
+    first_pass_yield_pct: share(shipped - reworkRuns, total),
+    rework_rate_pct: rework,
+    autonomy_rate_pct: total > 0 ? share(started - runsWithPerson(events), started) : null,
     total_cost_usd: Math.round(spend * 100) / 100,
     shipped_prs: shipped,
     rework_runs: reworkRuns,
-    dora_rework_grade: gradeRework(reworkPct, total),
+    dora_rework_grade: gradeRework(rework ?? 0, total),
   };
 }
 

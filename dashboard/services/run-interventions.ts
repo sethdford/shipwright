@@ -1,5 +1,6 @@
 // Helper functions for process-tree run interventions invoked by dashboard/server.ts.
 
+import type { IssueRef } from "./issue-ref.js";
 import {
   pauseTrees,
   resumeLeftovers,
@@ -38,7 +39,7 @@ export function treeOk(r: TreeSignalResult): boolean {
 
 /** Pause, resume or stop each run's whole process tree. Several stops share one grace period. */
 export async function runActions(
-  issues: number[],
+  issues: IssueRef[],
   jobs: Array<Record<string, unknown> | null>,
   action: RunAction,
 ): Promise<TreeSignalResult[]> {
@@ -65,14 +66,14 @@ export async function runEmergencyBrake(
   paused: number;
   running: number;
   queued: number;
-  jobs: Array<TreeSignalResult & { issue: number }>;
+  jobs: Array<TreeSignalResult & { issue: IssueRef }>;
 }> {
   const activeJobs =
     (daemonState?.active_jobs as Array<Record<string, unknown>>) || [];
   const queued = ((daemonState?.queued as Array<unknown>) || []).length;
   const trees = await pauseTrees(activeJobs.map(treeJob));
   const jobs = trees.map((r, i) => ({
-    issue: activeJobs[i].issue as number,
+    issue: activeJobs[i].issue as IssueRef,
     ...r,
   }));
   const paused = jobs.filter(
@@ -82,10 +83,10 @@ export async function runEmergencyBrake(
 }
 
 export async function runBulkIntervention(
-  issues: number[],
+  issues: IssueRef[],
   jobs: Array<Record<string, unknown> | null>,
   action: RunAction,
-): Promise<Array<TreeSignalResult & { issue: number; ok: boolean }>> {
+): Promise<Array<TreeSignalResult & { issue: IssueRef; ok: boolean }>> {
   const signalled = await runActions(issues, jobs, action);
   return signalled.map((r, i) => ({
     issue: issues[i],

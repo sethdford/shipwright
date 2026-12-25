@@ -1,7 +1,7 @@
 // Team tab - connected developers grid + team activity
 
 import * as api from "../core/api";
-import { escapeHtml, timeAgo } from "../core/helpers";
+import { escapeHtml, issueLabel, timeAgo } from "../core/helpers";
 import { store } from "../core/state";
 import { icon } from "../design/icons";
 import type { FleetState, TeamActivityEvent, TeamData, TeamDeveloper, View } from "../types/api";
@@ -26,7 +26,7 @@ function renderDeveloperCard(dev: TeamDeveloper): string {
   const pipelines = (dev.active_jobs || [])
     .map(
       (job) =>
-        `<div class="team-card-pipeline-item"><span class="team-card-pipeline-issue">#${escapeHtml(String(job.issue))}</span>` +
+        `<div class="team-card-pipeline-item"><span class="team-card-pipeline-issue">${escapeHtml(issueLabel(job.issue))}</span>` +
         `<span class="team-card-pipeline-stage">${escapeHtml(job.stage || "\u2014")}</span></div>`,
     )
     .join("");
@@ -74,7 +74,7 @@ function renderTeamActivity(events: TeamActivityEvent[]): void {
 
 function formatTeamEvent(evt: TeamActivityEvent): string {
   const type = String(evt.type || "");
-  const issue = evt.issue ? ` #${escapeHtml(String(evt.issue))}` : "";
+  const issue = evt.issue ? ` ${escapeHtml(issueLabel(evt.issue))}` : "";
   if (type.includes("pipeline.started")) return `Pipeline started${issue}`;
   if (type.includes("pipeline.completed") || type.includes("pipeline_completed")) {
     return `Pipeline ${evt.result === "success" ? "\u2713" : "\u2717"}${issue}`;

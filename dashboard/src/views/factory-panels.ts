@@ -3,7 +3,7 @@
 
 import { GLYPHS, setPill } from "../components/ui/pill";
 import * as api from "../core/api";
-import { escapeHtml, formatTime } from "../core/helpers";
+import { escapeHtml, formatTime, issueLabel } from "../core/helpers";
 import type {
   BreakerSnapshot,
   FactoryEconomics,
@@ -71,6 +71,13 @@ function econCard(label: string, value: string, sub: string, tone: string): stri
   );
 }
 
+/** A rate that nothing was measured for is a dash, not a bad or perfect score. */
+function rateCard(label: string, pct: number | null, sub: string, toneOf: (pct: number) => string): string {
+  return pct === null
+    ? econCard(label, "\u2014", "no run has ended yet", "neutral")
+    : econCard(label, `${pct.toFixed(1)}%`, sub, toneOf(pct));
+}
+
 /** Renders DX Core 4 + Uber Factory Economics strip (Cost/PR, First-Pass Yield, Rework, Autonomy). */
 export function renderFactoryEconomics(econ: FactoryEconomics | undefined, container: HTMLElement | null): void {
   if (!container) return;
@@ -81,24 +88,13 @@ export function renderFactoryEconomics(econ: FactoryEconomics | undefined, conta
     `${econ.shipped_prs} shipped \u00b7 $${econ.total_cost_usd.toFixed(2)} total`,
     econ.cost_per_pr > 25 ? "warn" : "ok",
   );
-  const c2 = econCard(
-    "First-Pass Yield",
-    `${econ.first_pass_yield_pct.toFixed(1)}%`,
-    "merged without self-heal rework",
-    econ.first_pass_yield_pct >= 80 ? "ok" : econ.first_pass_yield_pct >= 60 ? "warn" : "danger",
-  );
-  const c3 = econCard(
-    "Rework Rate (DORA 5)",
-    `${econ.rework_rate_pct.toFixed(1)}%`,
-    `${econ.rework_runs} rework runs \u00b7 ${econ.dora_rework_grade}`,
-    econ.rework_rate_pct <= 15 ? "ok" : econ.rework_rate_pct <= 30 ? "warn" : "danger",
-  );
-  const c4 = econCard(
-    "Autonomy Rate",
-    `${econ.autonomy_rate_pct.toFixed(1)}%`,
-    "completed without human override",
-    econ.autonomy_rate_pct >= 85 ? "ok" : "warn",
-  );
+  const c2 = rateCard("First-Pass Yield", econ.first_pass_yield_pct, "merged without self-heal rework", (pct) =>
+    pct >= 80 ? "ok" : pct >= 60 ? "warn" : "danger");
+  const rework = `${econ.rework_runs} rework runs \u00b7 ${econ.dora_rework_grade}`;
+  const c3 = rateCard("Rework Rate (DORA 5)", econ.rework_rate_pct, rework, (pct) =>
+    pct <= 15 ? "ok" : pct <= 30 ? "warn" : "danger");
+  const c4 = rateCard("Autonomy Rate", econ.autonomy_rate_pct, "completed without human override", (pct) =>
+    pct >= 85 ? "ok" : "warn");
   let gridSlot = container.querySelector<HTMLElement>("[data-econ-grid]");
   if (!gridSlot) {
     gridSlot = document.createElement("div");
@@ -174,7 +170,7 @@ export function loadAuditLogInto(containerId: string): void {
           .map((e) => {
             const ts = e.ts ? formatTime(String(e.ts)) : "";
             const action = String(e.action || "unknown");
-            const issue = e.issue ? ` #${e.issue}` : "";
+            const issue = e.issue ? ` ${escapeHtml(issueLabel(e.issue))}` : "";
             const details = Object.entries(e)
               .filter(([k]) => !["ts", "ts_epoch", "action", "issue"].includes(k))
               .map(([k, v]) => `${k}: ${String(v)}`)

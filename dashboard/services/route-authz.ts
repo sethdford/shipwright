@@ -64,7 +64,7 @@ export const MUTATING_ROUTES: readonly RouteRule[] = [
   rule("POST", /^\/api\/daemon\/(start|stop|pause|resume|patrol)$/, "control-daemon"),
   rule("POST", /^\/api\/machines\/[^/]+\/health-check$/, "control-daemon"),
   // Approvals and HITL governance controls.
-  rule("POST", /^\/api\/approval-gates\/\d+\/(approve|reject)$/, "approve"),
+  rule("POST", /^\/api\/approval-gates\/[^/]+\/(approve|reject)$/, "approve"),
   rule("POST", /^\/api\/frontier\/hitl$/, "approve"),
   // Configuration and telemetry ingest.
   rule("POST", /^\/api\/machines$/, "configure"),

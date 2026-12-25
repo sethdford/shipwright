@@ -1,6 +1,7 @@
 // Pure scoring, filtering, and command construction for the command palette.
 
-import type { FleetState } from "../types/api";
+import { issueLabel } from "../core/helpers";
+import type { FleetState, IssueRef } from "../types/api";
 
 export type CommandKind = "destination" | "run" | "action";
 
@@ -20,11 +21,11 @@ export interface CommandContext {
   fleet: FleetState | null;
   canAct: boolean;
   go(dest: string): void;
-  openRun(issue: number): void;
-  isPaused(issue: number): boolean;
-  pauseRun(issue: number): void;
-  resumeRun(issue: number): void;
-  stopRun(issue: number, stage: string): void;
+  openRun(issue: IssueRef): void;
+  isPaused(issue: IssueRef): boolean;
+  pauseRun(issue: IssueRef): void;
+  resumeRun(issue: IssueRef): void;
+  stopRun(issue: IssueRef, stage: string): void;
   emergencyBrake(): void;
   brakeEngaged?: boolean;
   toggleTheme(): void;
@@ -75,27 +76,27 @@ export function filterCommands(
 
 function runActionCommands(
   ctx: CommandContext,
-  p: { issue: number; stage: string },
+  p: { issue: IssueRef; stage: string },
 ): Command[] {
   const n = p.issue;
   const toggle: Command = ctx.isPaused(n)
     ? {
         id: `resume-${n}`,
-        label: `Resume run #${n}`,
+        label: `Resume run ${issueLabel(n)}`,
         kind: "action",
         needsQuery: true,
         run: () => ctx.resumeRun(n),
       }
     : {
         id: `pause-${n}`,
-        label: `Pause run #${n}`,
+        label: `Pause run ${issueLabel(n)}`,
         kind: "action",
         needsQuery: true,
         run: () => ctx.pauseRun(n),
       };
   const stop: Command = {
     id: `stop-${n}`,
-    label: `Stop run #${n}…`,
+    label: `Stop run ${issueLabel(n)}…`,
     kind: "action",
     needsQuery: true,
     danger: true,
@@ -161,7 +162,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   const runs = ctx.fleet?.pipelines ?? [];
   const runCmds: Command[] = runs.map((p) => ({
     id: `open-${p.issue}`,
-    label: `Open run #${p.issue} ${p.title || "Untitled"}`,
+    label: `Open run ${issueLabel(p.issue)} ${p.title || "Untitled"}`,
     kind: "run",
     keywords: p.stage,
     run: () => ctx.openRun(p.issue),

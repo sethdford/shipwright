@@ -3,7 +3,7 @@
 import { renderPipelineSVG } from "../components/charts/pipeline-rail";
 import { renderCostTicker } from "../components/header";
 import * as api from "../core/api";
-import { animateValue, escapeHtml, fmtNum, formatDuration, formatTime, getBadgeClass, getTypeShort } from "../core/helpers";
+import { animateValue, escapeHtml, fmtNum, formatDuration, formatTime, getBadgeClass, getTypeShort, issueLabel, toIssue } from "../core/helpers";
 import { switchTab } from "../core/router";
 import { store } from "../core/state";
 import { icon } from "../design/icons";
@@ -72,8 +72,8 @@ function renderOverviewPipelines(data: FleetState): void {
       const meta = [linesText, testsText].filter(Boolean).join(" <span>\u00b7</span> ");
       const anim = firstRender ? ` style="animation-delay:${idx * 0.05}s"` : "";
       return (
-        `<div class="pipeline-card" data-issue="${p.issue}"${anim}>` +
-        `<div class="pipeline-header"><span class="pipeline-issue">#${p.issue}</span>` +
+        `<div class="pipeline-card" data-issue="${escapeHtml(String(p.issue))}"${anim}>` +
+        `<div class="pipeline-header"><span class="pipeline-issue">${escapeHtml(issueLabel(p.issue))}</span>` +
         `<span class="pipeline-title">${escapeHtml(p.title)}</span><span class="pipeline-elapsed">${formatDuration(p.elapsed_s)}</span></div>` +
         `<div class="pipeline-svg-wrap">${renderPipelineSVG(p)}</div>` +
         `<div class="pipeline-iter"><span class="pipeline-iter-label">Iteration ${curIter}/${maxIter}</span>` +
@@ -87,7 +87,7 @@ function renderOverviewPipelines(data: FleetState): void {
   container.querySelectorAll(".pipeline-card").forEach((card) => {
     card.addEventListener("click", () => {
       const issue = card.getAttribute("data-issue");
-      if (issue) { switchTab("pipelines"); fetchPipelineDetail(Number(issue)); }
+      if (issue) { switchTab("pipelines"); fetchPipelineDetail(toIssue(issue)); }
     });
   });
 }
@@ -95,8 +95,8 @@ function renderOverviewPipelines(data: FleetState): void {
 function renderQueueRow(q: QueueItem, i: number): string {
   const costEst = q.estimated_cost != null ? ` <span class="queue-cost-est">~$${q.estimated_cost.toFixed(2)}</span>` : "";
   return (
-    `<div class="queue-row" data-queue-idx="${i}" data-issue="${q.issue}">` +
-    `<span class="queue-issue">#${q.issue}</span><span class="queue-title-text">${escapeHtml(q.title)}</span>` +
+    `<div class="queue-row" data-queue-idx="${i}" data-issue="${escapeHtml(String(q.issue))}">` +
+    `<span class="queue-issue">${escapeHtml(issueLabel(q.issue))}</span><span class="queue-title-text">${escapeHtml(q.title)}</span>` +
     `<span class="queue-score">${q.score != null ? q.score : "\u2014"}</span>${costEst}</div>` +
     `<div class="queue-scoring-detail" id="queue-detail-${i}" style="display:none">` +
     (q.factors ? renderScoringFactors(q.factors as unknown as Record<string, unknown>) : "") +

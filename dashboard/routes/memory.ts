@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
+import { issueInPath, issueNumber } from "../services/issue-ref.js";
 import type { DaemonEvent } from "../types/index.js";
 
 export interface MemoryRouteDeps {
@@ -31,9 +32,10 @@ function handleFailurePatterns(deps: MemoryRouteDeps): Response {
 
 export function handleMemoryAndPatrolRoute(pathname: string, deps: MemoryRouteDeps): Response | null {
   if (pathname.startsWith("/api/memory/failures/")) {
-    const issueNum = parseInt(pathname.split("/")[4] || "0", 10);
-    if (!issueNum || Number.isNaN(issueNum)) return jsonRes({ error: "Invalid issue number" }, 400);
+    const issue = issueInPath(pathname, 4);
+    if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
     const allPatterns = deps.readMemoryFiles("failures.json") as Array<Record<string, unknown>>;
+    const issueNum = issueNumber(issue);
     const matched = allPatterns.filter((p) => {
       const issues = (p.issues as number[]) || [];
       return issues.includes(issueNum) || (p.issue as number) === issueNum;

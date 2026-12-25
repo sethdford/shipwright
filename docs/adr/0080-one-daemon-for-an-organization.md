@@ -26,6 +26,9 @@ its limit counts per repository. Seth chose to build the organization mode.
 6. **Settings that nothing read are gone:** `dashboard_url`, `health.heartbeat_timeout_s`, `health.checkpoint_enabled` and
    the file `config/defaults.json`. A test refuses a daemon setting that nothing reads.
 
+7. **The dashboard names an issue `owner/name#5` while several repositories are at work**, and `5` while one is. The feed
+   decides it once, for every event, job and waiting run, so a button never reaches the run of another repository.
+
 ## Consequences
 
 - One search answers at most 1000 issues. With more open ones, a repository can wait until others have less.
