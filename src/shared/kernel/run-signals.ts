@@ -17,6 +17,10 @@ export const goOnSignal = (stage: string): string => `go-on:${stage}`;
 export const issueRunId = (issue: number | string, repo?: string): string =>
   repo ? `issue-${issue}#${repo}` : `issue-${issue}`;
 
+/** What a person calls it: `acme/calc#5` where several repositories are at work, else `#5`. */
+export const issueName = ({ issue, repo }: { readonly issue?: unknown; readonly repo?: unknown }) =>
+  `${repo ?? ""}#${issue ?? ""}`;
+
 /** Tells a run to stop, or the daemon when it is sent to `issueRunId`. Its payload may say why, as `reason`. */
 export const CANCEL_SIGNAL = "cancel";
 

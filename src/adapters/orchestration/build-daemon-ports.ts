@@ -16,6 +16,23 @@ import { GhDaemonIssueSource } from "./gh-daemon-issues";
 import { NodeDaemonRuntime } from "./node-daemon-runtime";
 import { ProcessDaemonWorker } from "./process-daemon-worker";
 
+const observer = (
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+  runner: BunProcessRunner,
+  repo: string,
+) => {
+  const { home, stateDir } = resolvePaths(env);
+  return new FsDaemonObservabilityReader(
+    stateDir,
+    join(home, ".shipwright"),
+    join(cwd, "scripts"),
+    RunHistoryReader.fromEnv(env),
+    () => lessonRepo(runner, cwd),
+    repo,
+  );
+};
+
 /** Wires durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
 export function buildDaemonPorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -27,7 +44,6 @@ export function buildDaemonPorts(
 ): DaemonPorts {
   const paths = resolvePaths(env);
   const store = repo ? repoScoped(durability, repo) : durability;
-  const legacyDir = join(paths.home, ".shipwright");
   const scriptDir = join(repoRoot, "scripts");
   const runner = new BunProcessRunner();
   return {
@@ -45,14 +61,7 @@ export function buildDaemonPorts(
     ),
     issues: new GhDaemonIssueSource(runner),
     workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env, repo),
-    obs: new FsDaemonObservabilityReader(
-      paths.stateDir,
-      legacyDir,
-      join(cwd, "scripts"),
-      RunHistoryReader.fromEnv(env),
-      () => lessonRepo(runner, cwd),
-      repo,
-    ),
+    obs: observer(env, cwd, runner, repo),
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",

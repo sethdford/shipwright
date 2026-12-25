@@ -1424,8 +1424,9 @@ Fleet management (`shipwright fleet`) lets you run autonomous daemons across all
 1. You define a `fleet-config.json` listing your repositories and per-repo overrides
 2. `shipwright fleet start` spawns a daemon for each repo in its own tmux session
 3. Each daemon watches GitHub issues independently, running pipelines as issues arrive
-4. `shipwright fleet status` shows a unified dashboard across all repos
-5. `shipwright fleet metrics` aggregates DORA metrics fleet-wide
+4. Each repository has its own queue, checkouts (`~/shipwright-worktrees/<owner>/<repo>`) and logs (`~/.shipwright/logs/<owner>/<repo>`), so issue #5 of one is never taken for issue #5 of another. The daily budget and the emergency brake count for all of them together
+5. `shipwright fleet status` shows a unified dashboard across all repos
+6. `shipwright fleet metrics` aggregates DORA metrics fleet-wide
 
 ## Quick Start
 
@@ -1563,6 +1564,8 @@ Team members or worker machines join with an invite token. The token is never pa
 - **Auto-detection** — `fleet init` scans sibling directories for git repos, so run it from a directory alongside your projects.
 - **Existing configs respected** — If a repo already has a `daemon-config.json`, the fleet won't overwrite it.
 - **Shared events** — When `shared_events` is `true`, all repos write to the same events log, enabling cross-repo DORA aggregation.
+- **One daemon** — `shipwright daemon status --repo owner/name` (also `stop`, `logs` and `metrics`) is about the daemon of one repository. `shipwright daemon start --repo owner/name` starts one by hand, next to the others. Two daemons can't work in the same checkout; the second one says so and ends.
+- **Answering a run** — `shipwright pipeline approve --issue owner/name#5` names the repository. Inside its folder `--issue 5` is enough.
 - **tmux sessions** — Each repo gets a tmux session named `shipwright-fleet-<repo>`. Attach with `tmux attach -t shipwright-fleet-api` to debug.
 
 ---
@@ -5202,6 +5205,7 @@ Background daemon for autonomous issue processing with intelligent triage, adapt
 | `--config <path>` | Path to daemon-config.json              | `.claude/daemon-config.json` |
 | `--detach`, `-d`  | Run in a detached tmux session          | off                          |
 | `--no-github`     | Disable GitHub API calls (dry-run mode) | off                          |
+| `--repo <owner/name>` | Work for this repository next to the daemons of others (all commands but `init`) | off |
 
 **Metrics flags:**
 
@@ -5224,6 +5228,7 @@ shipwright daemon init                           # Generate config file
 shipwright daemon start                          # Start watching in foreground
 shipwright daemon start --detach                 # Start in background tmux session
 shipwright daemon start --config my-config.json  # Custom config
+shipwright daemon start --repo acme/web          # Next to the daemons of other repositories
 shipwright daemon status                         # Show active jobs and queue
 shipwright daemon stop                           # Graceful shutdown
 shipwright daemon logs --follow                  # Tail the daemon log

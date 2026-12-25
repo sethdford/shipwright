@@ -1,4 +1,4 @@
-import { issueRunId } from "../../../shared/kernel/run-signals";
+import { issueName, issueRunId } from "../../../shared/kernel/run-signals";
 import { formatDuration } from "../../../shared/kernel/text";
 import type { DaemonPorts, WaitingRun } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -92,11 +92,16 @@ export async function leaveWaiting(
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
-function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string, repo = ""): string {
+function waitingComment(
+  issue: number,
+  waiting: WaitingAt,
+  watchLabel: string,
+  repo?: string,
+): string {
   const { stage, worktree } = waiting;
   const folder = worktree.split("/").at(-1);
   const answer = (what: string) =>
-    `shipwright pipeline ${what} --issue ${repo && `${repo}#`}${issue}`;
+    `shipwright pipeline ${what} --issue ${repo ? issueName({ issue, repo }) : issue}`;
   return [
     `The pipeline for issue #${issue} is waiting for a person to approve its \`${stage}\` stage.`,
     ...(stage === "merge" ? ["A comment on the pull request says why."] : []),

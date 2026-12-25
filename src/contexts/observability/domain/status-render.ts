@@ -1,3 +1,4 @@
+import { issueName } from "../../../shared/kernel/run-signals";
 import { endMark } from "../../../shared/kernel/run-summary";
 import { formatElapsed, formatEventTime, formatTimestampHuman } from "./status";
 import type {
@@ -13,10 +14,6 @@ import type {
   WorktreePipelineMeta,
 } from "./status-types";
 
-/** `acme/calc#5` where several repositories are at work, else `#5`. */
-const issueName = ({ issue, repo }: { readonly issue?: unknown; readonly repo?: unknown }) =>
-  `${repo ?? ""}#${issue ?? ""}`;
-
 const RULE = "  ──────────────────────────────────────────";
 
 export interface HumanStatusData {
@@ -25,7 +22,7 @@ export interface HumanStatusData {
   readonly teams: readonly TeamConfigRecord[];
   readonly taskLists: readonly TaskListRecord[];
   readonly daemon: DaemonStateSnapshot | null;
-  readonly worktreeMeta: ReadonlyMap<number, WorktreePipelineMeta>;
+  readonly worktreeMeta: ReadonlyMap<string, WorktreePipelineMeta>;
   readonly events: readonly StatusEventRecord[];
   readonly tracker: TrackerConfigRecord | null;
   readonly heartbeats: readonly HeartbeatRecord[];
@@ -135,7 +132,7 @@ function renderDaemonEvent(evt: StatusEventRecord): string | null {
     case "stage.completed":
       return `    ${time}  ● ${issueName(evt)} completed ${evt.stage ?? ""}`;
     case "daemon.poll":
-      return `    ${time}  ⟳ Polled — ${evt.issues_found ?? 0} issue(s) found`;
+      return `    ${time}  ⟳ Looked for issues, ${evt.active ?? 0} at work`;
     default:
       return null;
   }
@@ -143,7 +140,7 @@ function renderDaemonEvent(evt: StatusEventRecord): string | null {
 
 function renderDaemonLists(
   daemon: DaemonStateSnapshot,
-  worktreeMeta: ReadonlyMap<number, WorktreePipelineMeta>,
+  worktreeMeta: ReadonlyMap<string, WorktreePipelineMeta>,
   events: readonly StatusEventRecord[],
   nowMs: number,
 ): string[] {
@@ -151,15 +148,13 @@ function renderDaemonLists(
   if (daemon.active_jobs.length > 0) {
     lines.push("", `  Active Jobs (${daemon.active_jobs.length})`);
     for (const job of daemon.active_jobs) {
-      lines.push(...renderActiveJob(job, daemon.titles, worktreeMeta.get(job.issue), nowMs));
+      lines.push(...renderActiveJob(job, daemon.titles, worktreeMeta.get(issueName(job)), nowMs));
     }
   }
   if (daemon.queued.length > 0) {
     lines.push("", `  Queued (${daemon.queued.length})`);
     for (const q of daemon.queued) {
-      const title = daemon.titles?.[String(q)];
-      const suffix = title ? `  ${title}` : "";
-      lines.push(`    #${q}${suffix}`);
+      lines.push(`    #${q}  ${daemon.titles?.[String(q)] ?? ""}`.trimEnd());
     }
   }
   if (daemon.recent_completions.length > 0) {
@@ -175,7 +170,7 @@ function renderDaemonLists(
 
 function renderDaemonSection(
   daemon: DaemonStateSnapshot | null,
-  worktreeMeta: ReadonlyMap<number, WorktreePipelineMeta>,
+  worktreeMeta: ReadonlyMap<string, WorktreePipelineMeta>,
   events: readonly StatusEventRecord[],
   nowMs: number,
 ): string[] {

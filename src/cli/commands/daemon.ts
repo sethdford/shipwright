@@ -19,7 +19,11 @@ import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { CliIO, Command, CommandContext } from "../command";
 
-function printResult<T>(res: Result<T, AdapterError>, io: CliIO, onOk: (value: T) => void): number {
+function printResult<T>(
+  res: Result<T, AdapterError>,
+  io: CliIO,
+  onOk: (value: T) => unknown,
+): number {
   if (!res.ok) {
     io.err(`✗ ${res.error.message}`);
     return 1;
@@ -86,11 +90,8 @@ async function runActiveSubcommand(
     once: opts.once,
     onLog: (line) => io.out(line),
   });
-  return printResult(res, io, (v) => {
-    if (v.mode === "detached") {
-      io.out(`Daemon started in detached tmux session: ${daemonSession(ports)}`);
-    }
-  });
+  const detached = `Daemon started in detached tmux session: ${daemonSession(ports)}`;
+  return printResult(res, io, (v) => v.mode === "detached" && io.out(detached));
 }
 
 export const daemonCommand: Command = {

@@ -69,7 +69,7 @@ export interface StatusEventRecord {
   readonly result?: string;
   readonly duration_s?: number;
   readonly stage?: string;
-  readonly issues_found?: number;
+  readonly active?: number;
 }
 
 export interface HeartbeatRecord {

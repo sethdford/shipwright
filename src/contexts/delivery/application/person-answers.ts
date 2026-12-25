@@ -6,6 +6,7 @@ import type { RunEvent } from "../../../shared/kernel/run-history";
 import {
   CANCEL_SIGNAL,
   goOnSignal,
+  issueName,
   issueRunId,
   stoppedByPerson,
 } from "../../../shared/kernel/run-signals";
@@ -45,7 +46,7 @@ export function openRunOf(
   const [first, another] = open;
   if (!first) return refuse(`No run of issue ${repo}#${number} is open.`);
   const run = another ? open.find((r) => r.repo === here) : first;
-  const names = open.map((r) => `${r.repo ?? ""}#${number}`).join(", ");
+  const names = open.map(issueName).join(", ");
   return run ? ok(run) : refuse(`Several repositories have such a run; name one of ${names}.`);
 }
 
