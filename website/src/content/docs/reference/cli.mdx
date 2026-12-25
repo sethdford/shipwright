@@ -232,6 +232,7 @@ Background daemon for autonomous issue processing with intelligent triage, adapt
 | `--config <path>` | Path to daemon-config.json              | `.claude/daemon-config.json` |
 | `--detach`, `-d`  | Run in a detached tmux session          | off                          |
 | `--no-github`     | Disable GitHub API calls (dry-run mode) | off                          |
+| `--repo <owner/name>` | Work for this repository next to the daemons of others (all commands but `init`) | off |
 
 **Metrics flags:**
 
@@ -254,6 +255,7 @@ shipwright daemon init                           # Generate config file
 shipwright daemon start                          # Start watching in foreground
 shipwright daemon start --detach                 # Start in background tmux session
 shipwright daemon start --config my-config.json  # Custom config
+shipwright daemon start --repo acme/web          # Next to the daemons of other repositories
 shipwright daemon status                         # Show active jobs and queue
 shipwright daemon stop                           # Graceful shutdown
 shipwright daemon logs --follow                  # Tail the daemon log

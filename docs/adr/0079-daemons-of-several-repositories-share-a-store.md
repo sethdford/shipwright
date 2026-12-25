@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-12-25
-Builds on: [ADR-0067](0067-machines-share-the-queue-in-postgres.md)
+Builds on: [ADR-0067](0067-shared-postgres-really-shares-the-state.md)
 
 ## Context
 

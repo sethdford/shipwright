@@ -348,7 +348,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0074 Speak A2A 1.0 as it is written](adr/0074-speak-a2a-1-0-as-it-is-written.md)
 - [0075 A loop can work in a copy, with several agents](adr/0075-a-loop-can-work-in-a-copy-with-several-agents.md)
 - [0076 A control acts on the run, or says that it cannot](adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md)
-- [0077 Learning reads the run history](adr/0077-learning-reads-the-run-history.md)
+- [0077 The questions from comparing words do not hold a merge](adr/0077-word-questions-do-not-hold-a-merge.md)
+- [0078 Learning reads the run history](adr/0078-learning-reads-the-run-history.md)
 - [0079 Daemons of several repositories share a store](adr/0079-daemons-of-several-repositories-share-a-store.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
