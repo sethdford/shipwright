@@ -1,15 +1,46 @@
 ---
 title: A2A v1.0 Protocol & Per-Model ROI
-description: Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
+description: Hand work to Shipwright from any A2A 1.0 agent, call other agents from the command line, and per-model cost-to-merged-PR ROI attribution.
 ---
 
 Shipwright speaks the **Linux Foundation Agent-to-Agent (A2A) v1.0** protocol natively so external orchestrators, IDE agents, and multi-factory fleets can discover its skills, hand it work, and follow that work to a merged pull request over HTTP + JSON-RPC 2.0.
 
-## Signed A2A v1.0 Agent Card
+## Use it from another agent
 
-Every running Shipwright dashboard serves its signed Agent Card at `GET /.well-known/agent.json` (and via `shipwright agent-card --url <origin>`):
+Any client that follows the [A2A 1.0 specification](https://a2a-protocol.org/v1.0.0/specification/) over JSON-RPC works. It finds the card at `GET /.well-known/agent-card.json` and sends its messages to `POST /a2a`. This is the official JavaScript kit, [`@a2a-js/sdk`](https://github.com/a2aproject/a2a-js), which the tests of Shipwright use too:
 
-- `protocolVersion: "1.0.0"`
+```js
+import { Role } from "@a2a-js/sdk";
+import { ClientFactory } from "@a2a-js/sdk/client";
+
+const client = await new ClientFactory().createFromUrl("http://127.0.0.1:8767");
+const text = "Add CSV export to the report page. It must quote fields that contain a comma.";
+const message = {
+  messageId: "export-1",
+  role: Role.ROLE_USER,
+  parts: [{ content: { $case: "text", value: text } }],
+};
+for await (const event of client.sendMessageStream({ message })) {
+  console.log(event.payload);
+}
+```
+
+| Method | What it does |
+| --- | --- |
+| `SendMessage` | Hands over a task and answers at once with its state. |
+| `SendStreamingMessage` | Hands over a task and tells each change until it ends or needs a person. |
+| `GetTask` | Tells how a task stands. |
+| `CancelTask` | Withdraws a task, until a run begins. |
+| `SubscribeToTask` | Tells each further change of a task that has not ended. |
+
+- The `messageId` is also the id of the task, so a message that is sent twice is one task.
+- Name another skill in the metadata of the message: `"metadata": { "skill": "spec-check" }`.
+- A task takes no second message. `ListTasks`, push notifications, gRPC and REST are not offered.
+
+## The agent card
+
+Shipwright also keeps the older card at `GET /.well-known/agent.json` (`shipwright agent-card --url <origin>` prints it):
+
 - `rpcEndpoint: "<origin>/a2a"`
 - `cardIntegrity: { alg: "sha256", digest: "..." }` over the canonical card payload
 - `skills`: what `POST /a2a` really answers:
@@ -21,7 +52,7 @@ Every running Shipwright dashboard serves its signed Agent Card at `GET /.well-k
 | `model-roi` | Cost per merged PR, first-pass merge rate and rework by model, for the number of days in the text. Answers at once. |
 
 ```bash
-# Generate the A2A v1.0 Agent Card from the CLI
+# Print the card
 shipwright agent-card --url https://factory.internal
 ```
 
@@ -40,7 +71,9 @@ shipwright a2a get http://127.0.0.1:8767 --allow-loopback --task-id export-1
 shipwright a2a cancel http://127.0.0.1:8767 --allow-loopback --task-id export-1
 ```
 
-Any other client uses the same four methods: `tasks/send`, `tasks/sendSubscribe` (server-sent events), `tasks/get` and `tasks/cancel`.
+`shipwright a2a` works with other vendors' agents too. It reads the agent's card and speaks A2A 1.0 when the card offers it. It refuses a card that points to another host than the one you named, so your token stays there.
+
+`POST /a2a` still answers the names from before 1.0: `tasks/send`, `tasks/sendSubscribe` (server-sent events), `tasks/get` and `tasks/cancel`.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8767/a2a \

@@ -86,6 +86,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
 | [0071](0071-a-task-of-another-agent-is-an-issue.md) | A task sent over A2A becomes a labelled issue that the daemon builds; its state is read from the runs, and what cannot be done is refused | accepted | Interop |
 | [0072](0072-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
+| [0074](0074-speak-a2a-1-0-as-it-is-written.md) | `POST /a2a` and `shipwright a2a` speak A2A 1.0 as the specification has it, checked with the official kit; the older form still works | accepted | Interop |
 
 ## How the records fit together
 

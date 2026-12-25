@@ -344,6 +344,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
 - [0071 A task of another agent is an issue](adr/0071-a-task-of-another-agent-is-an-issue.md)
 - [0072 One implementation for a shared job](adr/0072-one-implementation-for-a-shared-job.md)
+- [0074 Speak A2A 1.0 as it is written](adr/0074-speak-a2a-1-0-as-it-is-written.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

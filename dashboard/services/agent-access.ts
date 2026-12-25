@@ -4,6 +4,7 @@ import { presentedToken, tokenMatches } from "./request-guard.js";
 const AGENT_ROUTES: Readonly<Record<string, string>> = {
   "/a2a": "POST",
   "/.well-known/agent.json": "GET",
+  "/.well-known/agent-card.json": "GET",
 };
 
 /** Whether the request is one that agents may make, with the token for agents. */
