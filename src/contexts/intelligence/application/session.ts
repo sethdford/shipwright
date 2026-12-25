@@ -1,6 +1,6 @@
+import type { Bm25Index } from "../../../shared/kernel/bm25";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { ok, type Result } from "../../../shared/kernel/result";
-import type { Bm25Index } from "../domain/bm25";
 import { buildGraph, type RepoGraph } from "../domain/graph";
 import { type Entity, entityIndex } from "../domain/localize";
 import {

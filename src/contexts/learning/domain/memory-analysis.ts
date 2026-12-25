@@ -1,5 +1,5 @@
-/** Pure F1 pattern detection, artifact learning extraction, and weighted search for `shipwright memory`. */
-import type { ProjectPatterns, RepoMemorySnapshot } from "./memory";
+/** Pure F1 pattern detection, and artifact learning extraction for `shipwright memory`. */
+import type { ProjectPatterns } from "./memory";
 
 function detectNodeDetails(pkgJsonRaw: string, rootFiles: readonly string[]): ProjectPatterns {
   const language = rootFiles.includes("tsconfig.json") ? "typescript" : "javascript";
@@ -117,68 +117,4 @@ export function extractArtifactsLearnings(input: {
     .slice(0, 6)
     .join(" | ");
   return { failures, reviewFindings, testSummary };
-}
-
-export interface WeightedMemoryHit {
-  readonly source: string;
-  readonly text: string;
-  readonly relevance: number;
-  readonly recency_weight: number;
-  readonly combined_score: number;
-}
-
-function recencyWeight(ts: number, nowEpochSec: number): number {
-  const ageDays = (nowEpochSec - ts) / 86_400;
-  if (ageDays <= 7) return 1.5;
-  if (ageDays <= 30) return 1.0;
-  if (ageDays <= 90) return 0.7;
-  return 0.4;
-}
-
-function scoreHit(
-  source: string,
-  text: string,
-  relevance: number,
-  ts: number,
-  nowEpochSec: number,
-): WeightedMemoryHit {
-  const rw = recencyWeight(ts || nowEpochSec, nowEpochSec);
-  return {
-    source,
-    text,
-    relevance,
-    recency_weight: rw,
-    combined_score: Number((relevance * rw).toFixed(2)),
-  };
-}
-
-export function searchWeightedMemory(
-  snap: RepoMemorySnapshot,
-  query: string,
-  nowEpochSec: number,
-  maxResults = 5,
-): readonly WeightedMemoryHit[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const hits: WeightedMemoryHit[] = [];
-  const pText = snap.patterns ? JSON.stringify(snap.patterns) : "";
-  if (pText.toLowerCase().includes(q)) {
-    hits.push({
-      source: "patterns",
-      text: pText,
-      relevance: 80,
-      recency_weight: 1,
-      combined_score: 80,
-    });
-  }
-  for (const f of snap.failures) {
-    if (!`${f.pattern} ${f.fix ?? ""} ${f.category}`.toLowerCase().includes(q)) continue;
-    const rel = 60 + Math.min(30, f.seen_count * 5);
-    hits.push(scoreHit("failures", f.pattern, rel, f.timestamp, nowEpochSec));
-  }
-  for (const d of snap.decisions) {
-    if (!`${d.type} ${d.summary}`.toLowerCase().includes(q)) continue;
-    hits.push(scoreHit("decisions", `${d.type}: ${d.summary}`, 70, d.timestamp, nowEpochSec));
-  }
-  return hits.toSorted((a, b) => b.combined_score - a.combined_score).slice(0, maxResults);
 }

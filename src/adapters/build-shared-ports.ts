@@ -7,6 +7,7 @@ import type { EnvPorts } from "../contexts/platform";
 import type { Durability } from "../shared/kernel/durability";
 import { HttpA2APort } from "./a2a/http-a2a-port";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
+import { commandAgent } from "./delivery/command-agent";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
 import { LocalTwinRuntime } from "./delivery/local-twin-runtime";
@@ -90,11 +91,13 @@ function buildMemoryPort(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
 ): DurabilityMemoryCliStore {
+  const runner = new BunProcessRunner();
   return new DurabilityMemoryCliStore(
     durability(),
-    new BunProcessRunner(),
+    runner,
     () => process.cwd(),
     resolvePaths(env).home,
+    commandAgent(env, runner, durability(), "memory"),
   );
 }
 
