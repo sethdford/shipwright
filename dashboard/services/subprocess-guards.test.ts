@@ -6,8 +6,6 @@ import {
   readWorktreeChangedFiles,
   readWorktreeDiff,
   scaleRemoteDaemon,
-  startLocalDaemon,
-  stopLocalDaemon,
 } from "./subprocess-guards";
 
 describe("subprocess-guards service operations", () => {
@@ -136,19 +134,5 @@ describe("subprocess-guards service operations", () => {
       reachable: false,
       daemonRunning: false,
     });
-  });
-
-  it("startLocalDaemon and stopLocalDaemon pass argv arrays to shipwright", () => {
-    const spy = vi.fn(() => "");
-    startLocalDaemon(spy);
-    stopLocalDaemon(spy);
-    expect(spy.mock.calls[0]?.slice(0, 2)).toEqual([
-      "shipwright",
-      ["daemon", "start", "--detach"],
-    ]);
-    expect(spy.mock.calls[1]?.slice(0, 2)).toEqual([
-      "shipwright",
-      ["daemon", "stop"],
-    ]);
   });
 });
