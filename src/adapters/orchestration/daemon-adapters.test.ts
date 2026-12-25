@@ -124,6 +124,17 @@ describe("daemon adapters and SqliteDurability integration", () => {
     expect(listed.ok && listed.value[0]?.number).toBe(42);
     const closed = await src.isIssueClosed(42);
     expect(closed.ok && closed.value).toBe(true);
+    const wanted = async (state: string, name: string) => {
+      const stdout = JSON.stringify({ state, labels: [{ name }] });
+      const result = { exitCode: 0, stdout, stderr: "" };
+      const one = new GhDaemonIssueSource(
+        new FakeProcessRunner([{ prefix: ["gh", "issue"], result }]),
+      );
+      return one.isIssueWanted(42, "shipwright");
+    };
+    expect(await wanted("OPEN", "Shipwright")).toEqual({ ok: true, value: true });
+    expect(await wanted("OPEN", "bug")).toEqual({ ok: true, value: false });
+    expect(await wanted("CLOSED", "shipwright")).toEqual({ ok: true, value: false });
     const pr = await src.findDraftPrForIssue(42);
     expect(pr.ok && pr.value).toBe(88);
   });
