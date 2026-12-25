@@ -8,6 +8,7 @@ import {
   parseBudgetNumber,
   type RawBudgetState,
 } from "./cost";
+import { type LearningSummary, learningJson, renderLearningLines } from "./learning-summary";
 
 export interface CostSummary {
   readonly periodDays: number;
@@ -163,7 +164,11 @@ function groupEntries(
     .map(([key, v]) => ({ key, ...v }));
 }
 
-function renderCostJson(summary: CostSummary, ctxEff: ContextEfficiencySummary): string {
+function renderCostJson(
+  summary: CostSummary,
+  ctxEff: ContextEfficiencySummary,
+  learning: LearningSummary,
+): string {
   const count = summary.entries.length;
   const avg = count > 0 ? Number((summary.totalCostUsd / count).toFixed(4)) : 0;
   const max = summary.entries.reduce((m, e) => Math.max(e.costUsd, m), 0);
@@ -188,6 +193,7 @@ function renderCostJson(summary: CostSummary, ctxEff: ContextEfficiencySummary):
       })),
       by_model: summary.byModel,
       context_efficiency: ctxEff,
+      learning: learningJson(learning),
     },
     null,
     2,
@@ -206,12 +212,14 @@ export function renderCostDashboard(
   summary: CostSummary,
   ctxEff: ContextEfficiencySummary,
   options: { readonly json: boolean; readonly byStage: boolean; readonly byIssue: boolean },
+  learning: LearningSummary,
 ): string {
-  if (options.json) return renderCostJson(summary, ctxEff);
+  if (options.json) return renderCostJson(summary, ctxEff, learning);
   if (summary.entries.length === 0) {
     const body = [
       `⚠ No cost entries in the last ${summary.periodDays} day(s).`,
       ...renderContextEfficiencyLines(ctxEff),
+      ...renderLearningLines(learning),
     ].join("\n");
     return `${body}\n`;
   }
@@ -228,7 +236,7 @@ export function renderCostDashboard(
   ];
   if (options.byStage) lines.push(...renderBreakdown("BY STAGE", summary.byStage));
   if (options.byIssue) lines.push(...renderBreakdown("BY ISSUE", summary.byIssue, "#"));
-  lines.push(...renderContextEfficiencyLines(ctxEff), "");
+  lines.push(...renderContextEfficiencyLines(ctxEff), ...renderLearningLines(learning), "");
   return `${lines.join("\n")}\n`;
 }
 
