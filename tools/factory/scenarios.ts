@@ -36,7 +36,14 @@ import {
   signInRefused,
   waitsForPerson,
 } from "./rules";
-import { bothSettled, leavesOutTheRest, listInFleet, shipsInOther } from "./several-repos";
+import {
+  bothSettled,
+  leavesOutTheRest,
+  listInFleet,
+  sharesWorkers,
+  shareWorkers,
+  shipsInOther,
+} from "./several-repos";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -463,6 +470,24 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
     beside: shipsInOther(below),
+    expect: shipped,
+    over: bothSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "fleet-pool",
+    shows:
+      "a fleet shares its workers: the repository with more issues builds more of them at once",
+    // Without a pool, each daemon would build one issue after the other.
+    world: {
+      respond: goodEngineer,
+      alongside: ["web"],
+      daemon: { max_parallel: 1 },
+      prepare: shareWorkers,
+    },
+    issues: twoFeatures,
+    commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
+    beside: sharesWorkers(below),
     expect: shipped,
     over: bothSettled,
     deadlineS: 300,

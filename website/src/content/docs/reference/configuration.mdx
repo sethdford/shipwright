@@ -415,7 +415,7 @@ For fleet operations, distribute workers across multiple repositories.
 | `worker_pool.total_workers`              | `12`    | Total workers to distribute across repos     |
 | `worker_pool.rebalance_interval_seconds` | `120`   | Seconds between rebalance cycles             |
 
-When enabled, the fleet rebalancer runs in the background and redistributes workers every N seconds. Repos with more queued issues get more workers. Each repo always gets at least 1 worker.
+When enabled, each daemon of the fleet works out its share of the workers every N seconds. Repos with more queued issues get more workers, and each repo always gets at least 1. The share takes the place of `max_parallel`; a daemon with `auto_scale` takes the smaller of the two.
 
 ## Fleet Configuration
 

@@ -12,10 +12,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import type {
-  FleetDaemonSnapshot,
-  FleetMachineSummary,
-  FleetPort,
+import {
+  FLEET_STATE_FILE,
+  type FleetDaemonSnapshot,
+  type FleetMachineSummary,
+  type FleetPort,
 } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
@@ -28,8 +29,9 @@ import { childEnv as envForChild, findInPath } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 
+/** `daemon stop` gives the daemon 30 s to end its jobs, and then makes it. */
+const STOP_MS = 60_000;
 const FLEET_EVENTS_RUN_ID = "fleet-events";
-const FLEET_STATE_NAME = "fleet-state" + ".json";
 const MACHINES_NAME = "machines" + ".json";
 const HEALTH_NAME = "machine-health" + ".json";
 const EVENTS_NAME = "events" + ".jsonl";
@@ -65,7 +67,7 @@ export class TmuxFleetPort implements FleetPort {
   }
 
   fleetStatePath(): string {
-    return join(this.shipwrightDir, FLEET_STATE_NAME);
+    return join(this.shipwrightDir, FLEET_STATE_FILE);
   }
 
   runEvents(): Promise<readonly RunEvent[]> {
@@ -133,13 +135,18 @@ export class TmuxFleetPort implements FleetPort {
     return found;
   }
 
+  // tmux takes a name for the start of one, unless `=` stands before it: `api` is also `api-gateway`.
   async tmuxHasSession(sessionName: string): Promise<boolean> {
     const res = await this.runner.run({
-      argv: ["tmux", "has-session", "-t", sessionName],
+      argv: ["tmux", "has-session", "-t", `=${sessionName}`],
       env: this.childEnv,
       timeoutMs: 5000,
     });
     return res.exitCode === 0;
+  }
+
+  private shipwright(): string {
+    return findInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
   }
 
   async tmuxStartDaemonSession(
@@ -148,7 +155,6 @@ export class TmuxFleetPort implements FleetPort {
     daemonConfigPath: string,
     repo: string,
   ): Promise<void> {
-    const swBin = findInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
     await this.runner.run({
       argv: [
         "tmux",
@@ -156,7 +162,7 @@ export class TmuxFleetPort implements FleetPort {
         "-d",
         "-s",
         sessionName,
-        ...["-c", repoPath, swBin, "daemon", "start", "--config", daemonConfigPath],
+        ...["-c", repoPath, this.shipwright(), "daemon", "start", "--config", daemonConfigPath],
         ...["--repo", repo],
       ],
       env: this.childEnv,
@@ -168,25 +174,16 @@ export class TmuxFleetPort implements FleetPort {
     await Bun.sleep(this.settleMs);
   }
 
-  async tmuxStopSession(sessionName: string): Promise<void> {
-    await this.runner.run({
-      argv: ["tmux", "send-keys", "-t", sessionName, "C-c"],
-      env: this.childEnv,
-      timeoutMs: 5000,
-    });
-    await this.runner.run({
-      argv: ["tmux", "kill-session", "-t", sessionName],
-      env: this.childEnv,
-      timeoutMs: 5000,
-    });
-  }
-
-  stopBackgroundPid(pid: number): void {
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // already exited
+  async stopDaemonSession(sessionName: string, repoPath: string, repo?: string): Promise<void> {
+    if (repo) {
+      const argv = [this.shipwright(), "daemon", "stop", "--repo", repo];
+      await this.runner.run({ argv, cwd: repoPath, env: this.childEnv, timeoutMs: STOP_MS });
     }
+    await this.runner.run({
+      argv: ["tmux", "kill-session", "-t", `=${sessionName}`],
+      env: this.childEnv,
+      timeoutMs: 5000,
+    });
   }
 
   async readDaemonSnapshot(repo?: string): Promise<FleetDaemonSnapshot> {
