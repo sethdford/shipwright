@@ -1,19 +1,20 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
+import { type IssueRef, issueInPath, issueLabel } from "../services/issue-ref.js";
 import { durationText } from "../services/run-interventions.js";
 
 export interface AlertItem {
   type: string;
   severity: string;
   message: string;
-  issue?: number;
+  issue?: IssueRef;
   actions?: string[];
 }
 
 export interface AlertsRouteDeps {
   heartbeatDir: string;
-  readEvents: () => Array<{ type?: string; issue?: number; ts_epoch?: number; result?: string }>;
+  readEvents: () => Array<{ type?: string; issue?: IssueRef; ts_epoch?: number; result?: string }>;
   readDaemonState: () => Record<string, unknown> | null;
   getCostInfo: () => {
     pct_used: number;
@@ -23,7 +24,7 @@ export interface AlertsRouteDeps {
   };
   getFleetState: () => {
     pipelines?: Array<{
-      issue?: number;
+      issue?: IssueRef;
       stage?: string;
       stagesDone?: Array<string | { duration_s?: number }>;
       elapsed_s?: number;
@@ -76,7 +77,7 @@ function collectStaleHeartbeatAlerts(heartbeatDir: string, now: number): AlertIt
             type: "stale_heartbeat",
             severity: "warning",
             message: `Agent heartbeat for ${file.replace(".json", "")} is ${Math.round((now - hbEpoch) / 60)}min stale`,
-            issue: (hb.issue as number) || undefined,
+            issue: (hb.issue as IssueRef) || undefined,
             actions: ["abort", "investigate"],
           });
         }
@@ -87,14 +88,14 @@ function collectStaleHeartbeatAlerts(heartbeatDir: string, now: number): AlertIt
 }
 
 function collectStuckPipelineAlerts(
-  events: Array<{ type?: string; issue?: number; ts_epoch?: number }>,
+  events: Array<{ type?: string; issue?: IssueRef; ts_epoch?: number }>,
   daemonState: Record<string, unknown> | null,
   now: number,
 ): AlertItem[] {
   const alerts: AlertItem[] = [];
   const activeJobs = (daemonState?.active_jobs as Array<Record<string, unknown>>) || [];
   for (const job of activeJobs) {
-    const issue = (job.issue as number) || 0;
+    const issue = (job.issue as IssueRef) || 0;
     let lastStageEpoch = 0;
     for (const e of events) {
       if (e.issue === issue && (e.type === "stage.started" || e.type === "stage.completed")) {
@@ -105,7 +106,7 @@ function collectStuckPipelineAlerts(
       alerts.push({
         type: "stuck_pipeline",
         severity: "warning",
-        message: `Run #${issue} has had no stage change for ${durationText(now - lastStageEpoch)}`,
+        message: `Run ${issueLabel(issue)} has had no stage change for ${durationText(now - lastStageEpoch)}`,
         issue,
         actions: ["pause", "abort", "message"],
       });
@@ -160,9 +161,9 @@ export function currentAlerts(deps: AlertSources): AlertItem[] {
   ];
 }
 
-function computePrediction(issueNum: number, deps: AlertsRouteDeps): Response {
+function computePrediction(issue: IssueRef, deps: AlertsRouteDeps): Response {
   try {
-    const pipeline = deps.getFleetState().pipelines?.find((p) => p.issue === issueNum);
+    const pipeline = deps.getFleetState().pipelines?.find((p) => p.issue === issue);
     if (!pipeline) return jsonRes({});
     const history = deps.getMetricsHistory(30);
     const successRate = history.success_rate != null ? history.success_rate / 100 : 0.8;
@@ -206,10 +207,10 @@ export function handleAlertsAndPredictionsRoute(
   if (pathname === "/api/alerts") {
     return jsonRes({ alerts: currentAlerts(deps) });
   }
-  if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
-    const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
-    if (!issueNum || Number.isNaN(issueNum)) return jsonRes({ error: "Invalid issue" }, 400);
-    return computePrediction(issueNum, deps);
+  if (pathname.match(/^\/api\/predictions\/[^/]+$/) && req.method === "GET") {
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue" }, 400);
+    return computePrediction(issue, deps);
   }
   return null;
 }

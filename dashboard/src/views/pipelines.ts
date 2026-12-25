@@ -3,10 +3,10 @@
 import { renderPipelineSVG } from "../components/charts/pipeline-rail";
 import { updateBulkToolbar } from "../components/modal";
 import * as api from "../core/api";
-import { escapeHtml, formatDuration } from "../core/helpers";
+import { escapeHtml, formatDuration, issueLabel, toIssue } from "../core/helpers";
 import { store } from "../core/state";
 import { STAGE_SHORT } from "../design/tokens";
-import type { FleetState, PipelineDetail, View, WaitingRun } from "../types/api";
+import type { FleetState, IssueRef, PipelineDetail, View, WaitingRun } from "../types/api";
 import {
   checkApprovalGate,
   loadQualityGates,
@@ -16,7 +16,7 @@ import {
 } from "./pipelines-detail";
 
 interface PipelineRow {
-  issue: number;
+  issue: IssueRef;
   title: string;
   status: string;
   stage: string;
@@ -120,8 +120,8 @@ function wirePipelineTableHandlers(tbody: HTMLElement): void {
     tr.addEventListener("click", () => {
       const issue = tr.getAttribute("data-issue");
       if (!issue) return;
-      if (store.get("selectedPipelineIssue") === Number(issue)) closePipelineDetail();
-      else fetchPipelineDetail(Number(issue));
+      if (store.get("selectedPipelineIssue") === toIssue(issue)) closePipelineDetail();
+      else fetchPipelineDetail(toIssue(issue));
     });
   });
 }
@@ -141,9 +141,9 @@ function renderPipelinesTab(data: FleetState): void {
   tbody.innerHTML = filtered
     .map(
       (r) =>
-        `<tr class="pipeline-row${selected === r.issue ? " row-selected" : ""}" data-issue="${r.issue}">` +
-        `<td class="col-checkbox"><input type="checkbox" class="pipeline-checkbox" data-issue="${r.issue}"${checked[r.issue] ? " checked" : ""}></td>` +
-        `<td class="col-issue">#${r.issue}</td><td class="col-title">${escapeHtml(r.title)}</td>` +
+        `<tr class="pipeline-row${selected === r.issue ? " row-selected" : ""}" data-issue="${escapeHtml(String(r.issue))}">` +
+        `<td class="col-checkbox"><input type="checkbox" class="pipeline-checkbox" data-issue="${escapeHtml(String(r.issue))}"${checked[r.issue] ? " checked" : ""}></td>` +
+        `<td class="col-issue">${escapeHtml(issueLabel(r.issue))}</td><td class="col-title">${escapeHtml(r.title)}</td>` +
         `<td><span class="status-badge ${r.status}">${r.status.toUpperCase()}</span></td>` +
         `<td class="col-stage">${escapeHtml(r.stage)}</td><td class="col-duration">${formatDuration(r.elapsed_s)}</td>` +
         `<td class="col-branch">${escapeHtml(r.branch)}</td></tr>`,
@@ -152,7 +152,7 @@ function renderPipelinesTab(data: FleetState): void {
   wirePipelineTableHandlers(tbody);
 }
 
-export function fetchPipelineDetail(issue: number): void {
+export function fetchPipelineDetail(issue: IssueRef): void {
   store.set("selectedPipelineIssue", issue);
   document.querySelectorAll("#pipeline-table-body .pipeline-row").forEach((tr) => {
     tr.classList.toggle("row-selected", tr.getAttribute("data-issue") === String(issue));
@@ -160,7 +160,7 @@ export function fetchPipelineDetail(issue: number): void {
   const panel = document.getElementById("pipeline-detail-panel");
   const title = document.getElementById("detail-panel-title");
   const body = document.getElementById("detail-panel-body");
-  if (title) title.textContent = `Pipeline #${issue}`;
+  if (title) title.textContent = `Pipeline ${issueLabel(issue)}`;
   if (body) body.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
   if (panel) panel.classList.add("open");
   api

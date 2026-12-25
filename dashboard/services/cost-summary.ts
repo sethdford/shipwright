@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { FactoryFeed } from "./factory-feed.js";
+import { type IssueRef, issueNumber, parseIssueRef } from "./issue-ref.js";
 
 export interface CostSummary {
   total_spent: number;
@@ -10,7 +11,7 @@ export interface CostSummary {
 
 export interface CostEventLike {
   type: string;
-  issue?: number;
+  issue?: IssueRef;
   cost_usd?: number;
   ts_epoch?: number;
 }
@@ -18,7 +19,7 @@ export interface CostEventLike {
 interface CostFileEntry {
   cost_usd?: number;
   ts_epoch?: number;
-  issue?: number;
+  issue?: IssueRef;
 }
 
 function round2(n: number): number {
@@ -124,11 +125,11 @@ export function sumIssueCosts(
   events: CostEventLike[],
   costsFile: string,
   feed?: FactoryFeed | null,
-): Record<number, number> {
-  const fromCostEvents: Record<number, number> = {};
-  const fromStages: Record<number, number> = {};
+): Record<IssueRef, number> {
+  const fromCostEvents: Record<IssueRef, number> = {};
+  const fromStages: Record<IssueRef, number> = {};
   for (const e of events) {
-    if (!e.issue || e.issue <= 0) continue;
+    if (!e.issue || issueNumber(e.issue) <= 0) continue;
     const usd = Number(e.cost_usd) || 0;
     if (usd <= 0) continue;
     if (e.type === "pipeline.cost" || e.type === "cost.record") {
@@ -137,10 +138,10 @@ export function sumIssueCosts(
       fromStages[e.issue] = round2((fromStages[e.issue] || 0) + usd);
     }
   }
-  const fromFile: Record<number, number> = {};
+  const fromFile: Record<IssueRef, number> = {};
   for (const e of readCostEntries(costsFile)) {
-    const issue = Number(e.issue) || 0;
-    if (issue <= 0) continue;
+    const issue = parseIssueRef(e.issue);
+    if (!issue) continue;
     fromFile[issue] = round2((fromFile[issue] || 0) + (Number(e.cost_usd) || 0));
   }
   // The feed counts every event, also those before the newest that it lists.

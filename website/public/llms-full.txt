@@ -1263,7 +1263,7 @@ An exposed dashboard needs **GitHub OAuth** and a fleet token (`SHIPWRIGHT_FLEET
 
 ## Answer a run that waits for you
 
-**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change:
+**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change. While several repositories are at work, the page calls an issue `owner/name#5`, so that an answer or a stop reaches the right run:
 
 | Button | What happens |
 | --- | --- |

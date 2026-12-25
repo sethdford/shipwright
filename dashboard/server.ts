@@ -20,6 +20,7 @@ import { isAgentCall } from "./services/agent-access.js";
 import { sanitizeJoinTokenMetadata, verifyWorkerCredential } from "./services/auth-flow.js";
 import { evaluateBreakerSnapshot, resolveArtifactContent } from "./services/durability-reader.js";
 import { createFeedReader } from "./services/factory-feed.js";
+import { issueInPath } from "./services/issue-ref.js";
 import { validateWebhookUrl } from "./services/metrics-transforms.js";
 import { createLogSseResponse } from "./services/pipeline-detail.js";
 import {
@@ -141,9 +142,9 @@ function handleWsUpgrade(req: Request, pathname: string, server: Bun.Server<WsDa
 
 function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response | null {
   if (pathname === "/api/status") return json(fleet.getFleetState());
-  if (/^\/api\/pipeline\/\d+$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
-    return issueNum && !Number.isNaN(issueNum) ? json(fleet.getPipelineDetail(issueNum)) : json({ error: "Invalid issue number" }, 400);
+  if (/^\/api\/pipeline\/[^/]+$/.test(pathname)) {
+    const issue = issueInPath(pathname);
+    return issue ? json(fleet.getPipelineDetail(issue)) : json({ error: "Invalid issue number" }, 400);
   }
   if (pathname === "/api/metrics/history") {
     const p = parseInt(url.searchParams.get("period") || "7", 10);
@@ -179,7 +180,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
   });
   if (interventionRes) return interventionRes;
   const logsRes = handleLogsAndInspectRoute(req, pathname, {
-    home: HOME, logsDir: fleet.logsDir, readFileOr: fleet.readFileOr, stripAnsi: fleet.stripAnsi,
+    home: HOME, logFileOf: fleet.logFileOf, readFileOr: fleet.readFileOr, stripAnsi: fleet.stripAnsi,
     findWorktreeBase: fleet.findWorktreeBase, readWorktreeDiff, readWorktreeChangedFiles,
     readEvents: fleet.readEvents, getPlanContent: fleet.getPlanContent, ghCached: fleet.ghCached,
     fetchGithubIssueSummary, evaluateBreakerSnapshot, resolveArtifactContent, createLogSseResponse,

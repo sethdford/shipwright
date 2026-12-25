@@ -1,7 +1,9 @@
 // DOM rendering and copy formatting for the emergency brake button, status bar, and alert.
 
 import type * as api from "../core/api";
+import { issueLabel } from "../core/helpers";
 import { switchTab } from "../core/router";
+import type { IssueRef } from "../types/api";
 import {
   type Engaged,
   getEngaged,
@@ -40,7 +42,7 @@ export function brakeBody(running: number | null): string {
 }
 
 export function releaseBody(e: Engaged): string {
-  const list = e.issues.map((n) => `#${n}`).join(", ");
+  const list = e.issues.map(issueLabel).join(", ");
   const what = [
     e.intake ? "daemon intake" : "",
     e.issues.length
@@ -60,23 +62,23 @@ export function releaseBody(e: Engaged): string {
 
 export function jobProblem(j: BrakeJob): string | null {
   if (j.refused === "not running") {
-    return `#${j.issue}: no process was found for this run, so nothing was paused.`;
+    return `${issueLabel(j.issue)}: no process was found for this run, so nothing was paused.`;
   }
   if (j.refused) {
-    return `#${j.issue}: could not be confirmed as this run's pipeline, so nothing was paused.`;
+    return `${issueLabel(j.issue)}: could not be confirmed as this run's pipeline, so nothing was paused.`;
   }
   if (j.failed.length)
-    return `#${j.issue}: ${plural(j.failed.length, "process")} could not be paused.`;
-  if (!j.signalled.length) return `#${j.issue}: nothing was paused.`;
+    return `${issueLabel(j.issue)}: ${plural(j.failed.length, "process")} could not be paused.`;
+  if (!j.signalled.length) return `${issueLabel(j.issue)}: nothing was paused.`;
   return null;
 }
 
 export const jobDetail = (j: BrakeJob): string =>
-  `#${j.issue} pid ${j.pid}: ${j.refused ?? j.failed.map((f) => `${f.pid} ${f.error}`).join(", ")}`;
+  `${issueLabel(j.issue)} pid ${j.pid}: ${j.refused ?? j.failed.map((f) => `${f.pid} ${f.error}`).join(", ")}`;
 
 export function formatEngageSuccessToast(
   result: api.BrakeResult,
-  already: number[],
+  already: IssueRef[],
   intakeAlready: boolean,
   nowHeld: boolean,
 ): string {
@@ -91,7 +93,7 @@ export function formatEngageSuccessToast(
     .filter((j) => !already.includes(j.issue))
     .reduce((sum, j) => sum + j.signalled.length, 0);
   const kept = already.length
-    ? ` ${already.map((a) => `#${a}`).join(", ")} ${already.length === 1 ? "was" : "were"} already paused and stay${already.length === 1 ? "s" : ""} paused on release.`
+    ? ` ${already.map(issueLabel).join(", ")} ${already.length === 1 ? "was" : "were"} already paused and stay${already.length === 1 ? "s" : ""} paused on release.`
     : "";
   const runMsg =
     n === 0

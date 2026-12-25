@@ -55,9 +55,19 @@ export class RunHistoryReader {
    * of the daemon that works for that repository next to others.
    */
   async queuedIssues(repo?: string): Promise<readonly number[]> {
+    const queued = await this.queued();
+    return queued.filter((item) => !repo || item.repo === repo).map(({ issue }) => issue);
+  }
+
+  /** The same for a reader who sees all repositories. */
+  async queued(): Promise<readonly { readonly issue: number; readonly repo?: string }[]> {
     const waiting = await this.rows.waitingIssues(Date.now());
-    const wanted = repo ? waiting.filter((payload) => payload.repo === repo) : waiting;
-    return wanted.map((payload) => Number(payload.issue)).filter(Number.isFinite);
+    return waiting
+      .map(({ issue, repo }) => ({
+        issue: Number(issue),
+        ...(typeof repo === "string" ? { repo } : {}),
+      }))
+      .filter(({ issue }) => Number.isFinite(issue));
   }
 
   private logEvents(): readonly RunEvent[] {
