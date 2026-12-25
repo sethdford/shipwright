@@ -13,7 +13,8 @@ import {
   type RoutingDecision,
   recordOutcome,
   routeIssue,
-  speaksForSmall,
+  SIZE_SCALE,
+  settledTier,
 } from "../../contexts/intelligence";
 import { classifyFailure } from "../../contexts/learning";
 import {
@@ -50,18 +51,9 @@ function parseRouterMode(raw: string | undefined): PipelineRouteAdvice["applies"
   return mode === "size" ? "size" : "nothing";
 }
 
-const TIER_MAP: Readonly<Record<string, PipelineRouteAdvice["tier"]>> = {
-  trivial: "xs",
-  small: "s",
-  medium: "m",
-  large: "l",
-  xl: "xl",
-};
-
 function workTier(d: RoutingDecision, applies: PipelineRouteAdvice["applies"]) {
-  const tier = TIER_MAP[d.difficulty.tier] ?? "m";
-  const smaller = tier === "xs" || tier === "s";
-  return applies === "size" && smaller && !speaksForSmall(d.inputs.features) ? "m" : tier;
+  const { tier } = d.difficulty;
+  return SIZE_SCALE[applies === "size" ? settledTier(tier, d.inputs.features) : tier].effort;
 }
 
 async function routeWorkImpl(

@@ -340,6 +340,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0066 A model of another company reviews last](adr/0066-a-model-of-another-company-reviews-last.md)
 - [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
 - [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
+- [0069 One size for one issue](adr/0069-one-size-for-one-issue.md)
 - [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and

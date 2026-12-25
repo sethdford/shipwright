@@ -16,6 +16,6 @@ export const intelligenceCommand: Command = {
     "search-memory": "Use `shipwright memory search <text>`.",
   },
   run(args, ctx) {
-    return runIntelligence(args, ctx.workspace(), ctx.io);
+    return runIntelligence(args, ctx.workspace(), ctx.io, ctx.routing);
   },
 };

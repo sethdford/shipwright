@@ -2,14 +2,18 @@
  * Pure domain logic for `shipwright pm` and `shipwright strategic` (F1 — zero I/O).
  */
 
+import type { AssessedIssue } from "./assessed-issue";
+
 export interface PmIssueAnalysis {
   readonly issue: string;
   readonly title: string;
-  readonly file_scope: string;
   readonly complexity: number;
-  readonly risk: "low" | "medium" | "high";
-  readonly estimated_effort_hours: number;
-  readonly estimated_files_affected: number;
+  readonly effort: AssessedIssue["effort"];
+  readonly risk: AssessedIssue["risk"]["level"];
+  /** Files that the issue names; a change may touch more. */
+  readonly files_named: number;
+  readonly template: string;
+  readonly model: string;
   readonly characteristics: {
     readonly is_security: boolean;
     readonly is_performance_critical: boolean;
@@ -37,44 +41,50 @@ export interface StrategicParsedIssue {
   readonly acceptance: string;
 }
 
-export function buildPmAnalysis(issue: string, title = "Issue work item"): PmIssueAnalysis {
-  const lower = title.toLowerCase();
-  const isSecurity = /auth|security|cve|token|secret/.test(lower);
-  const isPerf = /perf|latency|memory|scale/.test(lower);
-  const complexity = isSecurity || isPerf ? 7 : 5;
+const PERFORMANCE = /\b(perf|latency|slow|memory|scal(e|ing|ab))/i;
+
+export function buildPmAnalysis(
+  issue: string,
+  title: string,
+  text: string,
+  assessed: AssessedIssue,
+): PmIssueAnalysis {
+  const security = ["security-sensitive", "known-vulnerability"];
   return {
     issue,
     title,
-    file_scope: "repository",
-    complexity,
-    risk: isSecurity ? "high" : "medium",
-    estimated_effort_hours: complexity * 1.5,
-    estimated_files_affected: complexity >= 7 ? 6 : 3,
-    characteristics: { is_security: isSecurity, is_performance_critical: isPerf },
+    complexity: assessed.points,
+    effort: assessed.effort,
+    risk: assessed.risk.level,
+    files_named: assessed.files,
+    template: assessed.route.template,
+    model: assessed.route.model,
+    characteristics: {
+      is_security:
+        assessed.kind === "security" || assessed.risk.factors.some((f) => security.includes(f)),
+      is_performance_critical: PERFORMANCE.test(text),
+    },
   };
 }
 
-export function recommendPmTeam(analysis: Partial<PmIssueAnalysis>): PmTeamPlan {
+export function recommendPmTeam(analysis: PmIssueAnalysis): PmTeamPlan {
+  const { template, complexity } = analysis;
   const roles = ["architect", "builder", "tester", "reviewer"];
-  if (analysis.characteristics?.is_security || analysis.risk === "high") {
-    roles.push("security-auditor");
-  }
-  const template = (analysis.complexity ?? 5) >= 7 ? "full" : "standard";
+  if (analysis.characteristics.is_security) roles.push("security-auditor");
   return {
     template,
     roles,
-    reasoning: `Selected ${template} template (${roles.length} roles) for complexity ${analysis.complexity ?? 5}`,
+    reasoning: `Selected ${template} template (${roles.length} roles) for complexity ${complexity}, ${analysis.risk} risk`,
   };
 }
 
-export function orchestratePmStages(analysis: Partial<PmIssueAnalysis>): PmStagePlan[] {
-  const heavy = (analysis.complexity ?? 5) >= 7;
+export function orchestratePmStages({ model }: PmIssueAnalysis): PmStagePlan[] {
   return [
     { name: "intake", model: "haiku", enabled: true },
-    { name: "plan", model: heavy ? "opus" : "sonnet", enabled: true },
-    { name: "build", model: "sonnet", enabled: true },
+    { name: "plan", model, enabled: true },
+    { name: "build", model, enabled: true },
     { name: "test", model: "sonnet", enabled: true },
-    { name: "review", model: heavy ? "opus" : "sonnet", enabled: true },
+    { name: "review", model, enabled: true },
     { name: "pr", model: "haiku", enabled: true },
   ];
 }

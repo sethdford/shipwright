@@ -14,26 +14,32 @@ export interface ComposedPipeline {
   readonly stages: readonly ComposedStage[];
 }
 
-export function estimateIterations(complexity: string): number {
-  const c = complexity.toLowerCase();
-  if (c === "trivial" || c === "fast" || c === "low") return 5;
-  if (c === "complex" || c === "high" || c === "critical") return 25;
-  return 12;
+/** The size in the analysis, once the application layer has read its word or number. */
+type Size = "trivial" | "small" | "medium" | "large" | "xl";
+
+interface ComposeInput {
+  readonly risk?: string;
+  readonly security?: boolean;
+  readonly size?: Size;
 }
 
-function baseModelFor(
-  budgetUsd: number | undefined,
-  analysis: { readonly risk?: string; readonly security?: boolean; readonly complexity?: string },
-): ModelTier {
+const ITERATIONS: Readonly<Record<Size, number>> = {
+  trivial: 5,
+  small: 5,
+  medium: 12,
+  large: 25,
+  xl: 25,
+};
+
+export const estimateIterations = (size: Size = "medium"): number => ITERATIONS[size];
+
+function baseModelFor(budgetUsd: number | undefined, { size }: ComposeInput): ModelTier {
   if (budgetUsd !== undefined && budgetUsd < 3) return "haiku";
-  if (analysis.complexity === "high") return "opus";
+  if (size === "large" || size === "xl") return "opus";
   return "sonnet";
 }
 
-export function composePipeline(
-  analysis: { readonly risk?: string; readonly security?: boolean; readonly complexity?: string },
-  budgetUsd?: number,
-): ComposedPipeline {
+export function composePipeline(analysis: ComposeInput, budgetUsd?: number): ComposedPipeline {
   const baseModel = baseModelFor(budgetUsd, analysis);
   const stages: ComposedStage[] = [
     { id: "intake", model: "haiku", enabled: true },

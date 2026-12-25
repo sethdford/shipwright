@@ -1,13 +1,12 @@
 /** Pure F2 application use case for `shipwright triage`. */
+import { assessIssue } from "../../intelligence";
 import {
-  analyzeIssue,
   prioritizeIssues,
-  recommendTeamHeuristic,
+  recommendTeam,
   summarizeTriageReport,
   type TriageCommandRequest,
-  type TriageComplexity,
-  type TriageEffort,
-  type TriageRisk,
+  type TriageIssue,
+  triageIssue,
 } from "../domain/triage";
 import {
   parseTriageArgs,
@@ -22,6 +21,8 @@ export interface TriageRunOutcome {
   readonly stdout: string;
   readonly stderr: string;
 }
+
+const analyzeIssue = (issue: TriageIssue) => triageIssue(issue, assessIssue(issue));
 
 function githubGuardError(port: TriagePort): TriageRunOutcome | null {
   const reason = port.unavailableReason();
@@ -68,30 +69,23 @@ async function handleLabel(issue: string, port: TriagePort): Promise<TriageRunOu
   return { exitCode: 0, stdout: `${lines.join("\n")}\n`, stderr: "" };
 }
 
+/** Without GitHub the issue has no text, and an issue that nobody knows anything about is medium. */
+async function readForTeam(issue: string, port: TriagePort): Promise<TriageIssue> {
+  const fetched = port.unavailableReason() ? null : await port.viewIssue(issue);
+  return fetched?.ok ? fetched.value : { number: issue, title: "", body: "", labels: [] };
+}
+
 async function handleTeam(issue: string, port: TriagePort): Promise<TriageRunOutcome> {
-  let complexity: TriageComplexity = "moderate";
-  let risk: TriageRisk = "medium";
-  let effort: TriageEffort = "m";
-  let title = `Issue #${issue}`;
-  if (!port.unavailableReason()) {
-    const fetched = await port.viewIssue(issue);
-    if (fetched.ok) {
-      const analysis = analyzeIssue(fetched.value);
-      complexity = analysis.complexity;
-      risk = analysis.risk;
-      effort = analysis.effort;
-      if (fetched.value.title) title = fetched.value.title;
-    }
-  }
-  const recruit = await port.tryRecruitTeam(title);
-  const recommendation = recruit ?? recommendTeamHeuristic(complexity, risk);
+  const assessed = assessIssue(await readForTeam(issue, port));
+  const recommendation = recommendTeam(assessed);
   await port.recordEvent("triage_team_recommended", {
     issue,
     template: recommendation.pipeline_template,
     agents: recommendation.agents,
     source: recommendation.source,
   });
-  const payload = { issue, complexity, risk, effort, recommendation };
+  const { word: complexity, effort, risk } = assessed;
+  const payload = { issue, complexity, risk: risk.level, effort, recommendation };
   return { exitCode: 0, stdout: `${JSON.stringify(payload, null, 2)}\n`, stderr: "" };
 }
 
@@ -104,7 +98,7 @@ async function handleBatchAndReport(
   const listed = await port.listOpenIssues(kind === "batch" ? 50 : 100, kind === "batch");
   if (!listed.ok) return { exitCode: 1, stdout: "", stderr: `✗ ${listed.error.message}\n` };
   if (kind === "prioritize") {
-    const ranked = prioritizeIssues(listed.value);
+    const ranked = prioritizeIssues(listed.value.map(analyzeIssue));
     await port.recordEvent("triage_prioritized", { issueCount: ranked.length });
     return { exitCode: 0, stdout: renderPrioritizeOutput(ranked), stderr: "" };
   }

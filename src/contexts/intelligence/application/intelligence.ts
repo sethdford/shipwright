@@ -2,7 +2,10 @@
  * Port of `scripts/sw-intelligence.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { analyzeIssueIntelligence } from "../domain/decision-engine";
+import { assessIssue, type IssueAssessment } from "../domain/issue-size";
+import type { RoutingPorts } from "../ports";
+import { parseIssueText } from "./issue-text";
+import { loadRoutingStats } from "./route";
 
 export interface IntelligenceIO {
   out(line: string): void;
@@ -50,6 +53,18 @@ function refuseText(sub: string, io: IntelligenceIO): number {
   return 1;
 }
 
+function analysisOf({ points, effort, risk, route, reasons }: IssueAssessment) {
+  return {
+    complexity: points,
+    effort,
+    risk_level: risk.level,
+    recommended_template: route.template,
+    recommended_model: route.model,
+    key_risks: risk.factors,
+    size_reasons: reasons,
+  };
+}
+
 async function handleAnalyze(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -64,7 +79,7 @@ async function handleAnalyze(
     io.out(JSON.stringify(existing.value));
     return 0;
   }
-  const result = analyzeIssueIntelligence(text);
+  const result = analysisOf(assessIssue(parseIssueText(text)));
   cache[text] = { savedAt: Date.now(), value: result };
   await ws.writeText(cachePath(ws), `${JSON.stringify(cache, null, 2)}\n`);
   await emitEvent(ws, "intelligence.analysis_complete", { complexity: result.complexity });
@@ -72,31 +87,41 @@ async function handleAnalyze(
   return 0;
 }
 
-async function handleModelAndCost(
-  sub: string,
-  args: readonly string[],
+async function handleModel(
+  { points, risk, route }: IssueAssessment,
   ws: WorkspaceStore,
   io: IntelligenceIO,
 ): Promise<number> {
-  const text = args.slice(1).join(" ");
-  if (!text.trim()) return refuseText(sub, io);
-  const analysis = analyzeIssueIntelligence(text);
-  if (sub === "recommend-model") {
-    await emitEvent(ws, "intelligence.model_recommended", { model: analysis.recommended_model });
-    io.out(
-      JSON.stringify({
-        model: analysis.recommended_model,
-        reason: `Complexity ${analysis.complexity} (${analysis.risk_level})`,
-        source: "heuristic",
-      }),
-    );
-    return 0;
-  }
+  await emitEvent(ws, "intelligence.model_recommended", { model: route.model });
   io.out(
     JSON.stringify({
-      estimated_cost_usd: analysis.estimated_cost_usd,
-      complexity: analysis.complexity,
-      recommended_model: analysis.recommended_model,
+      model: route.model,
+      reason: `Complexity ${points} (${risk.level})`,
+      source: "heuristic",
+    }),
+  );
+  return 0;
+}
+
+/** What finished runs of this size cost on average. Without such runs there is no estimate. */
+async function handleCost(
+  { points, tier, route }: IssueAssessment,
+  routing: RoutingPorts,
+  io: IntelligenceIO,
+): Promise<number> {
+  const stats = await loadRoutingStats(routing);
+  if (!stats.ok) {
+    io.err(`Cannot read the routing log: ${stats.error.message}`);
+    return 1;
+  }
+  const past = stats.value.tiers.find((t) => t.tier === tier);
+  const runs = past?.costed ?? 0;
+  io.out(
+    JSON.stringify({
+      estimated_cost_usd: past && runs > 0 ? Number((past.costUsd / runs).toFixed(2)) : null,
+      based_on_runs: runs,
+      complexity: points,
+      recommended_model: route.model,
     }),
   );
   return 0;
@@ -106,6 +131,7 @@ export async function runIntelligence(
   args: readonly string[],
   ws: WorkspaceStore,
   io: IntelligenceIO,
+  routing: () => RoutingPorts,
 ): Promise<number> {
   const sub = args[0] ?? "help";
   if (sub === "help" || sub === "--help" || sub === "-h") {
@@ -114,7 +140,12 @@ export async function runIntelligence(
   }
   if (sub === "analyze") return handleAnalyze(args, ws, io);
   if (sub === "recommend-model" || sub === "predict-cost") {
-    return handleModelAndCost(sub, args, ws, io);
+    const text = args.slice(1).join(" ");
+    if (!text.trim()) return refuseText(sub, io);
+    const assessed = assessIssue(parseIssueText(text));
+    return sub === "recommend-model"
+      ? handleModel(assessed, ws, io)
+      : handleCost(assessed, routing(), io);
   }
   if (sub === "cache-init") {
     if (!(await ws.exists(cachePath(ws)))) await ws.writeText(cachePath(ws), "{}\n");

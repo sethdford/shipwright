@@ -9,15 +9,15 @@ import {
 
 describe("pipeline-composer domain", () => {
   test("composes ordered pipelines and adds security_audit for high risk", () => {
-    const p = composePipeline({ risk: "high", complexity: "high" });
+    const p = composePipeline({ risk: "high", size: "large" });
     expect(validatePipeline(p).ok).toBe(true);
     expect(p.stages.some((s) => s.id === "security_audit")).toBe(true);
-    expect(estimateIterations("standard")).toBeGreaterThanOrEqual(1);
-    expect(estimateIterations("high")).toBeLessThanOrEqual(50);
+    expect(estimateIterations()).toBeGreaterThanOrEqual(1);
+    expect(estimateIterations("large")).toBeLessThanOrEqual(50);
   });
 
   test("inserts stages, downgrades models, and rejects invalid ordering", () => {
-    const p = composePipeline({ complexity: "high" });
+    const p = composePipeline({ size: "large" });
     const withLint = insertStage(p, "build", { id: "lint", model: "haiku", enabled: true });
     expect(withLint?.stages[3]?.id).toBe("lint");
     expect(insertStage(p, "nope", { id: "x", model: "haiku", enabled: true })).toBeNull();

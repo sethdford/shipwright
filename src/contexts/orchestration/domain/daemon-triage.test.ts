@@ -26,7 +26,7 @@ describe("daemon-triage", () => {
         labels: ["p0", "security"],
         createdAt: oldCreated,
       },
-      { nowEpochSec: now, blocksOthers: true, priorMemoryResult: "success" },
+      { nowEpochSec: now, effort: "xs", blocksOthers: true, priorMemoryResult: "success" },
     );
     expect(high.priority).toBe(30);
     expect(high.age).toBe(15);
@@ -38,9 +38,19 @@ describe("daemon-triage", () => {
 
     const blocked = scoreIssue(
       { number: 2, title: "Later", body: "x".repeat(1200), labels: [] },
-      { nowEpochSec: now, isBlocked: true },
+      { nowEpochSec: now, effort: "xl", isBlocked: true },
     );
     expect(blocked.score).toBe(0);
+  });
+
+  test("reads the priority labels that `triage label` writes, and puts quick work first", () => {
+    const score = (label: string, effort: "xs" | "m" | "xl") =>
+      scoreIssue({ number: 1, title: "x", body: "", labels: [label] }, { nowEpochSec: 0, effort });
+    expect(score("priority:urgent", "m").priority).toBe(30);
+    expect(score("priority:high", "m").priority).toBe(20);
+    expect(score("priority/low", "m").priority).toBe(5);
+    expect(score("highlight", "m").priority).toBe(0);
+    expect(["xs", "m", "xl"].map((e) => score("x", e as "m").complexity)).toEqual([20, 10, 0]);
   });
 
   test("sortByPriority orders issues by configured priorityLabels", () => {

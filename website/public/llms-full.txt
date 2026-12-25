@@ -1893,35 +1893,36 @@ Enable additional modules as your workflows mature:
 
 ## Intelligence Core
 
-The `sw-intelligence.sh` module provides semantic analysis and unified APIs for all other intelligence modules.
+`shipwright intelligence` says how big and how risky an issue is. `triage`, `pm`, the daemon's queue and the pipeline's router use the same answer.
 
 ### Issue Analysis
 
-Analyzes GitHub issues semantically instead of just counting words and matching regex patterns:
+Pass the issue as text, or as JSON with `title`, `body` and `labels`:
 
 ```bash
-shipwright intelligence analyze '{"title":"Add OAuth2 support","body":"Users can't...","labels":"feature,auth"}'
+shipwright intelligence analyze '{"title":"Add OAuth2 support","body":"Users have no way to sign in with Google.","labels":"feature,auth"}'
 ```
 
 Returns structured analysis:
 
 ```json
 {
-  "complexity": 7,
-  "risk_level": "high",
-  "success_probability": 65,
+  "complexity": 5,
+  "effort": "m",
+  "risk_level": "medium",
   "recommended_template": "standard",
-  "key_risks": ["scope creep", "security validation", "backward compatibility"],
-  "implementation_hints": [
-    "start with design phase",
-    "security review required"
+  "recommended_model": "opus",
+  "key_risks": ["security-sensitive"],
+  "size_reasons": [
+    "+45 kind feature",
+    "+5 underspecified (12 words)"
   ]
 }
 ```
 
 ### Cost Prediction
 
-Estimates cost and iterations before pipeline runs:
+Says what finished runs of the same size cost on average:
 
 ```bash
 shipwright intelligence predict-cost "<issue text>"
@@ -1932,14 +1933,17 @@ Returns:
 ```json
 {
   "estimated_cost_usd": 2.25,
+  "based_on_runs": 12,
   "complexity": 5,
-  "recommended_model": "sonnet"
+  "recommended_model": "opus"
 }
 ```
 
+Before any run of that size has finished, `estimated_cost_usd` is `null`.
+
 ### Model Recommendation
 
-Recommends the right model (opus/sonnet/haiku) for each stage based on complexity and budget:
+Recommends the model that the router would use for an issue of this size:
 
 ```bash
 shipwright intelligence recommend-model "<issue text>"
@@ -1947,31 +1951,32 @@ shipwright intelligence recommend-model "<issue text>"
 
 ## Pipeline Composer
 
-The `sw-pipeline-composer.sh` module creates custom pipelines tailored to each issue.
+`shipwright pipeline-composer` builds a stage list from an analysis, such as the one that `intelligence analyze` or `triage analyze` prints.
 
 ### Dynamic Composition
 
-Instead of selecting a static template, the composer generates a pipeline that matches the issue:
+```bash
+shipwright pipeline-composer create '{"complexity":"complex","risk":"high"}' 10
+```
 
-- **Low complexity issues** → Skip plan/design stages, focus on build/test
-- **High-risk issues** → Add extra review and validation stages
-- **Budget-constrained runs** → Downgrade Opus to Sonnet in later stages
-- **Security issues** → Insert dedicated security audit stage
+- A **large issue** gets Opus for the plan, build and review stages. Others get Sonnet.
+- A **high-risk or security issue** gets a security audit stage.
+- A **budget** under $3, the last argument, puts those stages on Haiku.
+
+`shipwright pipeline-composer estimate <analysis-json>` prints how many build iterations to plan for.
 
 ### Conditional Stage Insertion
 
-Insert specialized stages dynamically:
-
 ```bash
-composer_insert_conditional_stage <pipeline> after_review '{"id":"security_audit","enabled":true,"model":"opus"}'
+shipwright pipeline-composer insert <pipeline-json> review '{"id":"security_audit","enabled":true,"model":"opus"}'
 ```
 
 ### Model Downgrading
 
-When budget runs low, downgrade remaining stages to cheaper models:
+Move a stage and all stages after it to cheaper models:
 
 ```bash
-composer_downgrade_models <pipeline> from_test_stage
+shipwright pipeline-composer downgrade <pipeline-json> test
 ```
 
 ## Self-Optimization
@@ -2056,56 +2061,33 @@ Context efficiency events are also visible in the dashboard via the `/api/contex
 
 ## Predictive Analytics
 
-The `sw-predictive.sh` module assesses pipeline risk and detects anomalies.
+`shipwright predict` scores how costly a wrong change would be, and finds durations that are out of line.
 
 ### Pre-Pipeline Risk Assessment
 
-Analyzes issues before pipeline starts to identify high-risk work:
-
 ```bash
-shipwright predict risk <issue_json>
+shipwright predict risk "Rewrite auth token storage, with a database migration"
+shipwright predict risk --issue 42
 ```
 
 Returns:
 
 ```json
 {
-  "overall_risk": 72,
-  "failure_stages": [
-    {
-      "stage": "build",
-      "risk": 85,
-      "reason": "Complex refactor with many dependencies"
-    },
-    {
-      "stage": "test",
-      "risk": 65,
-      "reason": "Difficult to test concurrent changes"
-    }
-  ],
-  "preventative_actions": [
-    "Add integration tests first",
-    "Validate dependency impact"
-  ]
+  "risk_score": 90,
+  "level": "critical",
+  "factors": ["database-schema", "security-sensitive", "high-complexity"]
 }
 ```
 
-### AI Patrol
-
-Replaces grep-based checks with AI analysis of sampled source files:
-
-```bash
-patrol_ai_analyze <sample_files> [git_log]
-```
-
-Analyzes code for high/critical security, performance, architecture, and testing issues.
+`triage`, `pm` and `intelligence` use the same score.
 
 ### Anomaly Detection
 
-Compares current pipeline metrics against baselines:
+Compares a stage's duration in seconds with its baseline:
 
 ```bash
-predict_detect_anomaly build test_duration 45.2
+shipwright predict anomaly build 900
 ```
 
 Returns: `normal`, `warning`, or `critical` based on deviation from historical baseline.
@@ -2183,7 +2165,7 @@ shipwright optimize report                      # Show 7-day report
 
 ```bash
 shipwright predict risk <issue_json>                 # Pre-pipeline risk assessment
-shipwright predict anomaly <stage> <metric> <value>  # Detect metric anomaly
+shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 ```
 
 ### Architecture

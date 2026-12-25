@@ -320,6 +320,7 @@ flowchart LR
   orchestration --> orchestration_application
   orchestration --> orchestration_domain
   orchestration_application --> integrations
+  orchestration_application --> intelligence
   orchestration_application --> kernel
   orchestration_application --> learning
   orchestration_application --> orchestration
@@ -328,6 +329,7 @@ flowchart LR
   planning --> kernel
   planning --> planning_application
   planning --> planning_domain
+  planning_application --> intelligence
   planning_application --> kernel
   planning_application --> planning
   planning_application --> planning_domain

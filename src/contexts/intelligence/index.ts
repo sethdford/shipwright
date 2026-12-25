@@ -7,6 +7,7 @@ export { type EvalReport, evaluateLocalization } from "./application/evaluate";
 export * from "./application/harness-tax";
 export { analyzeChange } from "./application/impact";
 export { runIntelligence } from "./application/intelligence";
+export { parseIssueText, readIssue } from "./application/issue-text";
 export { handleMcpLine } from "./application/mcp";
 export { runPredict } from "./application/predict";
 export { refreshModel } from "./application/refresh";
@@ -33,7 +34,6 @@ export {
 } from "./domain/cost";
 export { renderCostHelp } from "./domain/cost-render";
 export { decideRoute } from "./domain/decide";
-export { speaksForSmall } from "./domain/difficulty";
 export * from "./domain/escalation-policy";
 export { extractFacts } from "./domain/extract";
 export {
@@ -41,8 +41,16 @@ export {
   ISSUE_KINDS,
   type IssueText,
   TIERS,
+  tierFromWord,
 } from "./domain/features";
 export * from "./domain/harness-tax";
+export {
+  assessIssue,
+  type IssueAssessment,
+  SIZE_SCALE,
+  settledTier,
+  tierFromPoints,
+} from "./domain/issue-size";
 export {
   type AuthorStat,
   type FileEntry,
