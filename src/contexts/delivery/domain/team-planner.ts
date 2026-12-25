@@ -70,7 +70,15 @@ function hasAnyLabel(labels: readonly string[], re: RegExp): boolean {
   return labels.some((l) => re.test(l));
 }
 
-export function inferTierFromComplexity(complexity: number, labels: readonly string[]): WorkTier {
+/**
+ * The team that a person's labels, or a complexity given with the run, ask for. It does not size
+ * the issue: the router does (ADR-0060, ADR-0069). `complexity:simple` and its like are such a
+ * size, written by `shipwright triage label`, so they never raise the budget here.
+ */
+export function inferTierFromComplexity(complexity: number, all: readonly string[]): WorkTier {
+  const trivial = all.some((l) => /^complexity\s*[/:]\s*trivial$/i.test(l));
+  const labels = all.filter((l) => !/^complexity\s*[/:]/i.test(l));
+  if (trivial) return "xs";
   if (hasAnyLabel(labels, /typo|trivial|docs|documentation/i)) return "xs";
   if (hasAnyLabel(labels, /epic|architecture|migration|rewrite/i) || complexity >= 9) return "xl";
   if (hasAnyLabel(labels, /security|auth|crypto|breaking|complex/i) || complexity >= 7) return "l";

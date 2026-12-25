@@ -24,7 +24,6 @@ function fakeTriagePort(offline = false): TriagePort {
         },
       ]),
     addLabels: async () => ok(undefined),
-    tryRecruitTeam: async () => null,
     recordEvent: async () => {},
   };
 }

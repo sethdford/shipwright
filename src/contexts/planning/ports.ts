@@ -92,12 +92,5 @@ export interface TriagePort {
     >
   >;
   addLabels(issue: string, labels: readonly string[]): Promise<Result<void, AdapterError>>;
-  tryRecruitTeam(issueTitle: string): Promise<{
-    readonly pipeline_template: string;
-    readonly model: string;
-    readonly max_iterations: number;
-    readonly agents: number;
-    readonly source: "recruit" | "heuristic";
-  } | null>;
   recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
 }

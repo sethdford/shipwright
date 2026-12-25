@@ -1,10 +1,11 @@
 /** Pure F1 domain logic for `shipwright triage`. */
+import type { AssessedIssue } from "./assessed-issue";
 
 export type TriageType =
   "security" | "performance" | "bug" | "refactor" | "docs" | "chore" | "feature";
-export type TriageComplexity = "trivial" | "simple" | "moderate" | "complex" | "epic";
-export type TriageRisk = "low" | "medium" | "high" | "critical";
-export type TriageEffort = "xs" | "s" | "m" | "l" | "xl";
+export type TriageComplexity = AssessedIssue["word"];
+export type TriageRisk = AssessedIssue["risk"]["level"];
+export type TriageEffort = AssessedIssue["effort"];
 
 export interface TriageIssue {
   readonly number: string;
@@ -29,7 +30,7 @@ export interface TriageTeamRecommendation {
   readonly model: string;
   readonly max_iterations: number;
   readonly agents: number;
-  readonly source: "recruit" | "heuristic";
+  readonly source: "heuristic";
 }
 
 export interface PrioritizedIssue {
@@ -61,57 +62,25 @@ export type TriageCommandRequest =
   | { readonly kind: "batch" }
   | { readonly kind: "report" };
 
-export function analyzeType(body: string): TriageType {
-  const lower = body.toLowerCase();
-  if (/(security|vulnerability|cve|exploit|breach)/.test(lower)) return "security";
-  if (/(performance|speed|latency|slow|optimize|memory)/.test(lower)) return "performance";
-  if (/(bug|broken|crash|error|fail|issue)/.test(lower)) return "bug";
-  if (/(refactor|reorgan|rewrite|clean|improve)/.test(lower)) return "refactor";
-  if (/(doc|guide|readme|tutorial|howto)/.test(lower)) return "docs";
-  if (/(chore|maintain|update|bump|dependencies)/.test(lower)) return "chore";
-  return "feature";
-}
+const TYPE_WORDS: readonly (readonly [RegExp, TriageType])[] = [
+  [/\b(security|vulnerab|cve\b|exploit|breach)/i, "security"],
+  [/\b(performance|speed|latency|slow|optimi[sz]e|memory)/i, "performance"],
+  [/\b(bugs?\b|broken|crash|errors?\b|fail|regression)/i, "bug"],
+  [/\b(refactor|reorgan|rewrite|clean)/i, "refactor"],
+  [/\b(docs?\b|documentation|guide|readme|tutorial|howto)/i, "docs"],
+  [/\b(chore|maintenance|update|bump|dependenc)/i, "chore"],
+];
 
-export function analyzeComplexity(body: string): TriageComplexity {
-  let score = 0;
-  const lines = body.split("\n").length;
-  if (lines > 50) score += 2;
-  else if (lines > 20) score += 1;
-  const lower = body.toLowerCase();
-  if (/(epic|major|rewrite|redesign|architecture)/.test(lower)) score += 3;
-  else if (/(multiple|several|cascade|dependencies|breaking)/.test(lower)) score += 2;
-  if (/(test|spec|coverage|validation)/.test(lower)) score += 1;
-  if (score === 0) return "trivial";
-  if (score === 1) return "simple";
-  if (score <= 3) return "moderate";
-  if (score <= 5) return "complex";
-  return "epic";
-}
-
-export function analyzeRisk(body: string): TriageRisk {
-  let score = 0;
-  const lower = body.toLowerCase();
-  if (/(security|vulnerability|exploit|critical)/.test(lower)) score += 3;
-  else if (/(breaking|migration|deprecat)/.test(lower)) score += 2;
-  else if (/(production|staging|database)/.test(lower)) score += 1;
-  if (/(infrastructure|deploy|release)/.test(lower)) score += 1;
-  if (score === 0) return "low";
-  if (score <= 2) return "medium";
-  if (score === 3) return "high";
-  return "critical";
-}
-
-export function analyzeEffort(complexity: TriageComplexity, risk: TriageRisk): TriageEffort {
-  if (complexity === "trivial" && risk === "low") return "xs";
-  if (complexity === "trivial" || (complexity === "simple" && risk === "low")) return "s";
-  if (
-    (complexity === "simple" && risk === "medium") ||
-    (complexity === "moderate" && risk === "low")
-  )
-    return "m";
-  if (complexity === "moderate" || (complexity === "complex" && risk === "low")) return "l";
-  if (complexity === "complex" || complexity === "epic") return "xl";
-  return "m";
+/**
+ * The kind that a label or the title gives, and otherwise the first kind that the words suggest.
+ * A security hole that somebody labelled a bug is still a security issue.
+ */
+export function triageType(kind: string, text: string): TriageType {
+  const suggested = TYPE_WORDS.find(([re]) => re.test(text))?.[1] ?? "feature";
+  if (kind === "bug" && suggested === "security") return suggested;
+  const known = TYPE_WORDS.find(([, type]) => type === kind)?.[1];
+  if (known) return known;
+  return kind === "feature" ? "feature" : suggested;
 }
 
 function priorityFor(risk: TriageRisk) {
@@ -137,12 +106,10 @@ export function suggestLabels(
   ];
 }
 
-export function analyzeIssue(issue: TriageIssue): TriageAnalysis {
-  const combined = `${issue.title} ${issue.body}`.trim();
-  const type = analyzeType(combined);
-  const complexity = analyzeComplexity(combined);
-  const risk = analyzeRisk(combined);
-  const effort = analyzeEffort(complexity, risk);
+export function triageIssue(issue: TriageIssue, assessed: AssessedIssue): TriageAnalysis {
+  const type = triageType(assessed.kind, `${issue.title}\n${issue.body}`);
+  const { word: complexity, effort } = assessed;
+  const risk = assessed.risk.level;
   return {
     issue: issue.number,
     title: issue.title,
@@ -155,54 +122,32 @@ export function analyzeIssue(issue: TriageIssue): TriageAnalysis {
   };
 }
 
-export function recommendTeamHeuristic(
-  complexity: TriageComplexity,
-  risk: TriageRisk,
-): TriageTeamRecommendation {
-  const mk = (
-    pipeline_template: string,
-    model: string,
-    max_iterations: number,
-    agents: number,
-  ): TriageTeamRecommendation => ({
-    pipeline_template,
-    model,
+const TEAM_BY_EFFORT: Readonly<
+  Record<TriageEffort, readonly [iterations: number, agents: number]>
+> = { xs: [2, 1], s: [5, 2], m: [8, 3], l: [15, 4], xl: [15, 4] };
+
+export function recommendTeam({ effort, route }: AssessedIssue): TriageTeamRecommendation {
+  const [max_iterations, agents] = TEAM_BY_EFFORT[effort];
+  return {
+    pipeline_template: route.template,
+    model: route.model,
     max_iterations,
     agents,
     source: "heuristic",
-  });
-  if ((complexity === "trivial" || complexity === "simple") && risk === "low") {
-    return mk("fast", "haiku", 2, 1);
-  }
-  if (
-    (complexity === "simple" && risk !== "low") ||
-    (complexity === "moderate" && risk === "low")
-  ) {
-    return mk("standard", "sonnet", 5, 2);
-  }
-  if (complexity === "moderate" || (complexity === "complex" && risk === "low")) {
-    return mk("standard", "sonnet", 8, 3);
-  }
-  return mk("full", "opus", 15, 4);
+  };
 }
 
-export function prioritizeIssues(issues: readonly TriageIssue[]): PrioritizedIssue[] {
-  const impactMap: Record<TriageRisk, number> = { low: 0, medium: 1, high: 2, critical: 3 };
-  const effortMap: Record<TriageComplexity, number> = {
-    trivial: 1,
-    simple: 2,
-    moderate: 3,
-    complex: 4,
-    epic: 5,
-  };
-  return issues
-    .map((issue) => {
-      const a = analyzeIssue(issue);
-      const urgent = issue.labels.some((l) => /(urgent|blocking|critical)/i.test(l));
-      const raw = impactMap[a.risk] * 3 + (urgent ? 1 : 0.5) * 2 - effortMap[a.complexity] * 0.5;
+/** Risky work first, then what somebody called urgent, then what is quick to do. */
+export function prioritizeIssues(analyses: readonly TriageAnalysis[]): PrioritizedIssue[] {
+  const impact: Record<TriageRisk, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+  const size: Record<TriageEffort, number> = { xs: 1, s: 2, m: 3, l: 4, xl: 5 };
+  return analyses
+    .map((a) => {
+      const urgent = a.existing_labels.some((l) => /(urgent|blocking|critical)/i.test(l));
+      const raw = impact[a.risk] * 3 + (urgent ? 1 : 0.5) * 2 - size[a.effort] * 0.5;
       return {
-        number: issue.number,
-        title: issue.title,
+        number: a.issue,
+        title: a.title,
         type: a.type,
         complexity: a.complexity,
         risk: a.risk,

@@ -7,7 +7,11 @@ export interface DaemonIssue {
   readonly repo?: string;
 }
 
+/** How big an issue is; the application layer asks the intelligence context (ADR-0069). */
+export type IssueEffort = "xs" | "s" | "m" | "l" | "xl";
+
 export interface TriageSignals {
+  readonly effort: IssueEffort;
   readonly nowEpochSec: number;
   readonly isBlocked?: boolean;
   readonly blocksOthers?: boolean;
@@ -44,7 +48,6 @@ export interface TemplateSelectionInput {
   readonly weights?: Readonly<Record<string, TemplateWeight>>;
 }
 
-const FILE_REF_RE = /(?<![\w/-])[\w/-]+\.(?:ts|js|py|go|rs|sh|json|yaml|yml|md)/g;
 const DEP_RE = /(?:depends on|blocked by|after) #(\d+)/gi;
 
 /** Extracts referenced dependency issue numbers from issue text. */
@@ -58,7 +61,7 @@ export function extractIssueDependencies(text: string): number[] {
 }
 
 function priorityScore(labels: readonly string[]): number {
-  const lower = labels.map((l) => l.toLowerCase());
+  const lower = labels.map((l) => l.toLowerCase().replace(/^priority\s*[/:]\s*/, ""));
   if (lower.some((l) => l.includes("urgent") || l.includes("p0"))) return 30;
   if (lower.some((l) => l === "high" || l.includes("p1"))) return 20;
   if (lower.some((l) => l.includes("normal") || l.includes("p2"))) return 10;
@@ -77,13 +80,8 @@ function ageScore(createdAt: string | undefined, nowEpochSec: number): number {
   return 0;
 }
 
-function complexityScore(body: string): number {
-  const fileRefs = body.match(FILE_REF_RE)?.length ?? 0;
-  if (body.length < 200 && fileRefs < 3) return 20;
-  if (body.length < 1000) return 10;
-  if (fileRefs < 5) return 5;
-  return 0;
-}
+/** Quick work goes first. */
+const SIZE_POINTS: Readonly<Record<IssueEffort, number>> = { xs: 20, s: 15, m: 10, l: 5, xl: 0 };
 
 function typeScore(labels: readonly string[]): number {
   const lower = labels.map((l) => l.toLowerCase());
@@ -108,7 +106,7 @@ function dependencyFor(signals: TriageSignals) {
 export function scoreIssue(issue: DaemonIssue, signals: TriageSignals): TriageBreakdown {
   const priority = priorityScore(issue.labels);
   const age = ageScore(issue.createdAt, signals.nowEpochSec);
-  const complexity = complexityScore(issue.body);
+  const complexity = SIZE_POINTS[signals.effort];
   const dependency = dependencyFor(signals);
   const type = typeScore(issue.labels);
   const memory = memoryFor(signals);

@@ -49,14 +49,11 @@ export { checkIntegrity, type FileChange, parseDiff, type Violation } from "./do
 export { type AcceptanceLock, parseLock } from "./domain/lock";
 export { type AcceptanceManifest, MANIFEST_LIMITS, parseManifest } from "./domain/manifest";
 export {
-  buildPmAnalysis,
   isStrategicCooldownActive,
-  orchestratePmStages,
   type PmIssueAnalysis,
   type PmStagePlan,
   type PmTeamPlan,
   parseStrategicProposals,
-  recommendPmTeam,
   type StrategicParsedIssue,
 } from "./domain/pm-planner";
 export {
@@ -86,6 +83,7 @@ export {
 } from "./domain/spec-verify";
 export { renderSpecCheckHelp, renderSpecReport } from "./domain/spec-verify-render";
 export {
+  RUN_BUDGET_USD,
   type RunCost,
   SPLIT_BUDGET_USD,
   SPLIT_LABELS,
@@ -93,26 +91,17 @@ export {
 } from "./domain/split";
 export * from "./domain/statement-probe";
 export { isTestPath, testPathProblem } from "./domain/test-path";
-export {
-  analyzeComplexity,
-  analyzeEffort,
-  analyzeIssue,
-  analyzeRisk,
-  analyzeType,
-  type PrioritizedIssue,
-  prioritizeIssues,
-  recommendTeamHeuristic,
-  suggestLabels,
-  summarizeTriageReport,
-  type TriageAnalysis,
-  type TriageCommandRequest,
-  type TriageComplexity,
-  type TriageEffort,
-  type TriageIssue,
-  type TriageReportSummary,
-  type TriageRisk,
-  type TriageTeamRecommendation,
-  type TriageType,
+export type {
+  PrioritizedIssue,
+  TriageAnalysis,
+  TriageCommandRequest,
+  TriageComplexity,
+  TriageEffort,
+  TriageIssue,
+  TriageReportSummary,
+  TriageRisk,
+  TriageTeamRecommendation,
+  TriageType,
 } from "./domain/triage";
 export {
   parseTriageArgs,
