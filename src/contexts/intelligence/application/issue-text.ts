@@ -7,9 +7,13 @@ interface RawIssue {
   readonly labels?: unknown;
 }
 
+const listOf = (raw: unknown): readonly unknown[] => {
+  if (typeof raw === "string") return raw.split(",");
+  return Array.isArray(raw) ? raw : [];
+};
+
 function labelsOf(raw: unknown): string[] {
-  const list = typeof raw === "string" ? raw.split(",") : Array.isArray(raw) ? raw : [];
-  return list
+  return listOf(raw)
     .map((l) => (typeof l === "string" ? l : (l as { name?: unknown } | null)?.name))
     .filter((l): l is string => typeof l === "string" && l.trim() !== "")
     .map((l) => l.trim());
