@@ -77,6 +77,9 @@ export const shipsInOther =
       return [`nobody started issue #1 of ${OTHER}`];
     }
     while (!over()) await Bun.sleep(500);
+    // The daemon labels the issue on GitHub first and writes down the end of its run after that.
+    const written = () => ["acme/calc", OTHER].every((repo) => timesOf(w, repo).end > 0);
+    if (!(await until(written, WAIT_MS))) return ["a daemon did not write down when its run ended"];
     const [here, there] = [timesOf(w, "acme/calc"), timesOf(w, OTHER)];
     const together = here.start < there.end && there.start < here.end;
     const status = await new Response(w.shipwright("status").stdout).text();
