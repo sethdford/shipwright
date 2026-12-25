@@ -7,6 +7,7 @@ import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM, onMachine } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { rescale } from "./daemon-scale";
+import { upkeep } from "./daemon-upkeep";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
 import { takeWakes } from "./daemon-wake";
@@ -66,6 +67,19 @@ async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): Promise<
   }
 }
 
+/** An urgent issue does not wait for a free slot: the lane has a few of its own. */
+async function fillPriorityLane(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  opts: DispatchOptions,
+): Promise<void> {
+  const most = state.effectiveParallel + (config.priorityLane ? config.priorityLaneMax : 0);
+  while (state.active.size >= state.effectiveParallel && state.active.size < most) {
+    if (!(await claimAndDispatchOne(ports, config, state, { ...opts, priorityOnly: true }))) return;
+  }
+}
+
 async function runSingleCycle(
   ports: DaemonPorts,
   config: DaemonConfig,
@@ -87,6 +101,7 @@ async function runSingleCycle(
     const dispatched = await claimAndDispatchOne(ports, config, state, opts);
     if (!dispatched) break;
   }
+  await fillPriorityLane(ports, config, state, opts);
   return reaped;
 }
 
@@ -135,17 +150,16 @@ async function runLoop(
   try {
     while (true) {
       if (await shouldStop(ports)) break;
-      totalReaped += await runSingleCycle(ports, config, state, {
-        noGithub: opts.noGithub,
-        workerId,
-        onLog: opts.onLog,
+      const { noGithub, onLog, configPath } = opts;
+      const reaped = await runSingleCycle(ports, state.tuned ?? config, state, {
+        ...{ noGithub, workerId, onLog },
       });
+      const drained = opts.once ? await drainWorkers(ports, config, state, noGithub) : 0;
+      totalReaped += reaped + drained;
+      await upkeep(ports, config, state, reaped + drained, { noGithub, onLog, configPath });
       cycles += 1;
-      if (opts.once) {
-        totalReaped += await drainWorkers(ports, config, state, opts.noGithub);
-        break;
-      }
-      await untilNextPoll(ports, config);
+      if (opts.once) break;
+      await untilNextPoll(ports, state.tuned ?? config);
     }
   } finally {
     await cleanupWorkers(ports, state, opts.noGithub);

@@ -229,7 +229,7 @@ Automatically retries failed pipelines with optional model/template escalation.
 | Field              | Default | Description                      |
 | ------------------ | ------- | -------------------------------- |
 | `max_retries`      | `2`     | Maximum retry attempts per issue |
-| `retry_escalation` | `true`  | Escalate model/template on retry |
+| `retry_escalation` | `true`  | Retry with a stronger model      |
 
 ### Claude Usage Limits
 
@@ -246,7 +246,7 @@ Automatically tunes daemon parameters based on DORA metric thresholds. Off by de
 
 | Field               | Default | Description                                               |
 | ------------------- | ------- | --------------------------------------------------------- |
-| `self_optimize`     | `false` | Enable self-optimizing loop (includes context efficiency) |
+| `self_optimize`     | `false` | Adjust settings by the DORA metrics of the last week      |
 | `optimize_interval` | `10`    | Poll cycles between optimization checks                   |
 
 The adjustments the daemon makes depend on its current DORA metrics. See the [Daemon guide](/shipwright/guides/daemon/) for how DORA metrics are used.
@@ -259,7 +259,7 @@ Allows critical issues to bypass the normal queue and get processed immediately.
 | ---------------------- | ----------------------------- | --------------------------------------- |
 | `priority_lane`        | `false`                       | Enable priority bypass queue            |
 | `priority_lane_labels` | `"hotfix,incident,p0,urgent"` | Labels that trigger priority lane       |
-| `priority_lane_max`    | `1`                           | Maximum extra slots for priority issues |
+| `priority_lane_max`    | `1`                           | Extra slots, for priority issues only   |
 
 ### Org-Wide Mode
 
@@ -273,7 +273,7 @@ Watch issues across all repositories in a GitHub organization.
 
 ### Patrol Settings
 
-Proactive codebase scanning during quiet periods.
+Checks of the daemon's own history during quiet periods.
 
 | Field               | Default         | Description                            |
 | ------------------- | --------------- | -------------------------------------- |
@@ -295,7 +295,7 @@ Monitors pipeline success rates and alerts on quality declines.
 
 | Field                    | Default | Description                              |
 | ------------------------ | ------- | ---------------------------------------- |
-| `health.stale_timeout_s` | `1800`  | Seconds before a job is considered stale |
+| `health.stale_timeout_s` | `1800`  | Seconds without a sign of life before the daemon warns about a job |
 
 ### Lifecycle Hooks
 
@@ -389,7 +389,7 @@ The intelligence layer adds semantic codebase analysis, predictive risk assessme
 | ----------------------------------- | -------- | ------------------------------------------------------------------------------- |
 | `intelligence.composer_enabled`     | `"auto"` | Enable dynamic pipeline composition (replaces static template selection)        |
 | `intelligence.optimization_enabled` | `"auto"` | Enable self-optimization (outcome analysis, template tuning, model A/B testing) |
-| `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection, AI patrol)     |
+| `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection)                |
 | `intelligence.adversarial_enabled`  | `false`  | Enable adversarial code review (red-team review after primary agent)            |
 | `intelligence.simulation_enabled`   | `false`  | Enable developer simulation (simulated PR review with multiple personas)        |
 | `intelligence.architecture_enabled` | `false`  | Enable architecture enforcer (living architectural model and validation)        |

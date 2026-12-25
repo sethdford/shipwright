@@ -3,11 +3,15 @@ export interface LifeSign {
   readonly mark: string;
   readonly sinceMs: number;
   readonly quietChecks: number;
+  /** A person was told that it is quiet. */
+  readonly warned?: boolean;
 }
 
 export interface QuietLimits {
   readonly checksBeforeWarn: number;
   readonly checksBeforeKill: number;
+  /** Quiet for this long is worth a warning too, however slowly the checks come. */
+  readonly warnAfterMs?: number;
 }
 
 /**
@@ -29,7 +33,10 @@ export function checkLife(
     return { sign: { mark, sinceMs: nowMs, quietChecks: 0 }, verdict: "alive" };
   }
   const sign = { ...before, quietChecks: before.quietChecks + 1 };
-  const long = nowMs - sign.sinceMs >= LONGEST_QUIET_MS;
-  if (long && sign.quietChecks >= limits.checksBeforeKill) return { sign, verdict: "stuck" };
-  return { sign, verdict: sign.quietChecks >= limits.checksBeforeWarn ? "stalled" : "alive" };
+  const quietMs = nowMs - sign.sinceMs;
+  if (quietMs >= LONGEST_QUIET_MS && sign.quietChecks >= limits.checksBeforeKill)
+    return { sign, verdict: "stuck" };
+  const quiet =
+    sign.quietChecks >= limits.checksBeforeWarn || quietMs >= (limits.warnAfterMs ?? Infinity);
+  return { sign, verdict: quiet ? "stalled" : "alive" };
 }

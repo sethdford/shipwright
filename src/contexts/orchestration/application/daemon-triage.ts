@@ -10,6 +10,7 @@ import {
   type QualityMemory,
   scoreIssue,
   selectPipelineTemplate,
+  sortByPriority,
   type TemplateWeight,
 } from "../domain/daemon-triage";
 import { loadDaemonConfig } from "./daemon-control";
@@ -18,6 +19,22 @@ import { appendDaemonEvent } from "./daemon-journal";
 export interface TriageResult {
   readonly rows: readonly TriageRowView[];
   readonly output: string;
+}
+
+/** By `priority_labels`, and the best triage score first among issues of the same rank. */
+export function inTriageOrder(
+  issues: readonly DaemonIssue[],
+  config: DaemonConfig,
+  nowEpochSec: number,
+): DaemonIssue[] {
+  const points = (issue: DaemonIssue) =>
+    scoreIssue(issue, { nowEpochSec, effort: assessIssue(issue).effort }).score;
+  const scored = issues.map((issue) => ({ issue, score: points(issue) }));
+  const best = scored.toSorted((a, b) => b.score - a.score || a.issue.number - b.issue.number);
+  return sortByPriority(
+    best.map(({ issue }) => issue),
+    config.priorityLabels,
+  );
 }
 
 /** True while an issue that this one names as a dependency is open, or can't be read. */

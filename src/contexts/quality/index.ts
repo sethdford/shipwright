@@ -104,6 +104,7 @@ export {
 } from "./domain/proof/config";
 export { MARKER_FILES, type RepoFacts } from "./domain/proof/detect";
 export type { ProofPlan } from "./domain/proof/plan";
+export { redact } from "./domain/proof/redact";
 export type {
   Capture,
   FlowResult,
