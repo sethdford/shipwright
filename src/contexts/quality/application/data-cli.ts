@@ -12,6 +12,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/ker
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
@@ -34,7 +35,7 @@ async function askZ3(ws: WorkspaceStore, smt2: string) {
 }
 
 async function verifyFencedPartitionBackfill(durability: Durability) {
-  const runId = `data-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = newRunId("data", Date.now());
   const enq = await durability.queue.enqueue({
     pool: "data-backfill",
     runId,

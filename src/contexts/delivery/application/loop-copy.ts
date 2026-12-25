@@ -2,8 +2,10 @@
  * `shipwright loop --worktree` and `--agents N`: the work happens in a copy of the folder, and lands
  * in the folder as one judged patch (ADR-0011) once the loop has accepted it (ADR-0075).
  */
+
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { newRunId } from "../../../shared/kernel/run-id";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopPorts } from "../loop-ports";
 import type { PatchHandoffPort } from "../patch-handoff-port";
@@ -114,7 +116,7 @@ async function buildWithAgents(copy: Copy, goal: string): Promise<Result<Prepare
   const { now } = ports.loop;
   const built = await buildParts(
     {
-      id: `loop-${now()}`,
+      id: newRunId("loop", now()),
       goal,
       repoRoot: dir,
       baseSha: copy.baseSha,
