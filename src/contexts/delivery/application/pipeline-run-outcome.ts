@@ -70,6 +70,9 @@ export async function emitDoraCompletionEvent(
       ts: at.replace(/\.\d{3}Z$/, "Z"),
       type: waits ? "pipeline.waiting" : "pipeline.completed",
       ...data,
+      // Only here: in the journal the ledger's own rows already hold the tokens.
+      input_tokens: final.inputTokens,
+      output_tokens: final.outputTokens,
     });
     await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
   }
