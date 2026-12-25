@@ -102,9 +102,10 @@ async function handleShow(
     store.readContextEfficiencyEvents(),
     store.readRunSummaries(),
   ]);
-  const summary = summarizeCosts(entries, req.periodDays, Math.floor(store.now().getTime() / 1000));
+  const nowMs = store.now().getTime();
+  const summary = summarizeCosts(entries, req.periodDays, Math.floor(nowMs / 1000));
   const eff = summarizeContextEfficiency(ctxEvents);
-  const learning = summarizeLearning(runs, entries);
+  const learning = summarizeLearning(runs, entries, nowMs);
   return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
 }
 
