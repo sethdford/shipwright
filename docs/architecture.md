@@ -353,6 +353,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0079 Daemons of several repositories share a store](adr/0079-daemons-of-several-repositories-share-a-store.md)
 - [0080 One daemon works for the repositories of an organization](adr/0080-one-daemon-for-an-organization.md)
 - [0081 Learning reads the run history](adr/0081-learning-reads-the-run-history.md)
+- [0082 A fleet shares its workers by what waits](adr/0082-a-fleet-shares-its-workers.md)
 - [0083 The second reader reports acceptance tests that reject a correct change](adr/0083-the-second-reader-reports-tests-that-are-too-strict.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and

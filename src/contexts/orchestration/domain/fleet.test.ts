@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import {
   buildInitFleetConfigJson,
   buildManagedDaemonConfigJson,
+  fleetName,
   parseFleetArgs,
   parseFleetConfig,
-  sessionNameForRepo,
+  sessionNameFor,
 } from "./fleet";
 import { computeFleetMetrics } from "./fleet-metrics";
 import { renderFleetHelp, renderFleetMetricsJson, renderFleetMetricsTable } from "./fleet-render";
@@ -26,7 +27,29 @@ describe("fleet domain", () => {
       passThrough: ["--org", "acme"],
     });
     expect(parseFleetArgs(["foobar"])).toEqual({ kind: "unknown", raw: "foobar" });
-    expect(sessionNameForRepo("/tmp/repos/api")).toBe("shipwright-fleet-api");
+    expect(sessionNameFor("api")).toBe("shipwright-fleet-api");
+  });
+
+  test("a repository is called by its folder, and by more when another has the same", () => {
+    const paths = ["/a/work/api/", "/a/home/api", "/a/work/web", "/b/my.app", "/c/my-app"];
+    const repos = paths.map((path) => ({ path }));
+    expect(paths.map((path) => fleetName(path, repos))).toEqual([
+      ...["work/api", "home/api", "web"],
+      // In the name of a session both would be `my-app`.
+      ...["b/my.app", "c/my-app"],
+    ]);
+    expect(sessionNameFor("b/my.app")).toBe("shipwright-fleet-b-my-app");
+  });
+
+  test("a worker pool counts only when it is on", () => {
+    const poolOf = (worker_pool: object) => {
+      const read = parseFleetConfig(JSON.stringify({ repos: [{ path: "/r" }], worker_pool }));
+      return read.ok ? read.config.worker_pool : null;
+    };
+    expect(poolOf({ enabled: false, total_workers: 3 })).toBeUndefined();
+    const usual = { total_workers: 12, rebalance_interval_seconds: 120 };
+    expect(poolOf({ enabled: true })).toEqual(usual);
+    expect(poolOf({ enabled: true, total_workers: 3 })).toEqual({ ...usual, total_workers: 3 });
   });
 
   test("validates fleet config and builds managed/init configs", () => {

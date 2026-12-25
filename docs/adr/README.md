@@ -95,6 +95,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0079](0079-daemons-of-several-repositories-share-a-store.md) | Daemons of several repositories work side by side on one store: names carry the repository, the budget and the brake are shared | accepted | Orchestration |
 | [0080](0080-one-daemon-for-an-organization.md) | One daemon finds, clones and builds the repositories of an organization, with one limit for all | accepted | Orchestration |
 | [0081](0081-learning-reads-the-run-history.md) | What the daemon learns is computed from the run history of the repository when it is needed; a slow stage is told | accepted | Learning, Orchestration |
+| [0082](0082-a-fleet-shares-its-workers.md) | Each daemon of a fleet works out its share of the workers from what waits in the shared store | accepted | Orchestration |
 | [0083](0083-the-second-reader-reports-tests-that-are-too-strict.md) | The second reader also sends back acceptance tests that reject a correct change, and must name that change | accepted | Verification |
 
 ## How the records fit together

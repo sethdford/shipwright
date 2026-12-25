@@ -57,11 +57,12 @@ export async function runSingleCycle(
 ): Promise<number> {
   const nowIso = new Date(ports.now()).toISOString();
   const reaped = await reapAndHeartbeatActive(ports, config, state, opts);
-  await rescale(ports, config, state);
   await queueApprovedRuns(ports, opts.noGithub);
   // A pause that is over ends here, so the triage below picks what comes next, as at a start.
   await usageLimitAllowsDispatch(ports, config, state, opts);
   await pollAndEnqueueIssues(ports, config, state, opts);
+  // After the poll, since a fleet shares its workers by what waits.
+  await rescale(ports, config, state);
   await appendDaemonEvent(ports, "daemon.poll", nowIso, {
     active: state.active.size,
     effective_parallel: state.effectiveParallel,

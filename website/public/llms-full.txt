@@ -567,7 +567,7 @@ The `shipwright incident` commands that tracked this loop were retired with the 
   </Card>
   <Card title="Fleet Operations" icon="list-format">
     The Code Factory pattern applied across your entire organization. Fleet
-    daemons watch every repo, shared worker pools rebalance based on priority,
+    daemons watch every repo, a shared worker pool follows the issues that wait,
     and aggregate metrics track delivery health org-wide.
   </Card>
 </CardGrid>
@@ -1510,7 +1510,7 @@ The fleet supports a shared worker pool that distributes workers across repos pr
 }
 ```
 
-When enabled, a background rebalancer redistributes workers every N seconds. Repos with more queued issues receive more workers. Each repo always gets at least 1 worker.
+With `enabled: true`, a repository runs as many jobs as its share of `total_workers`, and `max_parallel` no longer counts. Each daemon works out its share every `rebalance_interval_seconds`, from the issues that wait and the jobs that run in all of them. A repository with more issues gets more workers, and each gets at least one. A share that shrinks stops no job: it takes effect as jobs end. `shipwright fleet status` shows the pool, and each daemon writes a `daemon.scale` event when its share changes.
 
 ## Commands
 
@@ -1518,7 +1518,7 @@ When enabled, a background rebalancer redistributes workers every N seconds. Rep
 | -------------------------- | ----------------------------------------------------- |
 | `shipwright fleet init`    | Generate `fleet-config.json` with auto-detected repos |
 | `shipwright fleet start`   | Start a daemon for every configured repo              |
-| `shipwright fleet stop`    | Gracefully stop all fleet daemons                     |
+| `shipwright fleet stop`    | Stop all daemons, and the jobs they run               |
 | `shipwright fleet status`  | Show fleet dashboard with per-repo status             |
 | `shipwright fleet metrics` | Aggregate DORA metrics across all repos               |
 
@@ -4939,7 +4939,7 @@ Health checks verify:
 
 ### Integration with Daemon
 
-When remote machines are registered, the daemon can distribute pipeline jobs across them. The fleet rebalancer monitors load and reassigns work to underutilized machines.
+The registry is for checking your machines; the daemon does not send jobs to them. To let machines share the work, set the same `SHIPWRIGHT_DATABASE_URL` on each and start a daemon there: they then take issues from one queue.
 
 ### Integration with Doctor
 
@@ -6230,7 +6230,7 @@ For fleet operations, distribute workers across multiple repositories.
 | `worker_pool.total_workers`              | `12`    | Total workers to distribute across repos     |
 | `worker_pool.rebalance_interval_seconds` | `120`   | Seconds between rebalance cycles             |
 
-When enabled, the fleet rebalancer runs in the background and redistributes workers every N seconds. Repos with more queued issues get more workers. Each repo always gets at least 1 worker.
+When enabled, each daemon of the fleet works out its share of the workers every N seconds. Repos with more queued issues get more workers, and each repo always gets at least 1. The share takes the place of `max_parallel`; a daemon with `auto_scale` takes the smaller of the two.
 
 ## Fleet Configuration
 
