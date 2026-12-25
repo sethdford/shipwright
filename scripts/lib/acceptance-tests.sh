@@ -158,7 +158,7 @@ Steps:
    rejected, even when the abort comes from the very bug the issue describes.
 5. Test behavior through public interfaces with concrete expected values. No mocks of the unit
    under test, no snapshot tests, no sleeps, no tests that would pass with a stub returning a
-   constant for every input (use at least two distinct inputs per criterion where it applies).
+   constant for every input (use at least two distinct inputs per criterion where it applies).$(acceptance_open_note)
 
 Answer with exactly one fenced block labelled acceptance.json and one fenced block per test file,
 labelled with its repository-relative path. Do not create, edit or commit files yourself:

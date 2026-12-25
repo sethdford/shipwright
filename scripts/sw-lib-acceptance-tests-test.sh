@@ -88,7 +88,9 @@ if [[ "$prompt" == *"second reader of acceptance tests"* ]]; then
     echo "look" >> "$dir/look-calls.log"
     verdict=$(head -1 "$dir/looks" 2>/dev/null || echo FAIR)
     tail -n +2 "$dir/looks" > "$dir/looks.next" 2>/dev/null || true; mv "$dir/looks.next" "$dir/looks" 2>/dev/null || true
-    jq -nc --arg v "$verdict" '{type:"result",result:("Line 3 expects the number 1, but ids are texts.\n\n**TESTS: " + $v + "**"),total_cost_usd:0.25,usage:{input_tokens:3,output_tokens:4}}'
+    why="Line 3 expects the number 1, but ids are texts."
+    [[ "$verdict" != "NAMED" ]] || { verdict=STRICT; why=$'Line 4 fixes the words.\n**ALSO CORRECT:** the message "not found"'; }
+    jq -nc --arg v "$verdict" --arg w "$why" '{type:"result",result:($w + "\n\n**TESTS: " + $v + "**"),total_cost_usd:0.25,usage:{input_tokens:3,output_tokens:4}}'
     exit 0
 fi
 printf '%s' "$prompt" > "$dir/last-prompt.txt"
@@ -164,6 +166,22 @@ assert_contains "the reader gets the tests" "$(cat "$FAKE/look-prompt.txt")" 'te
 assert_contains "the reader's cost counts" "$TOTAL_COST_USD" "0.5"
 assert_contains "the writer knows the protected paths (#9280)" "$(cat "$FAKE/last-prompt.txt")" "   - tools/arch/*"
 assert_contains "the writer knows how long a criterion may be (#9280)" "$(cat "$FAKE/last-prompt.txt")" "at most 500 characters"
+
+reset_fakes
+echo NAMED > "$FAKE/looks"
+rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "too strict: the second attempt is locked" "0" "$rc"
+assert_eq "too strict: both attempts were read" "2" "$(wc -l < "$FAKE/look-calls.log" | tr -d ' ')"
+assert_contains "too strict: the writer is told the other correct change" "$(cat "$FAKE/last-prompt.txt")" 'the message "not found"'
+assert_contains "the writer is told to leave open what the issue leaves open" "$(cat "$FAKE/last-prompt.txt")" "6. Accept every correct change."
+assert_contains "the reader is told when a test is too strict" "$(cat "$FAKE/look-prompt.txt")" "A test is too strict only when"
+assert_contains "too strict: the writer keeps every criterion" "$(cat "$FAKE/last-prompt.txt")" "keep every criterion"
+assert_eq "too strict: the new tests are proven red as well" "2" "$(grep -c "verify-red" "$FAKE/calls.log")"
+
+reset_fakes
+echo STRICT > "$FAKE/looks"
+rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "too strict without another correct change is no objection" "0 1" "$rc $(wc -l < "$FAKE/look-calls.log" | tr -d ' ')"
 
 reset_fakes
 printf 'WRONG\nWRONG\nWRONG\n' > "$FAKE/looks"

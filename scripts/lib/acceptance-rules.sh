@@ -53,3 +53,9 @@ _acceptance_rules_check() {
     echo ""
     return 1
 }
+
+# acceptance_open_note — tells the test writer not to decide what the requirements leave open (ADR-0079).
+acceptance_open_note() {
+    printf '\n%s' "6. Accept every correct change. Where the requirements leave something open, such as the exact words of" \
+        "   a message or the order of a list, check only what they ask for. Where they give a value, check it exactly."
+}

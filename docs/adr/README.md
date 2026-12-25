@@ -90,6 +90,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0074](0074-speak-a2a-1-0-as-it-is-written.md) | `POST /a2a` and `shipwright a2a` speak A2A 1.0 as the specification has it, checked with the official kit; the older form still works | accepted | Interop |
 | [0075](0075-a-loop-can-work-in-a-copy-with-several-agents.md) | `loop --agents N` cuts the goal into parts and builds them side by side in copies; the accepted work lands in the folder as one judged patch | accepted | Delivery |
 | [0076](0076-a-control-acts-on-the-run-or-says-that-it-cannot.md) | The dashboard's Approve, Reject, Request Changes, Abort and Kill Switch act on the real run; a control that can't do what it says answers so | accepted | Delivery, Orchestration |
+| [0079](0079-the-second-reader-reports-tests-that-are-too-strict.md) | The second reader also sends back acceptance tests that reject a correct change, and must name that change | accepted | Verification |
 
 ## How the records fit together
 
