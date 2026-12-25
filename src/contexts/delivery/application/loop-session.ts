@@ -119,7 +119,8 @@ export async function prepareLoopRun(
   ]);
   const goal = goalRes.value || resumed.goal || "";
   if (!goal) return err({ kind: "failed", message: "Missing goal (and no state to resume)" });
-  const runId = resumed.runId ?? `loop-${ports.now()}`;
+  // Subtasks built side by side can start their loops in the same millisecond.
+  const runId = resumed.runId ?? `loop-${ports.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const initial = initialLoopState(runId, goal, opts, resumed, headRes.ok ? headRes.value : "");
   return ok({ repoRoot, initial, dod: dodRes?.ok ? dodRes.value : "" });
 }
