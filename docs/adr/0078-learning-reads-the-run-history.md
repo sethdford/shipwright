@@ -1,4 +1,4 @@
-# 0077. Learning reads the run history
+# 0078. Learning reads the run history
 
 Status: accepted
 Date: 2026-12-25
