@@ -74,6 +74,10 @@ with a reason, and never edits it. An independent reader checks the claim. When 
 writer writes the tests again, once, and they go through steps 1 to 4 (event `acceptance.replaced`).
 Shipwright never merges such a change by itself: a person does.
 
+A reviewer can also find that the locked tests are right but leave a case unchecked. A test writer then
+gets one round to add a test beside them, for at most $2, and the change is tested and reviewed again. If
+the review still names a gap, or says that a locked test is wrong, the pull request waits for a person.
+
 When the gate fails, its output goes to `test-results.log`, so the self-healing
 retry hands it to the builder.
 

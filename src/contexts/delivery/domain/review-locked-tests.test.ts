@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lockedTestConcerns, lockedTestsNote } from "./review-locked-tests";
+import { lockedTestConcerns, lockedTestGaps, lockedTestsNote } from "./review-locked-tests";
 
 describe("lockedTestsNote", () => {
   test("names each locked test and says the builder cannot change it", () => {
@@ -11,6 +11,7 @@ describe("lockedTestsNote", () => {
     expect(note).toContain("- src/a.test.ts\n- src/b.test.ts");
     expect(note).toContain("the builder cannot change them");
     expect(note).toContain("tag that finding [Locked]");
+    expect(note).toContain("tag that finding [Gap]");
   });
 
   test("says nothing without a lock, with a broken one, or with no tests", () => {
@@ -36,5 +37,12 @@ describe("lockedTestsNote", () => {
       "[Locked] two",
     ]);
     expect(lockedTestConcerns("VERDICT: APPROVE")).toEqual([]);
+  });
+
+  test("tells a gap from a wrong test", () => {
+    const report =
+      "- [Gap] f(-1) is not tried\n- [Locked] line 3 is wrong\nNo [Gap] gaps elsewhere.";
+    expect(lockedTestGaps(report)).toEqual(["[Gap] f(-1) is not tried"]);
+    expect(lockedTestConcerns(report)).toEqual(["[Locked] line 3 is wrong"]);
   });
 });

@@ -163,7 +163,7 @@ export interface PipelineState {
   readonly stewardDone?: boolean;
   /** The merge stage merged the PR and GitHub then showed it merged. */
   readonly mergeConfirmed?: boolean;
-  /** A reviewer's finding that a locked acceptance test is wrong. The PR then waits for a person. */
+  /** A reviewer's finding that a locked acceptance test is wrong, or a gap in them that stayed open. The PR then waits. */
   readonly lockedTestConcern?: string;
   /** Why the locked acceptance tests were replaced after the engineer's objection. The PR then waits too. */
   readonly lockedTestsReplaced?: string;
