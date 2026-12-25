@@ -22,6 +22,7 @@ describe("outbound A2A v1.0 HTTP/SSE client", () => {
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (url.endsWith("/agent-card.json")) return new Response("", { status: 404 });
       if (url.endsWith("/.well-known/agent.json")) {
         return new Response(
           JSON.stringify({
@@ -81,7 +82,8 @@ describe("outbound A2A v1.0 HTTP/SSE client", () => {
   const answers = (body: BodyInit, status = 200) => {
     const asked: { method?: string; auth?: string | null }[] = [];
     const fetchImpl = (async (_: unknown, init?: RequestInit) => {
-      const { method } = JSON.parse(String(init?.body)) as { method: string };
+      if (!init?.body) return new Response("", { status: 404 });
+      const { method } = JSON.parse(String(init.body)) as { method: string };
       asked.push({ method, auth: new Headers(init?.headers).get("authorization") });
       return new Response(body, { status });
     }) as typeof fetch;

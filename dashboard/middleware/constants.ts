@@ -3,5 +3,5 @@
 // (services/request-guard.ts withCors).
 export const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Shipwright-Token, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, X-Shipwright-Token, Authorization, A2A-Version",
 };

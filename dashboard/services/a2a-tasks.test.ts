@@ -124,6 +124,7 @@ it("lets an agent in with the token for agents, on its own routes only", () => {
     );
   expect(call("/a2a", "POST", "secret")).toBe(true);
   expect(call("/.well-known/agent.json", "GET", "secret")).toBe(true);
+  expect(call("/.well-known/agent-card.json", "GET", "secret")).toBe(true);
   expect(call("/a2a", "POST", "wrong")).toBe(false);
   expect(call("/a2a", "POST")).toBe(false);
   expect(call("/api/emergency-brake", "POST", "secret")).toBe(false);

@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { readV1Result, v1Endpoint, v1Request } from "./a2a-v1";
 
 export interface A2AAgentCard {
   readonly name: string;
@@ -47,32 +48,58 @@ export function validateA2AOrigin(origin: string, allowLoopback = false): Result
   return ok(parsed);
 }
 
+const says = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 const bearer = (token?: string): Record<string, string> =>
   token ? { Authorization: `Bearer ${token}` } : {};
 
-/** Discovers an external agent's A2A v1.0 Agent Card from `/.well-known/agent.json`. */
-export async function discoverA2AAgentCard(
+interface CallOptions {
+  readonly allowLoopback?: boolean;
+  readonly timeoutMs?: number;
+  readonly token?: string;
+  readonly fetchImpl?: typeof fetch;
+}
+
+/** The place of the card in A2A 1.0, and the one before it. */
+const CARD_PATHS = ["agent-card.json", "agent.json"] as const;
+
+/** Fetches an agent's card as it is. */
+async function fetchCard(
   origin: string,
-  opts: {
-    allowLoopback?: boolean;
-    timeoutMs?: number;
-    token?: string;
-    fetchImpl?: typeof fetch;
-  } = {},
-): Promise<Result<A2AAgentCard, string>> {
+  opts: CallOptions,
+  signal = AbortSignal.timeout(opts.timeoutMs ?? 10_000),
+): Promise<Result<unknown, string>> {
   const checked = validateA2AOrigin(origin, opts.allowLoopback);
   if (!checked.ok) return checked;
-  const doFetch = opts.fetchImpl ?? fetch;
+  let status = 0;
   try {
-    const res = await doFetch(`${checked.value.origin}/.well-known/agent.json`, {
-      headers: { Accept: "application/json", ...bearer(opts.token) },
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
-    });
-    if (!res.ok) return err(`Agent Card discovery failed (HTTP ${res.status})`);
-    return ok((await res.json()) as A2AAgentCard);
+    for (const path of CARD_PATHS) {
+      const res = await (opts.fetchImpl ?? fetch)(`${checked.value.origin}/.well-known/${path}`, {
+        headers: { Accept: "application/json", ...bearer(opts.token) },
+        redirect: "manual",
+        signal,
+      });
+      if (res.ok) return ok(await res.json());
+      status = res.status;
+      if (status !== 404) break;
+    }
+    return err(`Agent Card discovery failed (HTTP ${status})`);
   } catch (e) {
-    return err(`Agent Card discovery error: ${e instanceof Error ? e.message : String(e)}`);
+    return err(`Agent Card discovery error: ${says(e)}`);
   }
+}
+
+/** Discovers an external agent by its Agent Card. A card of A2A 1.0 names its address as an interface. */
+export async function discoverA2AAgentCard(
+  origin: string,
+  opts: CallOptions = {},
+): Promise<Result<A2AAgentCard, string>> {
+  const card = await fetchCard(origin, opts);
+  if (!card.ok) return card;
+  const found = card.value as A2AAgentCard & {
+    readonly supportedInterfaces?: readonly { readonly url: string }[];
+  };
+  return ok({ ...found, url: found.url ?? found.supportedInterfaces?.[0]?.url ?? origin });
 }
 
 function buildRpcHeaders(opts: A2ATaskSendOptions, accept: string): Record<string, string> {
@@ -89,8 +116,6 @@ function buildRpcHeaders(opts: A2ATaskSendOptions, accept: string): Record<strin
 }
 
 type RpcMethod = "tasks/send" | "tasks/sendSubscribe" | "tasks/get" | "tasks/cancel";
-
-const says = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** What the other agent says went wrong, from the body of its answer. */
 function faultIn(raw: string): string | null {
@@ -109,23 +134,30 @@ async function post(
   opts: A2ATaskSendOptions,
   accept: string,
   signal: AbortSignal,
-): Promise<Result<Response, string>> {
+): Promise<Result<{ readonly res: Response; readonly v1: boolean }, string>> {
   const checked = validateA2AOrigin(opts.origin, opts.allowLoopback);
   if (!checked.ok) return checked;
+  const { origin } = checked.value;
+  // An agent without a card is asked in the older way, which needs none.
+  const card = await fetchCard(origin, opts, signal);
+  signal.throwIfAborted();
+  const v1 = card.ok ? v1Endpoint(card.value, origin) : ok(null);
+  if (!v1.ok) return v1;
   const message = { parts: [{ type: "text", text: opts.text }] };
-  const res = await (opts.fetchImpl ?? fetch)(`${checked.value.origin}/a2a`, {
+  const older = { method, params: { id: opts.taskId, skill: opts.skill, message } };
+  const headers = buildRpcHeaders(opts, accept);
+  const res = await (opts.fetchImpl ?? fetch)(v1.value ?? `${origin}/a2a`, {
     method: "POST",
-    headers: buildRpcHeaders(opts, accept),
+    headers: v1.value ? { ...headers, "A2A-Version": "1.0" } : headers,
     body: JSON.stringify({
       jsonrpc: "2.0",
       id: opts.taskId ?? `sw-${Date.now()}`,
-      method,
-      params: { id: opts.taskId, skill: opts.skill, message },
+      ...(v1.value ? v1Request(method, opts) : older),
     }),
     redirect: "manual",
     signal,
   });
-  if (res.ok) return ok(res);
+  if (res.ok) return ok({ res, v1: v1.value !== null });
   const why = faultIn(await res.text());
   const what = `A2A ${method} failed (HTTP ${res.status})`;
   return err(why ? `${what}: ${why}` : what);
@@ -139,15 +171,17 @@ async function call(
     const signal = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
     const res = await post(method, opts, "application/json", signal);
     if (!res.ok) return res;
-    const raw = await res.value.text();
+    const raw = await res.value.res.text();
     const why = faultIn(raw);
-    return why ? err(`A2A ${method} failed: ${why}`) : ok(JSON.parse(raw));
+    if (why) return err(`A2A ${method} failed: ${why}`);
+    const answer = JSON.parse(raw);
+    return ok(res.value.v1 ? { ...answer, result: readV1Result(answer.result) } : answer);
   } catch (e) {
     return err(`A2A ${method} error: ${says(e)}`);
   }
 }
 
-/** Sends a JSON-RPC 2.0 `tasks/send` request to an external A2A v1.0 agent. */
+/** Hands a task to an external agent, in A2A 1.0 when its card offers that. */
 export const sendA2ATask = (opts: A2ATaskSendOptions) => call("tasks/send", opts);
 
 /** Asks how a task stands, or withdraws it. */
@@ -200,6 +234,29 @@ async function readFrames(
   return events;
 }
 
+/** The events of a 1.0 stream, told as those of an older agent. A fault can come in the middle. */
+async function readV1Stream(
+  body: ReadableStream<Uint8Array>,
+  heard: () => void,
+  onEvent: (event: A2AStreamEvent) => void,
+): Promise<Result<A2AStreamEvent[], string>> {
+  const told: A2AStreamEvent[] = [];
+  let fault: string | null = null;
+  await readFrames(body, heard, ({ data }) => {
+    const { result } = data as { result?: unknown };
+    fault ??= faultIn(JSON.stringify(data));
+    const tell = (event: string, said: object) => {
+      told.push({ event, data: { ...(data as object), result: said } });
+      onEvent(told.at(-1) as A2AStreamEvent);
+    };
+    const said = readV1Result(result);
+    if (said && "state" in said) tell("task.status", said);
+    // A task that is done at once comes with what it made.
+    if (Array.isArray(said?.artifacts) && said.artifacts.length > 0) tell("task.artifact", said);
+  });
+  return fault ? err(`A2A stream failed: ${fault}`) : ok(told);
+}
+
 /**
  * Invokes `tasks/sendSubscribe` and collects its status and artifact frames. A task may take hours,
  * so only silence ends the wait: `timeoutMs` counts from the last sign of life.
@@ -219,7 +276,11 @@ export async function streamA2ATask(
   try {
     const res = await post("tasks/sendSubscribe", opts, "text/event-stream", quiet.signal);
     if (!res.ok) return res;
-    return ok(res.value.body ? await readFrames(res.value.body, heard, onEvent) : []);
+    const { body } = res.value.res;
+    if (!body) return ok([]);
+    return res.value.v1
+      ? await readV1Stream(body, heard, onEvent)
+      : ok(await readFrames(body, heard, onEvent));
   } catch (e) {
     return err(`A2A tasks/sendSubscribe error: ${says(e)}`);
   } finally {
