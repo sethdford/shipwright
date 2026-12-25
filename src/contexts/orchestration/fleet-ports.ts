@@ -43,8 +43,8 @@ export interface FleetPort {
   ): Promise<void>;
   /** Gives a daemon that cannot work the time to end. */
   settle(): Promise<void>;
-  tmuxStopSession(sessionName: string): Promise<void>;
-  stopBackgroundPid(pid: number): void;
+  /** Ends the daemon of `repo` as `daemon stop` does, with its running jobs, and its session. */
+  stopDaemonSession(sessionName: string, repoPath: string, repo?: string): Promise<void>;
   readDaemonSnapshot(repo?: string): Promise<FleetDaemonSnapshot>;
   readMachineSummary(): FleetMachineSummary | null;
   runDiscover(

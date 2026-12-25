@@ -73,7 +73,8 @@ async function tune(
   const report = computeDaemonMetrics(events, REVIEW_DAYS, Math.floor(ports.now() / 1000));
   const { config: tuned, changes, advice } = tuneDaemon(config, report);
   state.tuned = tuned;
-  if (!config.autoScale) state.effectiveParallel = tuned.maxParallel;
+  // A daemon that scales, by itself or with its fleet, keeps the number it worked out.
+  if (state.scaledAt === undefined) state.effectiveParallel = tuned.maxParallel;
   const now = JSON.stringify([changes, advice]);
   if (!report || now === (state.tuning ?? "[[],[]]")) return;
   state.tuning = now;

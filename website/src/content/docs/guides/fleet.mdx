@@ -81,7 +81,7 @@ The fleet supports a shared worker pool that distributes workers across repos pr
 }
 ```
 
-When enabled, a background rebalancer redistributes workers every N seconds. Repos with more queued issues receive more workers. Each repo always gets at least 1 worker.
+With `enabled: true`, a repository runs as many jobs as its share of `total_workers`, and `max_parallel` no longer counts. Each daemon works out its share every `rebalance_interval_seconds`, from the issues that wait and the jobs that run in all of them. A repository with more issues gets more workers, and each gets at least one. A share that shrinks stops no job: it takes effect as jobs end. `shipwright fleet status` shows the pool, and each daemon writes a `daemon.scale` event when its share changes.
 
 ## Commands
 
@@ -89,7 +89,7 @@ When enabled, a background rebalancer redistributes workers every N seconds. Rep
 | -------------------------- | ----------------------------------------------------- |
 | `shipwright fleet init`    | Generate `fleet-config.json` with auto-detected repos |
 | `shipwright fleet start`   | Start a daemon for every configured repo              |
-| `shipwright fleet stop`    | Gracefully stop all fleet daemons                     |
+| `shipwright fleet stop`    | Stop all daemons, and the jobs they run               |
 | `shipwright fleet status`  | Show fleet dashboard with per-repo status             |
 | `shipwright fleet metrics` | Aggregate DORA metrics across all repos               |
 

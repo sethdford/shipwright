@@ -6,6 +6,8 @@ import type { DaemonEvent } from "./domain/daemon-metrics";
 import type { RecurringFailureEntry } from "./domain/daemon-patrol";
 import type { DaemonActiveJobView, DaemonCompletedJobView } from "./domain/daemon-render";
 import type { DaemonIssue, QualityMemory, TemplateWeight } from "./domain/daemon-triage";
+import type { WorkerPool } from "./domain/fleet";
+import type { PoolDemand } from "./domain/fleet-pool";
 import type { SafetyPorts } from "./ports";
 
 export interface DaemonConfigStore {
@@ -163,6 +165,14 @@ export interface OrgRepos {
   ): Promise<Result<{ readonly ports: DaemonPorts; readonly baseBranch: string }, AdapterError>>;
 }
 
+/** The workers that this repository shares with the others of its fleet. */
+export interface FleetPool {
+  /** What `fleet start` wrote down. Null while no fleet with a pool runs this repository. */
+  settings(): Promise<WorkerPool | null>;
+  /** What each repository of the fleet has to do. */
+  demand(): Promise<readonly PoolDemand[]>;
+}
+
 export interface DaemonPorts {
   readonly durability: Durability;
   readonly safety: SafetyPorts;
@@ -173,6 +183,7 @@ export interface DaemonPorts {
   readonly workers: DaemonWorkerPort;
   readonly obs: DaemonObservabilityReader;
   readonly org: OrgRepos;
+  readonly pool: FleetPool;
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
