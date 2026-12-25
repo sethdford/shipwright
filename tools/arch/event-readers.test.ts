@@ -7,11 +7,9 @@ import schema from "../../config/event-schema.json";
  */
 const NOT_WRITTEN = [
   "compound.cycle",
-  "context.budget",
   "cost.savings",
   "daemon.retry_exhausted",
   "file.modified",
-  "intelligence.cache_miss",
   "intelligence.prediction",
   "strategic.cycle_complete",
   "strategic.issue_created",

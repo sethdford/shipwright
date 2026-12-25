@@ -50,6 +50,26 @@ async function journalIteration(
   });
 }
 
+/** How full the context got and what was left out; nothing when the model did not say. */
+async function journalContextUse(a: IterationArtifacts): Promise<void> {
+  const { contextPct, cachedTokens = 0, inputTokens } = a.usage;
+  if (contextPct === undefined) return;
+  const raw = a.promptLen + a.cutChars;
+  await a.ports.durability.journal.append(a.fence, {
+    type: "loop.context_efficiency",
+    at: new Date(a.ports.now()).toISOString(),
+    data: {
+      iteration: a.iterNum,
+      budget_utilization: contextPct,
+      raw_prompt_chars: raw,
+      trimmed_prompt_chars: a.promptLen,
+      trim_ratio: Math.round((a.cutChars / raw) * 1000) / 10,
+      context_input_tokens: inputTokens,
+      cached_tokens: cachedTokens,
+    },
+  });
+}
+
 interface IterationArtifacts {
   readonly ports: LoopPorts;
   readonly repoRoot: string;
@@ -59,6 +79,7 @@ interface IterationArtifacts {
   readonly usage: AgentUsage;
   readonly outputText: string;
   readonly promptLen: number;
+  readonly cutChars: number;
   readonly goal: string;
   /** The loop's start commit; secrets in committed work are scanned too. */
   readonly base?: string;
@@ -82,11 +103,14 @@ async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly
     a.outputText,
     a.promptLen,
   );
+  await journalContextUse(a);
   return secretLeaks;
 }
 
 export interface LoopIterationInput {
   readonly testFeedback: string;
+  /** How much of the test output was cut before it became `testFeedback`. */
+  readonly cutChars?: number;
   readonly stucknessHint: string;
   readonly dod: string;
   readonly batsBlock?: string;
@@ -156,6 +180,7 @@ export async function executeLoopIteration(
     iterNum: state.iteration + 1,
     ...res,
     promptLen: prompt.length,
+    cutChars: feedback.cutChars ?? 0,
     goal: state.goal,
     ...(state.loopStartCommit ? { base: state.loopStartCommit } : {}),
   });

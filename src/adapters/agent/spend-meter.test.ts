@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { TaskSpec } from "../../shared/kernel/ports";
 import { CliAgentRunner } from "./cli-agent-runner";
 import { SandboxAgentRunner } from "./sandbox-agent-runner";
-import { SpendMeter, spentInStream } from "./spend-meter";
+import { meterStream, SpendMeter } from "./spend-meter";
 
 /** One content block, as Claude Code 2.1.357 prints it: the output count is the one from the start. */
 const block = (id: string, content: object, model = "claude-opus-5-5") => ({
@@ -38,11 +38,18 @@ const cli = (stdout: string, timedOut: boolean, exitCode?: number) =>
 
 describe("what a stopped call has used", () => {
   test("each answer counts once, cached tokens at their own price", () => {
-    const spent = spentInStream(printed);
+    const spent = meterStream(printed).spent();
     expect(spent.inputTokens).toBe(242_000);
     expect(spent.outputTokens).toBe(1000 + 6 + 100);
     // Opus: (1000 + 25,000 + 10,000) input tokens at $5 per million, twice, and 1,106 at $25.
     expect(spent.costUsd).toBeCloseTo(0.36 + 0.0277, 3);
+  });
+
+  test("the fullest answer says how full the context got, once the size of the window is known", () => {
+    const meter = meterStream(printed);
+    const window = { "claude-opus-5-5": { contextWindow: 200_000 } };
+    expect(meter.context(window)).toEqual({ cachedTokens: 200_000, contextPct: 60.5 });
+    expect(meter.context()).toEqual({ cachedTokens: 200_000 });
   });
 
   test("the model of each answer sets its price", () => {
@@ -56,8 +63,8 @@ describe("what a stopped call has used", () => {
   });
 
   test("nothing said is nothing spent", () => {
-    expect(spentInStream("").costUsd).toBe(0);
-    expect(spentInStream("not json\n{}").costUsd).toBe(0);
+    expect(meterStream("").spent().costUsd).toBe(0);
+    expect(meterStream("not json\n{}").spent().costUsd).toBe(0);
   });
 });
 

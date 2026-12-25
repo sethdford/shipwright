@@ -154,10 +154,10 @@ export function computeIterationModel(
 
 function recommendationFor(status: "high_utilization" | "high_trim" | "healthy") {
   if (status === "high_utilization")
-    return "High context budget utilization — tighten file selection or increase budget.";
+    return "The model's context window gets almost full — split the work into smaller issues, or use a model with a larger window.";
   if (status === "high_trim")
-    return "High context trim ratio — prioritize diff-touched symbols earlier in packer.";
-  return "Context budget utilization and trim ratio are healthy.";
+    return "Much of the test output is cut before the agent sees it — make the test command quieter.";
+  return "The context window has room, and little of the test output is cut.";
 }
 
 function statusFor(avgUtilizationPct: number, avgTrimRatioPct: number) {
@@ -169,12 +169,10 @@ function statusFor(avgUtilizationPct: number, avgTrimRatioPct: number) {
 export function analyzeContextEfficiency(
   events: readonly Readonly<Record<string, unknown>>[],
 ): ContextEfficiencyReport {
-  const ctxEvs = events.filter(
-    (e) =>
-      e.type === "context.budget" ||
-      typeof e.utilization_pct === "number" ||
-      typeof e.trim_ratio === "number",
-  );
+  // How full the model's context window got; the older log called it `utilization_pct`.
+  const filled = (e: Readonly<Record<string, unknown>>) =>
+    e.budget_utilization ?? e.utilization_pct;
+  const ctxEvs = events.filter((e) => filled(e) !== undefined || typeof e.trim_ratio === "number");
   if (ctxEvs.length === 0) {
     return {
       status: "no_data",
@@ -186,7 +184,7 @@ export function analyzeContextEfficiency(
   }
   const avgUtilizationPct =
     Math.round(
-      (ctxEvs.reduce((s, e) => s + (Number(e.utilization_pct ?? 0) || 0), 0) / ctxEvs.length) * 10,
+      (ctxEvs.reduce((s, e) => s + (Number(filled(e) ?? 0) || 0), 0) / ctxEvs.length) * 10,
     ) / 10;
   const avgTrimRatioPct =
     Math.round(

@@ -1194,9 +1194,10 @@ In **Runs**, clicking any pipeline opens the **Proof** and **Team Plan** tabs so
 
 ### Context Efficiency
 
-Visualizes how pipeline agents use their context budgets (`GET /api/context-efficiency`):
+Shows how much of the model's context window the build agent used (`GET /api/context-efficiency`), measured after each iteration of the build loop:
 
-- **Budget Utilization**, **Avg Trim Ratio**, **Chars Discarded**, and **Trim Events** from `loop.context_efficiency` telemetry.
+- **Context Window Used**: how full the window was at its fullest, in percent.
+- **Avg Trim Ratio**, **Chars Discarded** and **Trim Events**: how much test output was cut before the agent saw it. The agent gets the end of a long output.
 
 ### Quality & Trust Boundary
 
@@ -2129,11 +2130,11 @@ the sole model authority.
 
 ### Context Efficiency Closed Loop
 
-The self-optimization module includes a context efficiency feedback loop that analyzes how well pipeline agents use their context budgets:
+After each iteration of the build loop, Shipwright writes down how the agent used the model's context (`loop.context_efficiency`):
 
-- **Budget utilization tracking** — Measures what percentage of the context budget each iteration uses
-- **Trim ratio monitoring** — Tracks how much content gets trimmed by the context engineering layer
-- **Automatic recommendations** — When utilization is consistently high (>90%), recommends increasing budget; when low (under 50%), recommends decreasing to save tokens; when trim ratio is high (>30%), recommends reducing verbose context sections
+- **Window used**: how full the context window was at its fullest. From 85% on average, `optimize` recommends smaller issues or a model with a larger window.
+- **Test output cut**: how much of the test output the agent did not see. From 30%, `optimize` recommends a quieter test command.
+- **Cached input**: how much of the input the model had read before, which costs a tenth. `shipwright dora ai` shows the share.
 
 ```bash
 shipwright optimize tune  # Includes context efficiency analysis
@@ -6342,17 +6343,7 @@ All intelligence features degrade gracefully when disabled or when Claude API ca
 
 ## Context Engineering Configuration
 
-Context engineering controls how pipeline agents compose and trim their context window. Configure in `config/defaults.json` under the `loop` key.
-
-| Field                             | Default  | Description                             |
-| --------------------------------- | -------- | --------------------------------------- |
-| `loop.context_budget_chars`       | `180000` | Maximum characters for composed prompts |
-| `loop.context_trim_memory_chars`  | `20000`  | Max characters from memory injection    |
-| `loop.context_trim_git_entries`   | `10`     | Max git log entries included in context |
-| `loop.context_trim_hotspot_files` | `5`      | Max hotspot files included              |
-| `loop.context_trim_test_lines`    | `50`     | Max lines of test output included       |
-
-The self-optimization loop monitors context efficiency events (`loop.context_efficiency`) and recommends budget adjustments automatically. See the [Intelligence guide](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for details.
+The build loop keeps its prompt small by itself, and there is nothing to configure: the agent gets the last 5 commits, a short folded memory of earlier iterations, and the end of the last test output. See [Context efficiency](/shipwright/guides/intelligence/#context-efficiency-closed-loop) for how to see what an agent used.
 
 ## Auto-Scaling Configuration
 

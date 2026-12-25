@@ -87,8 +87,8 @@ describe("dora domain", () => {
       },
       { type: "build.iteration", tsEpoch: now - 1900, iterationNum: 2 },
       { type: "loop.completed", tsEpoch: now - 1850, iterationNum: 4 },
-      { type: "intelligence.cache_hit", tsEpoch: now - 1000 },
-      { type: "intelligence.cache_miss", tsEpoch: now - 900 },
+      { type: "loop.context_efficiency", tsEpoch: now, inputTokens: 300, cachedTokens: 100 },
+      { type: "loop.context_efficiency", tsEpoch: now, inputTokens: 100, cachedTokens: 100 },
       { type: "intelligence.prediction", tsEpoch: now - 800, result: "accurate" },
       { type: "cost.savings", tsEpoch: now - 700, amountUsd: 3.25 },
     ];
@@ -114,5 +114,8 @@ describe("dora domain", () => {
     expect(ai.cacheHitRate).toBe(50);
     expect(ai.predictionAccuracy).toBe(100);
     expect(ai.modelRoutingSavings).toBe(3.25);
+    expect(computeAiMetrics([])).toMatchObject({
+      ...{ cacheHitRate: null, predictionAccuracy: null, modelRoutingSavings: null },
+    });
   });
 });

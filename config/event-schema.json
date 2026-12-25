@@ -1688,8 +1688,17 @@
       ]
     },
     "loop.context_efficiency": {
-      "required": [],
-      "optional": []
+      "required": [
+        "budget_utilization"
+      ],
+      "optional": [
+        "cached_tokens",
+        "context_input_tokens",
+        "iteration",
+        "raw_prompt_chars",
+        "trim_ratio",
+        "trimmed_prompt_chars"
+      ]
     },
     "loop.context_exhaustion": {
       "required": [],

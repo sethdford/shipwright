@@ -86,6 +86,10 @@ export interface AgentUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly durationMs: number;
+  /** How many of the input tokens the model had read before, so that they cost a tenth. */
+  readonly cachedTokens?: number;
+  /** How full the model's context window was at its fullest, in percent. */
+  readonly contextPct?: number;
 }
 
 export interface AgentFailure {
