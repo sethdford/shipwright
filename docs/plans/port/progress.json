@@ -1401,7 +1401,7 @@
     "aliases": [],
     "context": "orchestration",
     "status": "ts-native",
-    "notes": "v16.0 Pack 1 (ADR-0041): Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced OpsWriter.",
+    "notes": "v16.0 Pack 1 (ADR-0041): Autonomous Operations & AIOps — Z3 blast-radius proofs of a planned remediation.",
     "script": "ts-native",
     "parity": null
   },
@@ -1410,7 +1410,7 @@
     "aliases": [],
     "context": "quality",
     "status": "ts-native",
-    "notes": "v16.0 Pack 2 (ADR-0041): Verified Data Pipelines — schema evolution, Z3 column-level PII IFC, and F10-fenced DataWriter.",
+    "notes": "v16.0 Pack 2 (ADR-0041): Verified Data Pipelines — schema evolution, and Z3 column-level PII IFC.",
     "script": "ts-native",
     "parity": null
   },
@@ -1437,7 +1437,7 @@
     "aliases": [],
     "context": "delivery",
     "status": "ts-native",
-    "notes": "v16.0 Pack 5 (ADR-0041): Zero-Downtime Database & Schema Migrations (Z3 expand-contract + dual-version SQLite + F10 MigrationWriter).",
+    "notes": "v16.0 Pack 5 (ADR-0041): Zero-Downtime Database & Schema Migrations (Z3 expand-contract + dual-version SQLite).",
     "script": "ts-native",
     "parity": null
   },

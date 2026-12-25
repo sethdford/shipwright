@@ -1,6 +1,8 @@
 # 0028. Optional Anthropic Rattle/AnTT Verification Backend and TypeScript JSON-IPC Bridge
 
-Status: accepted · Date: 2026-12-19
+Status: accepted, partly superseded by [ADR-0070](0070-packs-check-plans-and-carry-none-out.md) · Date: 2026-12-19
+
+> Changed by ADR-0070: The JSON-IPC bridge (decision 3) was never used by a command and is gone; `prove --backend rattle` stays.
 
 ## Context
 

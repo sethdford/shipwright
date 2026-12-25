@@ -26,7 +26,7 @@ Eleven bounded contexts. The authoritative command → context mapping is
 | quality       | `<250`-LOC PCC merge kernel (`pcc`, ADR-0031), SatisFix 100% traceability (`satisfix`), Z3 `6/6` (incl. `PCC-001`) & Rattle formal prover (`prove`), SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE, scorecard, eval, benchmark, mutation & redteam |
 | learning      | Memory, discovery, retros, MGM cross-lineage scaffold evolution, BH-FDR calibration, automatic spec-gaming genome slashing, and grounded 4-agent SAGE self-play                                                      |
 | governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
-| intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router, a second reviewer from another company when one is set up (ADR-0066), structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
+| intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router, a second reviewer from another company when one is set up (ADR-0066), Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
 | observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v15`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
@@ -148,8 +148,8 @@ OpenAI, Google Gemini, local vLLM/Ollama with automatic 429/transient failover f
 tools), and `SandboxAgentRunner` (`docker`, `podman`, `bwrap`, plus Firecracker,
 gVisor, and Kata MicroVM profiles, ADR-0006 & ADR-0026). `decide<T>` is one-shot, tool-less and
 schema-validated; `runTask` is agentic with an explicit tool allowlist. Untrusted issue, PR, and
-comment text is isolated inside nonce-delimited `<UNTRUSTED_DATA>` user-turn envelopes
-(`untrusted-isolation.ts`). The child environment is built from an allowlist, so `GH_TOKEN` never
+comment text is cleaned of hidden characters and goes into the user turn between two lines with a
+random marker (`src/adapters/agent/untrusted.ts`). The child environment is built from an allowlist, so `GH_TOKEN` never
 reaches an agent (ADR-0003, F9).
 
 ## Deployment modes and durability
@@ -340,6 +340,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0066 A model of another company reviews last](adr/0066-a-model-of-another-company-reviews-last.md)
 - [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
 - [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
+- [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

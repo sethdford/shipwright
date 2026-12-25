@@ -15,9 +15,9 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 | **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres 16 (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite/`, `src/adapters/durability/postgres/`, `dashboard/services/postgres-durability-reader.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
-| **Verification Depth & Formal Proofs (Z3 `6/6` + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `6` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`) plus optional **Anthropic Rattle/AnTT** contract extraction, proof-cheating diff audits, and JSON-IPC sidecar bridge; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover-obligations.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
+| **Verification Depth & Formal Proofs (Z3 `6/6` + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `6` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`) plus optional **Anthropic Rattle/AnTT** contract extraction and proof-cheating diff audits; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover-obligations.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
 | **AI-Led Planning, SRE, Immune System & Merge Train (v5.0)** | Closed-loop Level 5 factory: AI Architect/Lead DAG planner + CI spec-code drift guard (`shipwright lead` / `spec-sync`), universal OTLP/PagerDuty/CVE autonomous SRE mitigation + holdout repro synthesis (`shipwright sre`, `POST /api/sre/trigger`), prose-to-`ast-grep` architectural immune system (`shipwright immune`), speculative semantic merge queue + anti-gaming history-scrubbed sandboxes + Merkle transcript provenance (`shipwright merge-train`). Source: `src/contexts/planning/domain/ai-lead.ts`, `src/contexts/orchestration/domain/sre-incident.ts`, `src/contexts/governance/domain/immune-system.ts`, `src/contexts/delivery/domain/merge-train.ts`. | Single-PR chat agents without spec drift guards, SRE containment, architectural immune systems, or speculative merge queues. |
-| **Multi-Model Routing & Second Reviewer** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, a last review by another company's model when you set one up (`#8994`), and structural `<UNTRUSTED_DATA>` turn isolation (`#8995`). Source: `src/adapters/agent/other-providers.ts`, `src/contexts/intelligence/domain/untrusted-isolation.ts`. | Typically locked to one vendor's model family. |
+| **Multi-Model Routing & Second Reviewer** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, a last review by another company's model when you set one up (`#8994`), and untrusted text kept apart behind a random marker (`#8995`). Source: `src/adapters/agent/other-providers.ts`, `src/adapters/agent/untrusted.ts`. | Typically locked to one vendor's model family. |
 | **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
 | **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v7` + `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/v7-zero-review.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
 | **Agent Interoperability (MCP & A2A v1.0)** | Native JSON-RPC 2.0 MCP server (`shipwright mcp-server`), Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`), streaming `tasks/sendSubscribe` SSE server (`POST /a2a`), and fenced outbound A2A client. Source: `src/contexts/integrations/domain/mcp-server.ts`, `dashboard/services/a2a-tasks.ts`, `src/adapters/a2a/http-a2a-client.ts`. | Often closed proprietary APIs or chat-only interfaces. |
@@ -53,7 +53,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 - **Machine-level verification (v13 to v15)** — independent Rust and Lean 4 proof checking, bit-exact overflow proofs, ELF64 binary audits, and a `seccomp-bpf` sandbox. These are commands you run, not pipeline stages
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
 - **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
-- **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
+- **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and isolation of untrusted text
 - **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing, a last review by another company's model when you set one up, native MCP server, and A2A v1.0 SSE
 - **Self-evolving factory** — MGM cross-lineage scaffold evolution gated by BH-FDR + automatic spec-gaming slashing, grounded 4-agent SAGE self-play, and OTLP canary rollback
 
@@ -1572,7 +1572,7 @@ shipwright prove --cve src/security/sandbox-path.ts --json
 
 ## 5. Optional Anthropic Rattle / AnTT Backend (ADR-0028)
 
-Shipwright also supports Anthropic's Rattle/AnTT verification language behind a process-isolated TypeScript JSON-IPC bridge (`--backend auto|z3|rattle`), including proof-cheating diff audits (`--audit-diff`) that reject `proved = False` or weakened `#[total]` contracts.
+Shipwright also supports Anthropic's Rattle/AnTT verification language (`--backend auto|z3|rattle`), including proof-cheating diff audits (`--audit-diff`) that reject `proved = False` or weakened `#[total]` contracts.
 
 ```bash
 shipwright prove --backend rattle --file spec/rattle/shipwright_invariants/src/lib.rt --contracts-only --json
@@ -3644,13 +3644,15 @@ Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verificati
 
 ## The 6 Enterprise Domain Packs
 
-| Pack | CLI Command | MCP Tool | Formal Proof / Cryptographic Guarantee | F10 Fenced Writer |
+The packs check a plan and say whether it is safe. They never change a cluster, a table or a database: you carry a plan out with your own tools ([ADR-0070](https://github.com/sethdford/shipwright/blob/main/docs/adr/0070-packs-check-plans-and-carry-none-out.md)).
+
+| Pack | CLI Command | MCP Tool | Formal Proof / Cryptographic Guarantee | What it changes |
 | --- | --- | --- | --- | --- |
-| **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | `OpsWriter` / `FencedOpsWriter` |
-| **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | `DataWriter` / `FencedDataWriter` |
-| **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Read-only prover |
+| **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | Nothing: it checks the plan |
+| **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | Nothing: it checks the plan |
+| **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Nothing: it checks the manifest |
 | **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + sealed receipt | Receipt verifier |
-| **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
+| **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | Nothing: it checks the file |
 | **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + sealed SOC 2 / ISO 27001 / HIPAA evidence bundle | Receipt verifier |
 
 ## Production Real-File & Offline Receipt Verification (`v16.1`)
@@ -3658,7 +3660,7 @@ Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verificati
 Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and sealed receipts (exiting `0` on proof, `2` fail-closed on violation or tamper):
 
 ```bash
-# Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
+# Pack 1 — Verify a real alert or scaling target with Z3
 shipwright ops verify --target checkout-api --namespace production --observed 950 --threshold 500 --replicas 4 --json
 shipwright ops verify --file alert.json --json
 
@@ -3895,7 +3897,7 @@ shipwright twin chaos --demo --chaos-rate 0.25 --json
 - **Dim-Factory Escalation (`shipwright escalate assess`):** scores `Blast Radius × Ambiguity × Proof Strength` to classify PRs into `auto_merge`, `async_notify`, `human_brief` (30-second scannable decision brief), or `hard_block`.
 - **Scoped Blast-Radius Guard (`#8993`):** refuses diffs that touch paths outside a task's declared globs or exceed file/line budgets.
 - **Second reviewer (`#8994`):** with `SHIPWRIGHT_MULTI_MODEL=1` and another company's key, that company's model reviews each change after Claude's reviewers approve it. The change is sent to that company. No verdict means no approval, unless `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
-- **Structural `<UNTRUSTED_DATA>` Turn Isolation (`#8995`):** wraps untrusted issue, PR, and comment text in per-run random-nonce user-turn envelopes, neutralizing zero-width characters, homoglyph angle brackets, and forged closing delimiters.
+- **Isolation of untrusted text (`#8995`):** issue, PR, and comment text goes into the user turn between two lines with a random marker, which the text cannot forge. Hidden characters and HTML comments are removed first.
 
 ## Next Steps
 
@@ -7589,10 +7591,10 @@ shipwright dashboard <start|stop|status|build|feed|help>
 
 ## `data`
 
-Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill
+Verified Data Pipelines — schema evolution and Z3 proofs that no personal data leaks
 
 ```text
-shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]
+shipwright data <verify [--file pipeline.json]|demo> [--json]
 ```
 
 ## `db`
@@ -8263,10 +8265,10 @@ shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json |
 
 ## `migrate`
 
-Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply
+Zero-Downtime Database Migrations — Z3 expand-contract proofs for a migration file
 
 ```text
-shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]
+shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|demo> [--json]
 ```
 
 ## `mission-control`
@@ -8299,10 +8301,10 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `ops`
 
-Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation
+Checks a planned fix in production against its limits (blast radius, quorum, cost) with Z3
 
 ```text
-shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]
+shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]
 ```
 
 Also accepts: `--metric <name>`, `--observed <n>`, `--threshold <n>`
