@@ -1,4 +1,5 @@
 /** The inputs of a fuzzing run, the same for the same seed, and the cutting down of one that fails. Pure. */
+import { seededRandom } from "../../../shared/kernel/numbers";
 
 export type FuzzInputKind = "string" | "number" | "json";
 
@@ -45,17 +46,6 @@ const ADVERSARIAL_NUMBERS: readonly number[] = [
   1e-308,
   1e308,
 ];
-
-/** Deterministic Mulberry32 PRNG (pure F1, zero I/O, 100% replayable). */
-export function createPrng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function mutateString(base: string, rand: () => number, seeds: readonly string[]): string {
   const op = Math.floor(rand() * 4);
@@ -105,7 +95,7 @@ export function generateFuzzCorpus(
   seed = 42,
   literals: readonly string[] = [],
 ): readonly string[] {
-  const rand = createPrng(seed);
+  const rand = seededRandom(seed);
   const seeds = seedsFor(kind, literals);
   const corpus: string[] = [];
   for (let i = 0; i < iterations; i++) {
