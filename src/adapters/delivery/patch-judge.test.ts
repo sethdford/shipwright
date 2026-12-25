@@ -61,6 +61,41 @@ describe("an agent's patch", () => {
     expect(readFileSync(join(repo, "b.txt"), "utf8")).toBe("two\n");
   });
 
+  test("lands on top of another agent's patch, though both started from the same commit", async () => {
+    const handoff = new ScriptPatchHandoff(
+      new BunProcessRunner(),
+      { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: env.home, TMPDIR: env.root },
+      SCRIPTS,
+    );
+    const land = async (name: string, change: (dir: string) => void, head: string) => {
+      const made = await handoff.prepare(repo, base);
+      if (!made.ok) throw new Error(made.error.message);
+      change(made.value);
+      const clone = await handoff.carryOver(repo, base, made.value, head);
+      await handoff.cleanup(made.value);
+      if (!clone.ok) return clone;
+      const done = await handoff.exportAndApply(repo, head, clone.value, name);
+      await handoff.cleanup(clone.value);
+      return done;
+    };
+    const first = await land("first", add, base);
+    const head = git("rev-parse", "HEAD");
+    expect(first).toEqual({ ok: true, value: { applied: true, sha: head } });
+    const other = (dir: string) => {
+      writeFileSync(join(dir, "a.txt"), "one\nmore\n");
+      writeFileSync(join(dir, "c.txt"), "three\n");
+    };
+    expect(await land("second", other, head)).toMatchObject({ ok: true, value: { applied: true } });
+    expect(git("ls-files")).toBe("a.txt\nb.txt\nc.txt");
+    // One that does not fit to what landed meanwhile changes nothing.
+    const now = git("rev-parse", "HEAD");
+    const clash = (dir: string) => writeFileSync(join(dir, "b.txt"), "mine\n");
+    expect((await land("third", clash, now)).ok).toBe(false);
+    expect(git("rev-parse", "HEAD")).toBe(now);
+    expect(git("status", "--porcelain")).toBe("");
+    expect(readdirSync(env.root).filter((f) => f.startsWith("sw-"))).toEqual([]);
+  });
+
   test("without a change makes no commit", async () => {
     expect(await handOver(() => {})).toEqual({ applied: false });
     expect(git("rev-parse", "HEAD")).toBe(base);

@@ -69,6 +69,34 @@ const loopEnv = ({ lockedTests, lockFile, ...req }: PipelineBuildLoopRequest) =>
 
 type LoopRun = Awaited<ReturnType<typeof runOrFail>>;
 
+/** Drops the periodic "… still running after N min" report and its indented lines: it is no error. */
+function withoutStallReport(text: string): string {
+  let inReport = false;
+  return text
+    .split("\n")
+    .filter((line) => {
+      if (line.startsWith("… still running after ")) inReport = true;
+      else if (!inReport || !/^\s+\S/.test(line)) inReport = false;
+      return !inReport;
+    })
+    .join("\n")
+    .trim();
+}
+
+/**
+ * The reason for a loop that exited non-zero without one of its own: a crash, a kill, an uncaught
+ * exception. Names the exit code, the last output and what a person does next (#9320).
+ */
+function unexplainedExit(r: LoopRun): string {
+  const last = withoutStallReport(r.stdout)
+    .split("\n")
+    .findLast((l) => l.trim() !== "")
+    ?.trim()
+    .slice(0, 200);
+  const said = last ? `; last output: ${last}` : " before printing anything";
+  return `sw loop exited with code ${r.exitCode} without saying why${said}. Read the build log for the cause, then re-run the build.`;
+}
+
 function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
   if (r.timedOut) {
     const message = `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`;
@@ -81,7 +109,8 @@ function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
     lines.findLast((l) => l.startsWith("✗ "))?.slice(2) ??
     // Budget and iteration stops print no "✗" (#9277: the reason was the stall report again).
     lines.findLast((l) => /LOOP BUDGET_EXHAUSTED|^⚠ Max iterations/.test(l))?.replace(/^⚠ /, "");
-  const message = (reason || r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
+  // Any other non-zero exit fell back to the whole stderr, so the stall report was the reason again.
+  const message = (reason || withoutStallReport(r.stderr) || unexplainedExit(r)).trim();
   // Only a line of the loop's own counts: what the agent printed is indented behind "Agent:".
   const refused = lines.includes(LOOP_ACCOUNT_REFUSED);
   const limited = usageLimitMarked(lines.join("\n"));

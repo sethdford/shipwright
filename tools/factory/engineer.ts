@@ -117,17 +117,23 @@ export function testFile(f: Feature, folder: string, title = f.name): string {
   ].join("\n");
 }
 
-export function acceptance(f: Feature): string {
-  const path = `tests/${f.name}.acceptance.test.ts`;
+/** One criterion and one test file for each feature. */
+export function acceptanceOf(features: readonly Feature[]): string {
+  const files = features.map((f, i) => ({
+    f,
+    id: `AC-${i + 1}`,
+    path: `tests/${f.name}.acceptance.test.ts`,
+  }));
   const manifest = {
-    criteria: [{ id: "AC-1", text: `${f.name} gives the documented results` }],
-    tests: [{ path, criteria: ["AC-1"] }],
+    criteria: files.map(({ f, id }) => ({ id, text: `${f.name} gives the documented results` })),
+    tests: files.map(({ path, id }) => ({ path, criteria: [id] })),
   };
   return [
     fence("acceptance.json", JSON.stringify(manifest)),
-    fence(path, testFile(f, "../", `AC-1: ${f.name}`)),
+    ...files.map(({ f, id, path }) => fence(path, testFile(f, "../", `${id}: ${f.name}`))),
   ].join("\n");
 }
+export const acceptance = (f: Feature): string => acceptanceOf([f]);
 
 const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n- [ ] Write its tests and create one commit\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;

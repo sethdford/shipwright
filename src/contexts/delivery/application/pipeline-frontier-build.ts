@@ -1,64 +1,74 @@
-import { err } from "../../../shared/kernel/result";
-import type { WorkerPatch } from "../domain/patch-integrator";
+/** The `build` stage of an issue that was cut into subtasks: they are built first, in waves (ADR-0073). */
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
-import { alsoSpent } from "../domain/stage-usage";
+import { refusedAgain, type StageFailure } from "../domain/stage-usage";
 import { type DagTaskNode, scheduleTaskDag } from "../domain/task-dag";
 import type { DecomposedTaskSpec, PipelineBuildLoopRequest } from "../pipeline-ports";
 import {
-  type DagExecutionPorts,
-  executeTaskDag,
-  type WorkerExecutionOutcome,
+  buildSubtasks,
+  type SubtaskOutcome,
+  type SubtaskPorts,
+  type SubtaskReport,
 } from "./dag-executor";
 import type { BuildContext } from "./pipeline-build-request";
-import { finishBuild } from "./pipeline-empty-build";
+import { branchHasChanges } from "./pipeline-empty-build";
 import { loopCostCap } from "./pipeline-run-budget";
-import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
+import { resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 
-function toDagNodes(tasks: readonly DecomposedTaskSpec[], model: string): readonly DagTaskNode[] {
-  return tasks.map((t) => ({
-    id: t.id,
-    title: t.title,
-    role: "builder",
-    goal: t.description || t.title,
-    dependsOn: t.dependsOn,
-    ownedPaths: t.ownedPaths ?? [],
-    model,
-    maxBudgetUsd: 2,
-  }));
+const MAX_WORKERS = 4;
+const SUMMARY_CHARS = 400;
+
+interface SubtaskBuild {
+  readonly state: PipelineState;
+  readonly ctx: StageContext;
+  readonly build: BuildContext;
+  readonly titles: ReadonlyMap<string, string>;
+  /** Each workspace, and the commit that it started from. */
+  readonly clones: Map<string, { readonly dir: string; readonly base: string }>;
 }
 
-function buildNodeGoal(
-  baseGoal: string,
+const toNode = (task: DecomposedTaskSpec): DagTaskNode => ({
+  id: task.id,
+  title: task.title,
+  role: "builder",
+  goal: task.description || task.title,
+  dependsOn: task.dependsOn,
+  ownedPaths: task.ownedPaths ?? [],
+});
+
+function subtaskGoal(
+  { goal, lockedTests }: BuildContext,
   node: DagTaskNode,
-  completedSummaries: ReadonlyMap<string, string>,
+  landed: ReadonlyMap<string, string>,
 ): string {
-  const deps = node.dependsOn
-    .map((id) => {
-      const s = completedSummaries.get(id);
-      return s ? `- ${id}: ${s}` : "";
-    })
-    .filter(Boolean);
-  return [
+  const upstream = node.dependsOn.map((id) => `- ${id}: ${landed.get(id)}`);
+  const parts = [
     `Subtask ${node.id}: ${node.title}`,
     node.goal,
-    deps.length > 0 ? `Completed upstream subtasks:\n${deps.join("\n")}` : "",
-    `Overall pipeline goal:\n${baseGoal}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+    "Do this subtask only. Other subtasks of the same goal are built at the same time or later.",
+  ];
+  if (node.ownedPaths.length > 0)
+    parts.push(`Change only these paths: ${node.ownedPaths.join(", ")}`);
+  if (lockedTests.length > 0) {
+    parts.push(
+      `These tests are for the whole goal. They may fail until every subtask is done, and nobody may change them: ${lockedTests.join(", ")}`,
+    );
+  }
+  if (upstream.length > 0) parts.push(`Already in this checkout:\n${upstream.join("\n")}`);
+  return [...parts, `The whole goal, for context:\n${goal}`].join("\n\n");
 }
 
-function buildWorkerLoopRequest(
-  rt: DagBuildRuntime,
-  cloneDir: string,
-  goal: string,
-): PipelineBuildLoopRequest {
-  const { state, ctx, build } = rt;
+/**
+ * The locked tests are not named to the loop, because one subtask cannot pass them. Neither is the
+ * run: messages of a person and lessons are for the build that sees the whole change.
+ */
+function subtaskRequest(b: SubtaskBuild, dir: string, goal: string): PipelineBuildLoopRequest {
+  const { state, ctx, build } = b;
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "builder");
   const effort = ctx.opts.effort || role?.effort;
   return {
-    repoDir: cloneDir,
+    repoDir: dir,
     goal,
     testCmd: build.testCmd,
     ...(build.fastCmd ? { fastTestCmd: build.fastCmd } : {}),
@@ -67,163 +77,141 @@ function buildWorkerLoopRequest(
     ...(ctx.opts.fallbackModel ? { fallbackModel: ctx.opts.fallbackModel } : {}),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
-    ...loopCostCap(state, ctx, rt.taskCount),
-    issueNumber: rt.state.issueNumber,
-    ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
-    lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
+    // One share of the budget stays for the build that follows.
+    ...loopCostCap(state, ctx, b.titles.size + 1),
+    issueNumber: state.issueNumber,
   };
 }
 
-interface DagBuildRuntime {
-  readonly state: PipelineState;
-  readonly ctx: StageContext;
-  readonly build: BuildContext;
-  readonly clones: Map<string, string>;
-  /** Tasks whose patch changed something. */
-  readonly applied: Set<string>;
-  /** The run's remaining budget is split evenly between this many worker loops. */
-  readonly taskCount: number;
-}
-
-function workerFailure(
+async function buildSubtask(
+  b: SubtaskBuild,
   node: DagTaskNode,
-  started: number,
-  now: number,
-  error: string,
-  costUsd = 0,
-): WorkerExecutionOutcome {
-  return {
-    nodeId: node.id,
-    role: node.role,
-    ok: false,
-    diff: "",
-    summary: "",
-    costUsd,
-    durationMs: Math.max(1, now - started),
-    error,
-  };
-}
-
-async function runDagWorkerInClone(
-  rt: DagBuildRuntime,
-  node: DagTaskNode,
-  completedSummaries: ReadonlyMap<string, string>,
-): Promise<WorkerExecutionOutcome> {
-  const started = rt.ctx.ports.now();
-  const cloneRes = await rt.ctx.ports.handoff.prepare(rt.ctx.repoRoot, rt.build.baseSha);
-  if (!cloneRes.ok) {
-    return workerFailure(node, started, rt.ctx.ports.now(), cloneRes.error.message);
-  }
-  rt.clones.set(node.id, cloneRes.value);
-  await rt.ctx.ports.handoff.linkDependencies?.(rt.ctx.repoRoot, cloneRes.value);
-  const req = buildWorkerLoopRequest(
-    rt,
-    cloneRes.value,
-    buildNodeGoal(rt.build.goal, node, completedSummaries),
+  base: string,
+  landed: ReadonlyMap<string, string>,
+): Promise<SubtaskOutcome> {
+  const { repoRoot, ports } = b.ctx;
+  const started = ports.now();
+  const nothing = { nodeId: node.id, diff: "", summary: "", costUsd: 0 };
+  const took = () => ({ durationMs: Math.max(1, ports.now() - started) });
+  const clone = await ports.handoff.prepare(repoRoot, base);
+  if (!clone.ok) return { ...nothing, ...took(), failure: clone.error };
+  const dir = clone.value;
+  b.clones.set(node.id, { dir, base });
+  await ports.handoff.linkDependencies?.(repoRoot, dir);
+  const built = await ports.loopRunner.runBuildLoop(
+    subtaskRequest(b, dir, subtaskGoal(b.build, node, landed)),
   );
-  const built = await rt.ctx.ports.loopRunner.runBuildLoop(req);
   if (!built.ok) {
-    const { message, usage } = built.error;
-    return workerFailure(node, started, rt.ctx.ports.now(), message, usage?.costUsd);
+    const costUsd = built.error.usage?.costUsd ?? 0;
+    return { ...nothing, ...took(), costUsd, failure: built.error };
   }
-  const diff = rt.ctx.ports.git.diffText
-    ? await rt.ctx.ports.git.diffText(cloneRes.value, rt.build.baseSha)
-    : "";
-  return {
-    nodeId: node.id,
-    role: node.role,
-    ok: true,
-    diff,
-    summary: built.value.output.slice(0, 400),
-    costUsd: built.value.costUsd ?? 0,
-    durationMs: Math.max(1, rt.ctx.ports.now() - started),
-  };
+  const diff = (await ports.git.diffText?.(dir, base, Number.POSITIVE_INFINITY)) ?? "";
+  const summary = `${node.title}. ${built.value.output.slice(-SUMMARY_CHARS)}`;
+  return { nodeId: node.id, diff, summary, costUsd: built.value.costUsd ?? 0, ...took() };
 }
 
-async function applyVerifiedDagPatches(
-  rt: DagBuildRuntime,
-  patches: readonly WorkerPatch[],
-): Promise<{ readonly ok: boolean; readonly error?: string }> {
-  for (const patch of patches) {
-    const dir = rt.clones.get(patch.nodeId);
-    if (!dir) continue;
-    const applied = await rt.ctx.ports.handoff.exportAndApply(
-      rt.ctx.repoRoot,
-      rt.build.baseSha,
-      dir,
-      `build(${patch.nodeId}): ${rt.state.goal}`,
-    );
-    if (!applied.ok) return { ok: false, error: applied.error.message };
-    if (applied.value.applied) rt.applied.add(patch.nodeId);
+async function landSubtask(
+  { ctx, clones, titles }: SubtaskBuild,
+  nodeId: string,
+  head: string,
+): Promise<Result<string, StageFailure>> {
+  const { repoRoot, ports } = ctx;
+  const made = clones.get(nodeId);
+  if (!made) return err({ kind: "failed", message: "its workspace is gone" });
+  let { dir } = made;
+  // Another subtask of this wave has landed: the patch is made again for the code as it is now.
+  if (made.base !== head) {
+    const moved = await ports.handoff.carryOver(repoRoot, made.base, dir, head);
+    if (!moved.ok) return moved;
+    clones.set(`${nodeId}, carried over`, { dir: moved.value, base: head });
+    dir = moved.value;
   }
-  return { ok: true };
+  const message = `build(${nodeId}): ${titles.get(nodeId)}`;
+  const done = await ports.handoff.exportAndApply(repoRoot, head, dir, message);
+  return done.ok ? ok(done.value.sha ?? head) : done;
 }
 
-function makeDagExecutionPorts(rt: DagBuildRuntime): DagExecutionPorts {
-  const verifyFn = rt.ctx.ports.intelligence?.verifyHiddenHoldouts;
-  return {
-    runWorkerNode: (node, completed) => runDagWorkerInClone(rt, node, completed),
-    applyPatches: (patches) => applyVerifiedDagPatches(rt, patches),
-    ...(verifyFn
-      ? {
-          authorHiddenHoldout: async (issueId) => ({
-            id: `holdout:${issueId}`,
-            lockedPaths: [".claude/holdouts/"],
-            specContent: "hidden holdout suite",
-          }),
-          verifyHiddenHoldout: async () => {
-            const started = rt.ctx.ports.now();
-            const res = await verifyFn(rt.ctx.repoRoot, rt.state.issueNumber || rt.state.runId);
-            if (!res) {
-              return { passed: true, totalCases: 0, passedCases: 0, output: "", durationMs: 1 };
-            }
-            return { ...res, durationMs: Math.max(1, rt.ctx.ports.now() - started) };
-          },
-        }
-      : {}),
-    now: () => rt.ctx.ports.now(),
-  };
+const portsOf = (b: SubtaskBuild): SubtaskPorts => ({
+  build: (node, base, landed) => buildSubtask(b, node, base, landed),
+  land: (nodeId, head) => landSubtask(b, nodeId, head),
+  isFinal: (failure) => refusedAgain(failure.agentFailure),
+  now: () => b.ctx.ports.now(),
+});
+
+/** What the build that follows has to know: what is there already, and what is left to do. */
+function handOver(
+  goal: string,
+  report: SubtaskReport,
+  titles: ReadonlyMap<string, string>,
+): string {
+  const list = (ids: readonly string[]) => ids.map((id) => `- ${id}: ${titles.get(id)}`).join("\n");
+  const parts = [goal];
+  if (report.landed.length > 0) {
+    parts.push(`## Subtasks that are already in this checkout\n${list(report.landed)}`);
+  }
+  if (report.open.length > 0) {
+    const open = report.open.map((o) => `- ${o.nodeId}: ${titles.get(o.nodeId)} (${o.reason})`);
+    parts.push(`## Subtasks that are still to do\n${open.join("\n")}`);
+  }
+  parts.push(
+    "Finish what is missing, and make the parts work together as one change. If nothing is missing and every test passes, output one line `ALREADY_DONE: <evidence>`.",
+  );
+  return parts.join("\n\n");
+}
+
+function tell(ctx: StageContext, report: SubtaskReport, count: number): void {
+  const pace = `${Math.round(report.wallClockMs / 1000)} s, ${report.speedupRatio}x as fast as one by one`;
+  ctx.emit(`  ${report.landed.length} of ${count} subtasks landed (${pace})`);
+  for (const { nodeId, reason } of report.open) ctx.emit(`  ⚠ ${nodeId} is left open: ${reason}`);
+}
+
+export interface PreparedBuild {
+  /** The same build, on top of the subtasks that landed. */
+  readonly build: BuildContext;
+  readonly costUsd: number;
 }
 
 /**
- * When a multi-task DAG (`>= 2` tasks) exists for the issue, executes concurrent worker waves via
- * `executeTaskDag`, integrates ADR-0011 patches fail-closed, and verifies hidden holdouts.
- * Returns `null` when no multi-task DAG is present so callers fall back to standard `runBuild`.
+ * Builds the subtasks that someone cut the issue into. Whatever they leave open or broken, the build
+ * that follows sees the whole goal and has to pass every test, so a subtask never fails the stage.
+ * Only a refused account does. Changes nothing when there are fewer than two subtasks.
  */
-export async function tryRunFrontierDagBuild(
+export async function buildSubtasksFirst(
   state: PipelineState,
   ctx: StageContext,
   build: BuildContext,
-): Promise<StageResult | null> {
-  const loader = ctx.ports.intelligence?.loadDecomposedDag;
-  if (!loader) return null;
-  const tasks = await loader(ctx.repoRoot, state.issueNumber || state.runId);
-  if (tasks.length < 2) return null;
-  const team = resolveTeamPlan(state, ctx);
-  const builder = team.roles.find((r) => r.role === "builder");
-  const model = stageModel(state, "build", ctx.opts.model, builder?.model);
-  const scheduled = scheduleTaskDag(state.issueNumber || state.runId, toDagNodes(tasks, model));
-  if (!scheduled.ok) return err({ kind: "failed", message: scheduled.error });
-  ctx.emit(
-    `  Frontier DAG build: ${tasks.length} tasks across ${scheduled.value.waves.length} waves`,
-  );
-  const clones = new Map<string, string>();
-  const applied = new Set<string>();
-  const rt: DagBuildRuntime = { state, ctx, build, clones, applied, taskCount: tasks.length };
+): Promise<Result<PreparedBuild, StageFailure>> {
+  const issue = state.issueNumber || state.runId;
+  const parallel = ctx.opts.parallel ?? false;
+  const load = ctx.ports.intelligence?.loadDecomposedDag;
+  const tasks = (await load?.(ctx.repoRoot, issue, parallel)) ?? [];
+  if (tasks.length < 2) {
+    if (parallel) ctx.emit(`  ⚠ No subtasks are kept for this issue, so it is built in one piece`);
+    return ok({ build, costUsd: 0 });
+  }
+  // A repair or a resumed run goes on with the change that is there.
+  if (await branchHasChanges(state, ctx, build.lockedTests)) return ok({ build, costUsd: 0 });
+  const dag = scheduleTaskDag(issue, tasks.map(toNode));
+  if (!dag.ok) {
+    ctx.emit(`  ⚠ The subtasks cannot be put in order (${dag.error}), so it is built in one piece`);
+    return ok({ build, costUsd: 0 });
+  }
+  ctx.emit(`  Building ${tasks.length} subtasks in ${dag.value.waves.length} waves`);
+  const titles = new Map(tasks.map((t) => [t.id, t.title]));
+  const b: SubtaskBuild = { state, ctx, build, titles, clones: new Map() };
   try {
-    const report = await executeTaskDag(scheduled.value, makeDagExecutionPorts(rt), {
-      maxConcurrency: Math.max(1, Math.min(4, resolveTeamPlan(state, ctx).attempts + 1)),
+    const report = await buildSubtasks(dag.value, build.baseSha, portsOf(b), {
+      maxConcurrency: MAX_WORKERS,
+      lockedPaths: build.lockedTests,
     });
-    const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-    await ctx.ports.artifacts.write(`${artDir}/dag-report.json`, JSON.stringify(report, null, 2));
-    const usage = { costUsd: report.totalCostUsd };
-    if (!report.ok) {
-      const message = report.failureReason ?? "parallel DAG build failed";
-      return err({ kind: "failed", message, usage });
-    }
-    const done = await finishBuild(rt.applied.size > 0, {}, state, ctx, build.lockedTests);
-    return alsoSpent(done, usage);
+    const path = `${ctx.repoRoot}/.claude/pipeline-artifacts/subtask-report.json`;
+    await ctx.ports.artifacts.write(path, JSON.stringify(report, null, 2));
+    tell(ctx, report, tasks.length);
+    const costUsd = report.totalCostUsd;
+    if (report.refused) return err({ ...report.refused, usage: { costUsd } });
+    const goal = handOver(build.goal, report, titles);
+    return ok({ build: { ...build, baseSha: report.head, goal }, costUsd });
   } finally {
-    await Promise.all([...clones.values()].map((d) => ctx.ports.handoff.cleanup(d)));
+    await Promise.all([...b.clones.values()].map(({ dir }) => ctx.ports.handoff.cleanup(dir)));
   }
 }

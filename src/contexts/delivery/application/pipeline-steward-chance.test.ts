@@ -58,6 +58,7 @@ async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
       prepare: async () => ok("/clone"),
       exportAndApply: async () =>
         ok({ applied: changes[seen.goals.length - 1] ?? false, sha: "c".repeat(40) }),
+      carryOver: async () => ok("/tmp/carried"),
       cleanup: async () => {},
     },
     loopRunner: {

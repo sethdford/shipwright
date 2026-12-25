@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { OwnCheckout, PipelinePlacePort } from "../../contexts/delivery";
-import type { AdapterError } from "../../shared/kernel/ports";
+import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { buildEnvPorts } from "../env/build-env-ports";
 import { checkoutPreparer, PREPARE_ENV } from "../env/prepare-checkout";
@@ -39,7 +39,7 @@ const failed = (message: string) => err<AdapterError>({ kind: "failed", message 
 /** Moves this process, because the ports of a run take the folder that the process is in. */
 export class ProcessPipelinePlace implements PipelinePlacePort {
   constructor(
-    private readonly runner: BunProcessRunner,
+    private readonly runner: ProcessRunner,
     private readonly settings: PlaceSettings,
   ) {}
 

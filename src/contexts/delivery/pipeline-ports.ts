@@ -10,11 +10,13 @@ import type { StageFailure, StageUsage } from "./domain/stage-usage";
 import type { WorkTier } from "./domain/team-planner";
 import type { LessonRunRef, RunLessonsPort } from "./lesson-ports";
 import type { AgentCostRecorder, BudgetChecker, TextArtifactStore } from "./loop-ports";
+import type { PatchHandoffPort } from "./patch-handoff-port";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 import type { PipelineProofPort } from "./proof-ports";
 import type { SecondReviewer } from "./review-ports";
 
 export type * from "./deploy-ports";
+export type * from "./patch-handoff-port";
 export type * from "./proof-ports";
 export type * from "./review-ports";
 
@@ -110,21 +112,6 @@ export interface PipelineGitPort {
   changedFiles?(cwd: string, baseBranch: string): Promise<readonly string[] | null>;
   /** Lines added plus removed between baseBranch and HEAD; null when unknown (binary, git error). */
   changedLines?(cwd: string, baseBranch: string): Promise<number | null>;
-}
-
-/** ADR-0011 judged patch handoff: build loop runs in a disposable clone and crosses only as a judged patch. */
-export interface PatchHandoffPort {
-  prepare(trustedRepo: string, baseSha: string): Promise<Result<string, AdapterError>>;
-  exportAndApply(
-    trustedRepo: string,
-    baseSha: string,
-    agentDir: string,
-    commitMessage: string,
-  ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>>;
-  /** Lets tests run in the clone: copies the trusted repo's installed packages into it, if any. A
-   * link would lead out of the agent's sandbox, and let agent code change the trusted copy. */
-  linkDependencies?(trustedRepo: string, agentDir: string): Promise<void>;
-  cleanup(agentDir: string): Promise<void>;
 }
 
 export interface PipelineTemplateLoader {
@@ -230,7 +217,12 @@ export interface PipelineIntelligencePort {
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
   selectFastTestCmd?(repoRoot: string, baseBranch: string): Promise<string | undefined>;
-  loadDecomposedDag?(repoRoot: string, issueNumber: string): Promise<readonly DecomposedTaskSpec[]>;
+  /** Subtasks to build apart: the ones a person wrote or, when `kept`, the ones `decompose` kept. */
+  loadDecomposedDag?(
+    repoRoot: string,
+    issueNumber: string,
+    kept: boolean,
+  ): Promise<readonly DecomposedTaskSpec[]>;
   loadSubtaskPlan?(repoRoot: string, issueNumber: string): Promise<string>;
   verifyHiddenHoldouts?(repoRoot: string, issueId: string): Promise<PipelineHoldoutOutcome | null>;
   evaluateFactoryGate?(repoRoot: string): Promise<PipelineFactoryEvalOutcome | null>;

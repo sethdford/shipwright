@@ -142,6 +142,7 @@ shipwright pipeline start [flags]
 | `--pipeline <template>` | Pipeline template: `standard` (default), `fast`, `hotfix`, `tdd`, `full`, `autonomous`, `deployed`, `enterprise`, or `cost-aware` |
 | `--test-cmd <cmd>`      | Override auto-detected test command                          |
 | `--agents <n>`          | Number of build agents                                       |
+| `--parallel`            | Build the subtasks that `shipwright decompose` kept for the issue side by side |
 | `--self-heal <n>`       | Max self-healing cycles                                      |
 | `--skip-gates`          | Auto-approve all gates                                       |
 | `--worktree`            | Run in a checkout of its own, so that several runs can work at once |

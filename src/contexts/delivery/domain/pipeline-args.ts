@@ -56,6 +56,9 @@ const BOOL_SETTERS: Readonly<Record<string, (o: MutableStart) => void>> = {
   "--worktree": (o) => {
     o.worktree = true;
   },
+  "--parallel": (o) => {
+    o.parallel = true;
+  },
   "--detach": (o) => {
     o.detach = true;
   },

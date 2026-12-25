@@ -16,10 +16,10 @@ export interface DagTaskNode {
   readonly title: string;
   readonly goal: string;
   readonly dependsOn: readonly string[];
-  /** Path prefixes owned exclusively by this worker (e.g., `src/api/`, `tests/`). Empty means read-only. */
+  /** Path prefixes that only this worker may change (e.g. `src/api/`). Empty means any path. */
   readonly ownedPaths: readonly string[];
-  readonly model: string;
-  readonly maxBudgetUsd: number;
+  readonly model?: string;
+  readonly maxBudgetUsd?: number;
   readonly readOnly?: boolean;
 }
 

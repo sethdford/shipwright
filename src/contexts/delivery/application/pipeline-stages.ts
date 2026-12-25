@@ -16,7 +16,8 @@ import { PLANNING_MAX_TURNS } from "../domain/team-planner";
 import { buildWithObjection } from "./pipeline-build-objection";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
-import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
+import { buildSubtasksFirst } from "./pipeline-frontier-build";
+import { passesHiddenTests } from "./pipeline-hidden-tests";
 import { describeRepair } from "./pipeline-lessons";
 import { type PreparedAcceptance, prepareAcceptance } from "./pipeline-stage-acceptance";
 import {
@@ -242,7 +243,7 @@ async function runBuild(state: PipelineState, ctx: StageContext): Promise<StageR
   return alsoSpent(built, addUsage(locked.value.usage, caughtUp));
 }
 
-/** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */
+/** Builds the subtasks first, if there are any, and then the whole goal in a clone of its own. */
 async function buildOnLock(
   state: PipelineState,
   ctx: StageContext,
@@ -251,16 +252,28 @@ async function buildOnLock(
 ): Promise<StageResult> {
   const baseRes = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!baseRes.ok) return baseRes;
-  const buildCtx = await createBuildContext(state, ctx, baseRes.value, testCmd, locked);
-  const dagOut = await tryRunFrontierDagBuild(state, ctx, buildCtx);
-  if (dagOut !== null) return dagOut;
+  const whole = await createBuildContext(state, ctx, baseRes.value, testCmd, locked);
+  const prepared = await buildSubtasksFirst(state, ctx, whole);
+  if (!prepared.ok) return prepared;
+  const { build, costUsd } = prepared.value;
+  const spent: PipelineState = { ...state, costUsd: state.costUsd + costUsd };
+  return alsoSpent(await buildWhole(spent, ctx, build), { costUsd });
+}
+
+async function buildWhole(
+  state: PipelineState,
+  ctx: StageContext,
+  build: BuildContext,
+): Promise<StageResult> {
   const clones: string[] = [];
   try {
-    const attempts = resolveTeamPlan(state, ctx).attempts;
-    const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
+    const { attempts } = resolveTeamPlan(state, ctx);
+    const picked = await runTournamentCandidates(state, ctx, build, attempts, clones);
     if (!picked.ok) return picked;
     const { winner, usage } = picked.value;
-    return alsoSpent(await applyWinner(state, ctx, buildCtx, winner), usage);
+    const applied = await applyWinner(state, ctx, build, winner);
+    const hidden = applied.ok ? await passesHiddenTests(state, ctx) : applied;
+    return alsoSpent(hidden.ok ? applied : hidden, usage);
   } finally {
     await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));
   }

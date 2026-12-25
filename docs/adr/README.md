@@ -86,6 +86,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
 | [0071](0071-a-task-of-another-agent-is-an-issue.md) | A task sent over A2A becomes a labelled issue that the daemon builds; its state is read from the runs, and what cannot be done is refused | accepted | Interop |
 | [0072](0072-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
+| [0073](0073-subtasks-are-built-side-by-side-and-then-as-one.md) | `pipeline start --parallel` builds the subtasks of an issue in waves, each on top of what landed; the whole goal is built and judged after them | accepted | Delivery |
 
 ## How the records fit together
 

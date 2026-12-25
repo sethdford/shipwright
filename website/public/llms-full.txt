@@ -2840,6 +2840,19 @@ shipwright decompose advance
 
 `advance` hands the next piece to the daemon, so run it again after each merge, or on a timer. See [ADR-0064](https://github.com/sethdford/shipwright/blob/main/docs/adr/0064-a-big-issue-becomes-small-ones.md).
 
+## Build one issue with several workers
+
+When the parts of an issue belong in one pull request, several workers can build them at the same time:
+
+```bash
+shipwright decompose decompose 119
+shipwright pipeline start --issue 119 --parallel
+```
+
+The first command cuts the issue into subtasks and keeps them. The run then builds them in waves of at most four, each in a clone of its own. A subtask that needs another one starts after that one has landed, and finds its code. A subtask that fails or does not fit is left open. After the last wave, the normal build finishes what is open and has to pass every test and gate as usual.
+
+This saves time, not money. The change still follows the merge rule above, so a big one waits for you. See [ADR-0073](https://github.com/sethdford/shipwright/blob/main/docs/adr/0073-subtasks-are-built-side-by-side-and-then-as-one.md).
+
 ## When a run has spent its budget
 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
@@ -5139,6 +5152,7 @@ shipwright pipeline start [flags]
 | `--pipeline <template>` | Pipeline template: `standard` (default), `fast`, `hotfix`, `tdd`, `full`, `autonomous`, `deployed`, `enterprise`, or `cost-aware` |
 | `--test-cmd <cmd>`      | Override auto-detected test command                          |
 | `--agents <n>`          | Number of build agents                                       |
+| `--parallel`            | Build the subtasks that `shipwright decompose` kept for the issue side by side |
 | `--self-heal <n>`       | Max self-healing cycles                                      |
 | `--skip-gates`          | Auto-approve all gates                                       |
 | `--worktree`            | Run pipeline in a git worktree for isolation                 |
@@ -6392,7 +6406,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
-| `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |
+| `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden tests that every build has to pass; no agent is told of them                            |
 | `SHIPWRIGHT_FACTORY_EVAL`        | `off`                                                            | `off`, `advisory`, `enforce` |                                   | Closed-loop factory eval regression gate in `compound_quality`                                 |
 | `SHIPWRIGHT_MULTI_MODEL`         | `0`                                                              | `0`, `1`                     |                                   | Use the other providers whose keys are set: failover, and a last review of each change by one of them (the change is sent to that company) |
 | `SHIPWRIGHT_MODEL_FALLBACK_ORDER`| `anthropic,openai,google,local`                                  | CSV provider list            |                                   | Provider failover order on 429/transient errors when `SHIPWRIGHT_MULTI_MODEL=1`                |
@@ -8398,7 +8412,7 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
 ```
 
-Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--parallel`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
 
 ## `pipeline-composer`
 
