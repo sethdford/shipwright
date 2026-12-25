@@ -8,6 +8,7 @@ import {
   parseBudgetNumber,
   type RawBudgetState,
 } from "./cost";
+import { type CostBudgetBar, renderCostBudgetBarLine } from "./cost-budget-bar";
 import { costEntryStats, renderCostEntryStatsLines } from "./cost-entry-stats";
 import { type CostTrend, renderCostTrendLine } from "./cost-trend";
 import { type LearningSummary, learningJson, renderLearningLines } from "./learning-summary";
@@ -171,6 +172,7 @@ function renderCostJson(
   ctxEff: ContextEfficiencySummary,
   learning: LearningSummary,
   trend: CostTrend,
+  budget: CostBudgetBar,
 ): string {
   const count = summary.entries.length;
   const stats = costEntryStats(summary.entries, summary.totalCostUsd);
@@ -184,6 +186,7 @@ function renderCostJson(
       total_output_tokens: summary.totalOutputTokens,
       entries: count,
       trend,
+      daily_budget: { limit_usd: budget.limitUsd, spent_usd: budget.spentUsd, pct: budget.pct },
       by_stage: groupEntries(summary.entries, (e) => e.stage).map((x) => ({
         stage: x.key,
         cost: x.cost,
@@ -217,11 +220,13 @@ export function renderCostDashboard(
   options: { readonly json: boolean; readonly byStage: boolean; readonly byIssue: boolean },
   learning: LearningSummary,
   trend: CostTrend,
+  budget: CostBudgetBar,
 ): string {
-  if (options.json) return renderCostJson(summary, ctxEff, learning, trend);
-  const statsLines = renderCostEntryStatsLines(
-    costEntryStats(summary.entries, summary.totalCostUsd),
-  );
+  if (options.json) return renderCostJson(summary, ctxEff, learning, trend, budget);
+  const statsLines = [
+    ...renderCostEntryStatsLines(costEntryStats(summary.entries, summary.totalCostUsd)),
+    renderCostBudgetBarLine(budget),
+  ];
   if (summary.entries.length === 0) {
     const body = [
       `⚠ No cost entries in the last ${summary.periodDays} day(s).`,
