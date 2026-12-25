@@ -725,7 +725,7 @@ The budget resets daily at midnight UTC.
 
 ## Cost Dashboard
 
-`shipwright cost show` displays a summary with spending totals, token counts, and trend analysis. The block below is an example layout with illustrative numbers:
+`shipwright cost show` displays a summary with spending totals, token counts, and trend analysis. Runs on GitHub count too, once their run history is on this computer (the `events.jsonl` that Shipwright keeps on the `shipwright-data` branch); a history line names no model, so these runs show the model `unknown`. The block below is an example layout with illustrative numbers:
 
 ```
 ━━━ Cost Intelligence ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
