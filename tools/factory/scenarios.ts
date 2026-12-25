@@ -8,6 +8,7 @@ import {
   objectingEngineer,
   slippingEngineer,
 } from "./bad-engineers";
+import { caresForItself, handedBackAndShipped, oneFeatureFails } from "./daemon-care";
 import {
   abortOnDashboard,
   answerOnDashboard,
@@ -80,6 +81,12 @@ const allSettled = (w: World): boolean =>
   issuesOf(w).every((i) =>
     i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"),
   );
+
+/** The daemon may have filed issues of its own after the first `n`. */
+const firstSettled = (w: World, n: number): boolean =>
+  issuesOf(w)
+    .filter((i) => i.number <= n)
+    .every((i) => i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"));
 
 /** Every issue is done or waits for a person: none is worked on, and none will be started. */
 const noneInProgress = (w: World): boolean =>
@@ -413,6 +420,23 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: askedOverA2A,
     over: bothTasksEnded,
     deadlineS: 300,
+  },
+  {
+    name: "daemon-care",
+    shows:
+      "a retry is stronger, an urgent issue does not wait, a drop is told, a quiet hour patrols",
+    world: {
+      respond: oneFeatureFails,
+      daemon: {
+        ...{ max_parallel: 1, max_retries: 1, priority_lane: true, priority_lane_max: 1 },
+        ...{ alerts: { degradation_window: 2 }, patrol: { interval: 5 } },
+      },
+    },
+    issues: reaches,
+    beside: caresForItself,
+    expect: handedBackAndShipped,
+    over: (w) => issuesOf(w).length > 1 && firstSettled(w, 2),
+    deadlineS: 420,
   },
   {
     name: "waits-for-person",

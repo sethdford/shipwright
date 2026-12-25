@@ -89,7 +89,11 @@ test("a merge pinned to an old commit is refused", async () => {
 
 test("labels change like on GitHub, and an unknown field is an error", async () => {
   github.store.createIssue({ title: "Label me", body: "", labels: ["shipwright"] });
-  await gh("issue", "edit", "1", "--remove-label", "shipwright", "--add-label", "in-progress");
+  const flags = ["--remove-label", "shipwright", "--add-label", "in-progress"];
+  const refused = await gh("issue", "edit", "1", ...flags);
+  expect(refused.error).toContain("'in-progress' not found");
+  await gh("label", "create", "in-progress");
+  await gh("issue", "edit", "1", ...flags);
   const labels = await gh("issue", "view", "1", "--json", "labels", "--jq", ".labels[].name");
   expect(labels.out).toBe("in-progress");
   expect((await gh("issue", "view", "1", "--json", "nope")).error).toContain("Unknown JSON field");

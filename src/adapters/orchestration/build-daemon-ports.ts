@@ -43,7 +43,7 @@ export function buildDaemonPorts(
     obs: new FsDaemonObservabilityReader(
       paths.stateDir,
       legacyDir,
-      scriptDir,
+      join(cwd, "scripts"),
       RunHistoryReader.fromEnv(env),
     ),
     notifier: new FetchDaemonNotifier(),

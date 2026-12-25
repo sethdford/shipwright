@@ -496,6 +496,10 @@
       "required": [],
       "optional": []
     },
+    "daemon.alert_over": {
+      "required": [],
+      "optional": []
+    },
     "daemon.alert": {
       "required": [],
       "optional": [
@@ -621,6 +625,7 @@
       "required": [],
       "optional": [
         "adjustments",
+        "advice",
         "cfr",
         "cycle_time",
         "deploy_freq",
@@ -712,6 +717,8 @@
         "issue"
       ],
       "optional": [
+        "effort",
+        "model",
         "template",
         "worktree"
       ]

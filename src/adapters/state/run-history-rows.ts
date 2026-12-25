@@ -22,7 +22,7 @@ interface RawJournalRow {
 }
 
 const WAITING =
-  "(pool IN ('daemon:approved', 'daemon:issues') OR pool LIKE 'daemon:approved@%') AND outcome IS NULL AND expires_at <=";
+  "(pool IN ('daemon:approved', 'daemon:priority', 'daemon:issues') OR pool LIKE 'daemon:approved@%') AND outcome IS NULL AND expires_at <=";
 const JOURNAL =
   "SELECT run_id, type, at, data FROM journal_entries WHERE run_id NOT LIKE 'state:%'";
 

@@ -13,7 +13,7 @@ Agent heartbeats provide liveness monitoring for running pipeline jobs. The pipe
 
 1. When a pipeline starts, it begins writing heartbeat files every 30 seconds
 2. Each heartbeat file contains the job ID, timestamp, current stage, and process info
-3. The daemon checks heartbeats to detect stale jobs (no update for 30 minutes, `health.stale_timeout_s` 1800)
+3. The daemon warns about a job that shows no sign of life for 30 minutes (`health.stale_timeout_s`, 1800)
 4. The doctor includes heartbeat health in its diagnostic output
 
 ### Storage
@@ -195,7 +195,6 @@ Predicts failures before they happen and takes preventative action:
 
 - **Risk assessment** — before any pipeline starts, estimates overall risk and identifies high-risk stages
 - **Anomaly detection** — during pipeline execution, compares metrics against baselines and alerts on deviations
-- **AI patrol** — enhances grep-based patrol with Claude analysis for holistic codebase review
 - **Failure prevention** — injects contextual warnings from memory into stages where similar issues have previously failed
 
 Enable with `intelligence.prediction_enabled` in daemon-config.json.

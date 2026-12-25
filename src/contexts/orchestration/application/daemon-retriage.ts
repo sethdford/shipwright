@@ -1,8 +1,8 @@
 import type { Lease } from "../../../shared/kernel/durability";
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
-import { sortByPriority } from "../domain/daemon-triage";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { inTriageOrder } from "./daemon-triage";
 
 /** More ready items than this is not a queue the daemon built; leave the rest where they are. */
 const MAX_RETRIAGE = 500;
@@ -16,7 +16,7 @@ async function freshRanks(
   if (noGithub) return new Map();
   const listed = await ports.issues.listOpenIssues(config.watchLabel, config.issueLimit);
   if (!listed.ok) return new Map();
-  const sorted = sortByPriority(listed.value, config.priorityLabels);
+  const sorted = inTriageOrder(listed.value, config, Math.floor(ports.now() / 1000));
   return new Map(sorted.map((issue, i) => [issue.number, i]));
 }
 

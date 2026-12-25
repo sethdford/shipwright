@@ -22,6 +22,7 @@ import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError } from "./gh-json";
+import { withLabels } from "./gh-missing-label";
 import { ghGet, markedBy } from "./gh-steward-reader";
 import * as g from "./gh-writer-git";
 import * as h from "./gh-writer-helpers";
@@ -35,7 +36,7 @@ export class GhGithubWriter
   implements GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter
 {
   private login: string | undefined;
-  private readonly prEnv: Readonly<Record<string, string>> | undefined;
+  private readonly prEnv: h.Env | undefined;
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -127,7 +128,7 @@ export class GhGithubWriter
       const existing = await h.findOpenPrUrl(this.runner, input.head, this.prEnv);
       if (existing) return ok({ url: existing, action: "unchanged" });
       const args = ["pr", "create", ...h.prCreateFlags(input, key)];
-      const created = await this.gh(args, undefined, 30_000, this.prEnv);
+      const created = await this.ghLabelled(args, undefined, this.prEnv);
       return created.ok ? ok({ url: h.parsePrUrl(created.value), action: "done" }) : created;
     };
     return patiently(this.sleep, () => h.fencedPr(this.sideEffects, fence, key, open));
@@ -139,19 +140,15 @@ export class GhGithubWriter
     issue: number,
     labels: IssueLabelUpdate,
   ) {
-    const flags = h.labelFlags(labels);
-    if (flags.length === 0) return Promise.resolve(ok("unchanged" as const));
-    return patiently(this.sleep, () =>
-      this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]),
-    );
+    const argv = ["issue", "edit", String(issue), ...h.labelFlags(labels)];
+    if (argv.length === 3) return Promise.resolve(ok("unchanged" as const));
+    return patiently(this.sleep, () => this.fencedGh(fence, key, argv));
   }
 
   editIssueLabels(fence: FenceToken, key: IdempotencyKey, issue: number, add: readonly string[]) {
-    const flags = h.labelFlags({ add });
-    if (flags.length === 0) return Promise.resolve(ok("unchanged" as const));
-    return patiently(this.sleep, () =>
-      this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]),
-    );
+    const argv = ["issue", "edit", String(issue), ...h.labelFlags({ add })];
+    if (argv.length === 3) return Promise.resolve(ok("unchanged" as const));
+    return patiently(this.sleep, () => this.fencedGh(fence, key, argv));
   }
 
   /** Creates the label, or gives an existing one this text. */
@@ -197,7 +194,7 @@ export class GhGithubWriter
 
   createPatrolIssue(fence: FenceToken, key: IdempotencyKey, input: NewPatrolIssue) {
     return h.fencedIncident(this.sideEffects, fence, key, async () => {
-      const created = await this.gh(
+      const created = await this.ghLabelled(
         ["issue", "create", ...h.patrolIssueFlags(input)],
         h.withMarker(input.body, key),
       );
@@ -224,7 +221,7 @@ export class GhGithubWriter
     stdin?: string,
   ): R<DaemonWriteOutcome> {
     return h.fencedOutcome(this.sideEffects, fence, key, async () => {
-      const r = await this.gh(args, stdin);
+      const r = await this.ghLabelled(args, stdin);
       return r.ok ? ok("done") : r;
     });
   }
@@ -273,21 +270,23 @@ export class GhGithubWriter
   }
 
   private async createIncidentIssue(title: string, body: string): R<number> {
-    const args = ["issue", "create", ...h.incidentIssueFlags(title)];
-    let created = await this.gh(args, body);
-    if (!created.ok && h.labelMissing(created.error.message)) {
-      const label = await this.gh(["label", "create", ...h.incidentLabelFlags()]);
-      if (!label.ok && !/already exists/i.test(label.error.message)) return label;
-      created = await this.gh(args, body);
-    }
+    const created = await this.ghLabelled(
+      ["issue", "create", ...h.incidentIssueFlags(title)],
+      body,
+    );
     return created.ok ? h.parseIssueUrl(created.value) : created;
+  }
+
+  private ghLabelled(args: readonly string[], stdin?: string, env?: h.Env): R<string> {
+    const gh = (argv: readonly string[]) => this.gh(argv, stdin, 30_000, env);
+    return withLabels(args, gh, (flags) => gh(["label", "create", ...flags]));
   }
 
   private async gh(
     args: readonly string[],
     stdin?: string,
     timeoutMs = 30_000,
-    env?: Readonly<Record<string, string>>,
+    env?: h.Env,
   ): R<string> {
     const r = await runOrFail(this.runner, {
       argv: ["gh", ...args],
