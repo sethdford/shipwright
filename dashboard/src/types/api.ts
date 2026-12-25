@@ -88,7 +88,11 @@ export interface FleetState {
   machines: MachineInfo[]; cost: CostInfo; dora: DoraGrades;
   breaker?: BreakerSnapshot; usageLimit?: UsageLimitSnapshot; economics?: FactoryEconomics;
   team?: TeamData;
+  /** Runs that wait for a person to approve a stage. */
+  waiting?: WaitingRun[];
 }
+
+export interface WaitingRun { issue: number; title: string; stage: string; requested_at: string; }
 
 /** The daemon's Claude usage-limit pause (#119). */
 export interface UsageLimitSnapshot {

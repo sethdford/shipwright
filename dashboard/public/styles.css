@@ -845,6 +845,7 @@
   background: color-mix(in oklch, var(--sw-danger) 15%, transparent);
   color: var(--rose);
 }
+.status-badge.waiting,
 .status-badge.queued {
   background: color-mix(in oklch, var(--sw-warn) 15%, transparent);
   color: var(--amber);

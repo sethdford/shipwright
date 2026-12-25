@@ -80,7 +80,7 @@ async function handleApprovalEffect(
   await env.ports.durability.journal.append(env.fence, {
     type: "stage.gate_waiting",
     at: new Date(env.ports.now()).toISOString(),
-    data: { stage, signal: signalName },
+    data: { stage, signal: signalName, ...(state.prUrl ? { pr_url: state.prUrl } : {}) },
   });
   await persistState(state, env);
   return state;

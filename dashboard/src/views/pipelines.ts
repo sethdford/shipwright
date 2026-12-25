@@ -6,7 +6,7 @@ import * as api from "../core/api";
 import { escapeHtml, formatDuration } from "../core/helpers";
 import { store } from "../core/state";
 import { STAGE_SHORT } from "../design/tokens";
-import type { FleetState, PipelineDetail, View } from "../types/api";
+import type { FleetState, PipelineDetail, View, WaitingRun } from "../types/api";
 import {
   checkApprovalGate,
   loadQualityGates,
@@ -47,23 +47,33 @@ function setupPipelineFilters(): void {
   }
 }
 
+const stageName = (stage: string): string => (STAGE_SHORT as Record<string, string>)[stage] || stage || "\u2014";
+
+const waitingRows = (waiting: readonly WaitingRun[]): PipelineRow[] =>
+  waiting.map(({ issue, title, stage, requested_at }) => ({
+    ...{ issue, title, status: "waiting", stage: stageName(stage), branch: "" },
+    elapsed_s: Math.max(0, Math.round((Date.now() - Date.parse(requested_at)) / 1000)),
+  }));
+
 function collectPipelineRows(data: FleetState): PipelineRow[] {
   const rows: PipelineRow[] = (data.pipelines || []).map((p) => ({
     issue: p.issue,
     title: p.title || "",
     status: "active",
-    stage: (STAGE_SHORT as Record<string, string>)[p.stage] || p.stage || "\u2014",
+    stage: stageName(p.stage),
     elapsed_s: p.elapsed_s,
     branch: p.worktree || "",
   }));
+  rows.push(...waitingRows(data.waiting ?? []).filter((w) => !rows.some((r) => r.issue === w.issue)));
   const seen = new Set(rows.map((r) => r.issue));
   const events = data.events || [];
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i];
     if (!ev.issue || seen.has(ev.issue)) continue;
     const typeRaw = String(ev.type || "");
-    if (!typeRaw.includes("completed") && !typeRaw.includes("failed")) continue;
-    const st = typeRaw.includes("failed") ? "failed" : "completed";
+    // The end of a stage is not the end of its run.
+    if (!/^pipeline[._](completed|failed)$/.test(typeRaw)) continue;
+    const st = typeRaw.endsWith("failed") || ev.result === "failure" ? "failed" : "completed";
     rows.push({
       issue: ev.issue,
       title: ev.issueTitle || ev.title || "",
@@ -198,7 +208,7 @@ function renderPipelineDetail(detail: PipelineDetail): void {
   if (!issue) return;
   renderGitHubStatus(issue);
   setupArtifactTabs(issue, () => localPipelineDetail);
-  checkApprovalGate(issue, detail.stage);
+  checkApprovalGate(issue);
   loadQualityGates(issue);
 }
 

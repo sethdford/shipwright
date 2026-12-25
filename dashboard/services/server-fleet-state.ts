@@ -207,10 +207,10 @@ function assembleFleetState(
     agents,
     machines,
     cost: costInfo,
-    dora: computeDoraGrades(events, 7),
-    breaker,
+    dora: computeDoraGrades(events, 7), breaker,
     usageLimit: evaluateUsageLimit(events, feed?.usage_limit),
     economics,
+    waiting: feed?.waiting ?? [],
   };
   if (teamStore.developerRegistry.size > 0) state.team = teamStore.getTeamState();
   return state;

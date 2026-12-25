@@ -102,7 +102,7 @@ function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): 
     `${stage === "merge" ? "To go on, merge the pull request, or" : "To go on,"} press Approve on the dashboard, or run this on the machine of the daemon:`,
     "",
     "```",
-    `${answer(`approve ${stage}`)}`,
+    answer(`approve ${stage}`),
     "```",
     "",
     `To ask for a change instead: \`${answer("message")} "what to change"\`. To stop the run: \`${answer("reject")} "why"\`.`,

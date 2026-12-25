@@ -53,7 +53,8 @@ async function twoTasks(w: World, base: string): Promise<readonly string[]> {
   if (canceled !== "canceled") problems.push(`the second task is ${canceled}, not canceled`);
   if (!states.includes("working") || last?.state !== "completed")
     problems.push(`the first task went ${states.join(", ")}`);
-  if (!last?.artifacts?.some((a) => a.name === "pull-request"))
+  // In A2A 1.0 what a task made comes in events of its own, before the last state.
+  if (!events.some((e) => e.data.result.artifacts?.some((a) => a.name === "pull-request")))
     problems.push("the caller was not told the pull request");
   return problems;
 }

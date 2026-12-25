@@ -7,7 +7,7 @@ import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleGatesAndDaemonRoute } from "./routes/gates.js";
 import { handleGitHubAuthCallback, handleGitHubPatLogin } from "./routes/github-auth.js";
 import { handleGitHubWebhookRoute } from "./routes/github-webhook.js";
-import { handleInterventionsAndDaemonRoute } from "./routes/interventions.js";
+import { handleInterventionsAndDaemonRoute, pauseIntake } from "./routes/interventions.js";
 import { handleJoinRoutes, joinCommand, teamJoinCommand, validateDashboardUrl } from "./routes/join.js";
 import { handleLogsAndInspectRoute } from "./routes/logs.js";
 import { handleMachinesAndTokensRoute } from "./routes/machines.js";
@@ -41,7 +41,7 @@ import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
-  a2aCommands, checkRemoteDaemonHealth, fetchGithubIssueSummary, processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff, scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
+  a2aCommands, answerRun, checkRemoteDaemonHealth, fetchGithubIssueSummary, processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff, scaleRemoteDaemon, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
@@ -171,10 +171,10 @@ function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response
 
 async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
   // Stopping a run needs the runs of this moment, not those of the last page update.
-  if (/^\/(a2a$|api\/(intervention\/|emergency-brake))/.test(pathname)) await feed.refresh();
+  if (/^\/(a2a$|api\/(intervention\/|emergency-brake|approval-gates|frontier\/hitl))/.test(pathname)) await feed.refresh();
   const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
     home: HOME, daemonStatePath: fleet.daemonStatePath, readDaemonState: fleet.readDaemonState,
-    activeJob: fleet.activeJob, runBulkIntervention, runActions, sendRunMessage, treeOk, runEmergencyBrake,
+    activeJob: fleet.activeJob, runBulkIntervention, runActions, answerRun, treeOk, runEmergencyBrake,
     startLocalDaemon, stopLocalDaemon, signalPid, auditActor: sessions.auditActor, appendAuditLog: sessions.appendAuditLog,
   });
   if (interventionRes) return interventionRes;
@@ -192,7 +192,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
     dbQueryHeartbeats: db.queryHeartbeats, getDb: db.getDb,
   });
   if (telemetryRes) return telemetryRes;
-  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents, a2a: a2aCommands }))
+  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents, a2a: a2aCommands, hitl: { answerRun, brake: (actor) => { pauseIntake(HOME, actor); return runEmergencyBrake(fleet.readDaemonState()); } } }))
     ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents })
     ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })
@@ -221,7 +221,7 @@ async function handleAdminRoutes(req: Request, pathname: string, url: URL): Prom
   if (notifRes) return notifRes;
   const gatesRes = await handleGatesAndDaemonRoute(req, pathname, {
     home: HOME, budgetFile: fleet.budgetFile, readFileOr: fleet.readFileOr,
-    findWorktreeBase: fleet.findWorktreeBase, auditActor: sessions.auditActor,
+    findWorktreeBase: fleet.findWorktreeBase, auditActor: sessions.auditActor, answerRun, waitingRuns: () => feed.latest()?.waiting ?? [],
     appendAuditLog: sessions.appendAuditLog, getCostInfo: fleet.getCostInfo, triggerDaemonPatrol,
   });
   if (gatesRes) return gatesRes;
@@ -258,7 +258,7 @@ const server = Bun.serve<WsData>({
   port: PORT,
   hostname: HOST,
   async fetch(req, srv) {
-    if (/^\/(a2a$|api\/(intervention\/|emergency-brake))/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
+    if (/^\/(a2a$|api\/(intervention\/|emergency-brake|approval-gates|frontier\/hitl))/.test(new URL(req.url).pathname)) srv.timeout(req, 60);
     const presented = presentedToken(req);
     const workerValid = verifyWorkerCredential(machinesStore.readWorkerCredentialsFile(), presented) !== null;
     const fleetValid = tokenMatches(GUARD.fleetToken, presented) || workerValid;
