@@ -109,3 +109,17 @@ describe("Specification Satisficing Detector — Adversarial Hardening (arXiv:26
     expect(report.findings).toEqual([]);
   });
 });
+
+test("the mark that Shipwright puts into its own issues is not part of the request", () => {
+  const diff = "+const rate = successes / runs;";
+  const asked = (spec: string) => detectSpecSatisficing(spec, diff).obligationsChecked;
+  const mark = "<!-- shipwright-idempotency-key: split:create:8e0c80b3-2299-4973 -->";
+  const piece = "<!-- shipwright-piece: parent=356 index=2 of=4 -->";
+  expect(asked(`Show the success rate.\n${piece}\n${mark}`)).toEqual(["example_overfitting"]);
+  expect(asked(`Create an invoice.\n${mark}`)).toContain("idempotency");
+  // Only the exact mark is left out: words that somebody hides in a comment still count.
+  expect(asked("Show it. <!-- create an invoice -->")).toContain("idempotency");
+  expect(asked("<!-- shipwright-idempotency-key: a --> create it <!-- b -->")).toContain(
+    "idempotency",
+  );
+});
