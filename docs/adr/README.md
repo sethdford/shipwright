@@ -91,8 +91,10 @@ what agents are told, so do it in its own reviewed PR.
 | [0075](0075-a-loop-can-work-in-a-copy-with-several-agents.md) | `loop --agents N` cuts the goal into parts and builds them side by side in copies; the accepted work lands in the folder as one judged patch | accepted | Delivery |
 | [0076](0076-a-control-acts-on-the-run-or-says-that-it-cannot.md) | The dashboard's Approve, Reject, Request Changes, Abort and Kill Switch act on the real run; a control that can't do what it says answers so | accepted | Delivery, Orchestration |
 | [0077](0077-word-questions-do-not-hold-a-merge.md) | The questions from comparing the words of a request with the change are listed on the pull request and no longer hold its merge | accepted | Delivery |
+| [0078](0078-test-gaps-are-closed-before-the-review.md) | When the tests miss too many wrong versions of a change, an agent gets one round to add tests before the review; the merge rule stays as it is | accepted | Delivery |
 | [0078](0078-learning-reads-the-run-history.md) | What the daemon learns is computed from the run history of the repository when it is needed; a slow stage is told | accepted | Learning, Orchestration |
 | [0079](0079-daemons-of-several-repositories-share-a-store.md) | Daemons of several repositories work side by side on one store: names carry the repository, the budget and the brake are shared | accepted | Orchestration |
+| [0081](0081-learning-reads-the-run-history.md) | What the daemon learns is computed from the run history of the repository when it is needed; a slow stage is told | accepted | Learning, Orchestration |
 
 ## How the records fit together
 
