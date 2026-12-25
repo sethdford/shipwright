@@ -59,7 +59,7 @@ interface Rule {
 
 // The escalation lead-in (#8696, #8714): what may come before an anchored auth or invalid-input phrase.
 // Real emitters (gh, git, Claude CLI, Shipwright logs) print at column 0; test runners & prose indent.
-// Explicit and locale-independent, identical to bash (daemon-failure.sh, _DAEMON_LEAD) under LC_ALL=C and UTF-8.
+// Explicit and locale-independent.
 const LEAD = String.raw`^(?:\d{4}[\-/]\d\d[\-/]\d\d[T ][\d:.]{1,20}(?:Z|[+\-]\d\d:?\d\d)? {1,2})?(?:\[\d[\dTZ:. +\-]{0,38}\] {1,2})?(?:\[(?:error|err|fatal)\] {1,2})?(?:(?:✗|✘|×|⚠|\uFE0F)(?: |\u00A0){0,2}){0,3}`;
 // Up to two tool or annotation prefixes after the lead-in (`##[error]Error: ...`, `gh: error: ...`).
 const PREFIX = String.raw`(?:(?:gh|error|fatal)[ :]{1,3}|##\[error\] ?|::error:: ?|claude code returned an error result: |fatal cli error: |cli exited \d{1,3} with minimal output: |pr creation failed: |pull request create failed: |(?:plan|design) stage produced api/cli error instead of an? (?:plan|design): ){0,2}`;

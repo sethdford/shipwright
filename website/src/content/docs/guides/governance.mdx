@@ -17,8 +17,8 @@ architecture decisions, and the bash memory system had learned almost nothing us
 | **Build** (loop iteration) | A **governance brief**: the ADRs, policies and standards in force, then up to 5 active lessons that fit the run. Capped at 16,000 characters. |
 | **Review** | A **checklist**: the documents whose `applies_to` matches a changed path, then repository-wide policies and standards. The reviewer must say each one is met or name the violation. |
 
-**Read from the base commit.** Every document comes from one resolved commit (`SW_GOVERNANCE_REF`,
-else `origin/<base>`, else `<base>`), tracked files only, so a build agent cannot edit the rules it
+**Read from the base commit.** Every document comes from one resolved commit (`origin/<base>`,
+else `<base>`), tracked files only, so a build agent cannot edit the rules it
 is given. A lesson the agent commits on its work branch is never read.
 
 **What is "in force".** Any ADR, policy or standard unless its status is `proposed`,
@@ -146,7 +146,6 @@ shipwright gov brief --no-lessons              # the governance-only arm
 | `SHIPWRIGHT_GOVERNANCE=off`, `--no-governance` | Leave the documents out of the brief and skip the review checklist |
 | `SHIPWRIGHT_LESSONS=off`, `--no-lessons` | Leave lessons out |
 | `SHIPWRIGHT_LESSONS_TRIAL=L-0007,L-0008`, `--trial` | Treat those proposed lessons as active for this run only |
-| `SW_GOVERNANCE_REF` | The commit to read documents from |
 
 <Aside type="caution" title="Changing an ADR's status changes agent prompts">
 Accepting a proposed ADR puts its Decision section into every build prompt from the next run on.

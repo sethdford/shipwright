@@ -529,19 +529,18 @@ Shipped values come from `claude-code/settings.json.template` (the `env` block):
 | `CLAUDE_CODE_SUBAGENT_MODEL`           | `"haiku"`     | Model for subagent lookups                             |
 | `CLAUDE_CODE_AUTOCOMPACT_PCT_OVERRIDE` | `"70"`        | Context compaction threshold (lower = more aggressive) |
 | `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | `"5"`         | Parallel tool calls per agent                          |
-| `SHIPWRIGHT_WEBHOOK_URL`               | unset         | Custom webhook URL for pipeline notifications          |
 
 ## Pipeline Switches
 
 Most features added since ADR-0005 have a switch, so it can be measured against its
 control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and turned off if needed.
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
-list with source locations, and the list of switches the TypeScript pipeline does not read, is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
 <Aside type="caution" title="Since v7.0 the pipeline reads a different set">
 The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply`) in place of
-`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It ignores
-`PIPELINE_ATTEMPTS`, `SW_PATCH_HANDOFF` and several others. See
+`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It always builds in a
+disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 [what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
 </Aside>
 
@@ -551,11 +550,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
 | `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
-| `PIPELINE_ATTEMPTS`              | `1`                                                              | `1` to `5`                   | `defaults.attempts`               | 2 to 5 builds by tournament                                                                    |
-| `PIPELINE_TOURNAMENT_BUDGET_USD` | `15`                                                             | dollars                      |                                   | Tournament spend cap                                                                           |
-| `PIPELINE_SETUP_CMD`             | unset                                                            | command                      |                                   | Setup in each tournament worktree                                                              |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
-| `SHIPWRIGHT_VERIFIER_CRITIC`     | `off`                                                            | `off`, `on`                  |                                   | Adds a prompted critic to the verifier (model spend)                                           |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
 | `SHIPWRIGHT_REPO_MODEL`          | `on`                                                             | `on`, `off`                  |                                   | Repository-model brief and MCP server                                                          |
 | `SHIPWRIGHT_REPO_MODEL_SEMANTIC` | `off`                                                            | `off`, `on`                  |                                   | Semantic (LSA) channel for localize, map and the brief                                         |
@@ -567,11 +562,9 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply
 | `split:ok` (issue label) | absent | present | none | Split this big issue into small ones that run one after the other and may spend $36 together |
 | `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |
 | `SW_ENV_CACHE` | `on` | `on`, `off` | none | The daemon installs the project's packages in each new worktree and keeps a copy for the next one; it tells the pipeline so with `SW_PREPARE_ENV` (`full` or `restore`) |
-| `SW_GOVERNANCE_REF`              | base branch                                                      | git ref                      | `--ref`                           | Commit governance documents are read from                                                      |
 | `SW_PATCH_HANDOFF`               | `true`                                                           | `true`, `false`              |                                   | Build in a disposable clone and apply a judged patch                                           |
 | `SHIPWRIGHT_PUSH_TOKEN`          | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token                        |                                   | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token    |
 | `SW_LOOP_LOCK_FILE` | unset (set by the build stage) | path | | Internal: the lock of the acceptance tests that every iteration of the build loop runs |
-| `SW_REQUIRE_CI`                  | `0` (`1` in the CI pipeline)                                     | `0`, `1`                     |                                   | A pipeline PR merges only on green CI; no checks never counts as done                          |
 | `SW_TEST_JOBS`                   | `1` (`4` in the CI pipeline)                                     | positive integer             |                                   | Parallel test suites when `--jobs` is not given                                                |
 | `SW_TG_LOCKED_TESTS`             | unset (set by the build stage)                                   | paths, one per line          |                                   | Internal: locked acceptance tests whose failures the loop's test gate never calls pre-existing |
 | `SW_UNTRUSTED_REVIEWED_LABEL`    | `shipwright:input-reviewed`                                      | label                        |                                   | Lets a refused issue through the injection gate                                                |

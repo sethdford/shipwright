@@ -11,21 +11,19 @@
       "scripts/lib/policy.sh"
     ],
     "high": [
-      "scripts/sw-pipeline.sh",
-      "scripts/sw-daemon.sh",
-      "scripts/sw-pr-lifecycle.sh",
-      "scripts/sw-incident.sh",
-      "scripts/sw-security-audit.sh",
-      "scripts/sw-github-checks.sh",
-      "scripts/sw-github-graphql.sh",
-      "scripts/sw-github-deploy.sh",
-      "scripts/lib/pipeline-stages.sh",
-      "scripts/lib/pipeline-quality.sh",
+      "scripts/lib/patch-handoff.sh",
+      "scripts/lib/safety-gates.sh",
+      "src/shared/kernel/**",
+      "src/contexts/delivery/**",
+      "src/contexts/governance/**",
+      "src/contexts/orchestration/**",
+      "src/adapters/github/**",
       "dashboard/server.ts"
     ],
     "medium": [
       "scripts/sw-*.sh",
       "scripts/lib/*.sh",
+      "src/**",
       "dashboard/**",
       "templates/pipelines/**"
     ],

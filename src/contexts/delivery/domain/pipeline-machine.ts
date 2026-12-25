@@ -27,7 +27,7 @@ function hasSubLabel(labels: readonly string[], re: RegExp): boolean {
   return labels.some((l) => re.test(l));
 }
 
-/** Pure intelligence-based stage skip rules (mirrors pipeline-intelligence-skip.sh). */
+/** Pure intelligence-based stage skip rules. */
 export function shouldSkipStage(
   stage: StageId,
   ctx: Pick<PipelineState, "issueLabels" | "complexity" | "reassessmentSkips">,

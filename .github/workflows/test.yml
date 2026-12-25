@@ -116,8 +116,6 @@ jobs:
           failed=0
           for suite in \
             scripts/sw-lib-safety-gates-test.sh \
-            scripts/sw-lib-safety-gates-sites-test.sh \
-            scripts/sw-lib-daemon-gates-test.sh \
             scripts/sw-fleet-discover-test.sh \
             scripts/sw-lib-test-isolate-test.sh; do
             echo "::group::$suite"

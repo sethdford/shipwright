@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   extractDocumentedSwitches,
   extractPublicSwitches,
+  findDeadSwitches,
   findUndocumentedSwitches,
+  tabledSwitches,
 } from "./check-switches";
 
 describe("check-switches (#8823)", () => {
@@ -30,5 +32,14 @@ describe("check-switches (#8823)", () => {
 
   test("all public switches in canonical pipeline modules are documented in switches.md", () => {
     expect(findUndocumentedSwitches()).toEqual([]);
+  });
+
+  test("reads switch names from the first column of tables only", () => {
+    const md = "`SW_PROSE`\n| `SW_ONE`, `SW_TWO` | `SW_VALUE` |\n| `CLAUDE_CODE_X` | theirs |\n";
+    expect(tabledSwitches(md)).toEqual(["SW_ONE", "SW_TWO"]);
+  });
+
+  test("every documented switch is read by something", () => {
+    expect(findDeadSwitches()).toEqual([]);
   });
 });

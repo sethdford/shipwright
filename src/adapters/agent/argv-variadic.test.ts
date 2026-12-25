@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Commander's variadic flags (`<tools...>`) take every following non-option argument, so a flag written
@@ -39,13 +39,5 @@ describe("variadic CLI flags are never followed by the positional prompt", () =>
         });
     }
     expect(offenders).toEqual([]);
-  });
-
-  test("the stage call sites that pass --disallowedTools use the = form", () => {
-    for (const file of ["lib/pipeline-stages-intake.sh", "lib/pipeline-stages-review.sh"]) {
-      const src = readFileSync(join(SCRIPTS, file), "utf8");
-      expect(src).toContain("--disallowedTools=Edit,Write,NotebookEdit");
-    }
-    expect(existsSync(join(SCRIPTS, "sw-loop.sh"))).toBe(false);
   });
 });

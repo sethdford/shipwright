@@ -3,7 +3,7 @@ import { anyOf } from "../../../shared/kernel/text";
 // Bounds, normalizes and cleans the text a classifier sees. This is the only place input is
 // prepared, so the domain rules can assume short, plain-text, bounded lines.
 
-/** Matches bash's `tail -200` in daemon-failure.sh (classify_failure). */
+/** How much of the end of a log counts as evidence. */
 export const MAX_EVIDENCE_LINES = 200;
 /** A single line longer than this is truncated. A 1 MB JSON line must not reach the regexes whole. */
 export const MAX_EVIDENCE_LINE_CHARS = 4096;
@@ -27,7 +27,7 @@ const MODEL_PROSE = anyOf(
 
 // Test-runner output (#8696, #8722). A test's title and its console output are written by whoever wrote the test,
 // so "✕ API Error: 401 when token missing" or "(fail) not logged in" says nothing about why the run failed.
-// A small explicit list, the same in bash (daemon-failure.sh, _DAEMON_DROP_TEST_OUTPUT):
+// A small explicit list:
 // - closed markdown code fences (``` ... ```) and closed shell xtrace heredocs (+ ... <<EOF ... EOF);
 // - bun `(fail) `, `(pass) `, `(skip) `, `(todo) ` and the single console/error line (+ stack frames) above it;
 // - vitest/node:test/jest `✕ ✓ √ ✔ ✖` and a space; vitest's indented `×` result;

@@ -116,7 +116,7 @@ is only a convenience; the server is the authorization.
 
 ## Workers
 
-The daemon's claim and release (`scripts/lib/daemon-state.sh`) and `shipwright connect` heartbeat
+`shipwright connect` heartbeat
 and disconnect go through `fleet_curl` (`scripts/lib/safety-gates.sh`).
 It reads the token as the dashboard does (variable, else file; warns unless the file is mode 600)
 and passes the header to curl on stdin (`-H @-`, curl ≥ 7.55), so the token never appears in argv,

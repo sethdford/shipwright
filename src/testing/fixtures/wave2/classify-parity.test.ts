@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { classifyAndDecide, type FailureClass } from "../../../contexts/learning";
-import { type BashLocale, bashCharsIn, bashClassifyAll } from "../../bash-classify";
-import { createTestEnv } from "../../test-env";
 
-// Pins the TypeScript classes against the REAL bash classify_failure for the three classes W2-04 maps.
-// Bash runs live in an isolated env on every test run, so drift in scripts/lib/daemon-failure.sh fails here.
+// Pins the TypeScript classes against the labels that the retired bash classify_failure gave the same texts
+// (recorded while both ran; the bash daemon is gone since ADR-0068).
 interface Case {
   readonly text: string;
   readonly bash: string;
@@ -26,29 +24,9 @@ const corpus = JSON.parse(
   readFileSync(new URL("classify-parity.json", import.meta.url), "utf8"),
 ) as Corpus;
 
-const liveBashIn = (locale: BashLocale, texts: readonly string[]) => {
-  const env = createTestEnv();
-  try {
-    return bashClassifyAll(env, texts, locale);
-  } finally {
-    env.cleanup();
-  }
-};
-const liveBash = liveBashIn(
-  "C",
-  corpus.cases.map((c) => c.text),
-);
-
-describe("TS classes pinned against live bash classify_failure (W2-04 mapping)", () => {
+describe("TS classes pinned against the recorded bash labels (W2-04 mapping)", () => {
   test("the mapping covers exactly auth, transient and invalid_input", () => {
     expect(Object.values(corpus.mapping).sort()).toEqual(["auth", "invalid_input", "transient"]);
-  });
-
-  test("live bash agrees with the recorded bash label for every case (drift check)", () => {
-    const drift = corpus.cases
-      .map((c, i) => ({ text: c.text, recorded: c.bash, live: liveBash[i] }))
-      .filter((row) => row.recorded !== row.live);
-    expect(drift).toEqual([]);
   });
 
   test("every case's TS class is the pinned class", () => {
@@ -58,9 +36,9 @@ describe("TS classes pinned against live bash classify_failure (W2-04 mapping)",
     }
   });
 
-  test("a mapped live bash label agrees with TS unless the case documents why not", () => {
-    corpus.cases.forEach((c, i) => {
-      const mapped = corpus.mapping[liveBash[i] ?? ""];
+  test("a mapped bash label agrees with TS unless the case documents why not", () => {
+    corpus.cases.forEach((c) => {
+      const mapped = corpus.mapping[c.bash];
       if (mapped === undefined) return;
       if (c.differs !== undefined) {
         expect(c.ts).not.toBe(mapped);
@@ -79,7 +57,7 @@ describe("TS classes pinned against live bash classify_failure (W2-04 mapping)",
   });
 });
 
-// #8696 self-triggers: text a failing test or a tool prints about escalations. Neither classifier may escalate on it.
+// #8696 self-triggers: text a failing test or a tool prints about escalations. The classifier may not escalate on it.
 const SELF_TRIGGERS: readonly string[] = [
   '(fail) classifies gh error "GraphQL: Could not resolve to an issue or pull request with the number of 1." as "not_found" [0.4ms]\nerror: expect(received).toEqual(expected)',
   '(fail) classifies gh error "HTTP 401: Bad credentials" as "auth" [0.2ms]',
@@ -94,19 +72,15 @@ const SELF_TRIGGERS: readonly string[] = [
   "Issue #42 has no body; nothing to plan",
 ];
 
-describe("#8696 self-triggers never escalate (both classifiers)", () => {
+describe("#8696 self-triggers never escalate", () => {
   for (const text of SELF_TRIGGERS) {
     test(`does not escalate: ${JSON.stringify(text).slice(0, 70)}`, () => {
       const ts = classifyAndDecide({ text, attempts: [] }).class;
       expect(["auth", "invalid_input", "contamination"]).not.toContain(ts);
-      const i = corpus.cases.findIndex((c) => c.text === text);
-      expect(i).toBeGreaterThanOrEqual(0);
-      expect(["auth_error", "invalid_issue", "contamination"]).not.toContain(liveBash[i] ?? "");
     });
   }
 });
 
-// Live bash over every row (840+) takes tens of seconds under a parallel load; the default 5 s timeout is too tight.
 const ESCALATIONS: Readonly<Record<string, FailureClass>> = {
   auth_error: "auth",
   invalid_issue: "invalid_input",
@@ -118,32 +92,19 @@ const bashEscalation = (label: string) => ESCALATIONS[label] ?? "-";
 const meets = (expect: string, escalation: string) =>
   expect === "noesc" ? escalation === "-" : escalation === expect.slice("esc:".length);
 
-describe("#8696 reviewer corpus: escalations only from structured lines, in both classifiers and both locales", () => {
+describe("#8696 reviewer corpus: escalations only from structured lines", () => {
   const rows = corpus.cases.filter((c) => c.expect !== undefined);
 
   test("the corpus is present", () => {
     expect(rows.length).toBeGreaterThanOrEqual(94);
   });
 
-  test("bash labels every case the same under LC_ALL=C and a UTF-8 locale", () => {
-    // The UTF-8 run must really be multibyte, or it proves nothing.
-    expect(bashCharsIn("en_US.UTF-8", "✗")).toBe(1);
-    const utf8 = liveBashIn(
-      "en_US.UTF-8",
-      corpus.cases.map((c) => c.text),
-    );
+  test("every case escalates as the recorded bash label did", () => {
     const diverging = corpus.cases
-      .map((c, i) => ({ text: c.text, c: liveBash[i], utf8: utf8[i] }))
-      .filter((row) => row.c !== row.utf8);
-    expect(diverging).toEqual([]);
-  }, 300_000);
-
-  test("every case escalates the same way in TS and bash", () => {
-    const diverging = corpus.cases
-      .map((c, i) => ({
+      .map((c) => ({
         text: c.text,
         ts: tsEscalation(classifyAndDecide({ text: c.text, attempts: [] }).class),
-        bash: bashEscalation(liveBash[i] ?? ""),
+        bash: bashEscalation(c.bash),
       }))
       .filter((row) => row.ts !== row.bash);
     expect(diverging).toEqual([]);
@@ -174,14 +135,9 @@ describe("#8696 reviewer corpus: escalations only from structured lines, in both
         "esc:contamination",
       ],
     ];
-    const bash = liveBashIn(
-      "C",
-      big.map(([text]) => text),
-    );
     big.forEach(([text, expectation], i) => {
       const ts = tsEscalation(classifyAndDecide({ text, attempts: [] }).class);
-      expect({ i, ts, bash: bashEscalation(bash[i] ?? "") }).toEqual({ i, ts, bash: ts });
       expect({ i, ok: meets(expectation, ts) }).toEqual({ i, ok: true });
     });
-  }, 300_000);
+  });
 });

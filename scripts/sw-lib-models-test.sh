@@ -119,35 +119,9 @@ assert_eq "sw-loop.sh legacy bash script retired" "absent" \
 loop_help="$("$REPO_ROOT/scripts/sw" loop --help 2>&1 || true)"
 assert_contains "TS sw loop --help exposes --effort" "$loop_help" "--effort"
 
-# ─── Pipeline start validation ────────────────────────────────────────────────
-print_test_section "pipeline start: --model, --fallback-model and SW_MODEL_* are checked before any stage"
-(
-    # shellcheck source=lib/pipeline-cli.sh
-    source "$SCRIPT_DIR/lib/helpers.sh" >/dev/null 2>&1 || true
-    source "$SCRIPT_DIR/lib/pipeline-cli.sh" >/dev/null 2>&1 || true
-    MODEL="opus" PIPELINE_FALLBACK_MODEL="" validate_model_flags && echo ok-alias > "$TEST_TEMP_DIR/v1.txt" || echo bad > "$TEST_TEMP_DIR/v1.txt"
-    MODEL="gpt-4" validate_model_flags 2>"$TEST_TEMP_DIR/v2.err" && echo ok > "$TEST_TEMP_DIR/v2.txt" || echo refused > "$TEST_TEMP_DIR/v2.txt"
-    MODEL="" PIPELINE_FALLBACK_MODEL="claude-opus-4-1" validate_model_flags 2>/dev/null && echo ok > "$TEST_TEMP_DIR/v3.txt" || echo refused > "$TEST_TEMP_DIR/v3.txt"
-    MODEL="" SW_MODEL_CLASSIFICATION="nope" validate_model_flags 2>/dev/null && echo ok > "$TEST_TEMP_DIR/v4.txt" || echo refused > "$TEST_TEMP_DIR/v4.txt"
-) || true
-assert_eq "a listed alias passes validation" "ok-alias" "$(cat "$TEST_TEMP_DIR/v1.txt" 2>/dev/null)"
-assert_eq "an unlisted --model is refused at start" "refused" "$(cat "$TEST_TEMP_DIR/v2.txt" 2>/dev/null)"
-assert_contains "the refusal says to use an alias or add the ID" "$(cat "$TEST_TEMP_DIR/v2.err" 2>/dev/null)" "add the ID to config/models.json"
-assert_eq "an unlisted --fallback-model is refused at start" "refused" "$(cat "$TEST_TEMP_DIR/v3.txt" 2>/dev/null)"
-assert_eq "an unlisted SW_MODEL_* override is refused at start" "refused" "$(cat "$TEST_TEMP_DIR/v4.txt" 2>/dev/null)"
-
 print_test_section "_smart_model: a value that is not listed is refused, not sent"
 smart_out="$(bash -c 'source "$1"; SW_MODEL_CLASSIFICATION=bogus-9 _smart_model classification haiku' _ "$REPO_ROOT/scripts/lib/compat.sh" 2>/dev/null || echo REFUSED)"
 assert_eq "an unlisted SW_MODEL_* value prints nothing and fails" "REFUSED" "$smart_out"
 assert_eq "a listed override is returned as given" "opus" "$(bash -c 'source "$1"; SW_MODEL_CLASSIFICATION=opus _smart_model classification haiku' _ "$REPO_ROOT/scripts/lib/compat.sh")"
-
-# ─── Build stage: the template's resolved ID (#8595 exit criterion) ─────────
-print_test_section "build stage: the template's model resolves to the full ID"
-flags="$(bash -c '
-    source "$1" >/dev/null 2>&1
-    _stage_effort_level() { echo high; }
-    _pipeline_claude_flags build "$(jq -r ".stages[] | select(.id == \"plan\") | .config.model" "$2")"
-' _ "$REPO_ROOT/scripts/lib/pipeline-stages-build.sh" "$REPO_ROOT/templates/pipelines/autonomous.json" 2>/dev/null || echo FAILED)"
-assert_eq "the build flags carry the template's full model ID" "--model claude-opus-5-5 --effort high" "$flags"
 
 print_test_results

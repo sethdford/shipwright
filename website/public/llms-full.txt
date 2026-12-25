@@ -17,7 +17,7 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
 | **Verification Depth & Formal Proofs (Z3 `6/6` + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `6` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`) plus optional **Anthropic Rattle/AnTT** contract extraction, proof-cheating diff audits, and JSON-IPC sidecar bridge; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover-obligations.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
 | **AI-Led Planning, SRE, Immune System & Merge Train (v5.0)** | Closed-loop Level 5 factory: AI Architect/Lead DAG planner + CI spec-code drift guard (`shipwright lead` / `spec-sync`), universal OTLP/PagerDuty/CVE autonomous SRE mitigation + holdout repro synthesis (`shipwright sre`, `POST /api/sre/trigger`), prose-to-`ast-grep` architectural immune system (`shipwright immune`), speculative semantic merge queue + anti-gaming history-scrubbed sandboxes + Merkle transcript provenance (`shipwright merge-train`). Source: `src/contexts/planning/domain/ai-lead.ts`, `src/contexts/orchestration/domain/sre-incident.ts`, `src/contexts/governance/domain/immune-system.ts`, `src/contexts/delivery/domain/merge-train.ts`. | Single-PR chat agents without spec drift guards, SRE containment, architectural immune systems, or speculative merge queues. |
-| **Multi-Model Routing & Hard Decorrelation** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, hard reviewer/judge model-family decorrelation (`#8994`), and structural `<UNTRUSTED_DATA>` turn isolation (`#8995`). Source: `src/contexts/intelligence/domain/model-decorrelation.ts`, `src/contexts/intelligence/domain/untrusted-isolation.ts`. | Typically locked to one vendor's model family. |
+| **Multi-Model Routing & Second Reviewer** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, a last review by another company's model when you set one up (`#8994`), and structural `<UNTRUSTED_DATA>` turn isolation (`#8995`). Source: `src/adapters/agent/other-providers.ts`, `src/contexts/intelligence/domain/untrusted-isolation.ts`. | Typically locked to one vendor's model family. |
 | **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
 | **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v7` + `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/v7-zero-review.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
 | **Agent Interoperability (MCP & A2A v1.0)** | Native JSON-RPC 2.0 MCP server (`shipwright mcp-server`), Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`), streaming `tasks/sendSubscribe` SSE server (`POST /a2a`), and fenced outbound A2A client. Source: `src/contexts/integrations/domain/mcp-server.ts`, `dashboard/services/a2a-tasks.ts`, `src/adapters/a2a/http-a2a-client.ts`. | Often closed proprietary APIs or chat-only interfaces. |
@@ -54,7 +54,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
 - **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
 - **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
-- **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing with hard reviewer decorrelation, native MCP server, and A2A v1.0 SSE
+- **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing, a last review by another company's model when you set one up, native MCP server, and A2A v1.0 SSE
 - **Self-evolving factory** — MGM cross-lineage scaffold evolution gated by BH-FDR + automatic spec-gaming slashing, grounded 4-agent SAGE self-play, and OTLP canary rollback
 
 ### Can I prove Shipwright works locally without an API key?
@@ -729,7 +729,7 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 4. The daemon **auto-selects a pipeline template** based on issue labels, recent quality and earlier runs (when `auto_template` is enabled)
 5. The base branch is fetched from `origin`, a git worktree is created from it in `~/shipwright-worktrees`, the project's packages are installed there, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
-7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
+7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure. So is one that hangs: it writes no output, changes no file and commits nothing for `health.stale_checks_before_kill` polls in a row (120 by default) and at least 45 minutes. A warning comes after `health.stale_checks_before_warn` polls (20 by default). Set `health.progress_based` to `false` to switch this check off. Time that you pause a run does not count
 8. On success, labels are updated and the issue is commented with results
 9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
 10. The **self-optimization loop** periodically tunes parameters based on DORA metrics
@@ -802,6 +802,7 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.poll` — each polling cycle
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
+- `daemon.stalled`, `daemon.stuck_kill` — a run has been quiet for a long time (`quiet_min`), or for so long that it was stopped
 - `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
 - `daemon.usage_limit_paused`, `daemon.usage_limit_resumed` — Claude's usage limit holds new issues back until `resume_at`, or that time has come
 - `daemon.usage_limit_retriaged` — the queue was put in priority order again after such a pause (`order`)
@@ -1090,7 +1091,7 @@ The dashboard organizes operations into six top-level destinations with keyboard
 
 ### 5 DORA Metrics (2025/2026)
 
-Live delivery telemetry merged chronologically from `durability.db` (`daemon:events`), `shipwright.db`, and `events.jsonl`:
+Live delivery telemetry from the same run history as `shipwright status` and `shipwright dora`. `shipwright dashboard feed` prints it as JSON:
 
 - **Deployment Frequency** — successful pipelines shipped per day
 - **Change Lead Time** — time from `pipeline.started` to successful `pipeline.completed`
@@ -1583,8 +1584,8 @@ architecture decisions, and the bash memory system had learned almost nothing us
 | **Build** (loop iteration) | A **governance brief**: the ADRs, policies and standards in force, then up to 5 active lessons that fit the run. Capped at 16,000 characters. |
 | **Review** | A **checklist**: the documents whose `applies_to` matches a changed path, then repository-wide policies and standards. The reviewer must say each one is met or name the violation. |
 
-**Read from the base commit.** Every document comes from one resolved commit (`SW_GOVERNANCE_REF`,
-else `origin/<base>`, else `<base>`), tracked files only, so a build agent cannot edit the rules it
+**Read from the base commit.** Every document comes from one resolved commit (`origin/<base>`,
+else `<base>`), tracked files only, so a build agent cannot edit the rules it
 is given. A lesson the agent commits on its work branch is never read.
 
 **What is "in force".** Any ADR, policy or standard unless its status is `proposed`,
@@ -1712,7 +1713,6 @@ shipwright gov brief --no-lessons              # the governance-only arm
 | `SHIPWRIGHT_GOVERNANCE=off`, `--no-governance` | Leave the documents out of the brief and skip the review checklist |
 | `SHIPWRIGHT_LESSONS=off`, `--no-lessons` | Leave lessons out |
 | `SHIPWRIGHT_LESSONS_TRIAL=L-0007,L-0008`, `--trial` | Treat those proposed lessons as active for this run only |
-| `SW_GOVERNANCE_REF` | The commit to read documents from |
 
 <Aside type="caution" title="Changing an ADR's status changes agent prompts">
 Accepting a proposed ADR puts its Decision section into every build prompt from the next run on.
@@ -2756,6 +2756,21 @@ shipwright pipeline abort
 
 A build that changes nothing fails when the branch has no changes against the base. It never opens an empty pull request.
 
+## Writing to a run while it works
+
+You can add something to a run without stopping it, from the run's page on the dashboard or from the terminal:
+
+```bash
+shipwright pipeline message --issue 119 "Keep the old column names in the export."
+```
+
+- During the build, the engineer reads it at the next iteration.
+- After the build and before the pull request, the run goes back to the build with it, and tests and review run again.
+- Once the pull request is open, the run stops for you, because reviewers have already seen the change.
+- After the merge, nothing acts on it. Open a new issue instead.
+
+The review reads your message too, next to the issue. A run that waits for you reads it when it goes on. If no run of that issue is open, the command fails and says so. Write to the run from the computer where it runs.
+
 ## When the base branch moves
 
 If another change is merged first and yours conflicts with it, the steward stage merges the base branch into yours. An agent resolves the files that both sides changed, and your tests run on the result. The pull request then waits for you to merge it.
@@ -2780,6 +2795,25 @@ shipwright pipeline resume
 When the daemon started the run and is still running, leave out the second command: it goes on by itself after the approval. It also does so when you merge the pull request on GitHub, and then finishes the issue.
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+
+## Issues too big for one pull request
+
+A pull request above 150 lines or 6 files always waits for you. Put the label `split:ok` on a big issue, next to `shipwright`, and Shipwright makes several small issues of it:
+
+- Each small issue goes through the whole pipeline and merges, or waits, under the rule above.
+- They run one after the other. The next one starts when the one before it is merged, and builds on it.
+- Together they may spend $36. Shipwright starts no run that could go above it, retries included.
+- When one fails or waits for you, the split stops and the big issue says why. It goes on when that small issue is closed as completed.
+- When all are merged, Shipwright closes the big issue.
+
+An issue that fits one pull request goes through the pipeline as usual. On GitHub Actions all this happens by itself, with up to 15 minutes between two pieces. On your own computer, use:
+
+```bash
+shipwright decompose split 119
+shipwright decompose advance
+```
+
+`advance` hands the next piece to the daemon, so run it again after each merge, or on a timer. See [ADR-0064](https://github.com/sethdford/shipwright/blob/main/docs/adr/0064-a-big-issue-becomes-small-ones.md).
 
 ## When a run has spent its budget
 
@@ -3841,7 +3875,7 @@ shipwright twin chaos --demo --chaos-rate 0.25 --json
 
 - **Dim-Factory Escalation (`shipwright escalate assess`):** scores `Blast Radius × Ambiguity × Proof Strength` to classify PRs into `auto_merge`, `async_notify`, `human_brief` (30-second scannable decision brief), or `hard_block`.
 - **Scoped Blast-Radius Guard (`#8993`):** refuses diffs that touch paths outside a task's declared globs or exceed file/line budgets.
-- **Hard Model-Family Decorrelation (`#8994`):** refuses routing plans where review or judge stages share the builder's model family (explicit escape hatch: `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`).
+- **Second reviewer (`#8994`):** with `SHIPWRIGHT_MULTI_MODEL=1` and another company's key, that company's model reviews each change after Claude's reviewers approve it. The change is sent to that company. No verdict means no approval, unless `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
 - **Structural `<UNTRUSTED_DATA>` Turn Isolation (`#8995`):** wraps untrusted issue, PR, and comment text in per-run random-nonce user-turn envelopes, neutralizing zero-width characters, homoglyph angle brackets, and forged closing delimiters.
 
 ## Next Steps
@@ -5104,6 +5138,14 @@ Show pipeline progress dashboard.
 shipwright pipeline status
 ```
 
+### `shipwright pipeline message`
+
+Tell a run something while it works. The next iteration of the build reads it.
+
+```bash
+shipwright pipeline message --issue 119 "Keep the old column names in the export."
+```
+
 ### `shipwright pipeline abort`
 
 Abort a running pipeline.
@@ -5425,6 +5467,7 @@ shipwright dashboard --port 8080                  # Different port
 shipwright dashboard --host 0.0.0.0               # Bind to all interfaces (server or fleet mode)
 SW_DASHBOARD_HOST=0.0.0.0 shipwright dashboard    # Same as --host, via environment variable
 shipwright dashboard status                       # Show server status
+shipwright dashboard feed                         # Print what the page shows about runs, as JSON
 ```
 
 Only use `--host 0.0.0.0` on a trusted network, since it exposes the dashboard beyond the local machine.
@@ -5754,7 +5797,7 @@ All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For th
 | `shipwright otel-compile --input F [--slo-error-pct N] [--emit-tests] [--fail-on-rollback]` | Compiles production OTel/OTLP error spans into permanent `HoldoutCase` JSON, executable Bun tests, and SLO rollback verdicts | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
 | `shipwright roi [--days N] [--json]` | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright model-route [--stage S] [--author-provider P] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright model-route [--stage S] [--author-provider P] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and the reviewer it would pick from another company | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (66 normalized `<domain> <verb>` entries & side-effect classes) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.1) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
@@ -6290,19 +6333,18 @@ Shipped values come from `claude-code/settings.json.template` (the `env` block):
 | `CLAUDE_CODE_SUBAGENT_MODEL`           | `"haiku"`     | Model for subagent lookups                             |
 | `CLAUDE_CODE_AUTOCOMPACT_PCT_OVERRIDE` | `"70"`        | Context compaction threshold (lower = more aggressive) |
 | `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | `"5"`         | Parallel tool calls per agent                          |
-| `SHIPWRIGHT_WEBHOOK_URL`               | unset         | Custom webhook URL for pipeline notifications          |
 
 ## Pipeline Switches
 
 Most features added since ADR-0005 have a switch, so it can be measured against its
 control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and turned off if needed.
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
-list with source locations, and the list of switches the TypeScript pipeline does not read, is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
 <Aside type="caution" title="Since v7.0 the pipeline reads a different set">
 The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply`) in place of
-`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It ignores
-`PIPELINE_ATTEMPTS`, `SW_PATCH_HANDOFF` and several others. See
+`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It always builds in a
+disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 [what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
 </Aside>
 
@@ -6312,11 +6354,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
 | `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
-| `PIPELINE_ATTEMPTS`              | `1`                                                              | `1` to `5`                   | `defaults.attempts`               | 2 to 5 builds by tournament                                                                    |
-| `PIPELINE_TOURNAMENT_BUDGET_USD` | `15`                                                             | dollars                      |                                   | Tournament spend cap                                                                           |
-| `PIPELINE_SETUP_CMD`             | unset                                                            | command                      |                                   | Setup in each tournament worktree                                                              |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
-| `SHIPWRIGHT_VERIFIER_CRITIC`     | `off`                                                            | `off`, `on`                  |                                   | Adds a prompted critic to the verifier (model spend)                                           |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
 | `SHIPWRIGHT_REPO_MODEL`          | `on`                                                             | `on`, `off`                  |                                   | Repository-model brief and MCP server                                                          |
 | `SHIPWRIGHT_REPO_MODEL_SEMANTIC` | `off`                                                            | `off`, `on`                  |                                   | Semantic (LSA) channel for localize, map and the brief                                         |
@@ -6325,13 +6363,12 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
 | `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Once a day, file an issue for each fixable cause that stopped pipeline runs (at most 3, none while 3 are open) |
 | `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue`, for the [merge record](/shipwright/record/) |
+| `split:ok` (issue label) | absent | present | none | Split this big issue into small ones that run one after the other and may spend $36 together |
 | `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |
 | `SW_ENV_CACHE` | `on` | `on`, `off` | none | The daemon installs the project's packages in each new worktree and keeps a copy for the next one; it tells the pipeline so with `SW_PREPARE_ENV` (`full` or `restore`) |
-| `SW_GOVERNANCE_REF`              | base branch                                                      | git ref                      | `--ref`                           | Commit governance documents are read from                                                      |
 | `SW_PATCH_HANDOFF`               | `true`                                                           | `true`, `false`              |                                   | Build in a disposable clone and apply a judged patch                                           |
 | `SHIPWRIGHT_PUSH_TOKEN`          | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token                        |                                   | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token    |
 | `SW_LOOP_LOCK_FILE` | unset (set by the build stage) | path | | Internal: the lock of the acceptance tests that every iteration of the build loop runs |
-| `SW_REQUIRE_CI`                  | `0` (`1` in the CI pipeline)                                     | `0`, `1`                     |                                   | A pipeline PR merges only on green CI; no checks never counts as done                          |
 | `SW_TEST_JOBS`                   | `1` (`4` in the CI pipeline)                                     | positive integer             |                                   | Parallel test suites when `--jobs` is not given                                                |
 | `SW_TG_LOCKED_TESTS`             | unset (set by the build stage)                                   | paths, one per line          |                                   | Internal: locked acceptance tests whose failures the loop's test gate never calls pre-existing |
 | `SW_UNTRUSTED_REVIEWED_LABEL`    | `shipwright:input-reviewed`                                      | label                        |                                   | Lets a refused issue through the injection gate                                                |
@@ -6343,9 +6380,10 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |
 | `SHIPWRIGHT_FACTORY_EVAL`        | `off`                                                            | `off`, `advisory`, `enforce` |                                   | Closed-loop factory eval regression gate in `compound_quality`                                 |
-| `SHIPWRIGHT_MULTI_MODEL`         | `0`                                                              | `0`, `1`                     |                                   | Enable `MultiModelRouterRunner` across Anthropic, OpenAI, Google Gemini, and local endpoints   |
+| `SHIPWRIGHT_MULTI_MODEL`         | `0`                                                              | `0`, `1`                     |                                   | Use the other providers whose keys are set: failover, and a last review of each change by one of them (the change is sent to that company) |
 | `SHIPWRIGHT_MODEL_FALLBACK_ORDER`| `anthropic,openai,google,local`                                  | CSV provider list            |                                   | Provider failover order on 429/transient errors when `SHIPWRIGHT_MULTI_MODEL=1`                |
-| `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW` | `0`                                                          | `0`, `1`                     |                                   | Explicit override allowing same-family review/judge stages (always logged in audit events)     |
+| `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW` | `0`                                                          | `0`, `1`                     |                                   | Go on with Claude's approval when the second reviewer gives no verdict |
+| `SHIPWRIGHT_REVIEW_MODEL` | picked from the set-up provider | a model name | | The second reviewer's model; needs `SHIPWRIGHT_MULTI_MODEL=1` and its provider's key. An unknown name goes to `SHIPWRIGHT_LOCAL_LLM_URL` |
 | `SHIPWRIGHT_ATTESTATION_KEY`     | unset                                                            | path or PEM                  |                                   | Ed25519 key for signing SLSA/in-toto `ProofReceipt` attestations (ADR-0021)                    |
 | `SHIPWRIGHT_OIDC_TOKEN`          | unset                                                            | OIDC JWT                     |                                   | Keyless Sigstore OIDC token for `shipwright trust sign --sigstore` (ADR-0026)                  |
 | `SHIPWRIGHT_FULCIO_CHAIN` | unset | PEM file path | | CA chain of a private Fulcio, issuing CA first, for `shipwright trust verify`. Unset: the public Sigstore chain (ADR-0044) |
@@ -7085,14 +7123,14 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
    brew install z3                                     # macOS
    shipwright prove --preset all
    ```
-2. **Model routing & hard reviewer decorrelation:**
+2. **Model routing & second reviewer:**
    - `SHIPWRIGHT_ROUTER` now defaults to `apply` (`SW_LEGACY_MODEL_ROUTING` is retired).
-   - Configure a second provider family (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `SHIPWRIGHT_LOCAL_LLM_URL`) for decorrelated review/judge stages, or explicitly set `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
+   - Set `SHIPWRIGHT_MULTI_MODEL=1` and `OPENAI_API_KEY`, `GEMINI_API_KEY` or `SHIPWRIGHT_LOCAL_LLM_URL` for a last review by that model. The change is then sent to that company.
 3. **New v6.0 commands & telemetry:** `shipwright guard check | simulate | bft`, `shipwright twin verify | chaos`, `shipwright escalate assess`, `shipwright self-play run`, and live `/api/frontier/v6` telemetry.
 
 ## 4.x to 5.0
 
-- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. Use one database for each repository.
+- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository.
 - **v5.0 Autonomy commands:** `shipwright prove`, `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
 
 ## 4.0 to 4.1
@@ -7527,7 +7565,7 @@ Launch, build, stop, or inspect the Shipwright live web dashboard
 Aliases: `dash`
 
 ```text
-shipwright dashboard <start|stop|status|build|help>
+shipwright dashboard <start|stop|status|build|feed|help>
 ```
 
 ## `data`
@@ -7568,6 +7606,10 @@ COMMANDS
   analyze <num>              Have Claude judge the issue; saves nothing
   decompose <num>            Same, and save the subtasks for the pipeline's plan
   auto <num>                 Same as decompose, without output
+  split <num>                File the subtasks as issues that the pipeline works off one by one;
+                             needs the label split:ok (exit 3: fits one pull request)
+  advance                    Start the next piece of every split issue, or close a finished one
+  afford <num>               May the pipeline start one more run for this piece? (exit 3: no)
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)
@@ -8339,10 +8381,10 @@ shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
 Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 
 ```text
-shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
+shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
 ```
 
-Also accepts: `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
 
 ## `pipeline-composer`
 
