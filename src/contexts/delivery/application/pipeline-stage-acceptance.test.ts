@@ -142,6 +142,15 @@ describe("runAcceptanceGate", () => {
   });
 });
 
+test("only the tests of a piece of a split issue have a length limit (ADR-0064)", async () => {
+  const acc = fakeAcceptance({ prepared: LOCKED });
+  const { ctx } = ctxWith(acc);
+  const issueBody = "Do it.\n<!-- shipwright-piece: parent=7 index=1 of=2 -->";
+  await prepareAcceptance({ ...STATE, issueBody }, ctx, "bun test");
+  await prepareAcceptance(STATE, ctx, "bun test");
+  expect(acc.prepares.map((p) => p.maxTestLines)).toEqual([75, undefined]);
+});
+
 describe("the repository's rules for test files (#9280)", () => {
   test("the trusted checkout's check is passed on, so tests are checked before they are locked", async () => {
     const acc = fakeAcceptance({ prepared: LOCKED });

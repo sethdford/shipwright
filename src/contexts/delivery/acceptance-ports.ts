@@ -27,6 +27,8 @@ export interface AcceptancePrepareRequest extends AcceptanceRequest {
    * repository's checks, because nobody may edit it (#9280).
    */
   readonly rulesCmd?: string;
+  /** Longer test files go back to their writer, except on the last attempt. */
+  readonly maxTestLines?: number;
   /** Why the engineer says that no correct change can pass the locked tests (ADR-0058). */
   readonly objection?: string;
 }

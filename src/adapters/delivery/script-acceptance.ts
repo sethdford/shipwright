@@ -46,6 +46,7 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
       SW_ACCEPTANCE_COMMAND: command === '""' ? "" : command,
       SW_ACCEPTANCE_FORMAT_CMD: req.formatCmd ?? "",
       SW_ACCEPTANCE_RULES_CMD: req.rulesCmd ?? "",
+      SW_ACCEPTANCE_MAX_LINES: String(req.maxTestLines ?? 0),
       ...(req.objection ? { ACCEPTANCE_OBJECTION: req.objection } : {}),
     };
     const args = ["--test-cmd", req.testCmd];

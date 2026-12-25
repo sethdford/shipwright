@@ -34,6 +34,8 @@ case "$sub" in
         mkdir -p "$root/tests"
         if grep -q PUSH "$answer"; then
             printf '#!/usr/bin/env bash\ngit push origin main\n' > "$root/tests/feature.test.sh"
+        elif grep -q LONG "$answer"; then
+            printf 'echo %s\n' 1 2 3 4 5 6 7 8 9 > "$root/tests/feature.test.sh"
         else
             printf '#!/usr/bin/env bash\necho fine\n' > "$root/tests/feature.test.sh"
         fi
@@ -170,5 +172,25 @@ rc=0; SW_ACCEPTANCE_RULES_CMD="$FAKE/rules" acceptance_generate "bash run-tests.
 assert_eq "AC-3: locked although the check could not run" "0" "$rc"
 assert_eq "AC-3: the check was tried" "yes" "$([[ -f "$FAKE/rules-calls.log" ]] && echo yes || echo no)"
 assert_eq "AC-3: one lock" "1" "$(count_calls lock)"
+
+echo ""
+echo -e "${DIM}  a piece of a split issue: long tests go back, but are better than none (ADR-0064)${RESET}"
+reset_fakes
+printf 'LONG\nGOOD\n' > "$FAKE/answers"
+rc=0; SW_ACCEPTANCE_MAX_LINES=5 acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "size: locked" "0" "$rc"
+assert_eq "size: the writer was asked twice" "2" "$(grep -c 'Add a feature' "$FAKE/prompts.log" || true)"
+assert_contains "size: the writer hears both numbers" "$(cat "$FAKE/last-prompt.txt")" "have 9 lines; at most 5"
+assert_eq "size: the short test was locked" "2" "$(git -C "$REPO" show HEAD:tests/feature.test.sh | wc -l | tr -d ' ')"
+
+reset_fakes
+printf 'LONG\nLONG\nLONG\n' > "$FAKE/answers"
+rc=0; SW_ACCEPTANCE_MAX_LINES=5 acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "size: a long test is locked on the last attempt" "0 1" "$rc $(count_calls lock)"
+
+reset_fakes
+printf 'LONG\n' > "$FAKE/answers"
+rc=0; SW_ACCEPTANCE_MAX_LINES=0 acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "size: no limit without a number" "0 1" "$rc $(grep -c 'Add a feature' "$FAKE/prompts.log" || true)"
 
 print_test_results
