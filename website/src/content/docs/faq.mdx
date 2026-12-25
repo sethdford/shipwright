@@ -88,15 +88,15 @@ Yes, but with reduced functionality. Without GitHub:
 
 ### What is the intelligence layer?
 
-The intelligence layer is a set of 7 modules that replace hardcoded heuristics with AI-powered analysis. Instead of word-count scoring and label regex for triage, Claude semantically analyzes each issue. Instead of picking from static templates, Claude composes a custom pipeline per issue. All intelligence features are behind feature flags. They default to `"auto"` in daemon-config.json, which turns them on when the Claude CLI is detected; set a flag to `false` to disable it.
+It is what makes a decision depend on the issue, the repository and earlier runs instead of a fixed rule: how big and how risky an issue is, which model and how much effort it gets, which files matter for it, and which lessons of earlier runs fit. The estimates are computed and tell their reasons. It is always on.
 
 ### Does intelligence cost extra?
 
-Intelligence features use Claude API calls, so they add some token usage. However, the self-optimization and model routing modules actively reduce overall cost by routing cheaper models to simpler stages. The net effect depends on your workload, but the system aims to pay for itself through smarter resource allocation.
+Very little. The estimates and the learning need no model call. A cheaper model for a small issue saves more than the lessons and the short repository brief add to a prompt.
 
-### What happens if intelligence calls fail?
+### What happens when the history cannot be read?
 
-Every intelligence function degrades gracefully to the existing static behavior. If Claude is unavailable, triage falls back to word-count scoring, template selection falls back to score thresholds. The system never blocks on an intelligence failure.
+The run goes on with your defaults. Shipwright never blocks on a missing estimate.
 
 ## Cost & Memory
 

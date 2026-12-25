@@ -113,16 +113,7 @@ Failure categories: `test_failure`, `build_error`, `lint_error`, `timeout`, `dep
 
 ## Storage
 
-Memory is stored per-repo at `~/.shipwright/memory/<repo-hash>/`:
-
-| File             | Contents                                                  |
-| ---------------- | --------------------------------------------------------- |
-| `patterns.json`  | Project type, framework, conventions, known issues        |
-| `failures.json`  | Failure patterns with frequency and fixes (capped at 100) |
-| `decisions.json` | Design decisions / ADRs (capped at 100)                   |
-| `metrics.json`   | Performance baselines with regression detection           |
-
-Cross-repo learnings are stored separately in `~/.shipwright/memory/global.json` (capped at 50 entries).
+Memory is kept per repository in the run database, `~/.shipwright/durability.db`, or in the shared Postgres when machines share one. Failure patterns and what holds for every repository are there too. Files under `~/.shipwright/memory/` that an older version wrote are still read when the database holds nothing for the repository.
 
 ## Tips
 
@@ -131,12 +122,10 @@ Cross-repo learnings are stored separately in `~/.shipwright/memory/global.json`
 - **Regression detection** — When a metric increases by more than 20% from its baseline, Shipwright emits a warning and logs a regression event.
 - **Cross-repo patterns** — Global memory captures review feedback across all repos, so common mistakes in one project inform reviews in another.
 
-## Intelligence-Powered Memory
+## What Runs Learn by Themselves
 
-When the intelligence layer is enabled, two memory features are enhanced:
+A pipeline that repairs a failed check keeps the failure together with the change that fixed it. A later run in the same repository gets the lessons that fit its task or its failure. A lesson that was shown and did not keep its failure away is retired. `shipwright memory show` lists them, and `shipwright context gather` puts them in its bundle.
 
-**AI-Ranked Search** — `intelligence_search_memory` uses Claude to rank memory entries by relevance to the current context, returning the most useful patterns instead of a keyword dump.
+The daemon also reads the history of its runs before it picks a template.
 
-**Memory Evolution** — The self-optimization module automatically prunes patterns not confirmed in 30 days, strengthens patterns seen 3+ times recently, and promotes recurring cross-repo patterns to global memory.
-
-See the [Intelligence guide](/shipwright/guides/intelligence/) for details on self-optimization and memory evolution.
+See the [Intelligence guide](/shipwright/guides/intelligence/) for what it learns from it.

@@ -13,7 +13,12 @@ export {
   runDaemonStatus,
   runDaemonStop,
 } from "./application/daemon-control";
-export { withDaemonLease } from "./application/daemon-journal";
+export {
+  daemonSession,
+  readDaemonJournalEvents,
+  toDaemonEvent,
+  withDaemonLease,
+} from "./application/daemon-journal";
 export { runDaemonMetrics } from "./application/daemon-metrics";
 export { runDaemonPatrol } from "./application/daemon-patrol";
 export { reapAndHeartbeatActive } from "./application/daemon-reaper";
@@ -40,6 +45,7 @@ export { runLaunchd } from "./application/launchd";
 export * from "./application/ops-cli";
 export { pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
+export { repoScoped } from "./application/repo-scope";
 export * from "./application/runtime-cli";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";

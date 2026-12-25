@@ -166,6 +166,7 @@ flowchart LR
   adapters_github --> planning
   adapters_github --> quality
   adapters_integrations --> adapters
+  adapters_integrations --> adapters_orchestration
   adapters_integrations --> adapters_process
   adapters_integrations --> adapters_state
   adapters_integrations --> integrations
@@ -185,6 +186,7 @@ flowchart LR
   adapters_observability --> learning
   adapters_observability --> observability
   adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_delivery
   adapters_orchestration --> adapters_durability
   adapters_orchestration --> adapters_env
   adapters_orchestration --> adapters_git
@@ -193,6 +195,7 @@ flowchart LR
   adapters_orchestration --> adapters_state
   adapters_orchestration --> delivery
   adapters_orchestration --> kernel
+  adapters_orchestration --> learning
   adapters_orchestration --> orchestration
   adapters_platform --> adapters
   adapters_platform --> adapters_agent
@@ -289,6 +292,7 @@ flowchart LR
   intelligence_application --> intelligence
   intelligence_application --> intelligence_domain
   intelligence_application --> kernel
+  intelligence_application --> learning
   intelligence_domain --> kernel
   learning --> kernel
   learning --> learning_application
@@ -303,6 +307,7 @@ flowchart LR
   main --> adapters_durability
   main --> adapters_git
   main --> adapters_github
+  main --> adapters_orchestration
   main --> adapters_process
   main --> adapters_state
   main --> cli

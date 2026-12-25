@@ -233,6 +233,15 @@ const pipelineRunPorts = (
   pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT)),
 });
 
+const daemonOf =
+  (
+    env: Readonly<Record<string, string | undefined>>,
+    durability: () => Durability,
+    safety: () => SafetyPorts,
+  ) =>
+  (repo?: string) =>
+    buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety(), repo);
+
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -255,7 +264,7 @@ export function buildSharedPorts(
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
-    daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
+    daemon: daemonOf(env, durability, safety),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     ...pipelineRunPorts(env, durability),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),

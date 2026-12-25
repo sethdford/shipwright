@@ -6,6 +6,8 @@ export type DaemonSubcommand =
 export interface DaemonCliOptions {
   readonly subcommand: DaemonSubcommand;
   readonly configPath?: string;
+  /** `owner/name`: the daemon of this repository, next to those of others. */
+  readonly repo?: string;
   readonly detach: boolean;
   readonly follow: boolean;
   readonly noGithub: boolean;
@@ -18,6 +20,7 @@ export interface DaemonCliOptions {
 interface MutableCliOptions {
   subcommand: DaemonSubcommand;
   configPath?: string;
+  repo?: string;
   detach: boolean;
   follow: boolean;
   noGithub: boolean;
@@ -26,6 +29,9 @@ interface MutableCliOptions {
   once: boolean;
   dryRun: boolean;
 }
+
+/** A name as `git remote` tells it, or a folder's. It becomes part of paths, so it never climbs. */
+const REPO_NAME = /^\w[\w.-]*(?:\/\w[\w.-]*)?$/;
 
 const KNOWN_SUBCOMMANDS = new Set<string>([
   "start",
@@ -73,7 +79,7 @@ function parseFlags(
 ): Result<DaemonCliOptions, string> {
   // `--config=x` and `--config x` mean the same.
   const words = rest.flatMap((arg) => {
-    const [, name, value] = /^(--config|--period)=(.*)$/s.exec(arg) ?? [];
+    const [, name, value] = /^(--config|--period|--repo)=(.*)$/s.exec(arg) ?? [];
     return name === undefined ? [arg] : [name, value];
   });
   for (let i = 0; i < words.length; i++) {
@@ -85,6 +91,9 @@ function parseFlags(
       const period = parsePositiveInt(words[++i], "--period");
       if (!period.ok) return period;
       state.periodDays = period.value;
+    } else if (arg === "--repo") {
+      state.repo = words[++i]?.toLowerCase();
+      if (!REPO_NAME.test(state.repo ?? "")) return err("--repo requires owner/name");
     } else applyBooleanFlag(arg, state);
   }
   return ok(state);

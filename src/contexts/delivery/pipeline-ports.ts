@@ -214,6 +214,17 @@ export interface PipelineIntelligencePort {
     readonly labels: readonly string[];
     readonly issueNumber?: number;
   }): Promise<Result<PipelineRouteAdvice, AdapterError>>;
+  /** The name under which the history keeps this repository's runs. */
+  repoName?(repoRoot: string): Promise<string>;
+  /** How `seconds` compares with what the stage took in earlier runs; null while there are few. */
+  stagePace?(
+    repoRoot: string,
+    stage: string,
+    seconds: number,
+  ): Promise<{
+    readonly level: "normal" | "warning" | "critical";
+    readonly usualSeconds: number;
+  } | null>;
   recordRouteOutcome?(outcome: PipelineRouteOutcome): Promise<void>;
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;

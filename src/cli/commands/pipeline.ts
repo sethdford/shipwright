@@ -11,13 +11,16 @@ import {
 } from "../../contexts/delivery";
 import type { Command, CommandContext } from "../command";
 
+const repoHere = (ctx: CommandContext) => ctx.pipeline().intelligence?.repoName?.(".");
+
 async function sendMessage(
   message: { readonly issue: string; readonly text: string },
   ctx: CommandContext,
 ): Promise<number> {
   const { signals } = ctx.pipeline().durability;
   const history = await ctx.workspace().runEvents();
-  const sent = await sendPersonNote(signals, history, message, new Date().toISOString());
+  const said = { ...message, here: await repoHere(ctx) };
+  const sent = await sendPersonNote(signals, history, said, new Date().toISOString());
   if (sent.ok) ctx.io.out(`✓ Sent to run ${sent.value}. It reads the message at its next step.`);
   else ctx.io.err(`✗ ${sent.error.message}`);
   return sent.ok ? 0 : 1;
@@ -29,7 +32,7 @@ async function sendAnswer(
 ): Promise<number> {
   const { signals } = ctx.pipeline().durability;
   const history = await ctx.workspace().runEvents();
-  const said = { kind: answer, issue, stage, text };
+  const said = { kind: answer, issue, stage, text, here: await repoHere(ctx) };
   const sent = await answerRun(signals, history, said, new Date().toISOString());
   if (!sent.ok) {
     ctx.io.err(`✗ ${sent.error.message}`);

@@ -1,0 +1,76 @@
+/** Two repositories of one owner, each with an issue #1, worked on at the same time. */
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { until } from "./dashboard";
+import { type Feature, issueFor } from "./engineer";
+import { collect, readJournal } from "./evidence";
+import { shipped } from "./rules";
+import type { World } from "./world";
+
+export const OTHER = "acme/web";
+const WAIT_MS = 60_000;
+
+const isDone = (labels: readonly string[]): boolean =>
+  labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed");
+const settled = ({ store }: World["github"]): boolean => {
+  const issues = store.listIssues({ state: "all" });
+  return issues.length > 0 && issues.every((i) => isDone(i.labels));
+};
+export const bothSettled = (w: World): boolean =>
+  settled(w.github) && settled(w.seenIn(OTHER).github);
+
+/** A person who writes down both folders for `fleet`. */
+export function listInFleet(work: string): void {
+  const repos = [work, join(dirname(work), "web")].map((path) => ({ path }));
+  const defaults = { watch_label: "shipwright" };
+  const file = join(work, ".claude", "fleet-config.json");
+  writeFileSync(file, JSON.stringify({ repos, defaults }));
+}
+
+/** When a daemon started the pipeline of issue #1, and when it ended, by repository. */
+function timesOf(w: World, repo: string) {
+  const mine = readJournal(w.state).filter((e) => e.data.repo === repo && e.data.issue === 1);
+  const at = (type: string) => mine.find((e) => e.type === type)?.at ?? Number.NaN;
+  return { start: at("daemon.spawn"), end: at("daemon.reap") };
+}
+
+/** The other repository gets an issue #1 too, and both have to be built side by side. */
+export const shipsInOther =
+  (feature: Feature) =>
+  async (w: World, over: () => boolean): Promise<readonly string[]> => {
+    const other = { ...w, ...w.seenIn(OTHER) };
+    other.github.store.createIssue({ ...issueFor(feature), labels: ["shipwright"] });
+    if (!(await until(() => timesOf(w, OTHER).start > 0, WAIT_MS))) {
+      return [`nobody started issue #1 of ${OTHER}`];
+    }
+    while (!over()) await Bun.sleep(500);
+    const [here, there] = [timesOf(w, "acme/calc"), timesOf(w, OTHER)];
+    const together = here.start < there.end && there.start < here.end;
+    const status = await new Response(w.shipwright("status").stdout).text();
+    const told = [`acme/calc#1`, `${OTHER}#1`].filter((name) => !status.includes(name));
+    return [
+      ...shipped(collect(other, new Map(), true)).map((problem) => `${OTHER}: ${problem}`),
+      ...(together ? [] : ["one repository waited for the other"]),
+      ...told.map((name) => `the status does not tell of ${name}`),
+    ];
+  };
+
+/** A third repository has an issue too, but the settings leave it out. */
+export const leavesOutTheRest =
+  (feature: Feature) =>
+  async (w: World, over: () => boolean): Promise<readonly string[]> => {
+    const { store } = w.seenIn("acme/old").github;
+    store.createIssue({ ...issueFor(feature), labels: ["shipwright"] });
+    const problems = await shipsInOther(feature)(w, over);
+    const clones = [
+      ...new Bun.Glob("home/shipwright-worktrees/*/*/clone/.git/HEAD").scanSync({
+        cwd: w.root,
+        dot: true,
+      }),
+    ];
+    return [
+      ...problems,
+      ...(store.getIssue(1)?.labels.join() === "shipwright" ? [] : ["it touched acme/old"]),
+      ...(clones.length === 2 ? [] : [`it made ${clones.length} clones`]),
+    ];
+  };

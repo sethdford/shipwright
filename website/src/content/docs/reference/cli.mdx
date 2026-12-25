@@ -232,6 +232,7 @@ Background daemon for autonomous issue processing with intelligent triage, adapt
 | `--config <path>` | Path to daemon-config.json              | `.claude/daemon-config.json` |
 | `--detach`, `-d`  | Run in a detached tmux session          | off                          |
 | `--no-github`     | Disable GitHub API calls (dry-run mode) | off                          |
+| `--repo <owner/name>` | Work for this repository next to the daemons of others (all commands but `init`) | off |
 
 **Metrics flags:**
 
@@ -254,6 +255,7 @@ shipwright daemon init                           # Generate config file
 shipwright daemon start                          # Start watching in foreground
 shipwright daemon start --detach                 # Start in background tmux session
 shipwright daemon start --config my-config.json  # Custom config
+shipwright daemon start --repo acme/web          # Next to the daemons of other repositories
 shipwright daemon status                         # Show active jobs and queue
 shipwright daemon stop                           # Graceful shutdown
 shipwright daemon logs --follow                  # Tail the daemon log
@@ -625,14 +627,15 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 | Subcommand                    | Description                                |
 | ----------------------------- | ------------------------------------------ |
 | `shipwright predict risk`     | Pre-pipeline risk assessment               |
-| `shipwright predict anomaly`  | Compare metrics against running baselines  |
-| `shipwright predict baseline` | Update running metric baselines (EMA)      |
+| `shipwright predict anomaly`  | Compare a stage with its usual time        |
+| `shipwright predict baseline` | Keep a baseline of your own for a metric   |
+| `shipwright predict prevent`  | Failures of a stage that issues met again  |
 
 **Examples:**
 
 ```bash
-shipwright predict risk '{"title":"Add payment","complexity":7}'
-shipwright predict anomaly build duration 45.3
+shipwright predict risk "Rewrite the payment flow"
+shipwright predict anomaly build 900
 ```
 
 ### `shipwright architecture`
@@ -655,23 +658,7 @@ shipwright architecture evolve architecture.json "Added event-driven patterns"
 
 **Configuration:**
 
-All intelligence features are controlled via feature flags in `.claude/daemon-config.json`:
-
-```json
-{
-  "intelligence": {
-    "composer_enabled": "auto",
-    "optimization_enabled": "auto",
-    "prediction_enabled": "auto",
-    "adaptive_enabled": "auto",
-    "adversarial_enabled": false,
-    "simulation_enabled": false,
-    "architecture_enabled": false
-  }
-}
-```
-
-`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The architecture flag defaults to `false`. The adversarial and simulation flags have no effect since v7.0.
+`shipwright architecture` needs `"architecture_enabled": true` under `intelligence` in `.claude/daemon-config.json`. The other commands need no setting.
 
 See [Intelligence guide](/shipwright/guides/intelligence/) for detailed setup and examples.
 

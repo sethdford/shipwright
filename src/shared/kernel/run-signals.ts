@@ -10,8 +10,16 @@ export const PIPELINE_FACTS_EVENT = "pipeline.facts";
  */
 export const goOnSignal = (stage: string): string => `go-on:${stage}`;
 
-/** The daemon's own journal and signals about its work on one issue. */
-export const issueRunId = (issue: number | string): string => `issue-${issue}`;
+/**
+ * The daemon's own journal and signals about its work on one issue. `repo` is for a daemon that
+ * works next to those of other repositories (ADR-0079).
+ */
+export const issueRunId = (issue: number | string, repo?: string): string =>
+  repo ? `issue-${issue}#${repo}` : `issue-${issue}`;
+
+/** What a person calls it: `acme/calc#5` where several repositories are at work, else `#5`. */
+export const issueName = ({ issue, repo }: { readonly issue?: unknown; readonly repo?: unknown }) =>
+  `${repo ?? ""}#${issue ?? ""}`;
 
 /** Tells a run to stop, or the daemon when it is sent to `issueRunId`. Its payload may say why, as `reason`. */
 export const CANCEL_SIGNAL = "cancel";
