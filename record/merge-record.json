@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T17:24:23.822Z",
-  "running": 1,
+  "generatedAt": "2026-12-25T18:26:09.325Z",
+  "running": 0,
   "all": {
-    "tried": 27,
+    "tried": 28,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 11,
+    "mergedByPerson": 12,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 15,
+    "ratePercent": 14,
     "intervalPercent": [
       6,
-      32
+      31
     ]
   },
   "last30Days": {
-    "tried": 27,
+    "tried": 28,
     "mergedAlone": 4,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 12,
+    "prOpen": 1,
+    "declined": 0,
+    "stopped": 11,
+    "ratePercent": 14,
+    "intervalPercent": [
+      6,
+      31
+    ]
+  },
+  "last7Days": {
+    "tried": 20,
+    "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 11,
     "prOpen": 1,
     "declined": 0,
-    "stopped": 11,
+    "stopped": 5,
     "ratePercent": 15,
     "intervalPercent": [
-      6,
-      32
-    ]
-  },
-  "last7Days": {
-    "tried": 19,
-    "mergedAlone": 3,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 10,
-    "prOpen": 1,
-    "declined": 0,
-    "stopped": 5,
-    "ratePercent": 16,
-    "intervalPercent": [
-      6,
-      38
+      5,
+      36
     ]
   },
   "harder": {
@@ -89,6 +89,13 @@
       ]
     },
     {
+      "why": "The change is over the size limit",
+      "issues": [
+        9339,
+        9280
+      ]
+    },
+    {
       "why": "The change touches a high-risk file",
       "issues": [
         9247,
@@ -112,12 +119,6 @@
       "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
       "issues": [
         9321
-      ]
-    },
-    {
-      "why": "The change is over the size limit",
-      "issues": [
-        9280
       ]
     },
     {
@@ -150,9 +151,9 @@
       "issue": 9339,
       "title": "cost show: print the average, trend and daily budget that the guide promises",
       "group": "main",
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "merged_by_person",
+      "why": "The change is over the size limit",
+      "pr": 9366,
       "firstRunAt": "2026-12-25T14:50:40Z",
       "runIds": [
         51802460778,
@@ -161,8 +162,8 @@
         51821092049
       ],
       "handRestarts": 0,
-      "runMinutes": 122,
-      "costUsd": null,
+      "runMinutes": 166,
+      "costUsd": 11.32,
       "pieces": [
         9344,
         9345,
