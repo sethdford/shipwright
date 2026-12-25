@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
-import { type A2AEnv, createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
+import { type A2AEnv, createA2AStreamResponse, dispatchA2ARpc, wantsStream } from "../services/a2a-tasks.js";
+import { buildV1AgentCard } from "../services/a2a-v1.js";
 import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { eventLogPath, readEventLog } from "../services/event-log.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
@@ -66,9 +67,7 @@ async function handleFrontierPost(
       version: env.version,
       budgetUsd: req.headers.get("x-shipwright-max-budget-usd"),
     };
-    if (body && typeof body === "object" && (body as { method?: unknown }).method === "tasks/sendSubscribe") {
-      return createA2AStreamResponse(body, agent, CORS_HEADERS);
-    }
+    if (wantsStream(body)) return createA2AStreamResponse(body, agent, CORS_HEADERS);
     const { status, payload } = await dispatchA2ARpc(body, agent);
     return jsonResponse(payload, status);
   }
@@ -94,6 +93,7 @@ export async function handleFrontierRoute(
   if (req.method !== "GET") return null;
   const p = url.pathname;
   if (p === "/.well-known/agent.json") return jsonResponse(buildDashboardAgentCard(url.origin, env.version), 200, true);
+  if (p === "/.well-known/agent-card.json") return jsonResponse(buildV1AgentCard(url.origin, env.version), 200, true);
   if (p === "/api/roi") return jsonResponse(loadModelRoiSummary(eventsOf(env), parseWindowDays(url.searchParams.get("days"))));
   if (p === "/api/frontier/summary") return jsonResponse(loadFrontierControlSummary(env.home, eventsOf(env), url.origin, env.version));
   if (p === "/api/frontier/autonomy-v5") return jsonResponse(loadAutonomyV5Scorecard(env.home));

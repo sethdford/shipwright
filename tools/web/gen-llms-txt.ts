@@ -100,7 +100,7 @@ function renderIndex(entries: readonly DocEntry[]): string {
     `> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, ${commandCount()} CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.`,
     "",
     `- Full documentation corpus: ${SITE_BASE}/llms-full.txt`,
-    `- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)`,
+    `- A2A v1.0 Agent Card: /.well-known/agent-card.json (JSON-RPC endpoint: POST /a2a)`,
     "",
   ];
   for (const [label, list] of Object.entries(groups)) {

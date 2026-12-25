@@ -87,6 +87,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0071](0071-a-task-of-another-agent-is-an-issue.md) | A task sent over A2A becomes a labelled issue that the daemon builds; its state is read from the runs, and what cannot be done is refused | accepted | Interop |
 | [0072](0072-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
 | [0073](0073-subtasks-are-built-side-by-side-and-then-as-one.md) | `pipeline start --parallel` builds the subtasks of an issue in waves, each on top of what landed; the whole goal is built and judged after them | accepted | Delivery |
+| [0074](0074-speak-a2a-1-0-as-it-is-written.md) | `POST /a2a` and `shipwright a2a` speak A2A 1.0 as the specification has it, checked with the official kit; the older form still works | accepted | Interop |
 | [0075](0075-a-loop-can-work-in-a-copy-with-several-agents.md) | `loop --agents N` cuts the goal into parts and builds them side by side in copies; the accepted work lands in the folder as one judged patch | accepted | Delivery |
 
 ## How the records fit together
