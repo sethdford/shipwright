@@ -8,10 +8,9 @@ describe("patch-integrator", () => {
   test("merges clean disjoint patches in deterministic order", () => {
     const report = integrateWorkerPatches(
       [
-        { nodeId: "w2", role: "builder", ownedPaths: ["src/ui"], diff: diffFor("src/ui/view.ts") },
+        { nodeId: "w2", ownedPaths: ["src/ui"], diff: diffFor("src/ui/view.ts") },
         {
           nodeId: "w1",
-          role: "builder",
           ownedPaths: ["src/api"],
           diff: diffFor("src/api/auth.ts"),
         },
@@ -29,8 +28,8 @@ describe("patch-integrator", () => {
     ]);
 
     const conflict = integrateWorkerPatches([
-      { nodeId: "w1", role: "builder", ownedPaths: ["src"], diff: diffFor("src/shared.ts", 10, 5) },
-      { nodeId: "w2", role: "builder", ownedPaths: ["src"], diff: diffFor("src/shared.ts", 12, 4) },
+      { nodeId: "w1", ownedPaths: ["src"], diff: diffFor("src/shared.ts", 10, 5) },
+      { nodeId: "w2", ownedPaths: ["src"], diff: diffFor("src/shared.ts", 12, 4) },
     ]);
     expect(conflict.clean).toBe(false);
     expect(conflict.conflicts[0]?.reason).toBe("overlapping_hunk");
@@ -39,20 +38,17 @@ describe("patch-integrator", () => {
       [
         {
           nodeId: "w1",
-          role: "builder",
           ownedPaths: ["src/api"],
           diff: diffFor("src/billing/charge.ts"),
         },
         {
           nodeId: "audit",
-          role: "security-specialist",
           ownedPaths: [],
           readOnly: true,
           diff: diffFor("src/api/auth.ts"),
         },
         {
           nodeId: "cheater",
-          role: "builder",
           ownedPaths: ["tests"],
           diff: diffFor("tests/holdout/spec.test.ts"),
         },
@@ -71,7 +67,6 @@ describe("patch-integrator", () => {
     const report = integrateWorkerPatches([
       {
         nodeId: "w1",
-        role: "builder",
         ownedPaths: ["src/core"],
         diff: [
           "diff --git a/src/core/price.ts b/src/core/price.ts",
@@ -84,7 +79,6 @@ describe("patch-integrator", () => {
       },
       {
         nodeId: "w2",
-        role: "builder",
         ownedPaths: ["src/checkout"],
         diff: [
           "diff --git a/src/checkout/cart.ts b/src/checkout/cart.ts",

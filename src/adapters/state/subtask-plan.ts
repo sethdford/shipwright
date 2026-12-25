@@ -37,10 +37,12 @@ export async function saveSubtaskPlan(
   });
 }
 
-interface SavedSubtask {
+export interface SavedSubtask {
   readonly title?: unknown;
   readonly description?: unknown;
   readonly acceptance_criteria?: unknown;
+  /** Positions of other subtasks in the same list, from 0. */
+  readonly depends_on?: unknown;
 }
 
 function render(t: SavedSubtask, index: number): string {
@@ -49,19 +51,25 @@ function render(t: SavedSubtask, index: number): string {
   return [`${index + 1}. ${String(t.title)}: ${String(t.description ?? "")}`, ...checks].join("\n");
 }
 
-/** The latest subtasks of this repository's issue as Markdown, or "" without any. */
-export async function loadSubtaskPlan(
+/** The latest subtasks that were kept for this repository's issue. */
+export async function keptSubtasks(
   durability: Durability,
   runner: ProcessRunner,
   cwd: string,
   issue: string,
-): Promise<string> {
-  if (!issue) return "";
+): Promise<readonly SavedSubtask[]> {
+  if (!issue) return [];
   const entries = await durability.journal.read(runOf(issue));
-  if (!entries.ok || entries.value.length === 0) return "";
+  if (!entries.ok || entries.value.length === 0) return [];
   const repository = await repositoryOf(runner, cwd);
   const latest = entries.value.filter((e) => e.data.repository === repository).at(-1);
   const subtasks = latest?.data.subtasks;
-  if (!Array.isArray(subtasks) || subtasks.length === 0) return "";
+  return Array.isArray(subtasks) ? subtasks : [];
+}
+
+/** The same subtasks as Markdown for the engineer's plan, or "" without any. */
+export async function loadSubtaskPlan(...of: Parameters<typeof keptSubtasks>): Promise<string> {
+  const subtasks = await keptSubtasks(...of);
+  if (subtasks.length === 0) return "";
   return `## Subtasks from an earlier look at this issue\n${subtasks.map(render).join("\n")}`;
 }

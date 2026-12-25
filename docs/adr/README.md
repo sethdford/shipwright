@@ -83,6 +83,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0067](0067-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
 | [0068](0068-one-implementation-that-something-starts.md) | Each job has one implementation; CI fails on a bash script that nothing starts and on a documented switch that nothing reads | accepted | Platform |
 | [0070](0070-packs-check-plans-and-carry-none-out.md) | `ops`, `data` and `migrate` check a plan and never carry it out; code that no command used is removed | accepted | Enterprise |
+| [0072](0072-subtasks-are-built-side-by-side-and-then-as-one.md) | `pipeline start --parallel` builds the subtasks of an issue in waves, each on top of what landed; the whole goal is built and judged after them | accepted | Delivery |
 
 ## How the records fit together
 

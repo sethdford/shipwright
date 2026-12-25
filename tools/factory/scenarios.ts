@@ -8,6 +8,7 @@ import {
 } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
+import { buildInParallel, shippedInOne, workerEngineer } from "./parallel-build";
 import { hasWhatWasAsked, listeningEngineer, writeToRun } from "./person-writes";
 import {
   askedForMoreBudget,
@@ -305,6 +306,16 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedInPieces,
     over: bigIssueClosed,
     deadlineS: 420,
+  },
+  {
+    name: "parallel",
+    shows: "subtasks of one issue are built side by side, one on top of another, and merge as one",
+    world: { respond: workerEngineer },
+    issues: [],
+    beside: buildInParallel,
+    expect: shippedInOne,
+    over: (w) => w.github.store.listPulls("all").some((p) => p.state === "merged"),
+    deadlineS: 300,
   },
   {
     name: "webhook",

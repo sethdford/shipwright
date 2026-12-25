@@ -7,16 +7,6 @@ export * from "./application/campaign";
 export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
 export { type ContextIO, runContextEngine } from "./application/context-engine";
-export {
-  type DagExecuteOptions,
-  type DagExecutionPorts,
-  type DagExecutionReport,
-  executeTaskDag,
-  type HiddenHoldoutSpec,
-  type HoldoutVerificationResult,
-  type WaveReport,
-  type WorkerExecutionOutcome,
-} from "./application/dag-executor";
 export * from "./application/dro-cli";
 export * from "./application/eval-probes-cli";
 export type { JudgeResult } from "./application/judging";
