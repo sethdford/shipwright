@@ -4,7 +4,7 @@ import type { MemoryCommandRequest } from "../domain/memory-render";
 import { type MemoryEntry, memoryEntries, searchMemory } from "../domain/memory-search";
 import { foldLessons } from "../domain/run-lessons";
 import type { MemoryCliPort } from "../ports";
-import type { MemoryRunOutcome } from "./memory";
+import type { MemoryRunOutcome } from "./memory-outcome";
 
 /** What Claude reads at most; the newest entries go first. */
 const MAX_ENTRIES = 300;
@@ -21,10 +21,10 @@ const INSTRUCTIONS = [
 
 type Answer = Omit<MemoryRunOutcome, "exitCode">;
 
-const lines = (query: string, found: readonly Pick<MemoryEntry, "source" | "text">[]): string =>
-  found.length === 0
-    ? `No memories matching "${query}"\n`
-    : `${found.map((h) => `  [${h.source}] ${h.text}`).join("\n")}\n`;
+function lines(query: string, found: readonly Pick<MemoryEntry, "source" | "text">[]): string {
+  if (found.length === 0) return `No memories matching "${query}"\n`;
+  return found.map((h) => `  [${h.source}] ${h.text}\n`).join("");
+}
 
 async function byMeaning(
   port: MemoryCliPort,

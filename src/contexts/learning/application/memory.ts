@@ -1,5 +1,4 @@
 /** Pure F2 application use case for `shipwright memory`. */
-import { classifyFailure } from "../domain/failure";
 import { evaluateLessonTrial, renderLessonTrial } from "../domain/lesson-trial";
 import {
   decayMemoryEntries,
@@ -22,13 +21,9 @@ import {
 import type { FactoryLesson } from "../domain/postmortem-memory";
 import { foldLessons, renderLessonList } from "../domain/run-lessons";
 import type { MemoryCliPort } from "../ports";
+import { handleAnalyzeFailure } from "./memory-analyze";
+import type { MemoryRunOutcome } from "./memory-outcome";
 import { handleSearch } from "./memory-search";
-
-export interface MemoryRunOutcome {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
 
 function isoAndEpoch(now: Date): { iso: string; epoch: number } {
   return {
@@ -186,15 +181,7 @@ async function handleCaptureAndPattern(
   >,
   port: MemoryCliPort,
 ): Promise<MemoryRunOutcome> {
-  if (req.kind === "analyze-failure") {
-    const raw = await port.readTextFile(req.logFile);
-    const cls = classifyFailure({ text: raw.ok ? raw.value : req.logFile });
-    return {
-      exitCode: 0,
-      stdout: `${JSON.stringify({ stage: req.stage, class: cls }, null, 2)}\n`,
-      stderr: "",
-    };
-  }
+  if (req.kind === "analyze-failure") return handleAnalyzeFailure(req, port);
   const id = await port.repoIdentity();
   const snap = await port.loadRepoMemory(id);
   const { iso, epoch } = isoAndEpoch(port.now());
@@ -218,6 +205,15 @@ type MutationReq = Extract<
   { kind: "forget" | "metric" | "decision" | "fix-outcome" | "decay" }
 >;
 
+/** A build time or an error count that grows by more than a fifth is worth a look. */
+function grewTooMuch(name: string, before: string | undefined, now: string): string {
+  const [old, value] = [Number(before), Number(now)];
+  const grew = old > 0 && value > old * 1.2;
+  return grew
+    ? `⚠ ${name} grew by ${Math.round((value / old - 1) * 100)}%: it was ${before}\n`
+    : "";
+}
+
 async function handleMutations(req: MutationReq, port: MemoryCliPort): Promise<MemoryRunOutcome> {
   if (req.kind === "decision") return recordDecision(req.type, req.summary, port);
   const id = await port.repoIdentity();
@@ -230,7 +226,8 @@ async function handleMutations(req: MutationReq, port: MemoryCliPort): Promise<M
   if (req.kind === "metric") {
     const metrics = { ...snap.metrics, [req.name]: req.value };
     await port.saveRepoMemory({ ...snap, updated_at: iso, metrics });
-    return { exitCode: 0, stdout: `✓ Updated metric ${req.name}=${req.value}\n`, stderr: "" };
+    const stderr = grewTooMuch(req.name, snap.metrics[req.name], req.value);
+    return { exitCode: 0, stdout: `✓ Updated metric ${req.name}=${req.value}\n`, stderr };
   }
   if (req.kind === "fix-outcome") {
     const failures = recordFixOutcome(

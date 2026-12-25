@@ -126,4 +126,51 @@ describe("memory CLI command", () => {
     expect(await run("search", "--semantic", "session")).toContain("ends after 15 minutes");
     expect(io.errLines.join("")).toContain("not signed in");
   });
+
+  const analyzing = async (value?: unknown) => {
+    const decide: MemoryCliPort["agent"]["decide"] = async (req) =>
+      ok({ value: req.schema.parse(value), usage: USAGE });
+    const fake = fakeMemoryPort();
+    const log = "(fail) logs in [2ms]\nerror: expected 200, received 401\nexit code 1";
+    const memory: MemoryCliPort = {
+      ...{ ...fake, ...(value ? { agent: { decide } } : {}) },
+      readTextFile: async (path) =>
+        path === "test.log" ? ok(log) : err({ kind: "not_found", message: "no such file" }),
+    };
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory });
+    const run = (...args: string[]) => memoryCommand.run(["analyze-failure", ...args], ctx);
+    return { io, run, search: () => memoryCommand.run(["search", "401"], ctx) };
+  };
+
+  test("analyze-failure asks Claude and remembers the fix", async () => {
+    const answer = { class: "execution", root_cause: "The token is stale", fix: "Renew it" };
+    const { io, run, search } = await analyzing(answer);
+    expect(await run("test.log", "test")).toBe(0);
+    expect(JSON.parse(io.outLines.at(-1) ?? "")).toEqual({
+      ...{ stage: "test", source: "claude" },
+      ...answer,
+    });
+    await search();
+    expect(io.outLines.at(-1)).toContain("received 401");
+    expect(io.outLines.at(-1)).toContain("(fix: Renew it)");
+  });
+
+  test("analyze-failure goes by rules without Claude, and fails without its log", async () => {
+    const { io, run } = await analyzing();
+    expect(await run("test.log", "test")).toBe(0);
+    const said = JSON.parse(io.outLines.at(-1) ?? "");
+    expect(said).toMatchObject({ source: "rules", reason: "No answer: not signed in" });
+    expect(await run("missing.log")).toBe(1);
+    expect(io.errLines.at(-1)).toContain("File not found: missing.log");
+  });
+
+  test("a metric that grows by more than a fifth is pointed out", async () => {
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory: fakeMemoryPort() });
+    for (const seconds of ["100", "115", "150"]) {
+      await memoryCommand.run(["metric", "build_s", seconds], ctx);
+    }
+    expect(io.errLines).toEqual(["⚠ build_s grew by 30%: it was 115"]);
+  });
 });
