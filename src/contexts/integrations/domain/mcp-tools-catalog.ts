@@ -129,7 +129,7 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
   {
     name: "shipwright_fuzz_selftest",
     description:
-      "Run deterministic SWE-Fuzz coverage-guided crash fuzzer with delta-minimized reproducers.",
+      "Run deterministic SWE-Fuzz fuzzer on a planted bug: it finds the crash and its shortest input.",
     inputSchema: obj({ seed: { type: "number" }, iterations: { type: "number" } }),
   },
   {

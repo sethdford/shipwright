@@ -47,6 +47,7 @@ import type {
   BrowserHttpProbePort,
   DiffVerifyPort,
   EvidencePort,
+  FuzzPort,
   MutationPort,
   OversightPort,
   ProofPorts,
@@ -162,6 +163,7 @@ export interface CommandContext {
   /** GitHub App sign-in and webhook signatures for `shipwright github-app`. */
   readonly githubApp: () => GithubAppPort;
   /** Exploit-gated security verification and MCP/skill pinning ports for `shipwright redteam`. */
+  readonly fuzz: () => FuzzPort;
   readonly redteam: () => RedteamPort;
   /** Sprint retrospective engine store for `shipwright retro`. */
   readonly retro: () => RetroStore;

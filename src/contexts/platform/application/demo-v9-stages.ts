@@ -132,7 +132,7 @@ export async function stageV9SweFuzz(
     const data = parseObject(res.stdout);
     const first = (Array.isArray(data.findings) ? data.findings[0] : {}) as Record<string, unknown>;
     const passed =
-      res.exitCode === 2 && data.verdict === "CRASH_FOUND" && first.minimizedInput === "..";
+      res.exitCode === 2 && data.verdict === "CRASH_FOUND" && first.minimizedInput === "%";
     return {
       passed,
       detail: `verdict=${String(data.verdict ?? "?")} minimized=${JSON.stringify(first.minimizedInput ?? "?")} (len ${String(first.originalLength ?? 0)}->${String(first.minimizedLength ?? 0)})`,

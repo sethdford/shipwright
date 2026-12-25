@@ -1,57 +1,97 @@
-/**
- * Shipwright v9.0 Pillar 1 (`SWE-Fuzz`, arXiv:2612.11350):
- * F2 application use case for `shipwright fuzz <corpus|self-test>`.
- */
-import {
-  emitFuzzRegressionTest,
-  type FuzzInputKind,
-  generateFuzzCorpus,
-  runCrashFuzz,
-} from "../domain/swe-fuzz";
+/** `shipwright fuzz`: hostile inputs for one function of the project, on its own or against an old version. */
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import { type FuzzInputKind, generateFuzzCorpus } from "../domain/fuzz-corpus";
+import { emitFuzzRegressionTest, type FuzzCampaignReport, fuzzSelfTest } from "../domain/swe-fuzz";
 
 export interface FuzzIO {
   out(text: string): void;
   err(text: string): void;
 }
 
-const HELP_TEXT = [
-  "shipwright fuzz — Autonomous Differential & Coverage-Guided Fuzzer (SWE-Fuzz, v9.0)",
-  "",
-  "USAGE",
-  "  shipwright fuzz corpus [--kind string|number|json] [--iterations 100] [--seed 42] [--json]",
-  "  shipwright fuzz self-test [--iterations 80] [--seed 42] [--json]",
-  "",
-  "EXIT CODES",
-  "  0  Fuzz campaign clean (PASS) or corpus generated",
-  "  2  Unhandled crash or behavioral divergence discovered (CRASH_FOUND)",
-].join("\n");
-
-function parseFuzzArgs(args: readonly string[]): {
-  readonly sub: string;
+export interface FuzzRequest {
+  /** The file as the person named it, and the function that it exports. */
+  readonly file: string;
+  readonly name: string;
+  /** The commit, branch or tag whose version must answer the same. */
+  readonly against?: string;
   readonly kind: FuzzInputKind;
   readonly iterations: number;
   readonly seed: number;
+  readonly timeoutS: number;
+}
+
+export interface FuzzPort {
+  /** Runs the function in a process of its own, without this process's secrets. */
+  run(request: FuzzRequest): Promise<Result<FuzzCampaignReport, AdapterError>>;
+}
+
+const HELP_TEXT = [
+  "shipwright fuzz — Find inputs that crash a function or change its answers",
+  "",
+  "USAGE",
+  "  shipwright fuzz run <file> <function> [--against <git ref>] [options]",
+  "  shipwright fuzz corpus [options]      Print the inputs",
+  "  shipwright fuzz self-test [options]   Find a planted bug",
+  "",
+  "The function gets one argument. It is really called, so choose one that writes and sends nothing.",
+  "With --against, it must answer every input as the version of that commit did, errors included.",
+  "",
+  "OPTIONS",
+  "  --kind string|number|json   What the function takes (default: string)",
+  "  --iterations <n>            Number of inputs (default: 500 for run, 80 otherwise)",
+  "  --seed <n>                  The same seed makes the same inputs (default: 42)",
+  "  --timeout <seconds>         For all of them together (default: 60)",
+  "  --json                      Machine-readable output",
+  "",
+  "EXIT CODES",
+  "  0  Nothing found",
+  "  1  It could not run",
+  "  2  A crash, a different answer or an input without an answer was found",
+].join("\n");
+
+interface FuzzArgs {
+  readonly sub: string;
+  readonly names: readonly string[];
   readonly json: boolean;
-} {
-  const sub = args[0] ?? "help";
-  let kind: FuzzInputKind = "string";
-  let iterations = 80;
-  let seed = 42;
-  let json = false;
-  for (let i = 1; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--kind" && args[i + 1]) {
-      const k = args[++i];
-      if (k === "string" || k === "number" || k === "json") kind = k;
-    } else if (a === "--iterations" && args[i + 1]) {
-      iterations = Math.max(1, Number(args[++i]) || 80);
-    } else if (a === "--seed" && args[i + 1]) {
-      seed = Number(args[++i]) || 42;
-    } else if (a === "--json") {
-      json = true;
-    }
+  readonly options: ReadonlyMap<string, string>;
+}
+
+const VALUE_FLAGS = ["--kind", "--iterations", "--seed", "--timeout", "--against"];
+const KINDS: readonly FuzzInputKind[] = ["string", "number", "json"];
+
+function splitArgs(args: readonly string[]): Result<FuzzArgs, string> {
+  const [sub = "help", ...rest] = args;
+  const names: string[] = [];
+  const options = new Map<string, string>();
+  const words = rest.values();
+  for (const word of words) {
+    if (word === "--json") continue;
+    if (VALUE_FLAGS.includes(word)) {
+      const { value } = words.next();
+      if (!value) return err(`${word} needs a value`);
+      options.set(word, value);
+    } else if (word.startsWith("-")) return err(`Unknown option: ${word}`);
+    else names.push(word);
   }
-  return { sub, kind, iterations, seed, json };
+  return ok({ sub, names, options, json: rest.includes("--json") });
+}
+
+function requestFrom({ sub, names, options }: FuzzArgs): Result<FuzzRequest, string> {
+  const number = (flag: string, usual: number, least: number) => {
+    const n = Number(options.get(flag) ?? usual);
+    return Number.isInteger(n) && n >= least && n <= 1_000_000 ? n : null;
+  };
+  const kind = KINDS.find((k) => k === (options.get("--kind") ?? "string"));
+  const iterations = number("--iterations", sub === "run" ? 500 : 80, 1);
+  const seed = number("--seed", 42, 0);
+  const timeoutS = number("--timeout", 60, 1);
+  if (!kind) return err(`--kind must be one of ${KINDS.join(", ")}`);
+  if (iterations === null || seed === null || timeoutS === null)
+    return err("--iterations, --seed and --timeout take whole numbers up to 1000000");
+  const [file = "", name = ""] = names;
+  const against = options.get("--against");
+  return ok({ file, name, kind, iterations, seed, timeoutS, ...(against ? { against } : {}) });
 }
 
 type FuzzTelemetryStore = {
@@ -60,11 +100,7 @@ type FuzzTelemetryStore = {
   writeText(p: string, c: string): Promise<void>;
 };
 
-async function recordFuzzTelemetry(
-  ws: FuzzTelemetryStore | undefined,
-  crashes: number,
-): Promise<void> {
-  if (!ws) return;
+async function recordFuzzTelemetry(ws: FuzzTelemetryStore, crashes: number): Promise<void> {
   const path = `${ws.home}/.shipwright/v9-telemetry.json`;
   let prev: Record<string, unknown> = {};
   try {
@@ -82,54 +118,83 @@ async function recordFuzzTelemetry(
   await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
 }
 
-async function runFuzzSelfTest(
-  opts: ReturnType<typeof parseFuzzArgs>,
-  io: FuzzIO,
-  ws?: FuzzTelemetryStore,
-): Promise<number> {
-  const report = runCrashFuzz(
-    "demoPathParser",
-    (raw) => {
-      if (raw.includes("..")) throw new Error("path traversal panic");
-      return raw.trim();
-    },
-    { kind: opts.kind, iterations: opts.iterations, seed: opts.seed },
-  );
-  await recordFuzzTelemetry(ws, report.uniqueCrashes);
-  const regression = report.findings[0]
-    ? emitFuzzRegressionTest("demoPathParser", report.findings[0])
-    : "";
-  io.out(
-    opts.json
-      ? `${JSON.stringify({ ...report, regressionTest: regression }, null, 2)}\n`
-      : `SWE-Fuzz self-test: ${report.verdict} (${report.uniqueCrashes} unique crash, minimized=${JSON.stringify(report.findings[0]?.minimizedInput ?? "")})\n`,
-  );
-  return report.verdict === "PASS" ? 0 : 2;
+const HEADLINES = {
+  crash: "It crashes on",
+  divergence: "It answers differently on",
+  hang: "It never answers",
+} as const;
+
+function show(report: FuzzCampaignReport, tests: readonly string[], json: boolean): string {
+  if (json) return `${JSON.stringify({ ...report, regressionTests: tests }, null, 2)}\n`;
+  const { targetName, iterations, seed, findings } = report;
+  if (findings.length === 0)
+    return `✓ ${targetName}: nothing found with ${iterations} inputs (seed ${seed})\n`;
+  const lines = findings.flatMap((f) => [
+    `  ${HEADLINES[f.kind]} ${JSON.stringify(f.minimizedInput)}`,
+    `    ${f.error}`,
+  ]);
+  const fix = tests.length > 0 ? ["", "Tests that fail until it is fixed:", "", ...tests] : [];
+  const headline = `✗ ${targetName}: ${findings.length} found (seed ${seed})`;
+  return [headline, ...lines, ...fix, ""].join("\n");
 }
 
-/** Runs `shipwright fuzz <corpus|self-test>` deterministically. */
+export interface FuzzDeps {
+  readonly port: FuzzPort;
+  readonly store: FuzzTelemetryStore;
+}
+
+async function campaign(
+  sub: string,
+  request: FuzzRequest,
+  { port }: FuzzDeps,
+): Promise<Result<FuzzCampaignReport, string>> {
+  if (sub === "self-test") return ok(await fuzzSelfTest(request));
+  if (!request.file || !request.name)
+    return err("Name a file and the function that it exports: fuzz run src/parse.ts parse");
+  const report = await port.run(request);
+  return report.ok ? report : err(report.error.message);
+}
+
+function printCorpus({ kind, iterations, seed }: FuzzRequest, json: boolean, io: FuzzIO): void {
+  const corpus = generateFuzzCorpus(kind, iterations, seed);
+  const payload = { schema: 1, kind, seed, count: corpus.length, corpus };
+  const lines = corpus.map((input) => JSON.stringify(input)).join("\n");
+  io.out(json ? `${JSON.stringify(payload, null, 2)}\n` : `${lines}\n`);
+}
+
+/** Runs `shipwright fuzz <run|corpus|self-test>`. */
 export async function runFuzzCommand(
   args: readonly string[],
   io: FuzzIO,
-  ws?: FuzzTelemetryStore,
+  deps: () => FuzzDeps,
 ): Promise<number> {
-  const opts = parseFuzzArgs(args);
-  if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
+  const refuse = (why: string): number => {
+    io.err(`✗ ${why}\n`);
+    return 1;
+  };
+  const split = splitArgs(args);
+  if (["help", "--help", "-h"].includes(args[0] ?? "help") || args.includes("--help")) {
     io.out(`${HELP_TEXT}\n`);
     return 0;
   }
-  if (opts.sub === "corpus") {
-    const corpus = generateFuzzCorpus(opts.kind, opts.iterations, opts.seed);
-    await recordFuzzTelemetry(ws, 0);
-    const payload = { schema: 1, kind: opts.kind, seed: opts.seed, count: corpus.length, corpus };
-    io.out(
-      opts.json
-        ? `${JSON.stringify(payload, null, 2)}\n`
-        : `Generated ${corpus.length} fuzz seeds (kind=${opts.kind}, seed=${opts.seed})\n`,
-    );
+  if (!split.ok) return refuse(split.error);
+  const { sub, json } = split.value;
+  if (!["run", "corpus", "self-test"].includes(sub)) {
+    return refuse(`Unknown fuzz subcommand: ${sub}\n\n${HELP_TEXT}`);
+  }
+  const request = requestFrom(split.value);
+  if (!request.ok) return refuse(request.error);
+  if (sub === "corpus") {
+    printCorpus(request.value, json, io);
     return 0;
   }
-  if (opts.sub === "self-test") return runFuzzSelfTest(opts, io, ws);
-  io.err(`Unknown fuzz subcommand: ${opts.sub}\n\n${HELP_TEXT}\n`);
-  return 1;
+  const report = await campaign(sub, request.value, deps());
+  if (!report.ok) return refuse(report.error);
+  const { findings, verdict, targetName } = report.value;
+  await recordFuzzTelemetry(deps().store, findings.length);
+  const tests = findings
+    .filter((f) => f.kind === "crash")
+    .map((f) => emitFuzzRegressionTest(targetName, f, request.value.kind));
+  io.out(show(report.value, tests, json));
+  return verdict === "PASS" ? 0 : 2;
 }

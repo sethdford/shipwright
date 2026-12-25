@@ -198,7 +198,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
           exitCode: 2,
           stdout: JSON.stringify({
             verdict: "CRASH_FOUND",
-            findings: [{ minimizedInput: "..", originalLength: 19, minimizedLength: 2 }],
+            findings: [{ minimizedInput: "%", originalLength: 4, minimizedLength: 1 }],
           }),
           stderr: "",
           timedOut: false,
