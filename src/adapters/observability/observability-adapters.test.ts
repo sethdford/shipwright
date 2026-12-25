@@ -98,13 +98,9 @@ describe("observability adapters", () => {
     expect(devs.status?.total_online).toBe(1);
   });
 
-  test("FsVitalsStore reads progress, errors, budget, and persists score", async () => {
+  test("FsVitalsStore reads errors and the budget", async () => {
     env = createTestEnv();
-    mkdirSync(join(env.home, ".shipwright", "progress"), { recursive: true });
-    writeFileSync(
-      join(env.home, ".shipwright", "progress", "issue-7.json"),
-      JSON.stringify({ snapshots: [{ stage: "build", iteration: 1 }], no_progress_count: 0 }),
-    );
+    mkdirSync(join(env.home, ".shipwright"), { recursive: true });
     writeFileSync(
       join(env.home, ".shipwright", "budget.json"),
       JSON.stringify({ enabled: true, daily_budget_usd: 25 }),
@@ -115,17 +111,8 @@ describe("observability adapters", () => {
       `${JSON.stringify({ signature: "s1" })}\n${JSON.stringify({ signature: "s1" })}\n${JSON.stringify({ signature: "s2" })}\n`,
     );
 
-    const runner = stubRunner(() => ({
-      exitCode: 0,
-      stdout: " 2 files changed, 45 insertions(+)\n",
-      stderr: "",
-      timedOut: false,
-    }));
-    const store = new FsVitalsStore(runner, env.home, env.root);
-    expect(await store.readGitDiffInsertions()).toBe(45);
+    const store = new FsVitalsStore(env.home, env.root);
     expect(await store.readErrorStats(errLog)).toEqual({ total: 3, unique: 2 });
     expect(await store.readBudgetConfig()).toEqual({ enabled: true, dailyBudgetUsd: 25 });
-    await store.writeLastHealthScore("7", 82);
-    expect((await store.readProgress("7"))?.last_health_score).toBe(82);
   });
 });

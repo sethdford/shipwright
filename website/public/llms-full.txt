@@ -124,15 +124,15 @@ Yes, but with reduced functionality. Without GitHub:
 
 ### What is the intelligence layer?
 
-The intelligence layer is a set of 7 modules that replace hardcoded heuristics with AI-powered analysis. Instead of word-count scoring and label regex for triage, Claude semantically analyzes each issue. Instead of picking from static templates, Claude composes a custom pipeline per issue. All intelligence features are behind feature flags. They default to `"auto"` in daemon-config.json, which turns them on when the Claude CLI is detected; set a flag to `false` to disable it.
+It is what makes a decision depend on the issue, the repository and earlier runs instead of a fixed rule: how big and how risky an issue is, which model and how much effort it gets, which files matter for it, and which lessons of earlier runs fit. The estimates are computed and tell their reasons. It is always on.
 
 ### Does intelligence cost extra?
 
-Intelligence features use Claude API calls, so they add some token usage. However, the self-optimization and model routing modules actively reduce overall cost by routing cheaper models to simpler stages. The net effect depends on your workload, but the system aims to pay for itself through smarter resource allocation.
+Very little. The estimates and the learning need no model call. A cheaper model for a small issue saves more than the lessons and the short repository brief add to a prompt.
 
-### What happens if intelligence calls fail?
+### What happens when the history cannot be read?
 
-Every intelligence function degrades gracefully to the existing static behavior. If Claude is unavailable, triage falls back to word-count scoring, template selection falls back to score thresholds. The system never blocks on an intelligence failure.
+The run goes on with your defaults. Shipwright never blocks on a missing estimate.
 
 ## Cost & Memory
 
@@ -567,7 +567,7 @@ The `shipwright incident` commands that tracked this loop were retired with the 
   </Card>
   <Card title="Fleet Operations" icon="list-format">
     The Code Factory pattern applied across your entire organization. Fleet
-    daemons watch every repo, shared worker pools rebalance based on priority,
+    daemons watch every repo, a shared worker pool follows the issues that wait,
     and aggregate metrics track delivery health org-wide.
   </Card>
 </CardGrid>
@@ -911,13 +911,16 @@ shipwright daemon triage
 
 ## Adaptive Template Selection
 
-When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue based on its labels and triage score.
+When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue from its labels and from earlier runs in the same repository.
 
 **Selection priority:**
 
-1. **Label overrides** — `hotfix`/`incident` labels → `hotfix` template, `security` → `enterprise`
-2. **`template_map` overrides** — regex patterns in config matched against issue labels
-3. **Score-based fallback** — score ≥ 70 → `fast`, ≥ 40 → `standard`, below 40 → `full`
+1. **`template_map`**: label words that you map to a template
+2. **Recent work**: after a change that the red team broke, `enterprise`; when the last 10 runs went badly, `full`
+3. **Earlier runs**: a template that shipped more often than your default, with at least 3 runs of each
+4. **Your default**, `pipeline_template`
+
+The [configuration reference](/shipwright/reference/configuration/) has the exact numbers.
 
 Enable in config:
 
@@ -982,7 +985,7 @@ Critical issues can bypass the normal queue. When an issue has a priority label 
 
 ## Org-Wide Mode
 
-Instead of watching a single repository, the daemon can poll issues across all repositories in a GitHub organization.
+One daemon can work for all repositories of a GitHub organization. You need no checkouts: the daemon looks for open issues with the watch label, clones each repository that has one, and builds from its default branch.
 
 ```json
 {
@@ -996,7 +999,22 @@ Instead of watching a single repository, the daemon can poll issues across all r
 | ------------- | ----------------------------------------- |
 | `watch_mode`  | Set to `"org"` for organization mode      |
 | `org`         | GitHub organization name                  |
-| `repo_filter` | Optional regex to filter repository names |
+| `repo_filter` | Optional regex that has to fit the whole name of a repository, without its owner |
+
+Before the first start, let git use your GitHub login, because the daemon fetches and pushes in its own clones:
+
+```bash
+gh auth setup-git
+shipwright daemon start
+```
+
+- `max_parallel`, the auto-scaler and the priority lane count for all repositories together. The repositories take turns, so a long queue in one does not hold up the others.
+- The clones are in `~/shipwright-worktrees/<owner>/<repo>/clone`. Your own checkouts are never touched.
+- `shipwright status` shows each job with its repository. To approve a run that waits for you, name the repository too: `shipwright pipeline approve --issue my-org/api#5`.
+- A repository that can't be cloned does not stop the others. The daemon says why and tries again after ten minutes.
+- `issue_limit` counts per repository. `base_branch` is not used here.
+
+To work in checkouts that you already have, use [`shipwright fleet`](/shipwright/guides/fleet/) instead.
 
 ## Proactive Patrol
 
@@ -1009,7 +1027,7 @@ During quiet periods (no active jobs, no queued issues), the daemon looks at its
 
 Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
 
-A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and one that comes back after its issue was closed gets a new one. Nothing is filed while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually
@@ -1247,7 +1265,7 @@ An exposed dashboard needs **GitHub OAuth** and a fleet token (`SHIPWRIGHT_FLEET
 
 ## Answer a run that waits for you
 
-**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change:
+**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change. While several repositories are at work, the page calls an issue `owner/name#5`, so that an answer or a stop reaches the right run:
 
 | Button | What happens |
 | --- | --- |
@@ -1423,8 +1441,9 @@ Fleet management (`shipwright fleet`) lets you run autonomous daemons across all
 1. You define a `fleet-config.json` listing your repositories and per-repo overrides
 2. `shipwright fleet start` spawns a daemon for each repo in its own tmux session
 3. Each daemon watches GitHub issues independently, running pipelines as issues arrive
-4. `shipwright fleet status` shows a unified dashboard across all repos
-5. `shipwright fleet metrics` aggregates DORA metrics fleet-wide
+4. Each repository has its own queue, checkouts (`~/shipwright-worktrees/<owner>/<repo>`) and logs (`~/.shipwright/logs/<owner>/<repo>`), so issue #5 of one is never taken for issue #5 of another. The daily budget and the emergency brake count for all of them together
+5. `shipwright fleet status` shows a unified dashboard across all repos
+6. `shipwright fleet metrics` aggregates DORA metrics fleet-wide
 
 ## Quick Start
 
@@ -1493,7 +1512,7 @@ The fleet supports a shared worker pool that distributes workers across repos pr
 }
 ```
 
-When enabled, a background rebalancer redistributes workers every N seconds. Repos with more queued issues receive more workers. Each repo always gets at least 1 worker.
+With `enabled: true`, a repository runs as many jobs as its share of `total_workers`, and `max_parallel` no longer counts. Each daemon works out its share every `rebalance_interval_seconds`, from the issues that wait and the jobs that run in all of them. A repository with more issues gets more workers, and each gets at least one. A share that shrinks stops no job: it takes effect as jobs end. `shipwright fleet status` shows the pool, and each daemon writes a `daemon.scale` event when its share changes.
 
 ## Commands
 
@@ -1501,7 +1520,7 @@ When enabled, a background rebalancer redistributes workers every N seconds. Rep
 | -------------------------- | ----------------------------------------------------- |
 | `shipwright fleet init`    | Generate `fleet-config.json` with auto-detected repos |
 | `shipwright fleet start`   | Start a daemon for every configured repo              |
-| `shipwright fleet stop`    | Gracefully stop all fleet daemons                     |
+| `shipwright fleet stop`    | Stop all daemons, and the jobs they run               |
 | `shipwright fleet status`  | Show fleet dashboard with per-repo status             |
 | `shipwright fleet metrics` | Aggregate DORA metrics across all repos               |
 
@@ -1562,6 +1581,8 @@ Team members or worker machines join with an invite token. The token is never pa
 - **Auto-detection** — `fleet init` scans sibling directories for git repos, so run it from a directory alongside your projects.
 - **Existing configs respected** — If a repo already has a `daemon-config.json`, the fleet won't overwrite it.
 - **Shared events** — When `shared_events` is `true`, all repos write to the same events log, enabling cross-repo DORA aggregation.
+- **One daemon** — `shipwright daemon status --repo owner/name` (also `stop`, `logs` and `metrics`) is about the daemon of one repository. `shipwright daemon start --repo owner/name` starts one by hand, next to the others. Two daemons can't work in the same checkout; the second one says so and ends.
+- **Answering a run** — `shipwright pipeline approve --issue owner/name#5` names the repository. Inside its folder `--issue 5` is enough.
 - **tmux sessions** — Each repo gets a tmux session named `shipwright-fleet-<repo>`. Attach with `tmux attach -t shipwright-fleet-api` to debug.
 
 ---
@@ -1830,9 +1851,9 @@ URL: https://sethdford.github.io/shipwright/guides/intelligence/
 
 import { Tabs, TabItem, Card, CardGrid } from "@astrojs/starlight/components";
 
-Shipwright's intelligence layer replaces hardcoded heuristics with AI-powered analysis at every decision point in the delivery pipeline. From issue triage to model selection to architecture validation, intelligence modules make context-aware decisions that improve over time.
+Shipwright decides from what an issue says, from what the repository looks like and from how earlier runs went, not from fixed rules. The estimates are computed and tell their reasons; the model does the work, and it never grades itself.
 
-All intelligence features are behind feature flags and degrade gracefully to static fallbacks when disabled. Intelligence uses **auto** mode by default: enabled when Claude CLI is available; set `intelligence.enabled=false` to explicitly disable.
+What Shipwright learns, it learns from every run by itself. There is nothing to switch on and no command to run first.
 
 ## Overview
 
@@ -1842,7 +1863,7 @@ ratchet before they change defaults: the [adaptive compute router](#adaptive-com
 
 - **Intelligence Core** — Analyzes issues semantically, manages cached analysis, and provides unified API
 - **Pipeline Composer** — Dynamically composes pipeline configurations from analysis
-- **Self-Optimize** — Learns from historical metrics and tunes configuration
+- **Self-Optimize** — Learns from finished runs which template works best
 - **Predictive Analytics** — Pre-pipeline risk assessment and anomaly detection
 - **Architecture Enforcer** — Validates changes against established architectural patterns
 
@@ -1940,37 +1961,14 @@ shipwright repomodel mcp          # stdio MCP server, for your own Claude Code s
 `repo_model.brief` events record the arm and the files the brief named, so a run can be scored
 against the files the merged PR changed.
 
-## Enabling Intelligence
+## Settings
 
-The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The `architecture` module is off by default. The `adversarial` and `simulation` flags are still written but have no effect. Override in `.claude/daemon-config.json`:
+Two settings under `intelligence` in `.claude/daemon-config.json` do something:
 
-```json
-{
-  "intelligence": {
-    "enabled": "auto",
-    "cache_ttl_seconds": 3600,
-    "composer_enabled": "auto",
-    "optimization_enabled": "auto",
-    "prediction_enabled": "auto",
-    "adversarial_enabled": false,
-    "simulation_enabled": false,
-    "architecture_enabled": false,
-    "ab_test_ratio": 0.2,
-    "anomaly_threshold": 3.0
-  }
-}
-```
+- `adaptive_enabled` (off): `true` makes the number of parallel jobs follow how well the last runs went.
+- `architecture_enabled` (`false`): `true` turns on `shipwright architecture`.
 
-**Default configuration** (written by `daemon init` to `.claude/daemon-config.json`):
-
-- `enabled: "auto"` — Master switch. On when the Claude CLI is detected.
-- `optimization_enabled: "auto"` — Learn from every pipeline run
-- `prediction_enabled: "auto"` — Risk assessment before pipeline starts
-
-Enable additional modules as your workflows mature:
-
-- `composer_enabled` — Custom pipelines based on issue analysis, set to `"auto"` by default (advanced)
-- `architecture_enabled: true` — Enforce architectural patterns (requires initial model build)
+`daemon init` still writes others: `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They belonged to the older bash modules and **have no effect**.
 
 ## Intelligence Core
 
@@ -2062,69 +2060,33 @@ shipwright pipeline-composer downgrade <pipeline-json> test
 
 ## Self-Optimization
 
-The `sw-self-optimize.sh` module learns from every pipeline run and automatically tunes configuration.
+Every run writes how it went to the run journal. The daemon reads that history again for each issue it starts, so a finished run counts at once. It counts only runs of the same repository.
 
-### Outcome Analysis
+### What the Daemon Learns
 
-Records metrics from each completed pipeline:
+With `auto_template`, the daemon chooses the template for an issue from the last runs:
+
+| What the history says                                                | What the daemon does                                       |
+| -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| The red team broke a change in one of the last 10 runs               | Uses `enterprise`                                          |
+| The last 10 runs score under 60 (at least 5 runs)                    | Uses `full`                                                |
+| Another template shipped more often than yours (at least 3 runs each) | Uses that one                                              |
+| Several issues met the same failure in the last 30 days              | Its patrol reports the failure, from 3 issues on by default |
+
+A run that ships at once scores 100, one that had to repair itself 50, and a failed one 0. The `template_map` always goes first.
+
+### Looking at It Yourself
 
 ```bash
-shipwright optimize analyze-outcome .claude/pipeline-state.md
+shipwright optimize report   # template success rates of your runs
+shipwright optimize tune     # the same, also saved to ~/.shipwright/optimization/
 ```
 
-Tracks: complexity, template used, result, iterations, cost, and per-stage outcomes.
-
-### Template Tuning
-
-Analyzes success/failure rates per template and label combination:
-
-```bash
-shipwright optimize tune
-```
-
-Adjusts template weights over time:
-
-```json
-{
-  "standard|feature": 1.1,
-  "standard|bugfix": 0.9,
-  "fast|hotfix": 1.0
-}
-```
-
-### Iteration Learning
-
-Builds a prediction model for build iterations by complexity:
-
-```json
-{
-  "low": { "mean": 3.2, "stddev": 1.1, "samples": 24 },
-  "medium": { "mean": 8.5, "stddev": 2.3, "samples": 18 },
-  "high": { "mean": 15.2, "stddev": 4.1, "samples": 12 }
-}
-```
+`shipwright optimize analyze-outcome <state-file>` adds a run that is not in the history, such as one from another machine.
 
 ### Model Routing
 
-Tracks per-stage model success rates and recommends cheaper models when viable:
-
-```json
-{
-  "build": {
-    "recommended": "sonnet",
-    "sonnet_rate": 92.5,
-    "opus_rate": 95.0,
-    "sonnet_samples": 20,
-    "opus_samples": 5
-  }
-}
-```
-
-Switches from Opus to Sonnet when Sonnet achieves 90%+ success rate with sufficient samples.
-
-The legacy bash model routing (`SW_LEGACY_MODEL_ROUTING`) has been retired (#8813); models resolve
-through `config/models.json` aliases and the [adaptive compute router](#adaptive-compute-router) is
-the sole model authority.
+The [adaptive compute router](#adaptive-compute-router) chooses the model. It keeps the outcome of each choice and moves an issue size up a tier after more than half of its runs failed.
 
 ### Context Efficiency Closed Loop
 
@@ -2163,19 +2125,29 @@ Returns:
 
 `triage`, `pm` and `intelligence` use the same score.
 
-### Anomaly Detection
+### Slow Stages
 
-Compares a stage's duration in seconds with its baseline:
+When a stage of the pipeline ends, Shipwright compares its time with the median of its last 20 good runs in this repository. Over twice as long, the run says so and writes the event `prediction.anomaly`:
+
+```text
+⚠ Stage build took 12 min; it usually takes 3 min
+```
+
+It needs 5 earlier runs of the stage, and says nothing about a stage of under a minute. To ask by hand:
 
 ```bash
 shipwright predict anomaly build 900
 ```
 
-Returns: `normal`, `warning`, or `critical` based on deviation from historical baseline.
+Returns `normal`, `warning` (over twice the usual time) or `critical` (over three times). `shipwright predict baseline` keeps a baseline of your own for a metric.
 
-### Preventative Injection
+### Failures That Come Back
 
-Injects prevention context into stages based on memory patterns for similar work.
+```bash
+shipwright predict prevent test
+```
+
+Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
 
 ## Independent Review
 
@@ -2257,48 +2229,13 @@ shipwright architecture validate <diff> [model]      # Validate against model
 shipwright architecture evolve <model> <changes>     # Evolve model
 ```
 
-## Configuration Reference
-
-All intelligence settings go in `.claude/daemon-config.json` under `intelligence`:
-
-| Setting                | Default  | Purpose                                              |
-| ---------------------- | -------- | ---------------------------------------------------- |
-| `enabled`              | `"auto"` | Master switch (on when the Claude CLI is detected)   |
-| `cache_ttl_seconds`    | `3600`   | How long analysis results are cached                 |
-| `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                  |
-| `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics             |
-| `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection         |
-| `adversarial_enabled`  | `false`  | No effect since v7.0 (module retired)                |
-| `simulation_enabled`   | `false`  | No effect since v7.0 (module retired)                |
-| `architecture_enabled` | `false`  | Enable architecture rule enforcement                 |
-| `ab_test_ratio`        | `0.2`    | Fraction of runs using composed pipelines (A/B test) |
-| `anomaly_threshold`    | `3.0`    | Standard deviations from baseline for anomaly alert  |
-
 ## Performance Considerations
 
 ### Caching
 
-Intelligence analysis results are cached to avoid repeated Claude calls. Cache TTL defaults to 1 hour but can be customized:
-
-- **Issue analysis** — Cached by title+body hash
-- **Pipeline composition** — Cached by analysis+budget hash
-- **Memory search** — Cached by context+directory hash
-- **Risk assessment** — Cached per-issue
+`shipwright intelligence` keeps its answers in `.claude/intelligence-cache.json`, by the text of the issue.
 
 To clear the cache, delete `.claude/intelligence-cache.json`.
-
-### Feature Flag Interactions
-
-Optimization and prediction default to `"auto"`, which turns them on when the Claude CLI is detected. Enable additional features in order of impact:
-
-1. **Default:** `optimization_enabled` + `prediction_enabled` set to `"auto"` — Active when the Claude CLI is detected
-2. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
-
-The default configuration gives immediate feedback without slowing pipelines significantly.
-
-### A/B Testing
-
-With `composer_enabled: true`, `ab_test_ratio` controls how often composed pipelines are used. Set to 0.1 (10%) initially to compare against standard templates before full rollout.
 
 ## Monitoring Intelligence
 
@@ -2318,14 +2255,6 @@ shipwright optimize report
 
 Shows last 7 days of metrics, template weights, model routing recommendations, and iteration model statistics.
 
-### Check Predictive Alerts
-
-Prediction findings are logged to `~/.shipwright/events.jsonl` with type `prediction.*`:
-
-```bash
-grep 'prediction' ~/.shipwright/events.jsonl | tail -20
-```
-
 ### Architecture Model Status
 
 ```bash
@@ -2333,15 +2262,6 @@ cat ~/.shipwright/memory/<repo-hash>/architecture.json | jq .
 ```
 
 ## Troubleshooting
-
-### Intelligence Disabled or Unavailable
-
-Ensure `intelligence.enabled` is `"auto"` or `true` in daemon config and the Claude CLI is available:
-
-```bash
-which claude
-claude --version
-```
 
 ### Cache Stale or Growing
 
@@ -2353,9 +2273,9 @@ rm .claude/intelligence-cache.json
 
 Monitor cache size — it grows as more unique issues are analyzed. Clear periodically if size exceeds 10MB.
 
-### Anomalies Not Detected
+### No Word About a Slow Stage
 
-Set baseline by running several pipelines, then enable anomaly detection. Threshold is configurable via `anomaly_threshold` (default: 3.0 standard deviations).
+A stage needs 5 good runs in this repository before Shipwright knows its usual time.
 
 ### Architecture Violations Not Found
 
@@ -2584,8 +2504,11 @@ shipwright memory show
 # View cross-repo learnings
 shipwright memory show --global
 
-# Search memory for a keyword
-shipwright memory search "auth"
+# Search failures, decisions and lessons by their words
+shipwright memory search "expired token"
+
+# Search by meaning: Claude picks the entries that help
+shipwright memory search --semantic "why are users logged out?"
 
 # Show memory statistics
 shipwright memory stats
@@ -2618,7 +2541,8 @@ When a pipeline runs, each stage receives tailored context from memory:
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
 | `shipwright memory ab-report`        | Show whether lessons from runs help          |
-| `shipwright memory search <keyword>` | Search across all memory categories          |
+| `shipwright memory search <words>`   | Search failures, decisions and lessons       |
+| `shipwright memory search --semantic <question>` | The same by meaning, with one call to Claude |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
 | `shipwright memory export`           | Export repo memory as JSON to stdout         |
 | `shipwright memory import <file>`    | Import memory from a JSON file               |
@@ -2626,57 +2550,53 @@ When a pipeline runs, each stage receives tailored context from memory:
 
 ### Pipeline Integration Commands
 
-These are called automatically by the pipeline, but can also be used manually:
+For scripts and for use by hand:
 
 | Command                                           | Description                                 |
 | ------------------------------------------------- | ------------------------------------------- |
 | `shipwright memory capture <state> <artifacts>`   | Capture learnings from a completed pipeline |
 | `shipwright memory inject <stage>`                | Output context block for a pipeline stage   |
-| `shipwright memory pattern project`               | Detect and record codebase patterns         |
+| `shipwright memory pattern`                       | Detect the language, framework and tests    |
+| `shipwright memory pattern <type> <text>`         | Record a codebase pattern in your own words |
 | `shipwright memory metric <name> <value>`         | Update a performance baseline               |
 | `shipwright memory decision <type> <summary>`     | Record a design decision                    |
 | `shipwright memory analyze-failure <log> <stage>` | AI-powered root cause analysis              |
 
 ## AI Failure Analysis
 
-When a pipeline fails, `analyze-failure` sends the last 200 lines of log output to Claude for root cause analysis. The response categorizes the failure and suggests a fix:
+`analyze-failure` sends the last 200 lines of a log to Claude, which names the root cause and a fix. The failure is kept in memory together with its fix:
 
 ```bash
 shipwright memory analyze-failure .claude/pipeline-artifacts/test-results.log test
-# ✓ Failure analyzed: [test_failure] Missing mock for auth service → Fix: Add jest.mock('./auth') to test setup
+# {
+#   "stage": "test",
+#   "class": "execution",
+#   "root_cause": "The auth service is not mocked, so the test calls the real one",
+#   "fix": "Mock ./auth in the test setup",
+#   "source": "claude"
+# }
 ```
 
-Failure categories: `test_failure`, `build_error`, `lint_error`, `timeout`, `dependency`, `flaky`, `config`.
+When Claude gives no answer, word rules name the `class` alone, `source` is `rules`, and nothing is kept.
 
 ## Storage
 
-Memory is stored per-repo at `~/.shipwright/memory/<repo-hash>/`:
-
-| File             | Contents                                                  |
-| ---------------- | --------------------------------------------------------- |
-| `patterns.json`  | Project type, framework, conventions, known issues        |
-| `failures.json`  | Failure patterns with frequency and fixes (capped at 100) |
-| `decisions.json` | Design decisions / ADRs (capped at 100)                   |
-| `metrics.json`   | Performance baselines with regression detection           |
-
-Cross-repo learnings are stored separately in `~/.shipwright/memory/global.json` (capped at 50 entries).
+Memory is kept per repository in the run database, `~/.shipwright/durability.db`, or in the shared Postgres when machines share one. Failure patterns and what holds for every repository are there too. Files under `~/.shipwright/memory/` that an older version wrote are still read when the database holds nothing for the repository.
 
 ## Tips
 
 - **Memory improves over time** — The first pipeline has no context, but each run adds learnings that improve future runs.
 - **Export before major refactors** — If you're restructuring the codebase, export memory first. The patterns file may need to be re-captured.
-- **Regression detection** — When a metric increases by more than 20% from its baseline, Shipwright emits a warning and logs a regression event.
+- **Regression detection** — When a metric increases by more than 20% from its baseline, `shipwright memory metric` prints a warning.
 - **Cross-repo patterns** — Global memory captures review feedback across all repos, so common mistakes in one project inform reviews in another.
 
-## Intelligence-Powered Memory
+## What Runs Learn by Themselves
 
-When the intelligence layer is enabled, two memory features are enhanced:
+A pipeline that repairs a failed check keeps the failure together with the change that fixed it. A later run in the same repository gets the lessons that fit its task or its failure. A lesson that was shown and did not keep its failure away is retired. `shipwright memory show` lists them, and `shipwright context gather` puts them in its bundle.
 
-**AI-Ranked Search** — `intelligence_search_memory` uses Claude to rank memory entries by relevance to the current context, returning the most useful patterns instead of a keyword dump.
+The daemon also reads the history of its runs before it picks a template.
 
-**Memory Evolution** — The self-optimization module automatically prunes patterns not confirmed in 30 days, strengthens patterns seen 3+ times recently, and promotes recurring cross-repo patterns to global memory.
-
-See the [Intelligence guide](/shipwright/guides/intelligence/) for details on self-optimization and memory evolution.
+See the [Intelligence guide](/shipwright/guides/intelligence/) for what it learns from it.
 
 ---
 # Delivery Pipeline
@@ -3460,7 +3380,7 @@ in an HTML comment or invisible Unicode used to reach the model unseen. Now (`sc
   `shipwright:input-reviewed` (`SW_UNTRUSTED_REVIEWED_LABEL`) to let it through.
 
 The same treatment covers `sw-decompose` (a suspect issue is refused, because the answer becomes new
-issues), `sw-triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
+issues), `shipwright triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
 labels), the daemon's issue analysis, and the context bundle.
 
 <Aside type="note">
@@ -4325,7 +4245,7 @@ retry hands it to the builder.
 | `SW_ACCEPTANCE`, `acceptance.mode`, `--acceptance` | `enforce` (default): no proven-red tests after 3 tries stops the run. `warn`: report only. `off`: skip (the ablation arm). `--tdd` means `enforce`. |
 | `acceptance.attempts` | Writer attempts (default 3) |
 | `SW_ACCEPTANCE_COMMAND`, `acceptance.command` | A JSON argv that runs one file, e.g. `["bun","test","{file}"]`. Otherwise derived from the project's test command (bun, vitest, jest, pytest, go, cargo, npm and others). Never a shell string. |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass. `off`: skip it. |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass, or that reject a correct change. `off`: skip it. |
 
 A change with no observable behaviour can be answered `not_testable` with a reason; the run records
 it and continues.
@@ -4892,14 +4812,16 @@ Shipwright includes several advanced features for production-grade autonomous ag
 
 ## Heartbeats
 
-Agent heartbeats provide liveness monitoring for running pipeline jobs. The pipeline writes periodic heartbeat files that can be checked by the daemon, dashboard, and doctor to detect stale or crashed jobs.
+A pipeline run writes a heartbeat while it works, so the other commands and the dashboard know that it lives and where it is.
 
 ### How It Works
 
-1. When a pipeline starts, it begins writing heartbeat files every 30 seconds
-2. Each heartbeat file contains the job ID, timestamp, current stage, and process info
-3. The daemon warns about a job that shows no sign of life for 30 minutes (`health.stale_timeout_s`, 1800)
-4. The doctor includes heartbeat health in its diagnostic output
+1. The run writes its heartbeat when a stage begins, and every 30 seconds during the stage
+2. The heartbeat names the process, the issue and the stage, and says how much memory and CPU the process uses
+3. The heartbeat goes when the run ends, waits for a person, or is stopped with a signal
+4. A run that hangs, or is killed outright, leaves its last heartbeat. After 5 minutes `stall-detector` reports it
+
+The daemon looks at more than this: it warns about a job that prints and changes nothing for 30 minutes (`health.stale_timeout_s`, 1800).
 
 ### Storage
 
@@ -4907,11 +4829,14 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```json
 {
-  "job_id": "pipeline-42-1707500000",
-  "timestamp": "2026-02-09T12:00:00Z",
-  "stage": "build",
   "pid": 12345,
-  "issue": 42
+  "issue": 42,
+  "stage": "build",
+  "iteration": null,
+  "memory_mb": 212,
+  "cpu_pct": 3,
+  "last_activity": "Working on build",
+  "updated_at": "2026-12-25T12:00:00.000Z"
 }
 ```
 
@@ -4919,8 +4844,11 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```bash
 shipwright heartbeat list              # Show all active heartbeats
-shipwright heartbeat check <job-id>    # Check specific job
-shipwright heartbeat clear             # Remove stale heartbeats
+shipwright heartbeat check <job-id>    # Is this job alive?
+shipwright heartbeat clear <job-id>    # Forget a job
+shipwright stall-detector status       # How many runs work, and which have stalled
+shipwright stall-detector watch        # Tell of each run that stalls, until Ctrl-C
+shipwright stall-detector abort <job-id>  # Stop a run and forget its heartbeat
 ```
 
 ### Integration Points
@@ -4928,7 +4856,7 @@ shipwright heartbeat clear             # Remove stale heartbeats
 | Component     | How It Uses Heartbeats                  |
 | ------------- | --------------------------------------- |
 | **Pipeline**  | Writes heartbeats during execution      |
-| **Daemon**    | Checks for stale jobs, triggers cleanup |
+| **Cleanup**   | Removes stale heartbeats                |
 | **Dashboard** | Shows live agent status                 |
 | **Doctor**    | Reports heartbeat health in diagnostics |
 | **Status**    | Displays agent heartbeat section        |
@@ -5032,7 +4960,7 @@ Health checks verify:
 
 ### Integration with Daemon
 
-When remote machines are registered, the daemon can distribute pipeline jobs across them. The fleet rebalancer monitors load and reassigns work to underutilized machines.
+The registry is for checking your machines; the daemon does not send jobs to them. To let machines share the work, set the same `SHIPWRIGHT_DATABASE_URL` on each and start a daemon there: they then take issues from one queue.
 
 ### Integration with Doctor
 
@@ -5050,7 +4978,7 @@ The older adversarial review and developer simulation modules were retired with 
 
 ### Architecture Enforcer
 
-Maintains a living architectural model of your codebase — layers, patterns, conventions, and dependencies. On subsequent pipelines, changes are validated against this model. Violations are flagged before PR creation. When legitimate architectural evolution is detected, the model updates automatically.
+Maintains a living architectural model of your codebase — layers, patterns, conventions, and dependencies. On subsequent pipelines, changes are validated against this model. Violations are flagged before PR creation. After a deliberate change, `shipwright architecture evolve` updates the model.
 
 The model is stored per-repo at `~/.shipwright/memory/<repo-hash>/architecture.json`. Enable with `intelligence.architecture_enabled` in daemon-config.json.
 
@@ -5064,31 +4992,17 @@ shipwright architecture validate "$(git diff main)"
 
 ### Self-Optimization
 
-The self-optimization module learns from every pipeline run and tunes system parameters:
-
-- **Outcome analysis** — extracts what worked, what failed, and why after each pipeline
-- **Template tuning** — adjusts template selection weights based on success/failure rates per issue type
-- **Model routing** — A/B tests cheaper models on 20% of stages; if success rate holds, makes them the default
-- **Iteration estimation** — builds prediction models for how many iterations each complexity level needs
-- **Memory evolution** — prunes stale patterns, strengthens confirmed ones, promotes cross-repo learnings
-
-Data is stored at `~/.shipwright/optimization/`. Enable with `intelligence.optimization_enabled` in daemon-config.json.
+The daemon learns from the history of its runs in the same repository, without a command: which template ships most often, how well the last 10 runs went, and which failures several issues met. See [Self-Optimization](/shipwright/guides/intelligence/#self-optimization).
 
 ### Predictive Analytics
 
-Predicts failures before they happen and takes preventative action:
-
-- **Risk assessment** — before any pipeline starts, estimates overall risk and identifies high-risk stages
-- **Anomaly detection** — during pipeline execution, compares metrics against baselines and alerts on deviations
-- **Failure prevention** — injects contextual warnings from memory into stages where similar issues have previously failed
-
-Enable with `intelligence.prediction_enabled` in daemon-config.json.
+- **Risk assessment**: `shipwright predict risk`, `triage` and `pm` score how costly a wrong change would be
+- **Slow stages**: a run says so when a stage took over twice its usual time
+- **Failures that come back**: a run is shown the lessons of earlier runs, and `shipwright predict prevent` lists the failures that several issues met
 
 ### Pipeline Composer
 
-Generates custom pipeline configurations by adjusting stage timeouts, iteration counts, and model routing based on codebase analysis. Replaces static template selection with dynamic composition tailored to your specific code patterns.
-
-Enable with `intelligence.composer_enabled` in daemon-config.json.
+`shipwright pipeline-composer` builds a stage list from an analysis of an issue. The pipeline does not use it by itself.
 
 ---
 
@@ -5327,6 +5241,7 @@ Background daemon for autonomous issue processing with intelligent triage, adapt
 | `--config <path>` | Path to daemon-config.json              | `.claude/daemon-config.json` |
 | `--detach`, `-d`  | Run in a detached tmux session          | off                          |
 | `--no-github`     | Disable GitHub API calls (dry-run mode) | off                          |
+| `--repo <owner/name>` | Work for this repository next to the daemons of others (all commands but `init`) | off |
 
 **Metrics flags:**
 
@@ -5349,6 +5264,7 @@ shipwright daemon init                           # Generate config file
 shipwright daemon start                          # Start watching in foreground
 shipwright daemon start --detach                 # Start in background tmux session
 shipwright daemon start --config my-config.json  # Custom config
+shipwright daemon start --repo acme/web          # Next to the daemons of other repositories
 shipwright daemon status                         # Show active jobs and queue
 shipwright daemon stop                           # Graceful shutdown
 shipwright daemon logs --follow                  # Tail the daemon log
@@ -5441,7 +5357,7 @@ Persistent learning and context system. Captures pipeline learnings, failure pat
 | ------------------------------------ | ----------------------------------- |
 | `shipwright memory show`             | Display memory for current repo     |
 | `shipwright memory show --global`    | Display cross-repo learnings        |
-| `shipwright memory search <keyword>` | Search memory for a keyword         |
+| `shipwright memory search <words>`   | Search memory by words, or by meaning with `--semantic` |
 | `shipwright memory stats`            | Show memory size, age, and hit rate |
 | `shipwright memory export`           | Export memory as JSON               |
 | `shipwright memory import <file>`    | Import memory from JSON             |
@@ -5607,13 +5523,13 @@ Only use `--host 0.0.0.0` on a trusted network, since it exposes the dashboard b
 
 ### `shipwright heartbeat`
 
-Agent liveness monitoring. Heartbeats are written automatically by pipeline agents and checked by the daemon for stale job detection.
+Agent liveness monitoring. A pipeline run writes a heartbeat every 30 seconds, and `shipwright stall-detector` reports a run that stopped writing.
 
 | Subcommand                            | Description                      |
 | ------------------------------------- | -------------------------------- |
 | `shipwright heartbeat list`           | Show all active heartbeats       |
 | `shipwright heartbeat check <job-id>` | Check if a specific job is alive |
-| `shipwright heartbeat clear`          | Remove stale heartbeats          |
+| `shipwright heartbeat clear <job-id>` | Forget a job                     |
 
 Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`.
 
@@ -5720,14 +5636,15 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 | Subcommand                    | Description                                |
 | ----------------------------- | ------------------------------------------ |
 | `shipwright predict risk`     | Pre-pipeline risk assessment               |
-| `shipwright predict anomaly`  | Compare metrics against running baselines  |
-| `shipwright predict baseline` | Update running metric baselines (EMA)      |
+| `shipwright predict anomaly`  | Compare a stage with its usual time        |
+| `shipwright predict baseline` | Keep a baseline of your own for a metric   |
+| `shipwright predict prevent`  | Failures of a stage that issues met again  |
 
 **Examples:**
 
 ```bash
-shipwright predict risk '{"title":"Add payment","complexity":7}'
-shipwright predict anomaly build duration 45.3
+shipwright predict risk "Rewrite the payment flow"
+shipwright predict anomaly build 900
 ```
 
 ### `shipwright architecture`
@@ -5750,23 +5667,7 @@ shipwright architecture evolve architecture.json "Added event-driven patterns"
 
 **Configuration:**
 
-All intelligence features are controlled via feature flags in `.claude/daemon-config.json`:
-
-```json
-{
-  "intelligence": {
-    "composer_enabled": "auto",
-    "optimization_enabled": "auto",
-    "prediction_enabled": "auto",
-    "adaptive_enabled": "auto",
-    "adversarial_enabled": false,
-    "simulation_enabled": false,
-    "architecture_enabled": false
-  }
-}
-```
-
-`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The architecture flag defaults to `false`. The adversarial and simulation flags have no effect since v7.0.
+`shipwright architecture` needs `"architecture_enabled": true` under `intelligence` in `.claude/daemon-config.json`. The other commands need no setting.
 
 See [Intelligence guide](/shipwright/guides/intelligence/) for detailed setup and examples.
 
@@ -6140,7 +6041,7 @@ Selects the pipeline template from issue labels, the quality of recent work and 
 When `auto_template` is enabled, template selection uses this priority:
 
 1. **`template_map`**: label words that you map to a template
-2. **Recent work**: critical findings or more than 40% failed changes → `enterprise`, low quality → `full`
+2. **Recent work** in this repository: the red team broke a change in one of the last 10 runs → `enterprise`; an average score under 60 → `full` (100 for a run that ships at once, 50 for one that repaired itself, 0 for a failed one; at least 5 runs)
 3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
 4. **Your default**, `pipeline_template`
 
@@ -6204,7 +6105,7 @@ Watch issues across all repositories in a GitHub organization.
 | ------------- | -------- | ----------------------------------------------------------- |
 | `watch_mode`  | `"repo"` | `"repo"` for single repo, `"org"` for org-wide              |
 | `org`         | `null`   | GitHub organization name (required for org mode)            |
-| `repo_filter` | `null`   | Regex filter for repository names (e.g. `"api-.*\|web-.*"`) |
+| `repo_filter` | `null`   | Regex that has to fit the whole repository name (e.g. `"api-.*\|web-.*"`) |
 
 ### Patrol Settings
 
@@ -6309,34 +6210,12 @@ Monitors pipeline success rates and alerts on quality declines.
 
 ## Intelligence Configuration
 
-The intelligence layer adds semantic codebase analysis, predictive risk assessment, and self-optimization to the daemon. All intelligence features are optional and configured in the `intelligence` section of `.claude/daemon-config.json`.
+| Field                               | Default  | Description                                                                                          |
+| ----------------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `intelligence.adaptive_enabled`     | `false`  | `true` makes the number of parallel jobs follow how well the last runs went                          |
+| `intelligence.architecture_enabled` | `false`  | Turns on `shipwright architecture`                                                                    |
 
-### Core Intelligence Settings
-
-| Field                            | Default | Description                                                                            |
-| -------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `intelligence.enabled`           | `auto`  | Master switch: `auto` enables when Claude CLI is available; `true`/`false` to override |
-| `intelligence.cache_ttl_seconds` | `3600`  | Cache duration for intelligence responses (prevents re-analyzing the same issue)       |
-
-### Intelligence Feature Flags
-
-| Field                               | Default  | Description                                                                     |
-| ----------------------------------- | -------- | ------------------------------------------------------------------------------- |
-| `intelligence.composer_enabled`     | `"auto"` | Enable dynamic pipeline composition (replaces static template selection)        |
-| `intelligence.optimization_enabled` | `"auto"` | Enable self-optimization (outcome analysis, template tuning, model A/B testing) |
-| `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection)                |
-| `intelligence.adversarial_enabled`  | `false`  | Enable adversarial code review (red-team review after primary agent)            |
-| `intelligence.simulation_enabled`   | `false`  | Enable developer simulation (simulated PR review with multiple personas)        |
-| `intelligence.architecture_enabled` | `false`  | Enable architecture enforcer (living architectural model and validation)        |
-
-### Intelligence Tuning Parameters
-
-| Field                            | Default | Description                                               |
-| -------------------------------- | ------- | --------------------------------------------------------- |
-| `intelligence.ab_test_ratio`     | `0.2`   | Fraction of runs using composed pipelines for A/B testing |
-| `intelligence.anomaly_threshold` | `3.0`   | Standard deviations for anomaly detection                 |
-
-All intelligence features degrade gracefully when disabled or when Claude API calls fail. The system falls back to existing static behavior.
+`daemon init` still writes `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They have no effect: what Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
 
 ## Context Engineering Configuration
 
@@ -6362,6 +6241,18 @@ Scaling factors (takes the minimum):
 - **Budget**: remaining daily budget / `estimated_cost_per_job_usd`
 - **Queue**: current demand (active + queued issues)
 
+## Oversight Board
+
+`shipwright oversight review --pr <N>` and `shipwright oversight gate --diff <file>` have a board of reviewers read a change and vote. Each member is Claude with that member's role. The gate exits with 0 only when the board approved; a member that can't be reached does not vote. The settings are in `~/.shipwright/oversight/`, and `shipwright oversight members` makes them.
+
+| File           | Field                 | Default                               | Description                                                                 |
+| -------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `members.json` | `id`, `role`          | security, architecture, reliability   | The reviewers, and what each one looks at                                   |
+| `members.json` | `weight`              | `1.5`, `1.2`, `1.0`                   | How much a member's vote counts                                             |
+| `config.json`  | `quorum`              | `2`                                   | How many members have to vote. With fewer the verdict is `pending`          |
+| `config.json`  | `approval_threshold`  | `0.67`                                | The share of the voting weight that approves or rejects, more than `0.5`    |
+| `config.json`  | `auto_escalate_tier2` | `true`                                | When neither side has that share, a senior reviewer decides                 |
+
 ## Worker Pool Configuration
 
 For fleet operations, distribute workers across multiple repositories.
@@ -6372,7 +6263,7 @@ For fleet operations, distribute workers across multiple repositories.
 | `worker_pool.total_workers`              | `12`    | Total workers to distribute across repos     |
 | `worker_pool.rebalance_interval_seconds` | `120`   | Seconds between rebalance cycles             |
 
-When enabled, the fleet rebalancer runs in the background and redistributes workers every N seconds. Repos with more queued issues get more workers. Each repo always gets at least 1 worker.
+When enabled, each daemon of the fleet works out its share of the workers every N seconds. Repos with more queued issues get more workers, and each repo always gets at least 1. The share takes the place of `max_parallel`; a daemon with `auto_scale` takes the smaller of the two.
 
 ## Fleet Configuration
 
@@ -6460,7 +6351,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
@@ -6992,6 +6883,7 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
+| `close_gaps` | test | `false` skips the round that adds tests. Without it, a run that may merge by itself tries small wrong versions of the change. When the tests catch fewer than 80%, an agent gets one round to add tests, for half of what is left of the budget and at most $2. Only added test lines that catch more wrong versions are kept, and the round never fails a run |
 | `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
 | `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
 | `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
@@ -8313,8 +8205,8 @@ USAGE
 COMMANDS
   show                        Display memory for current repo
   show --global               Display cross-repo learnings
-  search <keyword>            Search memory for keyword
-  search --semantic <query>   Semantic search across memory
+  search <words>              Search failures, decisions and lessons by words
+  search --semantic <query>   Search by meaning: Claude picks the entries that help
   forget --all                Clear memory for current repo
   export                      Export memory as JSON
   import <file>               Import memory from JSON
@@ -8323,7 +8215,8 @@ COMMANDS
 PIPELINE INTEGRATION
   capture <state> <artifacts> Capture pipeline learnings
   inject <stage_id>           Inject context for a stage
-  pattern <type> [data]       Record a codebase pattern
+  pattern                     Detect the project's language, framework and test runner
+  pattern <type> <text>       Record a codebase pattern
   metric <name> <value>       Update a performance baseline
   decision <type> <summary>   Record a design decision
   analyze-failure <log> <st>  Analyze failure root cause
@@ -8924,7 +8817,7 @@ shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NA
 
 ## `stall-detector`
 
-Detect stalled pipeline heartbeats and abort stuck worker runs
+Find runs that hang or died, and stop them
 
 ```text
 shipwright stall-detector <check|watch|abort|status|config|help> [args]
@@ -9106,12 +8999,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 ```
 
 ## `trust`
@@ -9198,14 +9093,14 @@ EXIT CODES
 
 ## `vitals`
 
-Real-time pipeline health scoring, adaptive limits, and budget trajectory
+How healthy a pipeline run is, from its stages, build rounds and budget
 
 ```text
 USAGE
   shipwright vitals [options]
 
 OPTIONS
-  --issue <N>           Issue number to check
+  --issue <N>           The last run of this issue (default: the run of this checkout)
   --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
   --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
   --json                Output raw JSON instead of dashboard
@@ -9215,8 +9110,9 @@ OPTIONS
   --help                Show this help
 
 SIGNALS
-  Momentum       (35%)  Stage advancement, iteration progress, diff growth
-  Convergence    (30%)  Error count trend across cycles
+  Read from the run history: every finished stage and every tested round of the build loop.
+  Momentum       (35%)  Stage advancement, build rounds, diff growth
+  Convergence    (30%)  Whether what failed before works now
   Budget         (20%)  Remaining budget vs burn rate
   Error Maturity (15%)  Unique errors vs total errors
 ```

@@ -26,7 +26,7 @@ const oneAtATime: Rule = ({ liveAtOnce, spawns }) => {
   // The watcher finds pipelines by their command line: when that changes, it must not go blind.
   if (spawns.length > 0 && liveAtOnce.size === 0) return ["no running pipeline was ever seen"];
   return [...liveAtOnce].flatMap(([issue, n]) =>
-    n > 1 ? [`${n} pipelines for issue #${issue} were alive at the same time`] : [],
+    n > 1 ? [`${n} pipelines for issue ${issue} were alive at the same time`] : [],
   );
 };
 

@@ -5,7 +5,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -57,6 +56,8 @@ export interface WorldOptions {
   readonly prepare?: (work: string, env: Readonly<Record<string, string>>) => void;
   /** Files the project has beside the usual ones. */
   readonly files?: Readonly<Record<string, string>>;
+  /** Names of more repositories of the same owner, each with the usual small project. */
+  readonly alongside?: readonly string[];
   readonly daemon?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
   /** Sets `shipwright cost budget` before anything runs. */
@@ -65,17 +66,18 @@ export interface WorldOptions {
 
 function makeProject(
   root: string,
+  name: string,
   daemon: object,
   files: Readonly<Record<string, string>>,
   fill?: (work: string) => void,
 ): { work: string; git: FakeGitRemote } {
-  const work = join(root, "home", "code", "calc");
-  const bare = join(root, "github", "calc.git");
+  const work = join(root, "home", "code", name);
+  const bare = join(root, "github", `${name}.git`);
   mkdirSync(join(work, ".claude"), { recursive: true });
   fill?.(work);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(work, name)), { recursive: true });
-    writeFileSync(join(work, name), text);
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(work, file)), { recursive: true });
+    writeFileSync(join(work, file), text);
   }
   writeFileSync(join(work, ".claude", "daemon-config.json"), JSON.stringify(daemon));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: work, stdio: "pipe" });
@@ -89,6 +91,19 @@ function makeProject(
   git("fetch", "-q", "origin");
   git("branch", "-q", "--set-upstream-to=origin/main");
   return { work, git: new FakeGitRemote(bare) };
+}
+
+/** Gives the folders the addresses that repositories on GitHub have; git still goes to this disk. */
+function addressAsGithub(root: string, names: readonly string[]): void {
+  const config = names.map(
+    (n) =>
+      `[url "${join(root, "github", n)}.git"]\n  insteadOf = https://github.com/acme/${n}.git\n`,
+  );
+  writeFileSync(join(root, "home", ".gitconfig"), config.join(""));
+  for (const n of names) {
+    const url = `https://github.com/acme/${n}.git`;
+    execFileSync("git", ["remote", "set-url", "origin", url], { cwd: join(root, "home/code", n) });
+  }
 }
 
 /** The same steps with shorter waits: the shipped template polls GitHub once a minute. */
@@ -128,6 +143,8 @@ function worldEnv(
   return {
     ...host,
     HOME: home,
+    // A fleet starts its daemons in tmux: never in the one of the person at this computer.
+    TMUX_TMPDIR: root,
     PATH: `${join(home, "bin")}:${join(home, ".bun", "bin")}:${host.PATH}`,
     ...modelEnv(modelUrl),
     NO_PROXY: "127.0.0.1,localhost",
@@ -143,12 +160,12 @@ function worldEnv(
 export function createWorld(opts: WorldOptions) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-factory-")));
   const home = join(root, "home");
-  const { work, git } = makeProject(
-    root,
-    { ...DAEMON, ...opts.daemon },
-    { ...(opts.fill ? {} : (opts.project ?? PROJECT)), ...opts.files },
-    opts.fill,
-  );
+  const daemon = { ...DAEMON, ...opts.daemon };
+  const files = { ...(opts.fill ? {} : (opts.project ?? PROJECT)), ...opts.files };
+  const { work, git } = makeProject(root, "calc", daemon, files, opts.fill);
+  const alongside = opts.alongside ?? [];
+  const others = alongside.map((n) => [`acme/${n}`, makeProject(root, n, daemon, files).git]);
+  if (alongside.length > 0) addressAsGithub(root, ["calc", ...alongside]);
   const stages = quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });
@@ -161,7 +178,12 @@ export function createWorld(opts: WorldOptions) {
     calls.push({ at: Date.now(), call });
     return respond?.(call) ?? { status: 500 };
   });
-  const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
+  const github = startFakeGithub(
+    join(home, "bin"),
+    git,
+    opts.githubFault,
+    Object.fromEntries(others),
+  );
   const env = worldEnv(root, respond ? model.url : null, opts.env);
   opts.prepare?.(work, env);
   const state = join(home, ".shipwright");
@@ -193,12 +215,19 @@ export function createWorld(opts: WorldOptions) {
     shipwright: run,
     /** Runs `shipwright` or `gh` in `cwd`, as a person would. */
     command,
+    /** The same world with another repository in the place of the first one. */
+    seenIn(repo: string) {
+      const host = github.others.find((h) => h.repo === repo);
+      if (!host) throw new Error(`there is no repository ${repo}`);
+      return { git: host.git, github: { ...github, store: host.store } };
+    },
     /** What the pipelines printed: all of them, or the ones of `issues`. */
     logs(issues?: readonly number[]): string {
       const dir = join(state, "logs");
       if (!existsSync(dir)) return "";
       const names = issues?.map((n) => `issue-${n}.log`);
-      const wanted = readdirSync(dir).filter((f) => names?.includes(f) ?? true);
+      const all = [...new Bun.Glob("**/*.log").scanSync(dir)].sort();
+      const wanted = all.filter((f) => names?.includes(f) ?? true);
       const files = wanted.map((f) => `── ${f}\n${readFileSync(join(dir, f), "utf8")}`);
       return files.join("\n");
     },

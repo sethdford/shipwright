@@ -215,5 +215,6 @@ export function toMetricsJsonPayload(report: DaemonMetricsReport): Record<string
       autonomy_pct: report.autonomy.autonomy_pct,
     },
     patrol: report.patrol,
+    stage_timings: report.stage_timings,
   };
 }

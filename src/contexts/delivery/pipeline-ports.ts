@@ -14,6 +14,7 @@ import type { PatchHandoffPort } from "./patch-handoff-port";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 import type { PipelineProofPort } from "./proof-ports";
 import type { SecondReviewer } from "./review-ports";
+import type { RunPulsePort } from "./run-pulse-port";
 
 export type * from "./deploy-ports";
 export type * from "./patch-handoff-port";
@@ -209,11 +210,23 @@ export interface PipelineIntelligencePort {
     labels: readonly string[],
   ): { readonly allowed: boolean; readonly reason?: string };
   routeWork?(input: {
+    readonly repoRoot: string;
     readonly title: string;
     readonly body: string;
     readonly labels: readonly string[];
     readonly issueNumber?: number;
   }): Promise<Result<PipelineRouteAdvice, AdapterError>>;
+  /** The name under which the history keeps this repository's runs. */
+  repoName?(repoRoot: string): Promise<string>;
+  /** How `seconds` compares with what the stage took in earlier runs; null while there are few. */
+  stagePace?(
+    repoRoot: string,
+    stage: string,
+    seconds: number,
+  ): Promise<{
+    readonly level: "normal" | "warning" | "critical";
+    readonly usualSeconds: number;
+  } | null>;
   recordRouteOutcome?(outcome: PipelineRouteOutcome): Promise<void>;
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
@@ -281,6 +294,7 @@ export interface PipelinePorts {
   readonly budget?: BudgetChecker;
   /** Run-scoped CI progress marker (W2-06); updated on succeeded stage transitions. */
   readonly progressMarker?: import("./loop-ports").LoopProgressMarkerPort;
+  readonly pulse?: RunPulsePort;
   readonly now: () => number;
   readonly cwd: () => string;
 }

@@ -6,12 +6,14 @@ import {
   type FleetConfig,
   type FleetRepoConfig,
   type FleetRepoState,
+  fleetName,
   parseFleetArgs,
   parseFleetConfig,
   parseFleetState,
   repoBasename,
   serializeFleetState,
-  sessionNameForRepo,
+  sessionNameFor,
+  type WorkerPool,
 } from "../domain/fleet";
 import {
   type FleetStatusRow,
@@ -49,12 +51,15 @@ function loadValidConfig(
   return parsed.config;
 }
 
+/** A daemon under the name that the fleet has for its repository. */
+type Launched = readonly [string, FleetRepoState];
+
 async function startOneRepo(
   port: FleetPort,
   io: FleetIO,
   repo: FleetRepoConfig,
   config: FleetConfig,
-): Promise<FleetRepoState | null> {
+): Promise<Launched | null> {
   const repoPath = repo.path;
   if (!port.dirExists(repoPath)) {
     io.out(`⚠ Repo not found: ${repoPath} — skipping`);
@@ -64,7 +69,8 @@ async function startOneRepo(
     io.out(`⚠ Not a git repo: ${repoPath} — skipping`);
     return null;
   }
-  const session = sessionNameForRepo(repoPath);
+  const name = fleetName(repoPath, config.repos);
+  const session = sessionNameFor(name);
   if (await port.tmuxHasSession(session)) {
     io.out(`⚠ Session already exists: ${session} — skipping`);
     return null;
@@ -73,31 +79,32 @@ async function startOneRepo(
   const userPath = `${repoPath}/.claude/daemon-config.json`;
   port.writeTextAtomic(managedPath, buildManagedDaemonConfigJson(repo, config.defaults));
   const cfgFlag = port.fileExists(userPath) ? userPath : managedPath;
-  await port.tmuxStartDaemonSession(session, repoPath, cfgFlag);
-  const name = repoBasename(repoPath);
+  const ofRepo = await port.repoName(repoPath);
+  await port.tmuxStartDaemonSession(session, repoPath, cfgFlag, ofRepo);
   io.out(`▸ Starting ${name} → tmux session ${session}`);
-  return {
+  const state = {
     path: repoPath,
+    repo: ofRepo,
     session,
     template: repo.template ?? config.defaults.pipeline_template,
     max_parallel: repo.max_parallel ?? config.defaults.max_parallel,
     started_at: port.nowIso(),
   };
+  return [name, state];
 }
 
 /** A daemon that can't work ends at once, so only the ones still there after a moment have started. */
 async function keepRunning(
   port: FleetPort,
   io: FleetIO,
-  launched: readonly FleetRepoState[],
-): Promise<readonly FleetRepoState[]> {
+  launched: readonly Launched[],
+): Promise<readonly Launched[]> {
   if (launched.length > 0) await port.settle();
-  const running: FleetRepoState[] = [];
-  for (const repo of launched) {
-    const name = repoBasename(repo.path);
+  const running: Launched[] = [];
+  for (const [name, repo] of launched) {
     if (await port.tmuxHasSession(repo.session)) {
       io.out(`✓ Started ${name}`);
-      running.push(repo);
+      running.push([name, repo]);
     } else {
       io.err(
         `✗ The daemon of ${name} ended at once. To see why, run there: shipwright daemon start`,
@@ -121,19 +128,22 @@ async function cmdFleetStart(
   const config = loadValidConfig(port, io, configPath);
   if (!config) return 1;
 
-  const launched: FleetRepoState[] = [];
+  const launched: Launched[] = [];
   for (const repo of config.repos) {
     const entry = await startOneRepo(port, io, repo, config);
     if (entry) launched.push(entry);
   }
+  const { worker_pool } = config;
+  const write = (repos: readonly Launched[]) => {
+    const all = { started_at: port.nowIso(), repos: Object.fromEntries(repos), worker_pool };
+    port.writeTextAtomic(port.fleetStatePath(), serializeFleetState(all));
+  };
+  // Before their first look too: the daemons read here how many workers they share.
+  write(launched);
   const running = await keepRunning(port, io, launched);
-  const reposState = Object.fromEntries(running.map((r) => [repoBasename(r.path), r]));
+  write(running);
   const [started, skipped] = [running.length, config.repos.length - launched.length];
   const failed = launched.length - started;
-  port.writeTextAtomic(
-    port.fleetStatePath(),
-    serializeFleetState({ started_at: port.nowIso(), repos: reposState }),
-  );
   io.out("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   io.out(`  Fleet: ${started} started`);
   if (skipped > 0) io.out(`         ${skipped} skipped`);
@@ -160,40 +170,25 @@ async function cmdFleetStop(port: FleetPort, io: FleetIO, version: string): Prom
     port.removeFile(port.fleetStatePath());
     return 0;
   }
-  if (state?.rebalancer_pid) {
-    port.stopBackgroundPid(state.rebalancer_pid);
-    io.out(`✓ Stopped worker pool rebalancer (PID: ${state.rebalancer_pid})`);
-  }
-  if (state?.distributed_loop_pid) {
-    port.stopBackgroundPid(state.distributed_loop_pid);
-    io.out(`✓ Stopped distributed worker loop (PID: ${state.distributed_loop_pid})`);
-  }
-  let stopped = 0;
-  for (const [repoName, info] of entries) {
-    if (await port.tmuxHasSession(info.session)) {
-      await port.tmuxStopSession(info.session);
-      io.out(`✓ Stopped ${repoName}`);
-      stopped++;
-    } else io.out(`⚠ Session not found: ${info.session} — already stopped?`);
-    port.removeFile(`${info.path}/.claude/.fleet-daemon-config.json`);
-  }
+  const stop = async ([name, { session, path, repo }]: Launched): Promise<boolean> => {
+    const runs = await port.tmuxHasSession(session);
+    if (runs) await port.stopDaemonSession(session, path, repo);
+    io.out(runs ? `✓ Stopped ${name}` : `⚠ Session not found: ${session} — already stopped?`);
+    port.removeFile(`${path}/.claude/.fleet-daemon-config.json`);
+    return runs;
+  };
+  // At the same time: each daemon first ends its running jobs.
+  const stopped = (await Promise.all(entries.map(stop))).filter(Boolean).length;
   port.removeFile(port.fleetStatePath());
   io.out(`\n  Fleet: ${stopped} stopped\n`);
   await emit(port, "fleet.stopped", { repos: stopped });
   return 0;
 }
 
-function printFleetStatusMeta(
-  port: FleetPort,
-  io: FleetIO,
-  configPath: string | null,
-  rebalancerPid: number | undefined,
-): void {
-  const cfgRaw = port.readTextFile(configPath?.trim() || ".claude/fleet-config.json");
-  const cfg = cfgRaw ? parseFleetConfig(cfgRaw) : null;
-  if (cfg?.ok && cfg.config.worker_pool?.enabled) {
-    const totalW = cfg.config.worker_pool.total_workers ?? 12;
-    io.out(`  Worker Pool: ${totalW} total workers  rebalancer PID: ${rebalancerPid ?? "N/A"}\n`);
+function printFleetStatusMeta(port: FleetPort, io: FleetIO, pool: WorkerPool | undefined): void {
+  if (pool) {
+    const { total_workers: total, rebalance_interval_seconds: everyS } = pool;
+    io.out(`  Worker pool: ${total} workers for all, shared out anew every ${everyS} s\n`);
   }
   const machines = port.readMachineSummary();
   if (machines && machines.registered > 0) {
@@ -203,12 +198,7 @@ function printFleetStatusMeta(
   }
 }
 
-async function cmdFleetStatus(
-  port: FleetPort,
-  io: FleetIO,
-  configPath: string | null,
-  version: string,
-): Promise<number> {
+async function cmdFleetStatus(port: FleetPort, io: FleetIO, version: string): Promise<number> {
   io.out(`\n━━━ shipwright fleet v${version} — dashboard ━━━`);
   io.out(`  ${port.nowIso()}\n`);
   const raw = port.readTextFile(port.fleetStatePath());
@@ -223,10 +213,10 @@ async function cmdFleetStatus(
     io.out("⚠ Fleet state is empty");
     return 0;
   }
-  printFleetStatusMeta(port, io, configPath, state?.rebalancer_pid);
-  const snap = await port.readDaemonSnapshot();
+  printFleetStatusMeta(port, io, state?.worker_pool);
   const rows: FleetStatusRow[] = [];
   for (const [repo, info] of entries) {
+    const snap = await port.readDaemonSnapshot(info.repo);
     rows.push({ repo, running: await port.tmuxHasSession(info.session), ...snap });
   }
   io.out(renderFleetStatusTable(rows));
@@ -276,7 +266,7 @@ export async function runFleet(
   }
   if (parsed.kind === "start") return cmdFleetStart(port, io, parsed.configPath, version);
   if (parsed.kind === "stop") return cmdFleetStop(port, io, version);
-  if (parsed.kind === "status") return cmdFleetStatus(port, io, parsed.configPath, version);
+  if (parsed.kind === "status") return cmdFleetStatus(port, io, version);
   if (parsed.kind === "metrics") return showFleetMetrics(port, io, parsed.periodDays, parsed.json);
   return cmdFleetInit(port, io);
 }

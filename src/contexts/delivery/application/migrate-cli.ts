@@ -12,6 +12,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/ker
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
@@ -53,7 +54,7 @@ async function runLiveDualVersionSqliteCheck(ws: WorkspaceStore): Promise<boolea
 }
 
 async function verifyFencedMigration(durability: Durability) {
-  const runId = `mig-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = newRunId("mig", Date.now());
   const enq = await durability.queue.enqueue({
     pool: "db-migrate",
     runId,

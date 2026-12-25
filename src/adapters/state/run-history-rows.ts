@@ -22,7 +22,7 @@ interface RawJournalRow {
 }
 
 const WAITING =
-  "(pool IN ('daemon:approved', 'daemon:priority', 'daemon:issues') OR pool LIKE 'daemon:approved@%') AND outcome IS NULL AND expires_at <=";
+  "(pool LIKE 'daemon:approved%' OR pool LIKE 'daemon:priority%' OR pool LIKE 'daemon:issues%') AND outcome IS NULL AND expires_at <=";
 const JOURNAL =
   "SELECT run_id, type, at, data FROM journal_entries WHERE run_id NOT LIKE 'state:%'";
 
@@ -73,6 +73,8 @@ export class SqliteHistoryRows implements RunHistoryRows {
     let db: Database | undefined;
     try {
       db = new Database(this.path, { readonly: true });
+      // While a program sets the store up, it holds it for a moment: that is not an empty history.
+      db.run("PRAGMA busy_timeout = 2000");
       return db.query<Row, number[]>(sql).all(...values);
     } catch {
       return [];

@@ -205,7 +205,7 @@ Selects the pipeline template from issue labels, the quality of recent work and 
 When `auto_template` is enabled, template selection uses this priority:
 
 1. **`template_map`**: label words that you map to a template
-2. **Recent work**: critical findings or more than 40% failed changes → `enterprise`, low quality → `full`
+2. **Recent work** in this repository: the red team broke a change in one of the last 10 runs → `enterprise`; an average score under 60 → `full` (100 for a run that ships at once, 50 for one that repaired itself, 0 for a failed one; at least 5 runs)
 3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
 4. **Your default**, `pipeline_template`
 
@@ -269,7 +269,7 @@ Watch issues across all repositories in a GitHub organization.
 | ------------- | -------- | ----------------------------------------------------------- |
 | `watch_mode`  | `"repo"` | `"repo"` for single repo, `"org"` for org-wide              |
 | `org`         | `null`   | GitHub organization name (required for org mode)            |
-| `repo_filter` | `null`   | Regex filter for repository names (e.g. `"api-.*\|web-.*"`) |
+| `repo_filter` | `null`   | Regex that has to fit the whole repository name (e.g. `"api-.*\|web-.*"`) |
 
 ### Patrol Settings
 
@@ -374,34 +374,12 @@ Monitors pipeline success rates and alerts on quality declines.
 
 ## Intelligence Configuration
 
-The intelligence layer adds semantic codebase analysis, predictive risk assessment, and self-optimization to the daemon. All intelligence features are optional and configured in the `intelligence` section of `.claude/daemon-config.json`.
+| Field                               | Default  | Description                                                                                          |
+| ----------------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `intelligence.adaptive_enabled`     | `false`  | `true` makes the number of parallel jobs follow how well the last runs went                          |
+| `intelligence.architecture_enabled` | `false`  | Turns on `shipwright architecture`                                                                    |
 
-### Core Intelligence Settings
-
-| Field                            | Default | Description                                                                            |
-| -------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `intelligence.enabled`           | `auto`  | Master switch: `auto` enables when Claude CLI is available; `true`/`false` to override |
-| `intelligence.cache_ttl_seconds` | `3600`  | Cache duration for intelligence responses (prevents re-analyzing the same issue)       |
-
-### Intelligence Feature Flags
-
-| Field                               | Default  | Description                                                                     |
-| ----------------------------------- | -------- | ------------------------------------------------------------------------------- |
-| `intelligence.composer_enabled`     | `"auto"` | Enable dynamic pipeline composition (replaces static template selection)        |
-| `intelligence.optimization_enabled` | `"auto"` | Enable self-optimization (outcome analysis, template tuning, model A/B testing) |
-| `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection)                |
-| `intelligence.adversarial_enabled`  | `false`  | Enable adversarial code review (red-team review after primary agent)            |
-| `intelligence.simulation_enabled`   | `false`  | Enable developer simulation (simulated PR review with multiple personas)        |
-| `intelligence.architecture_enabled` | `false`  | Enable architecture enforcer (living architectural model and validation)        |
-
-### Intelligence Tuning Parameters
-
-| Field                            | Default | Description                                               |
-| -------------------------------- | ------- | --------------------------------------------------------- |
-| `intelligence.ab_test_ratio`     | `0.2`   | Fraction of runs using composed pipelines for A/B testing |
-| `intelligence.anomaly_threshold` | `3.0`   | Standard deviations for anomaly detection                 |
-
-All intelligence features degrade gracefully when disabled or when Claude API calls fail. The system falls back to existing static behavior.
+`daemon init` still writes `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They have no effect: what Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
 
 ## Context Engineering Configuration
 
@@ -427,6 +405,18 @@ Scaling factors (takes the minimum):
 - **Budget**: remaining daily budget / `estimated_cost_per_job_usd`
 - **Queue**: current demand (active + queued issues)
 
+## Oversight Board
+
+`shipwright oversight review --pr <N>` and `shipwright oversight gate --diff <file>` have a board of reviewers read a change and vote. Each member is Claude with that member's role. The gate exits with 0 only when the board approved; a member that can't be reached does not vote. The settings are in `~/.shipwright/oversight/`, and `shipwright oversight members` makes them.
+
+| File           | Field                 | Default                               | Description                                                                 |
+| -------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `members.json` | `id`, `role`          | security, architecture, reliability   | The reviewers, and what each one looks at                                   |
+| `members.json` | `weight`              | `1.5`, `1.2`, `1.0`                   | How much a member's vote counts                                             |
+| `config.json`  | `quorum`              | `2`                                   | How many members have to vote. With fewer the verdict is `pending`          |
+| `config.json`  | `approval_threshold`  | `0.67`                                | The share of the voting weight that approves or rejects, more than `0.5`    |
+| `config.json`  | `auto_escalate_tier2` | `true`                                | When neither side has that share, a senior reviewer decides                 |
+
 ## Worker Pool Configuration
 
 For fleet operations, distribute workers across multiple repositories.
@@ -437,7 +427,7 @@ For fleet operations, distribute workers across multiple repositories.
 | `worker_pool.total_workers`              | `12`    | Total workers to distribute across repos     |
 | `worker_pool.rebalance_interval_seconds` | `120`   | Seconds between rebalance cycles             |
 
-When enabled, the fleet rebalancer runs in the background and redistributes workers every N seconds. Repos with more queued issues get more workers. Each repo always gets at least 1 worker.
+When enabled, each daemon of the fleet works out its share of the workers every N seconds. Repos with more queued issues get more workers, and each repo always gets at least 1. The share takes the place of `max_parallel`; a daemon with `auto_scale` takes the smaller of the two.
 
 ## Fleet Configuration
 
@@ -525,7 +515,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |

@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { roleOf } from "./engineer";
 import type { QueuedStart } from "./replay";
 import type { World } from "./world";
@@ -37,19 +37,22 @@ export interface Evidence {
   readonly dailyCapUsd: number | null;
   readonly spawns: readonly { readonly issue: number; readonly at: number }[];
   /** The most pipelines seen alive at one moment, per issue. */
-  readonly liveAtOnce: ReadonlyMap<number, number>;
+  readonly liveAtOnce: ReadonlyMap<string, number>;
   readonly unknownPrompts: readonly string[];
   readonly refusedGhCalls: readonly string[];
   /** Whether the daemon ended by itself when asked to stop. */
   readonly stoppedCleanly: boolean;
 }
 
-function rowsOf<Row>(state: string, query: string): readonly Row[] {
+/** Rows of a table. A daemon that is just starting has the file before it has the tables. */
+function rowsOf<Row>(state: string, table: string, query: string): readonly Row[] {
   const file = join(state, "durability.db");
   if (!existsSync(file)) return [];
   const db = new Database(file, { readonly: true });
+  db.run("PRAGMA busy_timeout = 5000");
   try {
-    return db.query(query).all() as Row[];
+    const known = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+    return known.get(table) === null ? [] : (db.query(query).all() as Row[]);
   } finally {
     db.close();
   }
@@ -58,7 +61,7 @@ function rowsOf<Row>(state: string, query: string): readonly Row[] {
 export function readJournal(state: string): readonly JournalEntry[] {
   type Row = { run_id: string; type: string; at: string; data: string };
   const query = "SELECT run_id, type, at, data FROM journal_entries ORDER BY at, run_id, seq";
-  return rowsOf<Row>(state, query).map((r) => ({
+  return rowsOf<Row>(state, "journal_entries", query).map((r) => ({
     stream: r.run_id,
     type: r.type,
     at: Date.parse(r.at),
@@ -71,7 +74,7 @@ export function readQueue(state: string): readonly QueuedStart[] {
   type Row = { payload: string; outcome: string | null; epoch: number };
   const query =
     "SELECT payload, outcome, epoch FROM work_items WHERE run_id LIKE 'issue-%' ORDER BY seq";
-  return rowsOf<Row>(state, query).map(({ payload, outcome, epoch }) => {
+  return rowsOf<Row>(state, "work_items", query).map(({ payload, outcome, epoch }) => {
     const { issue, retryAttempt } = JSON.parse(payload);
     return { issue, attempt: retryAttempt, outcome, claims: epoch };
   });
@@ -85,8 +88,17 @@ const read = (path: string): string => {
   }
 };
 
+/** Where the pipeline works, without the part that names its issue: the same for one repository. */
+const placeOf = (pid: string): string => {
+  try {
+    return dirname(readlinkSync(`/proc/${pid}/cwd`));
+  } catch {
+    return ""; // the process ended while we looked
+  }
+};
+
 /** The issues of the pipelines alive now in the world whose home is `home` (Linux: /proc). */
-export function livePipelines(home: string): readonly number[] {
+export function livePipelines(home: string): readonly string[] {
   const found = readdirSync("/proc").flatMap((pid) => {
     if (!/^\d+$/.test(pid)) return [];
     const argv = read(`/proc/${pid}/cmdline`).split("\0");
@@ -98,7 +110,7 @@ export function livePipelines(home: string): readonly number[] {
     if (!read(`/proc/${pid}/environ`).split("\0").includes(`HOME=${home}`)) return [];
     const issue = Number(argv[argv.indexOf("--issue") + 1]);
     const parent = /^PPid:\s+(\d+)/m.exec(read(`/proc/${pid}/status`))?.[1];
-    return Number.isInteger(issue) ? [{ pid, parent, issue }] : [];
+    return Number.isInteger(issue) ? [{ pid, parent, issue: `${placeOf(pid)}#${issue}` }] : [];
   });
   // While a pipeline starts a program, its child looks like the pipeline for a moment.
   const pids = new Set(found.map((p) => p.pid));
@@ -107,9 +119,9 @@ export function livePipelines(home: string): readonly number[] {
 
 /** Watches the processes until stopped, and keeps the highest count per issue. */
 export function watchPipelines(home: string) {
-  const most = new Map<number, number>();
+  const most = new Map<string, number>();
   const timer = setInterval(() => {
-    const now = new Map<number, number>();
+    const now = new Map<string, number>();
     for (const issue of livePipelines(home)) now.set(issue, (now.get(issue) ?? 0) + 1);
     for (const [issue, n] of now) most.set(issue, Math.max(most.get(issue) ?? 0, n));
   }, 200);
@@ -142,7 +154,7 @@ function readLedger(journal: readonly JournalEntry[]) {
 
 export function collect(
   world: World,
-  liveAtOnce: ReadonlyMap<number, number>,
+  liveAtOnce: ReadonlyMap<string, number>,
   stoppedCleanly: boolean,
 ): Evidence {
   const journal = readJournal(world.state);
@@ -167,6 +179,7 @@ export function collect(
     dailyCapUsd: world.dailyCapUsd,
     spawns: journal
       .filter((e) => e.stream === "daemon:events" && e.type === "daemon.spawn")
+      .filter((e) => (e.data.repo ?? store.repo) === store.repo)
       .map((e) => ({ issue: num(e.data.issue), at: e.at })),
     liveAtOnce,
     unknownPrompts: world.calls

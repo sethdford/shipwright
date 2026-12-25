@@ -9,6 +9,7 @@ import {
   parseBudgetNumber,
   parseCostArgs,
 } from "../domain/cost";
+import { costBudgetBar } from "../domain/cost-budget-bar";
 import {
   renderBudgetShow,
   renderCostDashboard,
@@ -18,6 +19,7 @@ import {
   summarizeCosts,
   summarizeOutcomes,
 } from "../domain/cost-render";
+import { costTrend } from "../domain/cost-trend";
 import { githubRunCosts } from "../domain/github-spend";
 import { summarizeLearning } from "../domain/learning-summary";
 import type { CostStore } from "../ports";
@@ -106,16 +108,26 @@ async function handleShow(
   req: Extract<CostCommandRequest, { kind: "show" }>,
   store: CostStore,
 ): Promise<CostRunOutcome> {
-  const [ctxEvents, history] = await Promise.all([
+  const [ctxEvents, history, rawBudget, spentToday] = await Promise.all([
     store.readContextEfficiencyEvents(),
     store.readRunHistory(),
+    // A budget that cannot be read shows as no budget instead of failing the dashboard.
+    (async () => store.readBudget())().catch(() => ({ enabled: false, rawDailyBudget: null })),
+    todaySpend(store),
   ]);
   const entries = await allCosts(store, history);
   const nowMs = store.now().getTime();
-  const summary = summarizeCosts(entries, req.periodDays, Math.floor(nowMs / 1000));
+  const nowSec = Math.floor(nowMs / 1000);
+  const summary = summarizeCosts(entries, req.periodDays, nowSec);
+  const trend = costTrend(entries, req.periodDays, nowSec);
   const eff = summarizeContextEfficiency(ctxEvents);
   const learning = summarizeLearning(summarizeRuns(history), entries, nowMs);
-  return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
+  const budget = costBudgetBar(rawBudget, spentToday);
+  return {
+    exitCode: 0,
+    stdout: renderCostDashboard(summary, eff, req, learning, trend, budget),
+    stderr: "",
+  };
 }
 
 async function handleRecordOutcome(

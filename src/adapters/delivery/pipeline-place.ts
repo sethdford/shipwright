@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { OwnCheckout, PipelinePlacePort } from "../../contexts/delivery";
+import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { buildEnvPorts } from "../env/build-env-ports";
@@ -23,9 +24,10 @@ export interface PlaceSettings {
 export function buildPipelinePlace(
   env: PlaceSettings["env"],
   shipwrightRoot: string,
+  durability: () => Durability,
 ): PipelinePlacePort {
   const full = { ...env, [PREPARE_ENV]: "full" };
-  const prepare = checkoutPreparer(full, () => buildEnvPorts(env, shipwrightRoot));
+  const prepare = checkoutPreparer(full, () => buildEnvPorts(env, shipwrightRoot, durability));
   return new ProcessPipelinePlace(new BunProcessRunner({ reapGroup: true }), {
     env,
     stateDir: resolvePaths(env).stateDir,

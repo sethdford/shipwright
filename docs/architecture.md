@@ -191,8 +191,8 @@ rendering a signed `ProofReceipt`.
 
 ### Factory run
 
-`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, so a release waits for
-it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
+`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, shared between three
+machines with `--part 1/3`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
 agent sandbox. Only the model and GitHub are stand-ins on the same machine. Each scenario starts with
 labeled issues in an empty home folder and makes something go wrong: an agent whose code never works,
 one that rewrites the locked tests, a spent budget, a daemon killed in the middle of a build, a model
@@ -349,6 +349,12 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0075 A loop can work in a copy, with several agents](adr/0075-a-loop-can-work-in-a-copy-with-several-agents.md)
 - [0076 A control acts on the run, or says that it cannot](adr/0076-a-control-acts-on-the-run-or-says-that-it-cannot.md)
 - [0077 The questions from comparing words do not hold a merge](adr/0077-word-questions-do-not-hold-a-merge.md)
+- [0078 Test gaps are closed before the review](adr/0078-test-gaps-are-closed-before-the-review.md)
+- [0079 Daemons of several repositories share a store](adr/0079-daemons-of-several-repositories-share-a-store.md)
+- [0080 One daemon works for the repositories of an organization](adr/0080-one-daemon-for-an-organization.md)
+- [0081 Learning reads the run history](adr/0081-learning-reads-the-run-history.md)
+- [0082 A fleet shares its workers by what waits](adr/0082-a-fleet-shares-its-workers.md)
+- [0083 The second reader reports acceptance tests that reject a correct change](adr/0083-the-second-reader-reports-tests-that-are-too-strict.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

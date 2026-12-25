@@ -23,6 +23,8 @@ export interface TestGateOutcome {
   /** How much of the test output the agent does not get to see. */
   readonly cutChars?: number;
   readonly verdict: TestGateDiffVerdict;
+  /** The tests that this change broke or has yet to pass. Empty when a failing run names none. */
+  readonly failing: readonly string[];
   readonly evidenceJson: string;
 }
 
@@ -31,6 +33,12 @@ interface GateRun {
   readonly output: string;
   readonly cutChars?: number;
   readonly outcome: TestGateDiffVerdict;
+}
+
+function failingOf(runs: readonly GateRun[]): readonly string[] {
+  const failed = runs.filter((r) => !r.outcome.passed);
+  if (failed.some((r) => r.outcome.newFailures.length === 0)) return [];
+  return [...new Set(failed.flatMap((r) => r.outcome.newFailures))];
 }
 
 const evidenceOf = ({ cmd, outcome }: GateRun) => ({
@@ -132,7 +140,9 @@ export async function runLoopTestGate(
   // Passing locked tests need no line: a pre-existing failure stays the last word on the suite.
   if (locked && (!locked.outcome.passed || runs.length === 0)) runs.push(locked);
   const verdict = runs.at(-1)?.outcome;
-  if (!verdict) return { passed: true, output: "", verdict: PASS_VERDICT, evidenceJson: "[]" };
+  if (!verdict) {
+    return { passed: true, output: "", verdict: PASS_VERDICT, failing: [], evidenceJson: "[]" };
+  }
   const evidenceJson = JSON.stringify(runs.map(evidenceOf));
   await ports.artifacts.write(
     `${repoRoot}/.claude/loop-logs/test-evidence-iter-${state.iteration}.json`,
@@ -143,6 +153,7 @@ export async function runLoopTestGate(
     output: runs.map((r) => formatGateLine(r.outcome, r.output)).join("\n"),
     cutChars: runs.reduce((sum, r) => sum + (r.cutChars ?? 0), 0),
     verdict,
+    failing: failingOf(runs),
     evidenceJson,
   };
 }
@@ -155,7 +166,7 @@ function testFailure(output: string): string {
   return ["  ✗ Tests failed:", ...lines.map((l) => `    ${l}`)].join("\n");
 }
 
-export type GateOutput = Pick<TestGateOutcome, "passed" | "output" | "cutChars">;
+type GateOutput = Pick<TestGateOutcome, "passed" | "output" | "cutChars">;
 
 interface Feedback {
   testFeedback: string;

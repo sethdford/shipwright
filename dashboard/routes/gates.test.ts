@@ -26,8 +26,8 @@ describe("a person's answer to a run that waits", () => {
     const appendAuditLog = vi.fn();
     const req = new Request(`http://localhost${path}`, body ? { method: "POST", body: JSON.stringify(body) } : undefined);
     const res = await handleGatesAndDaemonRoute(req, path, {
-      ...{ home: makeTmp(), budgetFile: "", readFileOr: (_: string, fb: string) => fb, findWorktreeBase: () => null },
-      ...{ auditActor: () => "tester", appendAuditLog, getCostInfo: () => ({ today_spent: 0 }), triggerDaemonPatrol: () => {} },
+      ...{ home: makeTmp(), readFileOr: (_: string, fb: string) => fb, findWorktreeBase: () => null },
+      ...{ auditActor: () => "tester", appendAuditLog, getCostInfo: () => ({ today_spent: 0, daily_budget: 0 }), triggerDaemonPatrol: () => {} },
       ...{ answerRun, waitingRuns: () => [WAITING] },
     });
     return { status: res?.status, body: await res?.json(), answerRun, appendAuditLog };
@@ -59,12 +59,11 @@ describe("extracted dashboard route modules", () => {
     const home = makeTmp();
     const deps = {
       home,
-      budgetFile: join(home, "budget.json"),
       readFileOr: (p: string, fb: string) => { try { return readFileSync(p, "utf-8"); } catch { return fb; } },
       findWorktreeBase: () => null,
       auditActor: () => "tester",
       appendAuditLog: () => {},
-      getCostInfo: () => ({ today_spent: 0 }),
+      getCostInfo: () => ({ today_spent: 0, daily_budget: 0 }),
       triggerDaemonPatrol: () => {},
       answerRun: async () => {},
       waitingRuns: () => [],
@@ -106,6 +105,7 @@ describe("extracted dashboard route modules", () => {
       memoryDir: home,
       readMemoryFiles: () => [{ pattern: "timeout", root_cause: "slow CI", fix: "retry" }],
       readEvents: () => [],
+      memory: () => null,
     });
     expect(memRes?.status).toBe(200);
     expect(((await memRes?.json()) as { patterns?: unknown[] } | undefined)?.patterns).toHaveLength(1);

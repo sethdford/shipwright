@@ -8,6 +8,9 @@ import {
   parseBudgetNumber,
   type RawBudgetState,
 } from "./cost";
+import { type CostBudgetBar, renderCostBudgetBarLine } from "./cost-budget-bar";
+import { costEntryStats, renderCostEntryStatsLines } from "./cost-entry-stats";
+import { type CostTrend, renderCostTrendLine } from "./cost-trend";
 import { type LearningSummary, learningJson, renderLearningLines } from "./learning-summary";
 
 export interface CostSummary {
@@ -168,19 +171,22 @@ function renderCostJson(
   summary: CostSummary,
   ctxEff: ContextEfficiencySummary,
   learning: LearningSummary,
+  trend: CostTrend,
+  budget: CostBudgetBar,
 ): string {
   const count = summary.entries.length;
-  const avg = count > 0 ? Number((summary.totalCostUsd / count).toFixed(4)) : 0;
-  const max = summary.entries.reduce((m, e) => Math.max(e.costUsd, m), 0);
+  const stats = costEntryStats(summary.entries, summary.totalCostUsd);
   return `${JSON.stringify(
     {
       period: `${summary.periodDays}d`,
       total_cost_usd: summary.totalCostUsd,
-      avg_cost_usd: avg,
-      max_cost_usd: Number(max.toFixed(4)),
+      avg_cost_usd: stats.avgCostUsd,
+      max_cost_usd: stats.maxCostUsd,
       total_input_tokens: summary.totalInputTokens,
       total_output_tokens: summary.totalOutputTokens,
       entries: count,
+      trend,
+      daily_budget: { limit_usd: budget.limitUsd, spent_usd: budget.spentUsd, pct: budget.pct },
       by_stage: groupEntries(summary.entries, (e) => e.stage).map((x) => ({
         stage: x.key,
         cost: x.cost,
@@ -213,11 +219,18 @@ export function renderCostDashboard(
   ctxEff: ContextEfficiencySummary,
   options: { readonly json: boolean; readonly byStage: boolean; readonly byIssue: boolean },
   learning: LearningSummary,
+  trend: CostTrend,
+  budget: CostBudgetBar,
 ): string {
-  if (options.json) return renderCostJson(summary, ctxEff, learning);
+  if (options.json) return renderCostJson(summary, ctxEff, learning, trend, budget);
+  const statsLines = [
+    ...renderCostEntryStatsLines(costEntryStats(summary.entries, summary.totalCostUsd)),
+    renderCostBudgetBarLine(budget),
+  ];
   if (summary.entries.length === 0) {
     const body = [
       `⚠ No cost entries in the last ${summary.periodDays} day(s).`,
+      ...statsLines,
       ...renderContextEfficiencyLines(ctxEff),
       ...renderLearningLines(learning),
     ].join("\n");
@@ -229,6 +242,8 @@ export function renderCostDashboard(
     "  ══════════════════════════════════════════",
     "  SPENDING",
     `    Total spend:    $${summary.totalCostUsd.toFixed(2)}`,
+    ...statsLines,
+    renderCostTrendLine(trend),
     `    Entries:        ${summary.entries.length}`,
     "  TOKENS",
     `    Input tokens:   ${summary.totalInputTokens}`,

@@ -9,6 +9,7 @@ import type {
 import { briefInputs, loadGuidance, renderBrief } from "../../contexts/governance";
 import {
   buildBrief,
+  detectDurationAnomaly,
   RepoSession,
   type RoutingDecision,
   recordOutcome,
@@ -16,7 +17,7 @@ import {
   SIZE_SCALE,
   settledTier,
 } from "../../contexts/intelligence";
-import { classifyFailure } from "../../contexts/learning";
+import { classifyFailure, ofRepo, usualStageSeconds } from "../../contexts/learning";
 import {
   NO_SIGNALS,
   type ProofMode,
@@ -36,7 +37,9 @@ import {
   buildVerifierPorts,
 } from "../state/build-durable-ports";
 import { NodeFileReader } from "../state/node-file-reader";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { buildFrontierIntelligenceHooks } from "./pipeline-frontier-adapters";
+import { lessonRepo } from "./run-lessons";
 
 function parseProofMode(raw: string | undefined): ProofMode {
   const v = raw?.trim().toLowerCase();
@@ -60,11 +63,13 @@ async function routeWorkImpl(
   routingPorts: ReturnType<typeof buildRoutingPorts>,
   applies: PipelineRouteAdvice["applies"],
   input: Parameters<NonNullable<PipelineIntelligencePort["routeWork"]>>[0],
+  repo: string,
 ): Promise<Result<PipelineRouteAdvice, AdapterError>> {
   const res = await routeIssue(routingPorts, {
     issueText: { title: input.title, body: input.body, labels: input.labels },
     mode: applies === "nothing" ? "shadow" : "apply",
     ...(input.issueNumber === undefined ? {} : { issue: input.issueNumber }),
+    repo,
     overrides: {},
   });
   if (!res.ok) return res;
@@ -144,6 +149,25 @@ async function scoreMergeRiskImpl(
   };
 }
 
+/** Reads the history anew each time: another run may have finished since. */
+function paceHooks(
+  env: Readonly<Record<string, string | undefined>>,
+  runner: ProcessRunner,
+): Pick<PipelineIntelligencePort, "repoName" | "stagePace"> {
+  const repoName = (repoRoot: string) => lessonRepo(runner, repoRoot);
+  return {
+    repoName,
+    stagePace: async (repoRoot, stage, seconds) => {
+      const events = await RunHistoryReader.fromEnv(env)
+        .events()
+        .catch(() => []);
+      const usual = usualStageSeconds(ofRepo(events, await repoName(repoRoot)), stage);
+      if (usual === null) return null;
+      return { level: detectDurationAnomaly(seconds, usual).status, usualSeconds: usual };
+    },
+  };
+}
+
 /**
  * Production adapter wiring ADR-0010 (`governance`), ADR-0014 (`route`), ADR-0016 (`repomodel`),
  * ADR-0012/0018 (`verify`), SHA-256 digests, and TS untrusted prompt-injection gating.
@@ -158,13 +182,15 @@ export function buildPipelineIntelligenceAdapter(
   const applies = parseRouterMode(env.SHIPWRIGHT_ROUTE_MODE);
   return {
     gateUntrusted: (texts, labels) => gateUntrustedInput(texts, labels),
-    routeWork: (input) => routeWorkImpl(routingPorts, applies, input),
+    routeWork: async (input) =>
+      routeWorkImpl(routingPorts, applies, input, await lessonRepo(runner, input.repoRoot)),
     recordRouteOutcome: async ({ agentFailure, ...outcome }) => {
       const failureClass = agentFailure && classifyFailure({ kind: agentFailure });
       await recordOutcome(routingPorts, { ...outcome, ...(failureClass ? { failureClass } : {}) });
     },
     loadGovernanceBrief: (repoRoot, baseBranch) => loadBriefImpl(env, docs, repoRoot, baseBranch),
     loadRepoBrief: (repoRoot, query) => loadRepoBriefImpl(env, repoRoot, query),
+    ...paceHooks(env, runner),
     ...buildFrontierIntelligenceHooks(env, durability, runner),
     scoreMergeRisk: (input) => scoreMergeRiskImpl(env, durability, input),
     sha256: (text) => createHash("sha256").update(text).digest("hex"),

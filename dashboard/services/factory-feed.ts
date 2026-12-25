@@ -1,4 +1,5 @@
 import type { DaemonEvent } from "../types/index.js";
+import type { IssueRef } from "./issue-ref.js";
 
 /** What `shipwright dashboard feed` prints: the runs as every other shipwright command sees them. */
 export interface FactoryFeed {
@@ -14,11 +15,23 @@ export interface FactoryFeed {
   readonly events: readonly DaemonEvent[];
   /** Absent in the answer of an older shipwright. */
   readonly waiting?: readonly WaitingRun[];
+  readonly memory?: MemoryView;
+  /** What the router decided for each run, and how the run ended. The oldest first. */
+  readonly routing?: readonly Record<string, unknown>[];
+  /** The merge verifier's model; null before `shipwright verify train`. */
+  readonly verifier_model?: unknown;
+}
+
+/** What shipwright remembers about the repository that the dashboard was started in. */
+export interface MemoryView {
+  readonly patterns: readonly object[];
+  readonly decisions: readonly object[];
+  readonly learnings: readonly object[];
 }
 
 /** A run that waits for a person, and since when. */
 export interface WaitingRun {
-  readonly issue: number;
+  readonly issue: IssueRef;
   readonly title: string;
   readonly stage: string;
   readonly requested_at: string;

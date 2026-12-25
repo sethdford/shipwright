@@ -13,7 +13,7 @@ export type MemoryCommandRequest =
   | { readonly kind: "stats" }
   | { readonly kind: "capture"; readonly stateFile: string; readonly artifactsDir: string }
   | { readonly kind: "inject"; readonly stage: string }
-  | { readonly kind: "pattern"; readonly subType: string; readonly data?: string }
+  | { readonly kind: "pattern"; readonly subType: string; readonly data: string }
   | { readonly kind: "get"; readonly name: string }
   | { readonly kind: "metric"; readonly name: string; readonly value: string }
   | { readonly kind: "decision"; readonly type: string; readonly summary: string }
@@ -41,7 +41,8 @@ const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
     artifactsDir = ".claude/pipeline-artifacts",
   ]) => ok({ kind: "capture", stateFile, artifactsDir }),
   inject: ([stage = "build"]) => ok({ kind: "inject", stage }),
-  pattern: ([subType = "project", data]) => ok({ kind: "pattern", subType, data }),
+  pattern: ([subType = "project", ...data]) =>
+    ok({ kind: "pattern", subType, data: data.join(" ") }),
   get: ([name = ""]) => ok({ kind: "get", name }),
   metric: ([name, value]) =>
     name && value
@@ -107,8 +108,8 @@ USAGE
 COMMANDS
   show                        Display memory for current repo
   show --global               Display cross-repo learnings
-  search <keyword>            Search memory for keyword
-  search --semantic <query>   Semantic search across memory
+  search <words>              Search failures, decisions and lessons by words
+  search --semantic <query>   Search by meaning: Claude picks the entries that help
   forget --all                Clear memory for current repo
   export                      Export memory as JSON
   import <file>               Import memory from JSON
@@ -117,7 +118,8 @@ COMMANDS
 PIPELINE INTEGRATION
   capture <state> <artifacts> Capture pipeline learnings
   inject <stage_id>           Inject context for a stage
-  pattern <type> [data]       Record a codebase pattern
+  pattern                     Detect the project's language, framework and test runner
+  pattern <type> <text>       Record a codebase pattern
   metric <name> <value>       Update a performance baseline
   decision <type> <summary>   Record a design decision
   analyze-failure <log> <st>  Analyze failure root cause

@@ -1,5 +1,6 @@
 // Cross-tab state, Web Locks serialization, and pure formatting helpers for the emergency brake.
 
+import type { IssueRef } from "../types/api";
 import { pausedRuns } from "./modal";
 import { toast } from "./ui/toast";
 
@@ -17,7 +18,7 @@ export interface Engaged {
   intake: boolean;
   intakeAlready?: boolean;
   intakeResumed?: boolean;
-  issues: number[];
+  issues: IssueRef[];
   partial?: boolean;
   uncertain?: boolean;
   intakeUncertain?: boolean;

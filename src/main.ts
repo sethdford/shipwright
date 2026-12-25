@@ -1,16 +1,12 @@
 import { join } from "node:path";
 import pkg from "../package.json";
-import { buildAgentRunner } from "./adapters/agent/build-agent-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
 import { buildEnvPorts, buildSharedPorts } from "./adapters/build-shared-ports";
+import { commandAgent } from "./adapters/delivery/command-agent";
 import { resolveDurabilityConfig } from "./adapters/durability/open-durability";
 import { GitWorkspaces } from "./adapters/git/git-workspaces";
 import { GhClosedPulls } from "./adapters/github/gh-closed-pulls";
-import { GhGithubWriter } from "./adapters/github/gh-github-writer";
-import { GhOpenIssues } from "./adapters/github/gh-open-issues";
-import { GhPauseLabel } from "./adapters/github/gh-pause-label";
-import { GhPullRequests } from "./adapters/github/gh-pull-requests";
-import { GhRunHistory } from "./adapters/github/gh-run-history";
+import { buildSafetyPorts } from "./adapters/orchestration/build-safety-ports";
 import { resolvePaths } from "./adapters/paths";
 import { BashCommandRunner, testEnv } from "./adapters/process/bash-command-runner";
 import { BunProcessRunner } from "./adapters/process/bun-process-runner";
@@ -21,9 +17,7 @@ import {
   durabilitySession,
 } from "./adapters/state/build-durable-ports";
 import { DurabilityCostLedger } from "./adapters/state/durability-cost-ledger";
-import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
-import { RunHistoryReader } from "./adapters/state/run-history-reader";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
 import { checkArgs } from "./cli/refuse-args";
@@ -47,33 +41,6 @@ const consoleIO: CliIO = {
 /** Runs agent-written test or setup code without credentials (#8608): acceptance, tournament. */
 const TEST_GATE_SCRIPT = join(import.meta.dir, "..", "scripts", "lib", "test-gate-exec.sh");
 
-/** Adapters for the safety commands (ADR-0007). */
-export function buildSafetyPorts(
-  env: Readonly<Record<string, string | undefined>>,
-  durability: Durability,
-): SafetyPorts & { readonly runner: BunProcessRunner } {
-  // Files shared with the bash daemon live in ~/.shipwright, which bash uses even when
-  // SHIPWRIGHT_STATE_DIR is set (spec §9); read them where bash writes them.
-  const legacyDir = join(resolvePaths(env).home, ".shipwright");
-  const runner = new BunProcessRunner();
-  return {
-    runner,
-    now: () => Date.now(),
-    durability,
-    runs: new GhRunHistory(runner),
-    pauseFlag: new FilePauseFlag(join(legacyDir, "daemon-pause.flag")),
-    pauseLabel: new GhPauseLabel(runner),
-    github: new GhGithubWriter(runner, durability.sideEffects),
-    costs: costLedger(env, durability),
-    pulls: new GhPullRequests(runner),
-    issues: new GhOpenIssues(runner),
-  };
-}
-
-/** Everything that was spent: by this deployment, and by the runs on GitHub. */
-const costLedger = (env: Readonly<Record<string, string | undefined>>, durability: Durability) =>
-  new DurabilityCostLedger(durability, resolvePaths(env).home, RunHistoryReader.fromEnv(env));
-
 /** Read-only adapters for the scorecard. */
 export function buildQualityPorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -83,7 +50,7 @@ export function buildQualityPorts(
   return {
     now: () => Date.now(),
     pulls: new GhClosedPulls(runner),
-    spend: new LedgerSpend(costLedger(env, durability)),
+    spend: new LedgerSpend(DurabilityCostLedger.withGithubRuns(env, durability)),
   };
 }
 
@@ -93,15 +60,15 @@ export function buildQualityPorts(
  */
 export function buildDeliveryPorts(
   env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
-  verifier: () => VerifierPorts = () => buildVerifierPorts(env, cwd),
+  verifier: () => VerifierPorts,
+  durability: Durability,
 ): DeliveryPorts {
   const runner = new BunProcessRunner();
   const run = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
   const root = join(resolvePaths(env).stateDir, "tournaments", run);
   return {
-    agent: buildAgentRunner(env, runner),
-    workspaces: new GitWorkspaces(runner, cwd, root, testEnv(env)),
+    agent: commandAgent(env, runner, durability, "tournament"),
+    workspaces: new GitWorkspaces(runner, process.cwd(), root, testEnv(env)),
     commands: new BashCommandRunner(runner, testEnv(env), TEST_GATE_SCRIPT),
     // The merge verifier is one selection signal and decides adaptive early stop (ADR-0018).
     verifier:
@@ -209,7 +176,7 @@ export async function main(
       quality: qPorts,
       bench,
       verifier: vPorts,
-      delivery: delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts)),
+      delivery: delivery ?? once(() => buildDeliveryPorts(env, vPorts, session.get())),
       ...buildSharedPorts(env, session.get, safetyPorts),
     });
   } finally {

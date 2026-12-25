@@ -141,7 +141,7 @@ flowchart LR
   adapters_durability --> adapters
   adapters_durability --> kernel
   adapters_env --> adapters
-  adapters_env --> adapters_agent
+  adapters_env --> adapters_delivery
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
@@ -154,6 +154,7 @@ flowchart LR
   adapters_git --> kernel
   adapters_git --> planning
   adapters_git --> quality
+  adapters_github --> adapters_agent
   adapters_github --> adapters_delivery
   adapters_github --> adapters_durability
   adapters_github --> adapters_git
@@ -166,6 +167,7 @@ flowchart LR
   adapters_github --> planning
   adapters_github --> quality
   adapters_integrations --> adapters
+  adapters_integrations --> adapters_orchestration
   adapters_integrations --> adapters_process
   adapters_integrations --> adapters_state
   adapters_integrations --> integrations
@@ -185,6 +187,7 @@ flowchart LR
   adapters_observability --> learning
   adapters_observability --> observability
   adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_delivery
   adapters_orchestration --> adapters_durability
   adapters_orchestration --> adapters_env
   adapters_orchestration --> adapters_git
@@ -193,6 +196,7 @@ flowchart LR
   adapters_orchestration --> adapters_state
   adapters_orchestration --> delivery
   adapters_orchestration --> kernel
+  adapters_orchestration --> learning
   adapters_orchestration --> orchestration
   adapters_platform --> adapters
   adapters_platform --> adapters_agent
@@ -212,6 +216,7 @@ flowchart LR
   adapters_proof --> kernel
   adapters_proof --> quality
   adapters_quality --> adapters
+  adapters_quality --> adapters_delivery
   adapters_quality --> adapters_github
   adapters_quality --> adapters_platform
   adapters_quality --> adapters_process
@@ -289,6 +294,7 @@ flowchart LR
   intelligence_application --> intelligence
   intelligence_application --> intelligence_domain
   intelligence_application --> kernel
+  intelligence_application --> learning
   intelligence_domain --> kernel
   learning --> kernel
   learning --> learning_application
@@ -298,11 +304,12 @@ flowchart LR
   learning_application --> learning_domain
   learning_domain --> kernel
   main --> adapters
-  main --> adapters_agent
   main --> adapters_bench
+  main --> adapters_delivery
   main --> adapters_durability
   main --> adapters_git
   main --> adapters_github
+  main --> adapters_orchestration
   main --> adapters_process
   main --> adapters_state
   main --> cli

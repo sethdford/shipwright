@@ -46,6 +46,21 @@ describe("the run history", () => {
     expect(mergeHistories(log(line), toRunEvents(rows))).toHaveLength(1);
   });
 
+  test("a build loop's rounds belong to the pipeline run that it works for", () => {
+    const at = "2026-01-15T10:00:00Z";
+    const rows = [
+      { run_id: "pipeline-1", type: "pipeline.started", at, data: { issue: "7", repo: "a/b" } },
+      { run_id: "loop-1", type: "loop.started", at, data: { pipeline_run: "pipeline-1" } },
+      { run_id: "loop-1", type: "loop.test_gate", at, data: { iteration: 1 } },
+      { run_id: "loop-2", type: "loop.test_gate", at, data: { iteration: 1 } },
+    ];
+    const gates = toRunEvents(rows).filter((e) => e.type === "loop.test_gate");
+    expect(gates.map((e) => [e.run_id, e.issue, e.repo])).toEqual([
+      ["pipeline-1", 7, "a/b"],
+      [undefined, undefined, undefined],
+    ]);
+  });
+
   test("a line without a type is no event, and one without a time still counts", () => {
     expect(toRunEvent({ issue: 1 })).toBeNull();
     expect(toRunEvent({ type: "x" })).toEqual({ type: "x", ts: "", ts_epoch: 0 });

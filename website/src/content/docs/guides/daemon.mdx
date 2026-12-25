@@ -136,13 +136,16 @@ shipwright daemon triage
 
 ## Adaptive Template Selection
 
-When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue based on its labels and triage score.
+When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue from its labels and from earlier runs in the same repository.
 
 **Selection priority:**
 
-1. **Label overrides** — `hotfix`/`incident` labels → `hotfix` template, `security` → `enterprise`
-2. **`template_map` overrides** — regex patterns in config matched against issue labels
-3. **Score-based fallback** — score ≥ 70 → `fast`, ≥ 40 → `standard`, below 40 → `full`
+1. **`template_map`**: label words that you map to a template
+2. **Recent work**: after a change that the red team broke, `enterprise`; when the last 10 runs went badly, `full`
+3. **Earlier runs**: a template that shipped more often than your default, with at least 3 runs of each
+4. **Your default**, `pipeline_template`
+
+The [configuration reference](/shipwright/reference/configuration/) has the exact numbers.
 
 Enable in config:
 
@@ -207,7 +210,7 @@ Critical issues can bypass the normal queue. When an issue has a priority label 
 
 ## Org-Wide Mode
 
-Instead of watching a single repository, the daemon can poll issues across all repositories in a GitHub organization.
+One daemon can work for all repositories of a GitHub organization. You need no checkouts: the daemon looks for open issues with the watch label, clones each repository that has one, and builds from its default branch.
 
 ```json
 {
@@ -221,7 +224,22 @@ Instead of watching a single repository, the daemon can poll issues across all r
 | ------------- | ----------------------------------------- |
 | `watch_mode`  | Set to `"org"` for organization mode      |
 | `org`         | GitHub organization name                  |
-| `repo_filter` | Optional regex to filter repository names |
+| `repo_filter` | Optional regex that has to fit the whole name of a repository, without its owner |
+
+Before the first start, let git use your GitHub login, because the daemon fetches and pushes in its own clones:
+
+```bash
+gh auth setup-git
+shipwright daemon start
+```
+
+- `max_parallel`, the auto-scaler and the priority lane count for all repositories together. The repositories take turns, so a long queue in one does not hold up the others.
+- The clones are in `~/shipwright-worktrees/<owner>/<repo>/clone`. Your own checkouts are never touched.
+- `shipwright status` shows each job with its repository. To approve a run that waits for you, name the repository too: `shipwright pipeline approve --issue my-org/api#5`.
+- A repository that can't be cloned does not stop the others. The daemon says why and tries again after ten minutes.
+- `issue_limit` counts per repository. `base_branch` is not used here.
+
+To work in checkouts that you already have, use [`shipwright fleet`](/shipwright/guides/fleet/) instead.
 
 ## Proactive Patrol
 
@@ -234,7 +252,7 @@ During quiet periods (no active jobs, no queued issues), the daemon looks at its
 
 Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
 
-A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and one that comes back after its issue was closed gets a new one. Nothing is filed while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually

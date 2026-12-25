@@ -19,7 +19,12 @@ import { withMeteredAgent, withMeteredReviewer } from "./metered-agent";
 import { stoppedRun } from "./person-answers";
 import { hearPerson } from "./person-notes";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
-import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import {
+  acquirePipelineLease,
+  PIPELINE_LEASE_MS,
+  withLeaseKeepAlive,
+  withPulse,
+} from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
 import { tellEnd, tellStart } from "./pipeline-notify";
 import { recordResumeFacts } from "./pipeline-resume";
@@ -28,6 +33,7 @@ import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outco
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
+import { atItsPace, startFacts } from "./stage-pace";
 
 export { buildInitialState };
 
@@ -183,15 +189,12 @@ async function runStageEffect(
       ? await env.ports.durability.signals.take(state.runId, "approve:merge")
       : null;
   const input = early?.ok && early.value ? { ...state, approvedStage: stage } : state;
-  const res = await withLeaseKeepAlive(env.ports, env.fence, () =>
-    executePipelineStage(stage, input, {
-      repoRoot: env.repoRoot,
-      opts: env.opts,
-      fence: env.fence,
-      ports: env.ports,
-      emit: env.emit,
-    }),
+  const { result: res, slow } = await atItsPace(stage, env, () =>
+    withPulse(env.ports, state, stage, () =>
+      withLeaseKeepAlive(env.ports, env.fence, () => executePipelineStage(stage, input, env)),
+    ),
   );
+  if (slow) await note(env, "prediction.anomaly", { ...slow });
   if (res.ok && res.value.needsApproval) {
     const held = decide(state, { type: "stage_needs_approval", stage });
     return applyEffects(held.state, held.effects, env);
@@ -275,11 +278,7 @@ export async function runOrchestrator(
     logs: [],
   };
   try {
-    await ports.durability.journal.append(env.fence, {
-      type: "pipeline.started",
-      at: startedAt,
-      data: { template: template.name, goal: initial.goal, issue: initial.issueNumber },
-    });
+    await note(env, "pipeline.started", await startFacts(template.name, initial, env));
     await tellStart(env, initial);
     const first = decide(initial, { type: "start" });
     const final = await applyEffects(first.state, first.effects, env);
@@ -287,5 +286,7 @@ export async function runOrchestrator(
   } catch (cause) {
     await ports.durability.queue.complete(env.fence, "failed");
     return err({ kind: "failed", message: String(cause) });
+  } finally {
+    await ports.pulse?.end(initial.runId).catch(() => undefined);
   }
 }

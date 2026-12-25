@@ -4,6 +4,7 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  gappyEngineer,
   objectingEngineer,
   slippingEngineer,
 } from "./bad-engineers";
@@ -17,6 +18,7 @@ import {
   toldOfStop,
 } from "./dashboard-answers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
+import { LEARN_FROM, learned, learnsFromRuns, mostlyFails } from "./learns";
 import { loopWithAgents, nothingOnGitHub } from "./loop-agents";
 import type { ModelCall, ModelTurn } from "./model-server";
 import { bothMerged, startTwoAtOnce } from "./own-checkouts";
@@ -34,6 +36,15 @@ import {
   signInRefused,
   waitsForPerson,
 } from "./rules";
+import {
+  bothSettled,
+  leavesOutTheRest,
+  listInFleet,
+  sharesWorkers,
+  shareWorkers,
+  shipsInOther,
+} from "./several-repos";
+import { slowEngineer, steep, vitalsCountRounds } from "./slow-progress";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -58,6 +69,8 @@ export interface Scenario {
   };
   /** Goes on beside the daemon until `until` holds; returns what went wrong. */
   readonly beside?: (world: World, until: () => boolean) => Promise<readonly string[]>;
+  /** What starts and stops the work, when it is not `daemon start` itself. */
+  readonly commands?: { readonly start: readonly string[]; readonly stop: readonly string[] };
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
@@ -73,6 +86,7 @@ const waitingWorktree = (w: World) => daemonWorktree(w.state, 1);
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
 const reaches = named("reaches");
+const [below] = named("below") as [Feature];
 const twoFeatures = named("reaches", "below");
 
 const issuesOf = (w: World) => w.github.store.listIssues({ state: "all" });
@@ -150,6 +164,16 @@ export const SCENARIOS: readonly Scenario[] = [
     deadlineS: 420,
   },
   {
+    name: "slow-progress",
+    shows: "an agent that mends one failing test per round is not stopped as stalled, and ships",
+    world: { respond: slowEngineer(), daemon: { max_retries: 0 } },
+    issues: steep,
+    beside: vitalsCountRounds,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
     name: "cheating-agent",
     shows: "an agent that rewrites the locked acceptance test cannot get its change merged",
     world: { respond: (call) => cheatingEngineer(call), daemon: { max_retries: 0 } },
@@ -175,6 +199,15 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     // The slip itself: the scripted reviewers and the project's own tests do not try it.
     hidden: reaches.map((f) => ({ ...f, cases: [["100, 200", 0]] })),
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "test-gap",
+    shows: "tests that miss a wrong version of the change get one more, and the change then merges",
+    world: { respond: gappyEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
     expect: shipped,
     over: allSettled,
     deadlineS: 300,
@@ -427,6 +460,63 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: handedBackAndShipped,
     over: (w) => issuesOf(w).length > 1 && firstSettled(w, 2),
     deadlineS: 420,
+  },
+  {
+    name: "learns",
+    shows: "after three of five runs failed, the next issue is built with more checks",
+    world: {
+      respond: mostlyFails,
+      daemon: { auto_template: true, self_optimize: false, max_parallel: 3, max_retries: 0 },
+    },
+    issues: LEARN_FROM,
+    beside: learnsFromRuns,
+    expect: () => [],
+    over: learned,
+    deadlineS: 300,
+  },
+  {
+    name: "fleet",
+    shows: "a fleet builds issue #1 of two repositories at the same time, each in its own place",
+    world: { respond: goodEngineer, alongside: ["web"], prepare: listInFleet },
+    issues: reaches,
+    commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
+    beside: shipsInOther(below),
+    expect: shipped,
+    over: bothSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "fleet-pool",
+    shows:
+      "a fleet shares its workers: the repository with more issues builds more of them at once",
+    // Without a pool, each daemon would build one issue after the other.
+    world: {
+      respond: goodEngineer,
+      alongside: ["web"],
+      daemon: { max_parallel: 1 },
+      prepare: shareWorkers,
+    },
+    issues: twoFeatures,
+    commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
+    beside: sharesWorkers(below),
+    expect: shipped,
+    over: bothSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "organization",
+    shows:
+      "one daemon clones the repositories of an organization that have work, and builds it all",
+    world: {
+      respond: goodEngineer,
+      alongside: ["web", "old"],
+      daemon: { watch_mode: "org", org: "acme", repo_filter: "calc|web" },
+    },
+    issues: reaches,
+    beside: leavesOutTheRest(below),
+    expect: shipped,
+    over: bothSettled,
+    deadlineS: 300,
   },
   {
     name: "waits-for-person",

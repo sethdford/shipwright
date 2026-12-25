@@ -6,6 +6,8 @@ import type { DaemonEvent } from "./domain/daemon-metrics";
 import type { RecurringFailureEntry } from "./domain/daemon-patrol";
 import type { DaemonActiveJobView, DaemonCompletedJobView } from "./domain/daemon-render";
 import type { DaemonIssue, QualityMemory, TemplateWeight } from "./domain/daemon-triage";
+import type { WorkerPool } from "./domain/fleet";
+import type { PoolDemand } from "./domain/fleet-pool";
 import type { SafetyPorts } from "./ports";
 
 export interface DaemonConfigStore {
@@ -58,6 +60,10 @@ export interface DaemonIssueSource {
     limit: number,
   ): Promise<Result<readonly DaemonIssue[], AdapterError>>;
   isIssueClosed(issueNum: number): Promise<Result<boolean, AdapterError>>;
+  /** `closedAt` is null while the issue is open. */
+  issueNow(
+    issueNum: number,
+  ): Promise<Result<{ readonly title: string; readonly closedAt: string | null }, AdapterError>>;
   /** Whether the issue is still open and still has the watch label. */
   isIssueWanted(issueNum: number, watchLabel: string): Promise<Result<boolean, AdapterError>>;
   isPrMerged(pr: number): Promise<Result<boolean, AdapterError>>;
@@ -134,12 +140,12 @@ export interface LegacyDaemonState {
 }
 
 export interface DaemonObservabilityReader {
-  readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
+  /** Everything that runs and daemons wrote, oldest first, each event once. */
+  events(): Promise<Result<readonly DaemonEvent[], AdapterError>>;
   readLegacyState(): Promise<LegacyDaemonState | null>;
   /** The issues that wait for a free worker. */
   queuedIssues(): Promise<readonly number[]>;
   readLogTail(lines: number): Promise<readonly string[] | null>;
-  followLog(onLine: (line: string) => void): Promise<void>;
   readQualityMemory(): Promise<QualityMemory | null>;
   readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null>;
   readScriptNames(): Promise<readonly string[]>;
@@ -151,6 +157,26 @@ export interface DaemonNotifier {
   notify(webhookUrl: string, text: string): Promise<void>;
 }
 
+/** The repositories of an organization, each with a clone of its own on this machine. */
+export interface OrgRepos {
+  /** Those with an open issue that has the label, as `owner/name` in small letters. */
+  withWork(org: string, watchLabel: string): Promise<Result<readonly string[], AdapterError>>;
+  /** Those that an earlier daemon cloned. */
+  cloned(org: string): Promise<readonly string[]>;
+  /** Clones the repository when it is not there yet. The branch is its default one. */
+  open(
+    repo: string,
+  ): Promise<Result<{ readonly ports: DaemonPorts; readonly baseBranch: string }, AdapterError>>;
+}
+
+/** The workers that this repository shares with the others of its fleet. */
+export interface FleetPool {
+  /** What `fleet start` wrote down. Null while no fleet with a pool runs this repository. */
+  settings(): Promise<WorkerPool | null>;
+  /** What each repository of the fleet has to do. */
+  demand(): Promise<readonly PoolDemand[]>;
+}
+
 export interface DaemonPorts {
   readonly durability: Durability;
   readonly safety: SafetyPorts;
@@ -160,9 +186,13 @@ export interface DaemonPorts {
   readonly issues: DaemonIssueSource;
   readonly workers: DaemonWorkerPort;
   readonly obs: DaemonObservabilityReader;
+  readonly org: OrgRepos;
+  readonly pool: FleetPool;
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
+  /** The repository, for a daemon that works next to those of other repositories (ADR-0079). */
+  readonly repo?: string;
   /** This machine's name when machines share the store; empty when the store is this machine's own. */
   readonly machine: string;
 }

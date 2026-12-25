@@ -136,16 +136,15 @@ export function readProofArtifacts(repoOrWorktree: string): {
 /** Resolves a pipeline artifact (including tests, logs, proof-receipt, team-plan, merge-risk). */
 export function resolveArtifactContent(
   worktreeBase: string | null,
-  logsDir: string,
-  issueNum: number,
+  logFile: string,
   artifactType: string,
 ): { content: string; type: string } {
   const safeType = artifactType.replace(/[^a-zA-Z0-9_-]/g, "");
   if (!safeType) return { content: "", type: "md" };
   if (safeType === "logs") {
     for (const p of [
-      join(logsDir, `issue-${issueNum}.log`),
-      join(logsDir, `pipeline-${issueNum}.log`),
+      logFile,
+      logFile.replace(/issue-(\d+\.log)$/, "pipeline-$1"),
       ...(worktreeBase ? [join(worktreeBase, ".claude", "pipeline-artifacts", "pipeline.log")] : []),
     ]) {
       if (existsSync(p)) return { content: readFileSync(p, "utf8").slice(-65536), type: "log" };
@@ -154,9 +153,11 @@ export function resolveArtifactContent(
   }
   if (!worktreeBase) return { content: "", type: "md" };
   const artDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-  const aliases = safeType === "tests" ? ["test-results", "tests"] : [safeType];
-  for (const name of aliases) {
-    for (const ext of [".json", ".md", ".log"]) {
+  const isTests = safeType === "tests";
+  // What the tests printed says more to a person than the counts in the file beside it.
+  const extensions = isTests ? [".log", ".md", ".json"] : [".json", ".md", ".log"];
+  for (const name of isTests ? ["test-results", "tests"] : [safeType]) {
+    for (const ext of extensions) {
       const fp = join(artDir, `${name}${ext}`);
       if (existsSync(fp)) return { content: readFileSync(fp, "utf8"), type: ext.slice(1) };
     }

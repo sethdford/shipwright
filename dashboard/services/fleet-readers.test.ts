@@ -21,21 +21,40 @@ function withTempDir(fn: (dir: string) => void): void {
 }
 
 describe("fleet-readers", () => {
-  it("parses log iterations, insertions, and passing tests", () => {
+  it("reads the loop of the newest attempt from what the pipeline prints", () => {
     withTempDir((dir) => {
-      writeFileSync(
-        join(dir, "issue-42.log"),
-        "Iteration 1/10\n 12 insertions(+)\nIteration 3/10\n 8 insertions(+)\nTests: passed\n",
-      );
-      const parsed = readLogIterationsFromFile(dir, 42);
-      expect(parsed).toEqual({
-        iteration: 3,
-        maxIterations: 10,
-        linesWritten: 20,
-        testsPassing: true,
-      });
-      expect(readLogIterationsFromFile(dir, 999).iteration).toBe(0);
+      const log = join(dir, "issue-42.log");
+      const attempt = (n: number) => `\n══ Shipwright daemon, attempt ${n}, 2026-12-25T14:44:45.297Z`;
+      const round = (n: number, lines: number) => `▸ Iteration ${n}/10\n  Git: +${lines} insertions (progress: yes)`;
+      writeFileSync(log, [attempt(1), round(7, 99), attempt(2), round(1, 12), round(3, 8)].join("\n"));
+      expect(readLogIterationsFromFile(log)).toEqual({ iteration: 3, maxIterations: 10, linesWritten: 20 });
+      writeFileSync(log, attempt(3));
+      expect(readLogIterationsFromFile(log).iteration).toBe(0);
+      expect(readLogIterationsFromFile(join(dir, "none.log")).iteration).toBe(0);
     });
+  });
+
+  it("says that tests pass or fail only after the run tested its change", () => {
+    const stage = (type: string, name: string) => ({ issue: 7, type, stage: name });
+    const started = { issue: 7, type: "pipeline.started" };
+    const cardAfter = (events: Array<Record<string, unknown>>) => {
+      const job = { issue: 7, title: "t", started_epoch: 1 };
+      const { pipelines } = extractDaemonFleetSlice({
+        daemonState: { active_jobs: [job] },
+        now: 2,
+        isPidAlive: () => true,
+        readLogIterations: () => ({ iteration: 0, maxIterations: 20, linesWritten: 0 }),
+      });
+      extractEventFleetSlice(events, pipelines, {});
+      return pipelines[0];
+    };
+    const passed = [started, stage("stage.completed", "build"), stage("stage.completed", "test")];
+    expect(cardAfter(passed)).toMatchObject({ testsPassing: true, stagesDone: ["build", "test"] });
+    expect(cardAfter([started, stage("stage.failed", "test")]).testsPassing).toBe(false);
+    // The next run of the issue has tested nothing yet.
+    const again = cardAfter([...passed, started]);
+    expect(again.testsPassing).toBeUndefined();
+    expect(again.stagesDone).toEqual([]);
   });
 
   it("prefers DB daemon state and falls back to JSON file", () => {
@@ -73,6 +92,20 @@ describe("fleet-readers", () => {
       expect(byId.a1.title).toBe("Auth");
       expect(byId.a2.status).toBe("idle");
       expect(byId.a3.status).toBe("stale");
+    });
+  });
+
+  it("tells issue 7 of one repository from issue 7 of another by the process", () => {
+    withTempDir((dir) => {
+      writeFileSync(join(dir, "run.json"), JSON.stringify({ pid: 12, issue: 7, updated_at: new Date().toISOString() }));
+      const jobs = [
+        { issue: "acme/api#7", pid: 11, title: "Add login" },
+        { issue: "acme/web#7", pid: 12, title: "Fix logout" },
+      ];
+      const [agent] = readAgentsFromSources({
+        ...{ daemonState: { active_jobs: jobs }, queryDbHeartbeats: () => null, heartbeatDir: dir },
+      });
+      expect(agent).toMatchObject({ issue: "acme/web#7", title: "Fix logout" });
     });
   });
 

@@ -34,6 +34,7 @@ export {
 } from "./domain/cost";
 export { renderCostHelp } from "./domain/cost-render";
 export { decideRoute } from "./domain/decide";
+export { detectDurationAnomaly } from "./domain/decision-engine";
 export * from "./domain/escalation-policy";
 export { extractFacts } from "./domain/extract";
 export {

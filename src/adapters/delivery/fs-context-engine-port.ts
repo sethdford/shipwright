@@ -1,6 +1,5 @@
 /** F5-compliant adapter for `shipwright context` (markdown bundle + Durability RunJournal). */
 
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -17,6 +16,7 @@ import type {
   ContextFilePreview,
   ContextMemorySnapshot,
 } from "../../contexts/delivery";
+import { foldLessons, isRetired } from "../../contexts/learning";
 import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
@@ -24,7 +24,9 @@ import { ok } from "../../shared/kernel/result";
 import { readJsonFile } from "../files";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { DurabilityMemoryCliStore } from "../state/durability-memory-cli-store";
 import { withStateLease } from "../state/state-lease";
+import { commandAgent } from "./command-agent";
 
 const CONTEXT_EVENTS_RUN = "delivery:context:events";
 const PREVIEW_EXTS = new Set([".sh", ".md", ".ts", ".json"]);
@@ -189,33 +191,33 @@ export class FsContextEnginePort implements ContextEnginePort {
     return res.exitCode === 0 ? formatMergedPrList(res.stdout) : formatMergedPrList("");
   }
 
+  /** What `shipwright memory` holds for this repository, and what its runs learned (ADR-0048). */
   async readMemorySnapshot(): Promise<ContextMemorySnapshot | null> {
-    const git = await this.runner.run({
-      argv: ["git", "-C", this.repoDir(), "config", "--get", "remote.origin.url"],
-      timeoutMs: 5_000,
-    });
-    const origin = git.exitCode === 0 && git.stdout.trim() ? git.stdout.trim() : "local";
-    const hash = createHash("sha256").update(origin).digest("hex").slice(0, 12);
-    const memDir = join(resolvePaths(this.env).home, ".shipwright", "memory", hash);
-    if (!existsSync(memDir)) return null;
-    const fObj = readJsonFile(join(memDir, "failures.json")) as {
-      failures?: Array<{ category?: string; summary?: string }>;
-    } | null;
-    const pObj = readJsonFile(join(memDir, "patterns.json")) as Record<string, unknown> | null;
-    const dObj = readJsonFile(join(memDir, "decisions.json")) as {
-      decisions?: Array<{ decision?: string; rationale?: string }>;
-    } | null;
-    return {
-      failures: (fObj?.failures ?? []).map((f) => ({
-        category: f.category ?? "",
-        summary: f.summary ?? "",
-      })),
-      patterns: pObj ? Object.entries(pObj).map(([k, v]) => ({ key: k, value: String(v) })) : [],
-      decisions: (dObj?.decisions ?? []).map((d) => ({
-        decision: d.decision ?? "",
-        rationale: d.rationale ?? "",
-      })),
+    const { home } = resolvePaths(this.env);
+    const store = new DurabilityMemoryCliStore(
+      this.durability,
+      this.runner,
+      () => this.repoDir(),
+      home,
+      commandAgent(this.env, this.runner, this.durability, "context"),
+    );
+    const memory = await store.loadRepoMemory(await store.repoIdentity());
+    const learned = foldLessons(await store.runLessonRecords()).filter((l) => !isRetired(l));
+    const snapshot = {
+      failures: [
+        ...learned.map((l) => ({ category: l.stage, summary: `${l.symptom}. Fix: ${l.fix}` })),
+        ...memory.failures.map(({ category, pattern, fix }) => ({
+          category,
+          summary: fix ? `${pattern}. Fix: ${fix}` : pattern,
+        })),
+      ],
+      patterns: Object.entries(memory.patterns?.project ?? {})
+        .filter(([, value]) => value)
+        .map(([key, value]) => ({ key, value })),
+      decisions: memory.decisions.map((d) => ({ decision: d.type, rationale: d.summary })),
     };
+    const { failures, patterns, decisions } = snapshot;
+    return failures.length + patterns.length + decisions.length > 0 ? snapshot : null;
   }
 
   findFilePreviews(keywords: readonly string[]): readonly ContextFilePreview[] {

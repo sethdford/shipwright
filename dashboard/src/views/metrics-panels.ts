@@ -1,7 +1,7 @@
 // Secondary metrics panels (cost breakdown, context efficiency, DORA/stage/throughput trends)
 import { renderSparkline, renderSVGLineChart } from "../components/charts/sparkline";
 import * as api from "../core/api";
-import { escapeHtml, fmtNum, formatDuration } from "../core/helpers";
+import { escapeHtml, fmtNum, formatDuration, issueLabel } from "../core/helpers";
 import { store } from "../core/state";
 import { STAGE_HEX } from "../design/tokens";
 import type { ContextEfficiency, CostBreakdown } from "../types/api";
@@ -31,7 +31,7 @@ function buildCostBreakdownHtml(data: CostBreakdown): string {
   if (data.by_issue?.length) {
     const rows = [...data.by_issue]
       .sort((a, b) => (b.cost || 0) - (a.cost || 0))
-      .map((item) => `<tr><td>#${item.issue}</td><td>$${(item.cost || 0).toFixed(2)}</td></tr>`)
+      .map((item) => `<tr><td>${escapeHtml(issueLabel(item.issue))}</td><td>$${(item.cost || 0).toFixed(2)}</td></tr>`)
       .join("");
     html += `<div class="cost-section"><div class="cost-section-label">COST PER ISSUE</div><table class="cost-issue-table"><thead><tr><th>Issue</th><th>Cost</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }

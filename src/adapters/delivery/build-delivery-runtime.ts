@@ -13,6 +13,7 @@ import { resolvePaths } from "../paths";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { runOrFail } from "../process/run-or-fail";
+import { FsWorkspaceStore } from "../state/fs-workspace-store";
 import { NodeFileReader } from "../state/node-file-reader";
 import {
   CommandPipelineDeployAdapter,
@@ -28,6 +29,7 @@ import { definedEnv, GitLoopOps } from "./git-loop-ops";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
 import { GitPipelineOps } from "./git-pipeline-ops";
 import { GitProbeForkAdapter } from "./git-probe-fork";
+import { HeartbeatRunPulse } from "./heartbeat-run-pulse";
 import { httpStatus } from "./http-status";
 import { LedgerCriticRubricAdapter } from "./ledger-critic-rubric";
 import {
@@ -147,9 +149,11 @@ function deployPorts(
 /** Builds production `PipelinePorts` backed by SQLite `Durability`, F9-scrubbed test execution, F10 `GhGithubWriter`, and ADR-0010/0011/0014/0019 adapters. */
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-const progressMarkerOf = (env: Parameters<typeof buildProgressMarker>[0]) => {
+/** Whoever watches the run hears of it here: the CI watchdog, and the readers of heartbeats. */
+const watchersOf = (env: Parameters<typeof buildProgressMarker>[0], cwd: string) => {
   const progressMarker = buildProgressMarker(env);
-  return progressMarker ? { progressMarker } : {};
+  const pulse = new HeartbeatRunPulse(new FsWorkspaceStore(new BunProcessRunner(), env, cwd));
+  return progressMarker ? { progressMarker, pulse } : { pulse };
 };
 
 const ciRunOf = (env: Readonly<Record<string, string | undefined>>) =>
@@ -176,6 +180,12 @@ const OUTSIDE: Pick<PipelinePorts, "notify" | "sleep" | "httpStatus"> = {
   sleep,
   httpStatus,
 };
+
+const installer = (
+  env: Readonly<Record<string, string | undefined>>,
+  shipwrightRoot: string,
+  durability: Durability,
+) => checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot, () => durability));
 
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -207,9 +217,9 @@ export function buildPipelinePorts(
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
     ...deployPorts(commands, env),
-    ...progressMarkerOf(env),
+    ...watchersOf(env, cwd()),
     ...ciRunOf(env),
-    prepareCheckout: checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot)),
+    prepareCheckout: installer(env, shipwrightRoot, durability),
     ...OUTSIDE,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),

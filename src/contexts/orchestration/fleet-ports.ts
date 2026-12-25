@@ -28,6 +28,8 @@ export interface FleetPort {
   fileExists(path: string): boolean;
   dirExists(path: string): boolean;
   isGitRepo(path: string): boolean;
+  /** `owner/name` of the repository's remote, or its folder's name. */
+  repoName(path: string): Promise<string>;
   readTextFile(path: string): string | null;
   writeTextAtomic(path: string, content: string): void;
   removeFile(path: string): void;
@@ -37,12 +39,13 @@ export interface FleetPort {
     sessionName: string,
     repoPath: string,
     daemonConfigPath: string,
+    repo: string,
   ): Promise<void>;
   /** Gives a daemon that cannot work the time to end. */
   settle(): Promise<void>;
-  tmuxStopSession(sessionName: string): Promise<void>;
-  stopBackgroundPid(pid: number): void;
-  readDaemonSnapshot(): Promise<FleetDaemonSnapshot>;
+  /** Ends the daemon of `repo` as `daemon stop` does, with its running jobs, and its session. */
+  stopDaemonSession(sessionName: string, repoPath: string, repo?: string): Promise<void>;
+  readDaemonSnapshot(repo?: string): Promise<FleetDaemonSnapshot>;
   readMachineSummary(): FleetMachineSummary | null;
   runDiscover(
     args: readonly string[],

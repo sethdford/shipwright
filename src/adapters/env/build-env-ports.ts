@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { EnvPorts } from "../../contexts/platform";
+import type { Durability } from "../../shared/kernel/durability";
 import type { AgentRunner } from "../../shared/kernel/ports";
-import { buildAgentRunner } from "../agent/build-agent-runner";
+import { commandAgent } from "../delivery/command-agent";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { FsEnvCache } from "./fs-env-cache";
@@ -14,6 +15,7 @@ import { JailedEnvExecutor } from "./jailed-env-executor";
 export function buildEnvPorts(
   env: Readonly<Record<string, string | undefined>>,
   shipwrightRoot: string,
+  durability: () => Durability,
 ): EnvPorts {
   const { stateDir } = resolvePaths(env);
   const runner = new BunProcessRunner({ reapGroup: true });
@@ -25,7 +27,7 @@ export function buildEnvPorts(
     exec: new JailedEnvExecutor(runner, script, env),
     scratch: new GitScratch(new BunProcessRunner(), join(stateDir, "env-scratch")),
     agent: () => {
-      cachedAgent ??= buildAgentRunner(env, runner);
+      cachedAgent ??= commandAgent(env, runner, durability(), "env-init");
       return cachedAgent;
     },
     digest: (text) => createHash("sha256").update(text).digest("hex"),

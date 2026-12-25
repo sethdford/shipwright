@@ -19,6 +19,8 @@ export interface RunEvent {
   readonly pipeline?: string;
   readonly goal?: string;
   readonly title?: string;
+  /** The repository that the run worked on: `owner/name`, or the folder's name. */
+  readonly repo?: string;
   readonly pr_url?: string;
   readonly [key: string]: unknown;
 }
@@ -84,16 +86,26 @@ export function toRunEvent(
 
 /** What only the first or a repeated row of a run says, and every event of it should. */
 interface RunFacts {
+  /** The pipeline run that a build loop works for. */
+  run_id?: string;
   issue?: number | string;
   pipeline?: string;
   model?: string;
+  repo?: string;
 }
 
 function factsPerRun(rows: readonly JournalRow[]): Map<string, RunFacts> {
   const facts = new Map<string, RunFacts>();
   for (const { run_id, type, data } of rows) {
     if (type === "pipeline.started") {
-      facts.set(run_id, { issue: issueOf(data), pipeline: text(data.template) });
+      facts.set(run_id, {
+        issue: issueOf(data),
+        pipeline: text(data.template),
+        repo: text(data.repo),
+      });
+    } else if (type === "loop.started" && text(data.pipeline_run)) {
+      const run = String(data.pipeline_run);
+      facts.set(run_id, { ...facts.get(run), run_id: run });
     } else if (type === "pipeline.cost") {
       facts.set(run_id, { ...facts.get(run_id), model: text(data.model) });
     }
@@ -128,7 +140,7 @@ export function toRunEvents(rows: readonly JournalRow[]): readonly RunEvent[] {
     const own = facts.get(runId);
     const stage = known(stageFields(row, lastAt.get(row.run_id)));
     events.push({
-      ...(own ? { ...known(own), run_id: runId } : {}),
+      ...(own ? { run_id: runId, ...known(own) } : {}),
       ...("stage_cost_usd" in stage ? withoutCost(base) : base),
       ...stage,
     } as RunEvent);

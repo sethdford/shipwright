@@ -32,9 +32,13 @@ export interface RouteRequest {
 export function lastFailureOf(
   runs: readonly RoutedRun[],
   issue: number | undefined,
+  repo?: string,
 ): string | undefined {
   if (issue === undefined) return undefined;
-  const mine = runs.filter((r) => r.decision.issue === issue);
+  // An older record doesn't say its repository.
+  const mine = runs.filter(
+    ({ decision }) => decision.issue === issue && (!repo || (decision.repo ?? repo) === repo),
+  );
   const last = mine.reduce<RoutedRun | undefined>(
     (a, r) => (a === undefined || r.outcome.at > a.outcome.at ? r : a),
     undefined,
@@ -56,7 +60,7 @@ export async function routeIssue(
   if (!records.ok) return records;
   const now = ports.now();
   const runs = joinRuns(records.value);
-  const previousFailure = req.previousFailure ?? lastFailureOf(runs, req.issue);
+  const previousFailure = req.previousFailure ?? lastFailureOf(runs, req.issue, req.repo);
   const decision = decideRoute(
     {
       id: decisionId(now, req.issue),

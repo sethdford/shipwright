@@ -56,10 +56,10 @@ export type TriageCommandRequest =
       readonly useAi: boolean;
       readonly text?: string;
     }
-  | { readonly kind: "label"; readonly issue: string }
+  | { readonly kind: "label"; readonly issue: string; readonly useAi: boolean }
   | { readonly kind: "prioritize" }
   | { readonly kind: "team"; readonly issue: string }
-  | { readonly kind: "batch" }
+  | { readonly kind: "batch"; readonly useAi: boolean }
   | { readonly kind: "report" };
 
 const TYPE_WORDS: readonly (readonly [RegExp, TriageType])[] = [

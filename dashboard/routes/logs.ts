@@ -1,52 +1,30 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import { jsonRes } from "../middleware/json.js";
+import { type IssueRef, issueInPath } from "../services/issue-ref.js";
+import { failuresOf, reasonsOf } from "../services/run-notes.js";
 
 export interface LogsAndInspectRouteDeps {
-  home: string;
-  logsDir: string;
+  logFileOf: (issue: IssueRef) => string;
   readFileOr: (path: string, fallback: string) => string;
   stripAnsi: (input: string) => string;
-  findWorktreeBase: (issueNum: number) => string | null;
+  findWorktreeBase: (issue: IssueRef) => string | null;
   readWorktreeDiff: (dir: string) => { diff: string; stats: Record<string, number> };
   readWorktreeChangedFiles: (dir: string) => unknown[];
-  readEvents: () => Array<{ ts: string; type: string; issue?: number; [key: string]: unknown }>;
-  getPlanContent: (issueNum: number) => unknown;
+  readEvents: () => Array<{ ts: string; type: string; issue?: IssueRef; [key: string]: unknown }>;
+  /** What the router decided; empty while shipwright has not answered yet. */
+  routing: () => readonly Record<string, unknown>[];
+  getPlanContent: (issue: IssueRef) => unknown;
   ghCached: <T>(key: string, fn: () => T) => T;
-  fetchGithubIssueSummary: (issueNum: number) => unknown;
+  fetchGithubIssueSummary: (issue: IssueRef) => unknown;
   evaluateBreakerSnapshot: (events: ReadonlyArray<{ ts: string; type: string; [key: string]: unknown }>) => unknown;
-  resolveArtifactContent: (worktreeBase: string | null, logsDir: string, issueNum: number, artifactType: string) => unknown;
+  resolveArtifactContent: (worktreeBase: string | null, logFile: string, artifactType: string) => unknown;
   createLogSseResponse: (logFile: string, stripAnsi: (s: string) => string, corsHeaders: Record<string, string>) => Response;
 }
 
-const REASONING_STAGES = [
-  "intake",
-  "spec_generation",
-  "plan",
-  "design",
-  "build",
-  "test",
-  "review",
-  "spec_verification",
-  "compound_quality",
-  "audit",
-  "proof",
-  "pr",
-  "steward",
-  "merge",
-  "deploy",
-  "validate",
-  "monitor",
-];
-
-function parseIssueSegment(pathname: string): number | null {
-  const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
-  return !issueNum || Number.isNaN(issueNum) ? null : issueNum;
-}
-
-function readPipelineTestResults(issueNum: number, deps: LogsAndInspectRouteDeps): Response {
-  const worktreeBase = deps.findWorktreeBase(issueNum);
+function readPipelineTestResults(issue: IssueRef, deps: LogsAndInspectRouteDeps): Response {
+  const worktreeBase = deps.findWorktreeBase(issue);
   let testResults: Record<string, unknown> = { available: false };
   if (worktreeBase) {
     const resultsPath = join(worktreeBase, ".claude", "pipeline-artifacts", "test-results.json");
@@ -60,100 +38,46 @@ function readPipelineTestResults(issueNum: number, deps: LogsAndInspectRouteDeps
   return jsonRes(testResults);
 }
 
-function readPipelineReasoning(issueNum: number, deps: LogsAndInspectRouteDeps): Response {
-  const worktreeBase = deps.findWorktreeBase(issueNum);
-  let reasoning: Array<Record<string, unknown>> = [];
-  if (worktreeBase) {
-    const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-    const reasoningPath = join(artifactsDir, "reasoning.json");
-    if (existsSync(reasoningPath)) {
-      try {
-        const raw = JSON.parse(deps.readFileOr(reasoningPath, "[]"));
-        reasoning = Array.isArray(raw) ? raw : [raw];
-      } catch { /* ignore */ }
-    }
-    for (const stage of REASONING_STAGES) {
-      const stagePath = join(artifactsDir, `${stage}-reasoning.md`);
-      if (existsSync(stagePath)) {
-        reasoning.push({ stage, content: deps.readFileOr(stagePath, ""), type: "markdown" });
-      }
-    }
-  }
-  return jsonRes({ reasoning });
-}
-
-function readPipelineFailures(issueNum: number, deps: LogsAndInspectRouteDeps): Response {
-  const failures: Array<Record<string, unknown>> = [];
-  const memDir = join(deps.home, ".shipwright", "memory");
-  if (existsSync(memDir)) {
-    try {
-      for (const d of readdirSync(memDir)) {
-        const failPath = join(memDir, d, "failures.json");
-        if (!existsSync(failPath)) continue;
-        try {
-          const data = JSON.parse(deps.readFileOr(failPath, "[]"));
-          const items = Array.isArray(data) ? data : [data];
-          for (const item of items) {
-            if (item.issue === issueNum || !item.issue) failures.push(item);
-          }
-        } catch { /* ignore */ }
-      }
-    } catch { /* ignore */ }
-  }
-  for (const evt of deps.readEvents()) {
-    if (evt.issue === issueNum && String(evt.type || "").includes("failed")) {
-      failures.push(evt);
-    }
-  }
-  return jsonRes({ failures });
-}
-
 function handlePipelineSubroute(pathname: string, deps: LogsAndInspectRouteDeps): Response | null {
-  if (/^\/api\/pipeline\/\d+\/diff$/.test(pathname)) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue" }, 400);
-    const worktreeBase = deps.findWorktreeBase(issueNum);
+  if (!/^\/api\/pipeline\/[^/]+\/(diff|files|test-results|reasoning|failures)$/.test(pathname)) return null;
+  const issue = issueInPath(pathname);
+  if (!issue) return jsonRes({ error: "Invalid issue" }, 400);
+  if (pathname.endsWith("/diff")) {
+    const worktreeBase = deps.findWorktreeBase(issue);
     const { diff, stats } = worktreeBase && existsSync(worktreeBase)
       ? deps.readWorktreeDiff(worktreeBase)
       : { diff: "", stats: { files_changed: 0, insertions: 0, deletions: 0 } };
     return jsonRes({ diff, stats, worktree: worktreeBase || "" });
   }
-  if (/^\/api\/pipeline\/\d+\/files$/.test(pathname)) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue" }, 400);
-    const worktreeBase = deps.findWorktreeBase(issueNum);
+  if (pathname.endsWith("/files")) {
+    const worktreeBase = deps.findWorktreeBase(issue);
     const files = worktreeBase && existsSync(worktreeBase) ? deps.readWorktreeChangedFiles(worktreeBase) : [];
     return jsonRes({ files });
   }
-  if (/^\/api\/pipeline\/\d+\/test-results$/.test(pathname)) {
-    return readPipelineTestResults(parseInt(pathname.split("/")[3] || "0", 10), deps);
-  }
-  if (/^\/api\/pipeline\/\d+\/reasoning$/.test(pathname)) {
-    return readPipelineReasoning(parseInt(pathname.split("/")[3] || "0", 10), deps);
-  }
-  if (/^\/api\/pipeline\/\d+\/failures$/.test(pathname)) {
-    return readPipelineFailures(parseInt(pathname.split("/")[3] || "0", 10), deps);
-  }
-  return null;
+  if (pathname.endsWith("/test-results")) return readPipelineTestResults(issue, deps);
+  const events = deps.readEvents();
+  return pathname.endsWith("/reasoning")
+    ? jsonRes({ reasoning: reasonsOf(events, issue, deps.routing()) })
+    : jsonRes({ failures: failuresOf(events, issue) });
 }
 
 function handleLogsSubroute(pathname: string, deps: LogsAndInspectRouteDeps): Response | null {
   if (pathname.startsWith("/api/plans/")) {
-    const issueNum = parseIssueSegment(pathname);
-    return issueNum ? jsonRes(deps.getPlanContent(issueNum)) : jsonRes({ error: "Invalid issue number" }, 400);
+    const issue = issueInPath(pathname);
+    return issue ? jsonRes(deps.getPlanContent(issue)) : jsonRes({ error: "Invalid issue number" }, 400);
   }
-  if (pathname.match(/^\/api\/logs\/\d+\/stream$/)) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue number" }, 400);
-    const logFile = join(deps.logsDir, `issue-${issueNum}.log`);
+  if (pathname.match(/^\/api\/logs\/[^/]+\/stream$/)) {
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
+    const logFile = deps.logFileOf(issue);
     return existsSync(logFile)
       ? deps.createLogSseResponse(logFile, deps.stripAnsi, CORS_HEADERS)
       : jsonRes({ error: "Log file not found" }, 404);
   }
   if (pathname.startsWith("/api/logs/")) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue number" }, 400);
-    const raw = deps.readFileOr(join(deps.logsDir, `issue-${issueNum}.log`), "");
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
+    const raw = deps.readFileOr(deps.logFileOf(issue), "");
     return jsonRes({ content: deps.stripAnsi(raw) });
   }
   return null;
@@ -173,22 +97,22 @@ export function handleLogsAndInspectRoute(
   }
   if (pathname.startsWith("/api/artifacts/")) {
     const parts = pathname.split("/");
-    const issueNum = parseInt(parts[3] || "0", 10);
+    const issue = issueInPath(pathname);
     const artifactType = parts[4] || "";
-    if (!issueNum || Number.isNaN(issueNum) || !artifactType) {
+    if (!issue || !artifactType) {
       return jsonRes({ error: "Invalid issue or artifact type" }, 400);
     }
-    return jsonRes(deps.resolveArtifactContent(deps.findWorktreeBase(issueNum), deps.logsDir, issueNum, artifactType));
+    return jsonRes(deps.resolveArtifactContent(deps.findWorktreeBase(issue), deps.logFileOf(issue), artifactType));
   }
   if (pathname.startsWith("/api/github/")) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue number" }, 400);
-    return jsonRes(deps.ghCached(`github-${issueNum}`, () => deps.fetchGithubIssueSummary(issueNum)));
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
+    return jsonRes(deps.ghCached(`github-${issue}`, () => deps.fetchGithubIssueSummary(issue)));
   }
   if (pathname.startsWith("/api/events/")) {
-    const issueNum = parseIssueSegment(pathname);
-    if (!issueNum) return jsonRes({ error: "Invalid issue number" }, 400);
-    return jsonRes({ events: deps.readEvents().filter((e) => e.issue === issueNum) });
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue number" }, 400);
+    return jsonRes({ events: deps.readEvents().filter((e) => e.issue === issue) });
   }
   return null;
 }

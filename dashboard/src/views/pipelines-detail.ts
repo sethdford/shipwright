@@ -3,11 +3,11 @@ import { renderLogViewer } from "../components/terminal";
 import { confirmDialog } from "../components/ui/dialog";
 import { toast } from "../components/ui/toast";
 import * as api from "../core/api";
-import { escapeHtml, formatMarkdown } from "../core/helpers";
-import type { PipelineDetail } from "../types/api";
+import { escapeHtml, formatMarkdown, issueLabel } from "../core/helpers";
+import type { IssueRef, PipelineDetail } from "../types/api";
 import { renderProofReceipt } from "./factory-panels";
 
-export function renderArtifactViewer(issue: number, detail: PipelineDetail): string {
+export function renderArtifactViewer(issue: IssueRef, detail: PipelineDetail): string {
   const tabs = [
     ["proof", "Proof"], ["team-plan", "Team Plan"], ["plan", "Plan"], ["design", "Design"],
     ["dod", "DoD"], ["reasoning", "Reasoning"], ["failures", "Failures"], ["tests", "Tests"],
@@ -25,14 +25,14 @@ export function renderArtifactViewer(issue: number, detail: PipelineDetail): str
   return `<div class="artifact-viewer"><div class="artifact-tabs">${btns}</div><div class="artifact-content" id="artifact-content-${issue}">${initial}</div></div>`;
 }
 
-export function setupArtifactTabs(issue: number, getDetail: () => PipelineDetail | null): void {
+export function setupArtifactTabs(issue: IssueRef, getDetail: () => PipelineDetail | null): void {
   document.querySelectorAll(`.artifact-tab-btn[data-issue="${issue}"]`).forEach((btn) => {
     btn.addEventListener("click", () => {
       const artifact = btn.getAttribute("data-artifact");
       const iss = btn.getAttribute("data-issue");
       document.querySelectorAll(`.artifact-tab-btn[data-issue="${iss}"]`).forEach((s) => { s.classList.remove("active"); });
       btn.classList.add("active");
-      if (iss && artifact) fetchArtifact(Number(iss), artifact, getDetail());
+      if (artifact) fetchArtifact(issue, artifact, getDetail());
     });
   });
 }
@@ -45,13 +45,13 @@ function renderInlineArtifact(detail: PipelineDetail | null, type: string): stri
   return md ? `<div class="detail-plan-content">${formatMarkdown(md)}</div>` : null;
 }
 
-function loadReasoningArtifact(issue: number, container: HTMLElement): void {
+function loadReasoningArtifact(issue: IssueRef, container: HTMLElement): void {
   api
     .fetchPipelineReasoning(issue)
     .then((data) => {
       const list = data.reasoning || [];
       if (!list.length) {
-        container.innerHTML = '<div class="empty-state"><p>No reasoning data available. Agent reasoning will appear here as stages complete.</p></div>';
+        container.innerHTML = '<div class="empty-state"><p>No run of this issue wrote down a reason yet: why it skipped a stage, waited or stopped.</p></div>';
         return;
       }
       const rows = list
@@ -66,7 +66,7 @@ function loadReasoningArtifact(issue: number, container: HTMLElement): void {
     .catch(() => { container.innerHTML = '<div class="empty-state"><p>Could not load reasoning data</p></div>'; });
 }
 
-function loadFailuresArtifact(issue: number, container: HTMLElement): void {
+function loadFailuresArtifact(issue: IssueRef, container: HTMLElement): void {
   api
     .fetchPipelineFailures(issue)
     .then((data) => {
@@ -88,7 +88,7 @@ function loadFailuresArtifact(issue: number, container: HTMLElement): void {
     .catch(() => { container.innerHTML = '<div class="empty-state"><p>Could not load failure data</p></div>'; });
 }
 
-function fetchArtifact(issue: number, type: string, detail: PipelineDetail | null): void {
+function fetchArtifact(issue: IssueRef, type: string, detail: PipelineDetail | null): void {
   const container = document.getElementById(`artifact-content-${issue}`);
   if (!container) return;
   container.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
@@ -119,7 +119,7 @@ interface GitHubStatusResponse {
   checks?: GitHubStatusCheck[];
 }
 
-export function renderGitHubStatus(issue: number): void {
+export function renderGitHubStatus(issue: IssueRef): void {
   const container = document.getElementById(`github-status-${issue}`);
   if (!container) return;
   api
@@ -145,7 +145,7 @@ export function renderGitHubStatus(issue: number): void {
     .catch(() => { container.innerHTML = ""; });
 }
 
-export function loadQualityGates(issue: number): void {
+export function loadQualityGates(issue: IssueRef): void {
   const panel = document.getElementById(`quality-gate-${issue}`);
   if (!panel) return;
   api
@@ -166,7 +166,7 @@ export function loadQualityGates(issue: number): void {
     .catch(() => { panel.style.display = "none"; });
 }
 
-function wireApprovalActions(banner: HTMLElement, issue: number, stage: string): void {
+function wireApprovalActions(banner: HTMLElement, issue: IssueRef, stage: string): void {
   document.getElementById(`approve-${issue}`)?.addEventListener("click", () => {
     api
       .approveGate(issue, stage)
@@ -178,7 +178,7 @@ function wireApprovalActions(banner: HTMLElement, issue: number, stage: string):
   });
   document.getElementById(`reject-${issue}`)?.addEventListener("click", async () => {
     const ok = await confirmDialog({
-      title: `Reject #${issue} (${stage})?`,
+      title: `Reject ${issueLabel(issue)} (${stage})?`,
       body: "The run ends here and nothing starts it again. A pull request that it opened stays open.",
       confirmLabel: "Reject run",
       cancelLabel: "Cancel",
@@ -195,7 +195,7 @@ function wireApprovalActions(banner: HTMLElement, issue: number, stage: string):
   });
 }
 
-export function checkApprovalGate(issue: number): void {
+export function checkApprovalGate(issue: IssueRef): void {
   const banner = document.getElementById(`approval-gate-${issue}`);
   if (!banner) return;
   api

@@ -25,7 +25,7 @@ export function buildObservabilityPorts(
     logs: new FsLogsStore(runner, home),
     ps: new TmuxPsStore(runner),
     status: new FsStatusReader(runner, home, history),
-    vitals: new FsVitalsStore(runner, home, repoDir, env.PIPELINE_STATE, undefined, history),
+    vitals: new FsVitalsStore(home, repoDir, env.PIPELINE_STATE, undefined, history),
     trace: new FsTraceStore(runner, history, env),
     otel: new FsOtelStore(runner, history, env),
   };

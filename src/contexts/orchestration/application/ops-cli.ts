@@ -11,6 +11,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/ker
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
@@ -42,7 +43,7 @@ async function verifyFencedSideEffects(
   readonly idempotentReplay: boolean;
   readonly staleFenceRejected: boolean;
 }> {
-  const runId = `ops-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = newRunId("ops", Date.now());
   const enq = await durability.queue.enqueue({
     pool: "ops-remediation",
     runId,

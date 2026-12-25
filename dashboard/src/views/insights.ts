@@ -1,7 +1,7 @@
 // Insights tab - failure patterns, patrol findings, decision log, failure heatmap
 
 import * as api from "../core/api";
-import { escapeHtml, formatTime } from "../core/helpers";
+import { escapeHtml, formatTime, issueLabel } from "../core/helpers";
 import { store } from "../core/state";
 import { icon } from "../design/icons";
 import type { Decision, FailurePattern, FleetState, HeatmapData, InsightsData, PatrolFinding, View } from "../types/api";
@@ -84,8 +84,8 @@ function renderPatrolFindings(findings: PatrolFinding[]): string {
     html +=
       `<div class="patrol-card"><div class="patrol-card-header">` +
       `<span class="patrol-severity-badge severity-${escapeHtml(severity)}">${escapeHtml(severity.toUpperCase())}</span>` +
-      `<span class="patrol-type">${escapeHtml(f.type || f.category || "")}</span></div>` +
-      `<div class="patrol-desc">${escapeHtml(f.description || f.message || "")}</div>` +
+      `<span class="patrol-type">${escapeHtml(f.check || f.type || f.category || "")}</span></div>` +
+      `<div class="patrol-desc">${escapeHtml(f.title || f.description || f.message || "")}</div>` +
       (f.file ? `<div class="patrol-file">${escapeHtml(f.file)}</div>` : "") +
       "</div>";
   }
@@ -102,7 +102,7 @@ function renderDecisionLog(decisions: Decision[]): string {
       `<span class="decision-ts">${formatTime(d.timestamp || d.ts)}</span>` +
       `<span class="decision-action">${escapeHtml(d.action || d.decision || "")}</span>` +
       `<span class="decision-outcome">${escapeHtml(d.outcome || d.result || "")}</span>` +
-      (d.issue ? `<span class="decision-issue">#${d.issue}</span>` : "") +
+      (d.issue ? `<span class="decision-issue">${escapeHtml(issueLabel(d.issue))}</span>` : "") +
       "</div>";
   }
   html += "</div>";

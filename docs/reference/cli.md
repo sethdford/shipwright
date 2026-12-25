@@ -1039,8 +1039,8 @@ USAGE
 COMMANDS
   show                        Display memory for current repo
   show --global               Display cross-repo learnings
-  search <keyword>            Search memory for keyword
-  search --semantic <query>   Semantic search across memory
+  search <words>              Search failures, decisions and lessons by words
+  search --semantic <query>   Search by meaning: Claude picks the entries that help
   forget --all                Clear memory for current repo
   export                      Export memory as JSON
   import <file>               Import memory from JSON
@@ -1049,7 +1049,8 @@ COMMANDS
 PIPELINE INTEGRATION
   capture <state> <artifacts> Capture pipeline learnings
   inject <stage_id>           Inject context for a stage
-  pattern <type> [data]       Record a codebase pattern
+  pattern                     Detect the project's language, framework and test runner
+  pattern <type> <text>       Record a codebase pattern
   metric <name> <value>       Update a performance baseline
   decision <type> <summary>   Record a design decision
   analyze-failure <log> <st>  Analyze failure root cause
@@ -1650,7 +1651,7 @@ shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NA
 
 ## `stall-detector`
 
-Detect stalled pipeline heartbeats and abort stuck worker runs
+Find runs that hang or died, and stop them
 
 ```text
 shipwright stall-detector <check|watch|abort|status|config|help> [args]
@@ -1832,12 +1833,14 @@ USAGE
 SUBCOMMANDS
   analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
   analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label <issue>           Apply suggested labels to issue
+  label [--ai] <issue>    Apply suggested labels to issue
   prioritize              Score and rank all open issues by priority
   team <issue>            Recommend team size & pipeline template
-  batch                   Analyze + label all unlabeled open issues
+  batch [--ai]            Analyze + label all unlabeled open issues
   report                  Show triage statistics (type, complexity, priority)
   help                    Show this help message
+
+--ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
 ```
 
 ## `trust`
@@ -1924,14 +1927,14 @@ EXIT CODES
 
 ## `vitals`
 
-Real-time pipeline health scoring, adaptive limits, and budget trajectory
+How healthy a pipeline run is, from its stages, build rounds and budget
 
 ```text
 USAGE
   shipwright vitals [options]
 
 OPTIONS
-  --issue <N>           Issue number to check
+  --issue <N>           The last run of this issue (default: the run of this checkout)
   --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
   --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
   --json                Output raw JSON instead of dashboard
@@ -1941,8 +1944,9 @@ OPTIONS
   --help                Show this help
 
 SIGNALS
-  Momentum       (35%)  Stage advancement, iteration progress, diff growth
-  Convergence    (30%)  Error count trend across cycles
+  Read from the run history: every finished stage and every tested round of the build loop.
+  Momentum       (35%)  Stage advancement, build rounds, diff growth
+  Convergence    (30%)  Whether what failed before works now
   Budget         (20%)  Remaining budget vs burn rate
   Error Maturity (15%)  Unique errors vs total errors
 ```

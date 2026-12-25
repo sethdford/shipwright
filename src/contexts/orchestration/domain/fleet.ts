@@ -18,19 +18,24 @@ export interface FleetDefaults {
   readonly model: string;
 }
 
+/** One number of workers for all repositories, shared out anew every so often. */
+export interface WorkerPool {
+  readonly total_workers: number;
+  readonly rebalance_interval_seconds: number;
+}
+
 export interface FleetConfig {
   readonly repos: readonly FleetRepoConfig[];
   readonly defaults: FleetDefaults;
   readonly shared_events: boolean;
-  readonly worker_pool?: {
-    readonly enabled?: boolean;
-    readonly total_workers?: number;
-    readonly rebalance_interval_seconds?: number;
-  };
+  /** Set only when the pool is on. */
+  readonly worker_pool?: WorkerPool;
 }
 
 export interface FleetRepoState {
   readonly path: string;
+  /** Under this name its daemon keeps its queue. */
+  readonly repo?: string;
   readonly session: string;
   readonly template: string;
   readonly max_parallel: number;
@@ -40,27 +45,45 @@ export interface FleetRepoState {
 export interface FleetState {
   readonly started_at: string;
   readonly repos: Readonly<Record<string, FleetRepoState>>;
-  readonly rebalancer_pid?: number;
-  readonly distributed_loop_pid?: number;
+  /** The daemons of the fleet read it here, at every look. */
+  readonly worker_pool?: WorkerPool;
 }
+
+/** In `~/.shipwright`: what runs now, for `fleet stop`, `fleet status` and the daemons themselves. */
+export const FLEET_STATE_FILE = "fleet-state.json";
 
 export type FleetCommand =
   | { readonly kind: "start"; readonly configPath: string | null }
   | { readonly kind: "stop" }
-  | { readonly kind: "status"; readonly configPath: string | null }
+  | { readonly kind: "status" }
   | { readonly kind: "metrics"; readonly periodDays: number; readonly json: boolean }
   | { readonly kind: "discover"; readonly passThrough: readonly string[] }
   | { readonly kind: "init" }
   | { readonly kind: "help" }
   | { readonly kind: "unknown"; readonly raw: string };
 
-export function sessionNameForRepo(repoPath: string): string {
-  const base = trimEndChars(repoPath, "/").split("/").at(-1) || repoPath;
-  return `shipwright-fleet-${base}`;
-}
+/** tmux allows no dot or colon in the name of a session. */
+export const sessionNameFor = (name: string): string =>
+  `shipwright-fleet-${name.replaceAll(/[^\w-]/g, "-")}`;
 
-export function repoBasename(repoPath: string): string {
-  return trimEndChars(repoPath, "/").split("/").at(-1) || repoPath;
+const lastFolders = (path: string, count: number): string =>
+  trimEndChars(path, "/").split("/").filter(Boolean).slice(-count).join("/") || path;
+
+export const repoBasename = (repoPath: string): string => lastFolders(repoPath, 1);
+
+/**
+ * What the fleet calls the repository in `path`: its folder, with as many folders above it as it
+ * takes to tell it from the others.
+ */
+export function fleetName(path: string, repos: readonly FleetRepoConfig[]): string {
+  const others = repos.map((repo) => repo.path).filter((other) => other !== path);
+  const depth = trimEndChars(path, "/").split("/").filter(Boolean).length;
+  for (let count = 1; count < depth; count += 1) {
+    const name = lastFolders(path, count);
+    const session = sessionNameFor(name);
+    if (others.every((other) => sessionNameFor(lastFolders(other, count)) !== session)) return name;
+  }
+  return lastFolders(path, depth);
 }
 
 export function parseFleetArgs(args: readonly string[]): FleetCommand {
@@ -85,7 +108,7 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
     case "stop":
       return { kind: "stop" };
     case "status":
-      return { kind: "status", configPath };
+      return { kind: "status" };
     case "metrics":
       return {
         kind: "metrics",
@@ -97,6 +120,17 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
     default:
       return { kind: "unknown", raw: sub };
   }
+}
+
+const count = (value: unknown, otherwise: number): number =>
+  typeof value === "number" && value >= 1 ? Math.floor(value) : otherwise;
+
+function parseWorkerPool(raw: unknown): { readonly worker_pool?: WorkerPool } {
+  const pool = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (pool.enabled !== true) return {};
+  const everyS = count(pool.rebalance_interval_seconds, 120);
+  const total_workers = count(pool.total_workers, 12);
+  return { worker_pool: { total_workers, rebalance_interval_seconds: everyS } };
 }
 
 export function parseFleetConfig(
@@ -128,10 +162,7 @@ export function parseFleetConfig(
         model: typeof d.model === "string" ? d.model : "opus",
       },
       shared_events: obj.shared_events !== false,
-      worker_pool:
-        obj.worker_pool && typeof obj.worker_pool === "object"
-          ? (obj.worker_pool as FleetConfig["worker_pool"])
-          : undefined,
+      ...parseWorkerPool(obj.worker_pool),
     },
   };
 }
@@ -143,9 +174,7 @@ export function parseFleetState(raw: string): FleetState | null {
     return {
       started_at: typeof obj.started_at === "string" ? obj.started_at : "",
       repos: obj.repos && typeof obj.repos === "object" ? obj.repos : {},
-      rebalancer_pid: typeof obj.rebalancer_pid === "number" ? obj.rebalancer_pid : undefined,
-      distributed_loop_pid:
-        typeof obj.distributed_loop_pid === "number" ? obj.distributed_loop_pid : undefined,
+      ...(obj.worker_pool ? { worker_pool: obj.worker_pool } : {}),
     };
   } catch {
     return null;

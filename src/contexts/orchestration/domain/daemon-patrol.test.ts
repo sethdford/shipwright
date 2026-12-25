@@ -24,14 +24,15 @@ describe("daemon-patrol", () => {
   test("evaluateRecurringFailures flags patterns at or above threshold", () => {
     const findings = evaluateRecurringFailures(
       [
-        { pattern: "test timeout", stage: "test", seenCount: 4 },
-        { pattern: "minor flake", stage: "build", seenCount: 1 },
+        { pattern: "test timeout", stage: "test", seenCount: 4, seenAt: [40, 30, 20, 10] },
+        { pattern: "minor flake", stage: "build", seenCount: 1, seenAt: [40] },
       ],
       3,
       ["auto-patrol"],
     );
     expect(findings.length).toBe(1);
     expect(findings[0]?.check).toBe("recurring-failure");
+    expect(findings[0]?.provenFrom).toBe(20);
   });
 
   test("evaluateDoraDegradation flags CFR regression from prior week to current week", () => {

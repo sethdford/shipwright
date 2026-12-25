@@ -5,15 +5,13 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  OversightConfig,
-  OversightMember,
-  OversightPort,
-  OversightReviewRecord,
-  TestgenPort,
-} from "../../contexts/quality";
+import type { OversightPort, OversightReviewRecord, TestgenPort } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
+import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
+import { err, ok, type Result } from "../../shared/kernel/result";
+import { commandAgent } from "../delivery/command-agent";
 import { resolvePaths } from "../paths";
+import { runOrFail } from "../process/run-or-fail";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
 
@@ -26,7 +24,8 @@ export class DurabilityQualityOpsPort implements TestgenPort, OversightPort {
 
   constructor(
     private readonly durability: Durability,
-    env: Readonly<Record<string, string | undefined>>,
+    private readonly env: Readonly<Record<string, string | undefined>>,
+    private readonly runner: ProcessRunner,
   ) {
     this.home = resolvePaths(env).home;
   }
@@ -41,10 +40,6 @@ export class DurabilityQualityOpsPort implements TestgenPort, OversightPort {
 
   nextReviewId(): string {
     return `rev-${randomUUID().slice(0, 8)}`;
-  }
-
-  async fileExists(path: string): Promise<boolean> {
-    return existsSync(path);
   }
 
   async readText(path: string): Promise<string | null> {
@@ -85,24 +80,22 @@ export class DurabilityQualityOpsPort implements TestgenPort, OversightPort {
     });
   }
 
-  async ensureMembersJson(defaultJson: string): Promise<readonly OversightMember[]> {
-    const path = join(this.oversightDir(), "members.json");
-    if (!existsSync(path)) await this.artifacts.write(path, defaultJson);
-    try {
-      return JSON.parse(readFileSync(path, "utf8")) as OversightMember[];
-    } catch {
-      return JSON.parse(defaultJson) as OversightMember[];
-    }
+  async settings(name: string, otherwise: string): Promise<string> {
+    const path = join(this.oversightDir(), name);
+    if (!existsSync(path)) await this.artifacts.write(path, otherwise);
+    return readFileSync(path, "utf8");
   }
 
-  async ensureConfigJson(defaultJson: string): Promise<OversightConfig> {
-    const path = join(this.oversightDir(), "config.json");
-    if (!existsSync(path)) await this.artifacts.write(path, defaultJson);
-    try {
-      return JSON.parse(readFileSync(path, "utf8")) as OversightConfig;
-    } catch {
-      return JSON.parse(defaultJson) as OversightConfig;
-    }
+  get agent(): Pick<AgentRunner, "decide"> {
+    return commandAgent(this.env, this.runner, this.durability, "oversight");
+  }
+
+  async prDiff(pr: string): Promise<Result<string, AdapterError>> {
+    const argv = ["gh", "pr", "diff", pr];
+    const res = await runOrFail(this.runner, { argv, timeoutMs: 60_000 });
+    return res.exitCode === 0
+      ? ok(res.stdout)
+      : err({ kind: "failed", message: res.stderr.trim() || "gh pr diff failed" });
   }
 
   async listReviews(): Promise<readonly OversightReviewRecord[]> {

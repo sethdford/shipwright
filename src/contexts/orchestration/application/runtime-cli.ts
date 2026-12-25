@@ -12,6 +12,7 @@ import { idempotencyKey } from "../../../shared/kernel/durability";
 import { optionValue } from "../../../shared/kernel/flags";
 import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { provesUnsat } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
@@ -23,7 +24,7 @@ export interface RuntimeCliIO {
 }
 
 async function verifyFencedQuarantine(durability: Durability, service: string) {
-  const runId = `runtime-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = newRunId("runtime", Date.now());
   const enq = await durability.queue.enqueue({
     pool: "runtime-drift",
     runId,

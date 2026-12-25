@@ -73,6 +73,12 @@ async function runWithNoteAt(stage: string, extraStages: typeof TEMPLATE.stages 
     if (spec.prompt.includes("VERDICT")) reviews.push(spec);
     return runTask(spec);
   };
+  let runId = "";
+  const enqueue = env.durability.queue.enqueue.bind(env.durability.queue);
+  env.durability.queue.enqueue = (item) => {
+    runId = item.runId;
+    return enqueue(item);
+  };
   const args = parsePipelineArgs(["start", "--goal", "Add dates", "--skip-gates"]);
   if (!args.ok) throw new Error(args.error);
   const out: string[] = [];
@@ -80,7 +86,6 @@ async function runWithNoteAt(stage: string, extraStages: typeof TEMPLATE.stages 
   const res = await runPipelineCommand(args.value, ports, (line) => {
     out.push(line);
     if (line !== `▸ Stage: ${stage}` || sent) return;
-    const runId = `pipeline-${now}`;
     const payload = { text: "Use UTC" };
     sent = env.durability.signals.send({ runId, name: "person-note", payload });
   });

@@ -7,6 +7,7 @@ import type { EnvPorts } from "../contexts/platform";
 import type { Durability } from "../shared/kernel/durability";
 import { HttpA2APort } from "./a2a/http-a2a-port";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
+import { commandAgent } from "./delivery/command-agent";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
 import { LocalTwinRuntime } from "./delivery/local-twin-runtime";
@@ -90,11 +91,13 @@ function buildMemoryPort(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
 ): DurabilityMemoryCliStore {
+  const runner = new BunProcessRunner();
   return new DurabilityMemoryCliStore(
     durability(),
-    new BunProcessRunner(),
+    runner,
     () => process.cwd(),
     resolvePaths(env).home,
+    commandAgent(env, runner, durability(), "memory"),
   );
 }
 
@@ -134,8 +137,11 @@ function buildChecksPort(
   );
 }
 
-export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>): EnvPorts {
-  return buildEnvAdapters(env, REPO_ROOT);
+export function buildEnvPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): EnvPorts {
+  return buildEnvAdapters(env, REPO_ROOT, durability);
 }
 
 function buildWaveBPorts(
@@ -187,8 +193,8 @@ function buildWaveCPorts(
     retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
     optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
     hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
-    testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
-    oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
+    testgen: once(() => new DurabilityQualityOpsPort(durability(), env, new BunProcessRunner())),
+    oversight: once(() => new DurabilityQualityOpsPort(durability(), env, new BunProcessRunner())),
     a2a: once(() => new HttpA2APort({ token: env.SHIPWRIGHT_A2A_TOKEN })),
     twin: once(() => new LocalTwinRuntime(env)),
     browserProbe: once(() => new FetchBrowserHttpProbe()),
@@ -227,8 +233,17 @@ const pipelineRunPorts = (
   durability: () => Durability,
 ) => ({
   pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
-  pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT)),
+  pipelinePlace: once(() => buildPipelinePlace(env, REPO_ROOT, durability)),
 });
+
+const daemonOf =
+  (
+    env: Readonly<Record<string, string | undefined>>,
+    durability: () => Durability,
+    safety: () => SafetyPorts,
+  ) =>
+  (repo?: string) =>
+    buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety(), repo);
 
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -247,12 +262,12 @@ export function buildSharedPorts(
     cost: once(() => buildCostStore(env, durability())),
     steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
     repoModel: once(() => buildRepoModelPorts(env)),
-    environments: once(() => buildEnvPorts(env)),
+    environments: once(() => buildEnvPorts(env, durability)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
-    daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
+    daemon: daemonOf(env, durability, safety),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     ...pipelineRunPorts(env, durability),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),

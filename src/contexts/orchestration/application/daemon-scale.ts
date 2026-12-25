@@ -1,6 +1,8 @@
 import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { autoScalePlan } from "../domain/daemon-health";
+import type { WorkerPool } from "../domain/fleet";
+import { poolShare } from "../domain/fleet-pool";
 import { successPct } from "../domain/quality-drop";
 import { checkBudget } from "./budget";
 import { appendDaemonEvent, readDaemonJournalEvents } from "./daemon-journal";
@@ -19,18 +21,22 @@ async function recentSuccessPct(ports: DaemonPorts, config: DaemonConfig): Promi
   return events.ok ? successPct(events.value, config.alerts.degradationWindow) : 100;
 }
 
-/** Sets how many jobs may run at once, and writes down each change with what limits it. */
-export async function rescale(
+/** How many jobs the fleet leaves to this repository. Null for a daemon that shares no workers. */
+async function shareOf({ pool, repo = "" }: DaemonPorts, settings: WorkerPool | null) {
+  return settings && poolShare(settings.total_workers, await pool.demand(), repo);
+}
+
+/** What this machine and the budget allow, for a daemon that scales by itself. */
+async function autoScaled(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
-): Promise<void> {
-  if (!config.autoScale) return;
-  if (ports.now() - (state.scaledAt ?? -Infinity) < config.autoScaleInterval * 1000) return;
-  state.scaledAt = ports.now();
+  active: number,
+  fleetMaxParallel: number | null,
+) {
   const { cpuCores, loadAvg1m, availMemGb } = await ports.runtime.systemResources();
   const plan = autoScalePlan({
-    ...{ cpuCores, loadAvg1m, availMemGb },
+    ...{ cpuCores, loadAvg1m, availMemGb, fleetMaxParallel },
     prevMax: state.effectiveParallel,
     minWorkers: config.minWorkers,
     maxWorkers: config.maxWorkers,
@@ -38,9 +44,8 @@ export async function rescale(
     remainingBudgetUsd: await budgetLeft(ports),
     estCostPerJobUsd: config.estCostPerJobUsd,
     queueDepth: config.maxWorkers,
-    activeCount: state.active.size,
+    activeCount: active,
     avgVitalsHealth: null,
-    fleetMaxParallel: null,
     adaptiveGradual: config.adaptiveThresholds,
     targetParallelSuccessRatePct: await recentSuccessPct(ports, config),
   });
@@ -49,13 +54,33 @@ export async function rescale(
     max_by_mem: plan.maxByMem,
     ...(plan.maxByBudget === null ? {} : { max_by_budget: plan.maxByBudget }),
   };
-  const now = JSON.stringify([plan.workers, limits]);
+  const machine = { cpu_cores: cpuCores, avail_mem_gb: Math.round(availMemGb * 10) / 10 };
+  return { workers: plan.workers, limits, machine };
+}
+
+/** Sets how many jobs may run at once, and writes down each change with what limits it. */
+export async function rescale(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  active = state.active.size,
+): Promise<void> {
+  const settings = await ports.pool.settings();
+  if (!config.autoScale && !settings) return;
+  const everyS = settings?.rebalance_interval_seconds ?? config.autoScaleInterval;
+  if (ports.now() - (state.scaledAt ?? -Infinity) < everyS * 1000) return;
+  state.scaledAt = ports.now();
+  const share = await shareOf(ports, settings);
+  const { workers, limits, machine } =
+    config.autoScale || share === null
+      ? await autoScaled(ports, config, state, active, share)
+      : { workers: share, limits: {}, machine: {} };
+  const all = { ...limits, ...(share === null ? {} : { max_by_fleet: share }) };
+  const now = JSON.stringify([workers, all]);
   if (now === state.scale) return;
   const from = state.effectiveParallel;
-  state.effectiveParallel = plan.workers;
+  state.effectiveParallel = workers;
   state.scale = now;
-  await appendDaemonEvent(ports, "daemon.scale", new Date(ports.now()).toISOString(), {
-    ...{ from, to: plan.workers, ...limits },
-    ...{ cpu_cores: cpuCores, avail_mem_gb: Math.round(availMemGb * 10) / 10 },
-  });
+  const at = new Date(ports.now()).toISOString();
+  await appendDaemonEvent(ports, "daemon.scale", at, { from, to: workers, ...all, ...machine });
 }

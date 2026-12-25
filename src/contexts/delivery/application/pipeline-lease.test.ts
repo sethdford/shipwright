@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { FenceToken } from "../../../shared/kernel/durability";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
-import { PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import { PIPELINE_LEASE_MS, withLeaseKeepAlive, withPulse } from "./pipeline-lease";
 
 async function claimed(now: () => number) {
   const durability = createInMemoryDurability(now);
@@ -51,4 +51,27 @@ test("an instant sleep double ends the keep-alive instead of spinning", async ()
     return "done";
   });
   expect(out).toBe("done");
+});
+
+test("a run tells twice a minute at which stage it is, and works on when that fails", async () => {
+  let clock = 0;
+  const told: string[] = [];
+  const pulse = {
+    beat: async ({ runId, stage }: { runId: string; stage: string }) => {
+      told.push(`${runId} ${stage}`);
+      throw new Error("the disk is full");
+    },
+    end: async () => undefined,
+  };
+  const sleep = async (ms: number) => {
+    clock += ms;
+    await yieldOnce();
+  };
+  const run = { runId: "r", issueNumber: "7" };
+  const out = await withPulse({ sleep, now: () => clock, pulse }, run, "build", async () => {
+    while (clock < 65_000) await yieldOnce();
+    return "built";
+  });
+  expect(out).toBe("built");
+  expect(told).toEqual(["r build", "r build", "r build"]);
 });

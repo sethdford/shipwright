@@ -12,8 +12,8 @@ import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runStewardStage } from "./pipeline-stage-steward";
-import { runTest } from "./pipeline-stage-test";
 import { runCoreStage, type StageContext } from "./pipeline-stages";
+import { runTestAndCloseGaps } from "./pipeline-test-gaps";
 
 function scoreRiskIfEnabled(state: PipelineState, ctx: StageContext) {
   if (!ctx.ports.intelligence?.scoreMergeRisk) return Promise.resolve(null);
@@ -125,7 +125,7 @@ export async function executePipelineStage(
   if (stage === "spec_generation" || stage === "spec_verification") {
     return runSpecStage(stage, state, ctx);
   }
-  if (stage === "test") return runTest(state, ctx);
+  if (stage === "test") return runTestAndCloseGaps(state, ctx);
   if (stage === "review") return runReview(state, ctx);
   if (stage === "compound_quality" || stage === "audit") {
     return runDiffAuditAndQuality(stage, state, ctx);

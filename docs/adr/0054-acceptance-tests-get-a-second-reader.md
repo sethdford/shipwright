@@ -1,6 +1,6 @@
 # 0054. Acceptance tests get a second reader before they are locked
 
-Status: accepted
+Status: accepted, point 1 changed by [ADR-0083](0083-the-second-reader-reports-tests-that-are-too-strict.md)
 Date: 2026-12-23
 
 ## Context

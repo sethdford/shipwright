@@ -21,7 +21,7 @@ const merged: Evidence = {
   dearestCallUsd: 0.1,
   dailyCapUsd: null,
   spawns: [{ issue: 1, at: 0 }],
-  liveAtOnce: new Map([[1, 1]]),
+  liveAtOnce: new Map([["#1", 1]]),
   unknownPrompts: [],
   refusedGhCalls: [],
   stoppedCleanly: true,
@@ -40,7 +40,7 @@ describe("rules of every run", () => {
 
   test.each<[string, Partial<Evidence>, string]>([
     ["too many starts", { spawns: starts(4) }, "started 4 times"],
-    ["two pipelines at once", { liveAtOnce: new Map([[1, 2]]) }, "alive at the same time"],
+    ["two pipelines at once", { liveAtOnce: new Map([["#1", 2]]) }, "alive at the same time"],
     ["spend the ledger misses", { ledgerTokens: 900 }, "ledger has 900"],
     ["spend over the cap", { dailyCapUsd: 0.5 }, "daily cap of $0.5"],
     ["a push to main", { mergeCommits: [] }, "came from no merged pull request"],

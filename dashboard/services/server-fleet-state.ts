@@ -33,6 +33,7 @@ import {
   readLogIterationsFromFile,
 } from "./fleet-readers.js";
 import { createGhCache } from "./gh-cache.js";
+import { type IssueRef, issueNumber } from "./issue-ref.js";
 import { computeFactoryEconomics } from "./metrics-transforms.js";
 import { type PipelineDetail, readPipelineDetail } from "./pipeline-detail.js";
 import type { MachinesStore } from "./server-machines-store.js";
@@ -63,6 +64,12 @@ function readRunEvents(feed: FactoryFeed | null, db: ServerDbApi, eventsFile: st
   return older.length > 0 ? older : readEventLog(eventsFile).slice(-limit);
 }
 
+const listOf = (state: Record<string, unknown> | null, name: string) => (state?.[name] as Array<Record<string, unknown>> | undefined) ?? [];
+
+/** The job of an issue that runs, or the last one that ended. */
+const jobOf = (issue: IssueRef, state: Record<string, unknown> | null) =>
+  [...listOf(state, "active_jobs"), ...listOf(state, "recent_completions")].find((job) => job.issue === issue);
+
 function resolveWorktree(relative: string, daemonState: Record<string, unknown> | null): string | null {
   const candidates: string[] = [];
   const repoEnv = process.env.SHIPWRIGHT_REPO || process.env.VOICEAI_REPO;
@@ -77,17 +84,14 @@ function resolveWorktree(relative: string, daemonState: Record<string, unknown> 
   return candidates.find((c) => existsSync(c)) ?? null;
 }
 
-function locateWorktreeBase(issue: number, daemonState: Record<string, unknown> | null): string | null {
+function locateWorktreeBase(issue: IssueRef, daemonState: Record<string, unknown> | null): string | null {
   if (!daemonState) return null;
-  const activeJobs = (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-  for (const job of activeJobs) {
-    if ((job.issue as number) !== issue) continue;
-    const wt = (job.worktree as string) || "";
-    const repo = (job.repo as string) || "";
-    if (isAbsolute(wt)) return wt;
-    if (wt) return repo ? join(repo, wt) : resolveWorktree(wt, daemonState);
-  }
-  return resolveWorktree(`.worktrees/daemon-issue-${issue}`, daemonState);
+  const job = jobOf(issue, daemonState);
+  const wt = (job?.worktree as string) || "";
+  const repo = (job?.repo as string) || "";
+  if (isAbsolute(wt)) return wt;
+  if (wt) return repo ? join(repo, wt) : resolveWorktree(wt, daemonState);
+  return resolveWorktree(`.worktrees/daemon-issue-${issueNumber(issue)}`, daemonState);
 }
 
 function readMemoryDirFiles(memoryDir: string, filename: string): unknown[] {
@@ -149,10 +153,13 @@ function buildCostInfo(db: ServerDbApi, costsFile: string, budgetFile: string, e
 
 export interface FleetStateService {
   readonly daemonStatePath: string;
-  readonly logsDir: string;
+  /** What the pipeline of an issue prints. */
+  logFileOf(issue: IssueRef): string;
   readonly heartbeatDir: string;
   readonly budgetFile: string;
   readonly memoryDir: string;
+  /** The newest answer of `shipwright dashboard feed`; null before the first one. */
+  told(): FactoryFeed | null;
   readonly modelPricing: Record<string, { input: number; output: number }>;
   readFileOr: typeof readFileOr;
   stripAnsi: typeof stripAnsi;
@@ -162,17 +169,17 @@ export interface FleetStateService {
   getAgents(): AgentInfo[];
   getMachines(): MachineInfo[];
   getFleetState(): FleetState;
-  findWorktreeBase(issue: number): string | null;
-  getPipelineDetail(issue: number): PipelineDetail;
+  findWorktreeBase(issue: IssueRef): string | null;
+  getPipelineDetail(issue: IssueRef): PipelineDetail;
   getMetricsHistory(doraPeriodDays?: number): MetricsHistory;
   calculateDoraGrades(events: DaemonEvent[], periodDays: number): DoraGrades;
   getTimeline(rangeHours: number): TimelineEntry[];
-  getPlanContent(issue: number): { content: string };
+  getPlanContent(issue: IssueRef): { content: string };
   getActivityFeed(limit: number, offset: number, typeFilter: string, issueFilter: string): ActivityFeed;
   getLinearStatus(): LinearStatus;
   ghCached<T>(key: string, fn: () => T): T;
   readMemoryFiles(filename: string): unknown[];
-  activeJob(issue: number): Record<string, unknown> | null;
+  activeJob(issue: IssueRef): Record<string, unknown> | null;
 }
 
 function assembleFleetState(
@@ -180,7 +187,7 @@ function assembleFleetState(
   daemonState: Record<string, unknown> | null,
   costInfo: CostInfo,
   costsFile: string,
-  logsDir: string,
+  logFileOf: (issue: IssueRef) => string,
   agents: AgentInfo[],
   machines: MachineInfo[],
   teamStore: TeamStore,
@@ -188,12 +195,12 @@ function assembleFleetState(
 ): FleetState {
   const now = Math.floor(Date.now() / 1000);
   const breaker = evaluateBreakerSnapshot(events);
-  const economics = computeFactoryEconomics(events, costInfo.today_spent);
+  const economics = computeFactoryEconomics(events);
   const daemonSlice = extractDaemonFleetSlice({
     daemonState,
     now,
     isPidAlive,
-    readLogIterations: (issue) => readLogIterationsFromFile(logsDir, issue),
+    readLogIterations: (issue) => readLogIterationsFromFile(logFileOf(issue)),
   });
   const eventSlice = extractEventFleetSlice(events, daemonSlice.pipelines, sumIssueCosts(events, costsFile, feed));
   const state: FleetState = {
@@ -249,20 +256,23 @@ export function createFleetStateService(opts: {
   const getAgents = () =>
     readAgentsFromSources({ daemonState: readDaemonState(), queryDbHeartbeats: () => (opts.db.getDb() ? opts.db.queryHeartbeats() : null), heartbeatDir: p.heartbeatDir });
   const getMachines = () => opts.machinesStore.getMachines(getAgents());
-  const findWorktreeBase = (issue: number) => locateWorktreeBase(issue, readDaemonState());
+  const logFileOf = (issue: IssueRef) =>
+    (jobOf(issue, readDaemonState())?.log as string | undefined) ?? join(p.logsDir, `issue-${issueNumber(issue)}.log`);
+  const findWorktreeBase = (issue: IssueRef) => locateWorktreeBase(issue, readDaemonState());
 
   return {
-    ...p, modelPricing: MODEL_PRICING, readFileOr, stripAnsi, readEvents, readDaemonState,
+    ...p, modelPricing: MODEL_PRICING, readFileOr, stripAnsi, readEvents, readDaemonState, logFileOf,
     getCostInfo, getAgents, getMachines, findWorktreeBase, calculateDoraGrades: computeDoraGrades,
     ghCached: createGhCache(),
-    getFleetState: () => assembleFleetState(readEvents(), readDaemonState(), getCostInfo(), p.costsFile, p.logsDir, getAgents(), getMachines(), opts.teamStore, opts.feed.latest()),
+    getFleetState: () => assembleFleetState(readEvents(), readDaemonState(), getCostInfo(), p.costsFile, logFileOf, getAgents(), getMachines(), opts.teamStore, opts.feed.latest()),
     getPipelineDetail: (issue) => readPipelineDetail({ issue, events: readEvents(), daemonState: readDaemonState(), worktreeBase: findWorktreeBase(issue), readProofArtifacts }),
-    getMetricsHistory: (days = 7) => computeMetricsHistory(readEvents(), days, getCostInfo().today_spent),
+    getMetricsHistory: (days = 7) => computeMetricsHistory(readEvents(), days),
     getTimeline: (hours) => computeTimeline(readEvents(), readDaemonState(), hours),
     getPlanContent: (issue) => { const wt = findWorktreeBase(issue); return { content: wt ? readFileOr(join(wt, ".claude", "pipeline-artifacts", "plan.md"), "") : "" }; },
     getActivityFeed: (limit, offset, typeFilter, issueFilter) => computeActivityFeed(readEvents(), readDaemonState(), limit, offset, typeFilter, issueFilter),
     getLinearStatus: () => readLinearConfig(opts.home, opts.githubPat, opts.dashboardRepo),
+    told: () => opts.feed.latest(),
     readMemoryFiles: (filename) => readMemoryDirFiles(p.memoryDir, filename),
-    activeJob: (issue) => ((readDaemonState()?.active_jobs as Array<Record<string, unknown>>) || []).find((j) => (j.issue as number) === issue) ?? null,
+    activeJob: (issue) => listOf(readDaemonState(), "active_jobs").find((j) => j.issue === issue) ?? null,
   };
 }

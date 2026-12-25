@@ -8,10 +8,12 @@ function makeFakeFleet(): {
   files: Map<string, string>;
   sessions: Set<string>;
   events: string[];
+  stopped: (string | undefined)[];
 } {
   const files = new Map<string, string>();
   const sessions = new Set<string>();
   const events: string[] = [];
+  const stopped: (string | undefined)[] = [];
   const port: FleetPort = {
     cwd: () => "/work/main",
     fleetStatePath: () => "/home/u/.shipwright/fleet-state.json",
@@ -20,6 +22,7 @@ function makeFakeFleet(): {
     fileExists: (p) => files.has(p),
     dirExists: (p) => p.startsWith("/repos/"),
     isGitRepo: (p) => p.startsWith("/repos/"),
+    repoName: async (p) => `acme/${p.split("/").at(-1)}`,
     readTextFile: (p) => files.get(p) ?? null,
     writeTextAtomic: (p, c) => {
       files.set(p, c);
@@ -33,10 +36,10 @@ function makeFakeFleet(): {
       sessions.add(s);
     },
     settle: async () => {},
-    tmuxStopSession: async (s) => {
+    stopDaemonSession: async (s, _path, repo) => {
       sessions.delete(s);
+      stopped.push(repo);
     },
-    stopBackgroundPid: () => {},
     readDaemonSnapshot: async () => ({ active: "1", queued: "2", done: "3", lastPoll: "12:00:00" }),
     readMachineSummary: () => null,
     runDiscover: async () => ({ exitCode: 0, stdout: "discovered", stderr: "" }),
@@ -46,7 +49,7 @@ function makeFakeFleet(): {
     nowIso: () => "2026-01-01T12:00:00Z",
     nowEpoch: () => 1_700_000_000,
   };
-  return { port, files, sessions, events };
+  return { port, files, sessions, events, stopped };
 }
 
 describe("fleet CLI command", () => {
@@ -80,5 +83,27 @@ describe("fleet CLI command", () => {
     expect(io.outLines.join("\n")).toContain("Fleet: 0 started");
     expect(io.outLines.join("\n")).toContain("1 failed");
     expect(io.errLines.join("\n")).toContain("The daemon of api ended at once");
+  });
+
+  test("a worker pool is written down for the daemons before they look for work", async () => {
+    const fake = makeFakeFleet();
+    const state = "/home/u/.shipwright/fleet-state.json";
+    const seen: (string | undefined)[] = [];
+    const port = { ...fake.port, settle: async () => void seen.push(fake.files.get(state)) };
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { fleet: port });
+    const repos = [{ path: "/repos/work/api" }, { path: "/repos/home/api" }];
+    const worker_pool = { enabled: true, total_workers: 5 };
+    fake.files.set(".claude/fleet-config.json", JSON.stringify({ repos, worker_pool }));
+    expect(await fleetCommand.run(["start"], ctx)).toBe(0);
+    const written = JSON.parse(seen[0] ?? "{}");
+    expect(written.worker_pool).toEqual({ total_workers: 5, rebalance_interval_seconds: 120 });
+    // Two folders of the same name are two repositories.
+    expect(Object.keys(written.repos)).toEqual(["work/api", "home/api"]);
+    expect([...fake.sessions]).toEqual(["shipwright-fleet-work-api", "shipwright-fleet-home-api"]);
+    await fleetCommand.run(["status"], ctx);
+    expect(io.outLines.join("\n")).toContain("Worker pool: 5 workers for all");
+    await fleetCommand.run(["stop"], ctx);
+    expect(fake.stopped).toEqual(["acme/api", "acme/api"]);
   });
 });

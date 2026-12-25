@@ -1,6 +1,7 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { newRunId } from "../../../shared/kernel/run-id";
 import { claimWork } from "../../../shared/kernel/work-lease";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState } from "../domain/loop-convergence";
@@ -120,7 +121,7 @@ export async function prepareLoopRun(
   const goal = goalRes.value || resumed.goal || "";
   if (!goal) return err({ kind: "failed", message: "Missing goal (and no state to resume)" });
   // Subtasks built side by side can start their loops in the same millisecond.
-  const runId = resumed.runId ?? `loop-${ports.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const runId = resumed.runId ?? newRunId("loop", ports.now());
   const initial = initialLoopState(runId, goal, opts, resumed, headRes.ok ? headRes.value : "");
   return ok({ repoRoot, initial, dod: dodRes?.ok ? dodRes.value : "" });
 }

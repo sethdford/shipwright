@@ -1,27 +1,13 @@
 // Global state store with typed subscriptions
 
-import type {
-  AlertInfo,
-  CostBreakdown,
-  DaemonConfig,
-  FleetState,
-  InsightsData,
-  JoinToken,
-  MachineInfo,
-  MetricsData,
-  PipelineDetail,
-  TabId,
-  TeamActivityEvent,
-  TeamData,
-  UserInfo,
-} from "../types/api";
+import type { AlertInfo, CostBreakdown, DaemonConfig, FleetState, InsightsData, IssueRef, JoinToken, MachineInfo, MetricsData, PipelineDetail, TabId, TeamActivityEvent, TeamData, UserInfo } from "../types/api";
 
 export interface AppState {
   connected: boolean;
   connectedAt: number | null;
   fleetState: FleetState | null;
   activeTab: TabId;
-  selectedPipelineIssue: number | null;
+  selectedPipelineIssue: IssueRef | null;
   pipelineDetail: PipelineDetail | null;
   pipelineFilter: string;
   activityFilter: string;

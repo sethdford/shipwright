@@ -25,19 +25,55 @@ const TOTALS: readonly RegExp[] = [
 // biome-ignore lint/suspicious/noControlCharactersInRegex: removes terminal colours
 const COLOURS = /\x1b\[[0-9;]*m/g;
 
-/** The last total the output states; null when it states none. */
-export function readCoverage(output: string): number | null {
-  const lines = output
+/** The lines without colours, and with single spaces. */
+const plainLines = (output: string): string[] =>
+  output
     .replace(COLOURS, "")
     .split("\n")
-    .map((l) => l.split(/\s+/).filter(Boolean).join(" "))
-    .reverse();
+    .map((l) => l.split(/\s+/).filter(Boolean).join(" "));
+
+/** The last total the output states; null when it states none. */
+export function readCoverage(output: string): number | null {
+  const lines = plainLines(output).reverse();
   for (const total of TOTALS) {
     const found = lines.map((l) => total.exec(l)).find((m) => m !== null);
     const pct = Number(found?.at(-1) ?? Number.NaN);
     if (pct >= 0 && pct <= 100) return pct;
   }
   return null;
+}
+
+export interface TestCounts {
+  readonly passed: number;
+  readonly failed: number;
+}
+
+/** The lines on which the usual runners sum up a run. */
+const SUMMARIES: readonly RegExp[] = [
+  // Jest, Vitest
+  /^Tests:? .*\b(?:passed|failed)\b/,
+  // pytest
+  /^=+ .*\b(?:passed|failed)\b.* in [\d.]+s\b/,
+  // cargo test
+  /^test result: /,
+  // Bun, Mocha
+  /^\d+ (?:pass|fail|passing|failing)\b/,
+  // node --test
+  /^[#ℹ] (?:pass|fail) \d+$/,
+];
+
+function amount(line: string, word: "pass" | "fail"): number {
+  const before = new RegExp(`(\\d+) ${word}`).exec(line);
+  const after = new RegExp(`^[#ℹ] ${word} (\\d+)$`).exec(line);
+  return Number(before?.[1] ?? after?.[1] ?? 0);
+}
+
+/** How many tests ran, over all summaries in the output; null when it states none. */
+export function readTestCounts(output: string): TestCounts | null {
+  const summaries = plainLines(output).filter((l) => SUMMARIES.some((s) => s.test(l)));
+  const total = (word: "pass" | "fail") => summaries.reduce((n, l) => n + amount(l, word), 0);
+  const [passed, failed] = [total("pass"), total("fail")];
+  return passed + failed > 0 ? { passed, failed } : null;
 }
 
 /** Coverage against the template's `coverage_min`; empty when the template sets no limit. */

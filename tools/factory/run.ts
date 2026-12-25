@@ -1,5 +1,6 @@
 import { collect, livePipelines, readJournal, stageCosts, watchPipelines } from "./evidence";
 import { hiddenFailures, tooManyMissed } from "./hidden-tests";
+import { takePart } from "./part";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
 import { createWorld, hasModelSignIn, type World } from "./world";
@@ -18,8 +19,14 @@ async function until(holds: () => boolean, deadline: number): Promise<boolean> {
   return holds();
 }
 
-function startDaemon(world: World, output: string[]): Daemon {
-  const daemon = world.shipwright("daemon", "start");
+const DAEMON = { start: ["daemon", "start"], stop: ["daemon", "stop"] };
+
+function startDaemon(
+  world: World,
+  output: string[],
+  command: readonly string[] = DAEMON.start,
+): Daemon {
+  const daemon = world.shipwright(...command);
   for (const stream of [daemon.stdout, daemon.stderr]) {
     void new Response(stream).text().then((text) => output.push(text));
   }
@@ -29,7 +36,8 @@ function startDaemon(world: World, output: string[]): Daemon {
 /** Runs the daemon to the end of the scenario; returns why that went wrong, if it did. */
 async function drive(s: Scenario, world: World, output: string[]) {
   const deadline = Date.now() + s.deadlineS * 1000;
-  let daemon = startDaemon(world, output);
+  const { start, stop: end } = s.commands ?? DAEMON;
+  let daemon = startDaemon(world, output, start);
   if (s.crashWhen) {
     const { crashWhen } = s;
     if (!(await until(() => crashWhen(world), deadline))) output.push("the crash never came");
@@ -52,8 +60,9 @@ async function drive(s: Scenario, world: World, output: string[]) {
   const finished = s.over(world);
   await beside;
   await Bun.sleep(SETTLE_MS);
-  const crashed = daemon.exitCode;
-  const stop = world.shipwright("daemon", "stop");
+  // A command that starts daemons in the background has done its part.
+  const crashed = s.commands && daemon.exitCode === 0 ? null : daemon.exitCode;
+  const stop = world.shipwright(...end);
   await stop.exited;
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
@@ -120,7 +129,8 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
 
 if (import.meta.main) {
   const keep = process.argv.includes("--keep");
-  const names = process.argv.slice(2).filter((a) => a !== "--keep");
+  const { part, rest } = takePart(process.argv.slice(2));
+  const names = rest.filter((a) => a !== "--keep");
   const unknown = names.find((n) => !SCENARIOS.some((s) => s.name === n));
   if (unknown) {
     console.error(`Unknown scenario ${unknown}. Known: ${SCENARIOS.map((s) => s.name).join(", ")}`);
@@ -128,7 +138,7 @@ if (import.meta.main) {
   }
   const chosen = SCENARIOS.filter((s) =>
     names.length === 0 ? !(s.openBug || s.live) : names.includes(s.name),
-  );
+  ).filter(part);
   if (names.length === 0) {
     for (const s of SCENARIOS) if (s.openBug) console.log(`○ ${s.name}: not run, ${s.openBug}`);
   }

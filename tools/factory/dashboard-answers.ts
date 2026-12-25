@@ -31,6 +31,8 @@ async function said(answer: Response): Promise<readonly string[]> {
   return answer.ok ? [] : [`${answer.url} answered ${answer.status}: ${await answer.text()}`];
 }
 
+type Json = Readonly<Record<string, unknown>>;
+
 interface Waiting {
   readonly issue: number;
   readonly stage: string;
@@ -66,13 +68,41 @@ async function timelineProblems(base: string): Promise<readonly string[]> {
   ];
 }
 
+/** The Agents page shows the run at work, from the heartbeat that the run writes. */
+async function agentProblems(base: string): Promise<readonly string[]> {
+  const get = async () => (await fetch(`${base}/api/agents`)).json();
+  const atWork = async () =>
+    ((await get()) as { issue: number; stage: string; status: string }[]).some(
+      (agent) => agent.issue === 1 && agent.stage === "build" && agent.status === "active",
+    );
+  return (await until(atWork, 20_000)) ? [] : ["the dashboard shows no agent at work"];
+}
+
+/** The run's page and the Quality page show what the run wrote down. */
+async function detailProblems(base: string): Promise<readonly string[]> {
+  const get = async (path: string) => (await fetch(`${base}/api/${path}`)).json();
+  const [reasons, tests, printed, quality] = await Promise.all([
+    get("pipeline/1/reasoning"),
+    get("pipeline/1/quality"),
+    get("artifacts/1/tests"),
+    get("quality"),
+  ]);
+  const shown: readonly (readonly [string, boolean])[] = [
+    ["why the router sized the run", reasons.reasoning.some((r: Json) => r.stage === "routing")],
+    ["how many tests passed", tests.quality.tests_passing > 0],
+    ["what the tests printed", /pass/.test(printed.content)],
+    ["the router's decision", quality.router.decisions > 0],
+  ];
+  return shown.filter(([, ok]) => !ok).map(([what]) => `the dashboard does not show ${what}`);
+}
+
 const builds = (w: World) => w.calls.filter(({ call }) => roleOf(call.prompt) === "build").length;
 
 async function changeThenApprove(w: World, base: string): Promise<readonly string[]> {
   const first = await whereItWaits(base);
   if (first !== "merge") return [`the dashboard shows the run waiting at "${first}", not at merge`];
-  const drawn = await timelineProblems(base);
-  if (drawn.length > 0) return drawn;
+  const missing = [...(await timelineProblems(base)), ...(await detailProblems(base))];
+  if (missing.length > 0) return missing;
   const before = builds(w);
   const asked = await said(
     await post(`${base}/api/frontier/hitl`, {
@@ -81,6 +111,8 @@ async function changeThenApprove(w: World, base: string): Promise<readonly strin
   );
   if (asked.length > 0) return asked;
   if (!(await until(() => builds(w) > before, WAIT_MS))) return ["the change was never built"];
+  const unseen = await agentProblems(base);
+  if (unseen.length > 0) return unseen;
   await until(async () => (await waiting(base)) === undefined, WAIT_MS);
   const stage = await whereItWaits(base);
   const merged = w.github.store.listPulls("all").some((p) => p.state === "merged");

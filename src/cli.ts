@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
+import { agentStop } from "./adapters/agent/stoppable-agent";
 import { allAgentGuards } from "./adapters/agent/timeout-guard";
+import { allRunPulses } from "./adapters/delivery/heartbeat-run-pulse";
 import { allProcessRunners } from "./adapters/process/bun-process-runner";
 import { main } from "./main";
 import {
@@ -12,8 +14,11 @@ import {
 } from "./shutdown";
 
 const shutdown = new ShutdownRegistry();
+// First: a caller that sees its call die must not start another one.
+shutdown.register(agentStop);
 shutdown.register(allProcessRunners);
 shutdown.register(allAgentGuards);
+shutdown.register(allRunPulses);
 const say = (line: string) => process.stderr.write(line);
 // Records the last stdout line for the stall report (#9225); what is written is unchanged.
 let lastLine: string | undefined;

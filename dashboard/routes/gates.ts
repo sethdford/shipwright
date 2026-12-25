@@ -3,17 +3,17 @@ import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
 import type { WaitingRun } from "../services/factory-feed.js";
 import type { HitlActs } from "../services/hitl-acts.js";
-import { normalizeBudgetView } from "../services/metrics-transforms.js";
+import { type IssueRef, issueInPath } from "../services/issue-ref.js";
+import { budgetView } from "../services/metrics-transforms.js";
 import { writeJson } from "../services/write-json.js";
 
 export interface GatesRouteDeps {
   home: string;
-  budgetFile: string;
   readFileOr: (path: string, fallback: string) => string;
-  findWorktreeBase: (issueNum: number) => string | null;
+  findWorktreeBase: (issue: IssueRef) => string | null;
   auditActor: (req: Request) => string;
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
-  getCostInfo: () => { today_spent: number };
+  getCostInfo: () => { today_spent: number; daily_budget: number };
   triggerDaemonPatrol: () => void;
   answerRun: HitlActs["answerRun"];
   waitingRuns: () => readonly WaitingRun[];
@@ -38,16 +38,16 @@ function readApprovalConfig(home: string, readFileOr: (p: string, f: string) => 
 
 async function handleApprovalDecision(
   req: Request,
-  issueNum: number,
+  issue: IssueRef,
   approved: boolean,
   deps: GatesRouteDeps,
 ): Promise<Response> {
   try {
     const { stage, reason } = (await req.json()) as { stage?: unknown; reason?: unknown };
     const said = approved ? stage : reason;
-    await deps.answerRun(approved ? "approve" : "reject", issueNum, typeof said === "string" ? said : undefined);
+    await deps.answerRun(approved ? "approve" : "reject", issue, typeof said === "string" ? said : undefined);
     const why = approved ? {} : { reason };
-    deps.appendAuditLog(approved ? "approval" : "rejection", { issue: issueNum, stage, ...why, approver: deps.auditActor(req) });
+    deps.appendAuditLog(approved ? "approval" : "rejection", { issue, stage, ...why, approver: deps.auditActor(req) });
     return jsonRes({ ok: true });
   } catch (err) {
     // For example: the run went on meanwhile, or waits at another stage than the page showed.
@@ -74,8 +74,8 @@ function evalQualityRules(
   });
 }
 
-function readPipelineQuality(issueNum: number, deps: GatesRouteDeps): Response {
-  const worktreeBase = deps.findWorktreeBase(issueNum);
+function readPipelineQuality(issue: IssueRef, deps: GatesRouteDeps): Response {
+  const worktreeBase = deps.findWorktreeBase(issue);
   const quality: Record<string, unknown> = {
     test_coverage: null, lint_errors: null, type_errors: null, tests_passing: null, tests_total: null,
   };
@@ -88,8 +88,8 @@ function readPipelineQuality(issueNum: number, deps: GatesRouteDeps): Response {
     };
     const tr = tryRead("test-results.json");
     if (tr) {
-      quality.tests_passing = tr.passing ?? tr.numPassed ?? null;
-      quality.tests_total = tr.total ?? tr.numTests ?? null;
+      quality.tests_passing = tr.summary?.passed ?? null;
+      quality.tests_total = tr.summary ? tr.summary.passed + tr.summary.failed : null;
       quality.test_coverage = tr.coverage ?? null;
     }
     const cov = quality.test_coverage === null ? tryRead("coverage.json") : null;
@@ -115,9 +115,7 @@ function handleDaemonConfigAndPatrol(req: Request, pathname: string, deps: Gates
       for (const p of paths) {
         if (existsSync(p)) { config = JSON.parse(readFileSync(p, "utf-8")); break; }
       }
-      let rawBudget: Record<string, unknown> = {};
-      try { if (existsSync(deps.budgetFile)) rawBudget = JSON.parse(readFileSync(deps.budgetFile, "utf-8")); } catch { /* ignore */ }
-      const budget = normalizeBudgetView(rawBudget, deps.getCostInfo().today_spent);
+      const budget = budgetView(deps.getCostInfo());
       const paused = existsSync(join(deps.home, ".shipwright", "daemon-pause.flag"));
       return jsonRes({ config, budget, paused });
     } catch (err) {
@@ -152,8 +150,10 @@ async function handleApprovalRoutes(req: Request, pathname: string, deps: GatesR
       return jsonRes({ error: String(err) }, 400);
     }
   }
-  if (/^\/api\/approval-gates\/\d+\/(approve|reject)$/.test(pathname) && req.method === "POST") {
-    return handleApprovalDecision(req, parseInt(pathname.split("/")[3] || "0", 10), pathname.endsWith("/approve"), deps);
+  if (/^\/api\/approval-gates\/[^/]+\/(approve|reject)$/.test(pathname) && req.method === "POST") {
+    const issue = issueInPath(pathname);
+    if (!issue) return jsonRes({ error: "Invalid issue" }, 400);
+    return handleApprovalDecision(req, issue, pathname.endsWith("/approve"), deps);
   }
   return null;
 }
@@ -178,8 +178,9 @@ export async function handleGatesAndDaemonRoute(
       return jsonRes({ error: String(err) }, 400);
     }
   }
-  if (/^\/api\/pipeline\/\d+\/quality$/.test(pathname) && req.method === "GET") {
-    return readPipelineQuality(parseInt(pathname.split("/")[3] || "0", 10), deps);
+  if (/^\/api\/pipeline\/[^/]+\/quality$/.test(pathname) && req.method === "GET") {
+    const issue = issueInPath(pathname);
+    return issue ? readPipelineQuality(issue, deps) : jsonRes({ error: "Invalid issue" }, 400);
   }
   return handleDaemonConfigAndPatrol(req, pathname, deps);
 }

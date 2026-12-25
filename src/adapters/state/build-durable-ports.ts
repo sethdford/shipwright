@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { RepoModelPorts, RoutingPorts } from "../../contexts/intelligence";
 import type { VerifierPorts } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
-import { buildAgentRunner } from "../agent/build-agent-runner";
+import { commandAgent } from "../delivery/command-agent";
 import { type ClosableDurability, openDurability } from "../durability/open-durability";
 import { GitHistorySource } from "../git/git-history-source";
 import { GitLocalChange } from "../git/git-local-change";
@@ -66,7 +66,7 @@ export function buildVerifierPorts(
     files: new GhPullFiles(runner),
     change: new GitLocalChange(runner, cwd),
     store: new DurabilityVerifierStore(durability),
-    agent: buildAgentRunner(env, runner),
+    agent: commandAgent(env, runner, durability, "verify"),
     survival: new GitSurvivalSource(runner, cwd),
     scores: new DurabilityScoreLog(durability),
   };

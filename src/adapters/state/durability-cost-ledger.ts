@@ -5,9 +5,10 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { durabilityFailure } from "../../shared/kernel/work-lease";
+import { resolvePaths } from "../paths";
 import { BUDGET_RUN_ID, COSTS_RUN_ID, DurabilityCostStore } from "./durability-cost-store";
 import { JsonCostLedger } from "./json-cost-ledger";
-import type { RunHistoryReader } from "./run-history-reader";
+import { RunHistoryReader } from "./run-history-reader";
 
 /**
  * The spend and the daily cap that `shipwright cost` and the pipeline record, for every gate that
@@ -26,6 +27,12 @@ export class DurabilityCostLedger implements CostLedger {
   ) {
     this.store = new DurabilityCostStore(durability, homeDir);
     this.legacy = new JsonCostLedger(join(homeDir, ".shipwright"));
+  }
+
+  /** Everything that was spent: by this deployment, and by the runs on GitHub. */
+  static withGithubRuns(env: Readonly<Record<string, string | undefined>>, durability: Durability) {
+    const history = RunHistoryReader.fromEnv(env);
+    return new DurabilityCostLedger(durability, resolvePaths(env).home, history);
   }
 
   async read() {
