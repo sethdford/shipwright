@@ -49,6 +49,11 @@ async function repoCommands(ctx: StageContext) {
   return { ...(formatCmd ? { formatCmd } : {}), ...(rulesCmd ? { rulesCmd } : {}) };
 }
 
+/** Half of the 150 lines that may merge without a person: the tests of a piece leave the rest to its code. */
+const PIECE_TEST_LINES = 75;
+const testLimit = (issueBody = "") =>
+  issueBody.includes("<!-- shipwright-piece: ") ? { maxTestLines: PIECE_TEST_LINES } : {};
+
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
  * and commits and locks them. A self-healing build or a resumed run reuses the branch's lock.
@@ -76,6 +81,7 @@ export async function prepareAcceptance(
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
     ...(await repoCommands(ctx)),
+    ...testLimit(state.issueBody),
     ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});

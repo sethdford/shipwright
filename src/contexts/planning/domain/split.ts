@@ -105,7 +105,7 @@ const plain = (text: string): string => text.replaceAll("<!--", "").replaceAll("
 
 /** The planner, the writer of the acceptance tests and the engineer all read it in the issue. */
 const PIECE_LIMIT =
-  "**Size limit:** the whole pull request, tests included, changes at most 150 lines in 6 files. A larger one cannot merge by itself. Keep the tests compact: one table of cases instead of many tests, and nothing that is not in the criteria above.";
+  "**Size limit:** the whole pull request, tests included, changes at most 150 lines in 6 files. A larger one cannot merge by itself. The acceptance tests take at most 75 of those lines: one table of cases instead of many tests, and nothing that is not in the criteria above.";
 
 export function renderPiece(
   parent: Pick<SplitIssue, "number" | "title">,
