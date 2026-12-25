@@ -24,7 +24,8 @@ import type { OpenLoopFailure } from "../lesson-ports";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
 import { runLoopExplorer } from "./explorer";
 import type { IterationResult, LoopIterationInput } from "./loop-iteration";
-import { type GateOutput, noteTestFeedback } from "./loop-test-gate";
+import { errorOf } from "./loop-progress";
+import { noteTestFeedback, type TestGateOutcome } from "./loop-test-gate";
 import { type ProbeCheckOutcome, runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;
@@ -146,7 +147,7 @@ export function recordIterationSignals(
   iter: IterationResult,
   insertions: number,
   diffHash: string,
-  gate: GateOutput,
+  gate: TestGateOutcome,
   ctx: LoopFrontierState,
   liveFileHashes: Readonly<Record<string, string>> = {},
 ): void {
@@ -175,8 +176,8 @@ export function recordIterationSignals(
   }
   ctx.samples.push({
     diffHash,
-    errorHash: gate.passed ? "none" : gate.output.slice(0, 120),
-    exitCode: gate.passed ? iter.exitCode : 1,
+    errorHash: gate.passed ? "none" : errorOf(gate.output, gate.failing),
+    exitCode: iter.exitCode,
   });
   ctx.logEntries.push(`### Iteration ${state.iteration}: tests=${gate.passed ? "pass" : "fail"}`);
 }

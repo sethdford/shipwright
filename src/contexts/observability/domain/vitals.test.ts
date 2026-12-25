@@ -7,6 +7,7 @@ import {
   computeHealthScore,
   computeHealthVerdict,
   computeMomentum,
+  type ProgressRecord,
   parseVitalsPipelineState,
   recommendedActionFor,
   resolveVitalsWeights,
@@ -41,36 +42,22 @@ describe("vitals domain", () => {
     expect(parseVitalsArgs(["--issue"]).ok).toBe(false);
   });
 
-  test("computeMomentum scores neutral, advancing, and stagnant runs", () => {
-    expect(computeMomentum(null, "build", 1, 10)).toBe(50);
-    expect(
-      computeMomentum(
-        {
-          snapshots: [
-            { stage: "intake", iteration: 0, diff_lines: 0 },
-            { stage: "build", iteration: 2, diff_lines: 120 },
-          ],
-          no_progress_count: 0,
-        },
-        "build",
-        3,
-        150,
-      ),
-    ).toBe(60);
-    expect(
-      computeMomentum(
-        {
-          snapshots: [
-            { stage: "build", iteration: 1, diff_lines: 0 },
-            { stage: "build", iteration: 1, diff_lines: 0 },
-          ],
-          no_progress_count: 3,
-        },
-        "build",
-        1,
-        0,
-      ),
-    ).toBe(0);
+  test("computeMomentum scores the last step against the one before", () => {
+    const of = (snapshots: ProgressRecord["snapshots"], no_progress_count = 0) =>
+      computeMomentum({ snapshots, no_progress_count });
+    const round = (iteration: number, diff_lines: number, last_error = "") => ({
+      stage: "build",
+      iteration,
+      diff_lines,
+      last_error,
+    });
+    expect(computeMomentum(null)).toBe(50);
+    expect(of([{ stage: "intake" }])).toBe(50);
+    expect(of([{ stage: "plan" }])).toBe(60);
+    expect(of([{ stage: "plan" }, { stage: "design" }])).toBe(80);
+    expect(of([round(1, 0), round(2, 120)])).toBe(70);
+    expect(of([round(1, 0, "x"), round(2, 0, "y")])).toBe(50);
+    expect(of([round(1, 0, "x"), round(2, 0, "x")], 2)).toBe(0);
   });
 
   test("computeConvergence, computeBudgetScore, computeErrorMaturity", () => {
@@ -116,7 +103,14 @@ describe("vitals domain", () => {
     const parsed = parseVitalsPipelineState(
       'current_stage: build\nstage_progress: iteration 3\nelapsed: 4m\nissue: "42"\n',
     );
-    expect(parsed).toEqual({ stage: "build", iteration: 3, elapsed: "4m", issue: "42" });
+    expect(parsed).toEqual({
+      stage: "build",
+      iteration: 3,
+      elapsed: "4m",
+      issue: "42",
+      status: "unknown",
+      runId: "",
+    });
     expect(resolveVitalsWeights({ VITALS_WEIGHT_MOMENTUM: "40" }).momentum).toBe(40);
 
     const dash = renderVitalsDashboard(

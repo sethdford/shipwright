@@ -1,3 +1,4 @@
+import { runProgress } from "../domain/run-progress";
 import { formatIsoUtcSeconds } from "../domain/status";
 import {
   type BudgetTrajectory,
@@ -8,6 +9,7 @@ import {
   computeHealthScore,
   computeHealthVerdict,
   computeMomentum,
+  type ProgressRecord,
   parseVitalsPipelineState,
   recommendedActionFor,
   type VitalsReport,
@@ -25,47 +27,51 @@ async function loadVitalsInputs(store: VitalsStore, request: VitalsRequest, now:
   const stateFile = request.stateFile ?? store.defaultStateFile;
   const artifactsDir = request.artifactsDir ?? store.defaultArtifactsDir;
   const todayEpoch = utcTodayStartEpochSec(now);
-  const [stateMd, budgetCfg, todaySpent, avgStageCost, diffLines] = await Promise.all([
+  const [stateMd, budgetCfg, todaySpent, avgStageCost, events, logged] = await Promise.all([
     store.readPipelineState(stateFile),
     store.readBudgetConfig(),
     store.readTodaySpendUsd(todayEpoch),
     store.readAverageStageCostUsd(),
-    store.readGitDiffInsertions(),
-  ]);
-  const parsed = parseVitalsPipelineState(stateMd);
-  const issueNum = request.issueNum || parsed.issue;
-  const [progress, errors] = await Promise.all([
-    issueNum ? store.readProgress(issueNum) : Promise.resolve(null),
+    store.readRunEvents(),
     store.readErrorStats(`${artifactsDir}/error-log.jsonl`),
   ]);
-  const hasRun = stateMd !== null || progress !== null || errors.total > 0;
+  const inFile = parseVitalsPipelineState(stateMd);
+  const wanted = { runId: inFile.runId, issue: request.issueNum };
+  const run = runProgress(events, wanted, now, store.errorSignature);
+  const { stage, iteration, elapsed, issue, status } = run ?? inFile;
+  const told = run?.errors ?? { total: 0, unique: 0 };
+  const errors = { total: told.total + logged.total, unique: told.unique + logged.unique };
   return {
-    hasRun,
-    parsed,
-    issueNum,
-    progress,
+    hasRun: run !== null || (stateMd !== null && !request.issueNum) || logged.total > 0,
+    pipeline: { stage, iteration, elapsed, issue: request.issueNum || issue, status },
+    progress: run?.progress ?? null,
     errors,
     budgetCfg,
     todaySpent,
     avgStageCost,
-    diffLines,
   };
 }
 
 type VitalsInputs = Awaited<ReturnType<typeof loadVitalsInputs>>;
 
-function computeSignals(data: VitalsInputs): VitalsReport["signals"] {
+function computeSignals(
+  data: VitalsInputs,
+  progress: ProgressRecord | null,
+): VitalsReport["signals"] {
   return {
-    momentum: computeMomentum(
-      data.progress,
-      data.parsed.stage,
-      data.parsed.iteration,
-      data.diffLines,
-    ),
-    convergence: computeConvergence(data.errors.total, data.progress),
+    momentum: computeMomentum(progress),
+    convergence: computeConvergence(data.errors.total, progress),
     budget: computeBudgetScore(data.budgetCfg, data.todaySpent),
     error_maturity: computeErrorMaturity(data.errors.total, data.errors.unique),
   };
+}
+
+/** The score one step earlier. Null for a run that has just begun. */
+function scoreBefore(data: VitalsInputs, weights: VitalsWeights): number | null {
+  const snapshots = data.progress?.snapshots ?? [];
+  if (snapshots.length < 2) return null;
+  const before = { snapshots: snapshots.slice(0, -1), no_progress_count: 0 };
+  return computeHealthScore(computeSignals(data, before), weights);
 }
 
 function assembleVitalsReport(
@@ -73,32 +79,35 @@ function assembleVitalsReport(
   weights: VitalsWeights,
   now: Date,
 ): { readonly report: VitalsReport; readonly budgetTrajectory: BudgetTrajectory } {
-  const signals = computeSignals(data);
+  const { budgetCfg, todaySpent, pipeline, errors } = data;
+  const signals = computeSignals(data, data.progress);
   const healthScore = computeHealthScore(signals, weights);
-  const prevScore = data.progress?.last_health_score ?? null;
+  const prevScore = scoreBefore(data, weights);
   const verdict = computeHealthVerdict(healthScore, prevScore);
   const remaining =
-    data.budgetCfg?.enabled && data.budgetCfg.dailyBudgetUsd > 0
-      ? (data.budgetCfg.dailyBudgetUsd - data.todaySpent).toFixed(2)
+    budgetCfg?.enabled && budgetCfg.dailyBudgetUsd > 0
+      ? (budgetCfg.dailyBudgetUsd - todaySpent).toFixed(2)
       : "unlimited";
   const report: VitalsReport = {
     health_score: healthScore,
     verdict,
     recommended_action: recommendedActionFor(verdict),
     signals,
-    pipeline: { ...data.parsed, issue: data.issueNum },
-    budget: { remaining, today_spent: data.budgetCfg?.enabled ? String(data.todaySpent) : "0.00" },
-    errors: data.errors,
+    pipeline,
+    budget: { remaining, today_spent: budgetCfg?.enabled ? String(todaySpent) : "0.00" },
+    errors,
     prev_score: prevScore,
     ts: formatIsoUtcSeconds(now),
   };
-  const budgetTrajectory = computeBudgetTrajectory(
-    data.budgetCfg,
-    data.todaySpent,
-    data.avgStageCost,
-    data.parsed.stage,
-  );
-  return { report, budgetTrajectory };
+  return {
+    report,
+    budgetTrajectory: computeBudgetTrajectory(
+      budgetCfg,
+      todaySpent,
+      data.avgStageCost,
+      pipeline.stage,
+    ),
+  };
 }
 
 export async function computeVitalsReport(
@@ -113,9 +122,6 @@ export async function computeVitalsReport(
   const now = store.now();
   const data = await loadVitalsInputs(store, request, now);
   const built = assembleVitalsReport(data, weights, now);
-  if (data.issueNum && data.progress !== null) {
-    await store.writeLastHealthScore(data.issueNum, built.report.health_score);
-  }
   return { ...built, hasRun: data.hasRun };
 }
 

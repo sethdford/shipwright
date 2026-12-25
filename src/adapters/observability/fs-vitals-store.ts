@@ -1,14 +1,8 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { normalizeErrorLine } from "../../contexts/learning";
-import type {
-  BudgetConfigRecord,
-  ProgressRecord,
-  ProgressSnapshotEntry,
-  VitalsStore,
-} from "../../contexts/observability";
-import type { ProcessRunner } from "../../shared/kernel/ports";
-import { totalSpend } from "../../shared/kernel/run-history";
+import type { BudgetConfigRecord, VitalsStore } from "../../contexts/observability";
+import { type RunEvent, totalSpend } from "../../shared/kernel/run-history";
 import { readJsonFile } from "../files";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { isRecord } from "./fs-status-files";
@@ -33,15 +27,14 @@ function errorSignature(line: string): string {
   return `err:${type ?? ""}:${normalizeErrorLine(error ?? "")}`;
 }
 
-/** Filesystem + git adapter for `shipwright vitals`. */
+/** Filesystem adapter for `shipwright vitals`. */
 export class FsVitalsStore implements VitalsStore {
   readonly defaultStateFile: string;
   readonly defaultArtifactsDir: string;
 
   constructor(
-    private readonly runner: ProcessRunner,
     private readonly homeDir: string,
-    private readonly repoDir: string,
+    repoDir: string,
     pipelineStateEnv?: string,
     private readonly clock: () => Date = () => new Date(),
     private readonly history: RunHistoryReader = new RunHistoryReader(homeDir),
@@ -59,34 +52,11 @@ export class FsVitalsStore implements VitalsStore {
     }
   }
 
-  private progressPath(issueNum: string): string {
-    return join(this.homeDir, ".shipwright", "progress", `issue-${issueNum}.json`);
+  readRunEvents(): Promise<readonly RunEvent[]> {
+    return this.history.events();
   }
 
-  async readProgress(issueNum: string): Promise<ProgressRecord | null> {
-    const parsed = readJsonFile(this.progressPath(issueNum));
-    if (!isRecord(parsed)) return null;
-    const snapshots = Array.isArray(parsed.snapshots)
-      ? (parsed.snapshots.filter(isRecord) as ProgressSnapshotEntry[])
-      : [];
-    const noProgress = typeof parsed.no_progress_count === "number" ? parsed.no_progress_count : 0;
-    const lastScore =
-      typeof parsed.last_health_score === "number" ? parsed.last_health_score : null;
-    return { snapshots, no_progress_count: noProgress, last_health_score: lastScore };
-  }
-
-  async writeLastHealthScore(issueNum: string, score: number): Promise<void> {
-    const file = this.progressPath(issueNum);
-    const parsed = readJsonFile(file);
-    if (!isRecord(parsed)) return;
-    const tmp = `${file}.tmp.${process.pid}`;
-    try {
-      writeFileSync(tmp, `${JSON.stringify({ ...parsed, last_health_score: score }, null, 2)}\n`);
-      renameSync(tmp, file);
-    } catch {
-      // Best-effort trajectory persistence.
-    }
-  }
+  readonly errorSignature = normalizeErrorLine;
 
   async readErrorStats(
     errorLogPath: string,
@@ -138,19 +108,6 @@ export class FsVitalsStore implements VitalsStore {
       .map((event) => event.cost_usd ?? 0);
     const sum = costs.reduce((total, cost) => total + cost, 0);
     return sum > 0 ? sum / costs.length : 0.5;
-  }
-
-  async readGitDiffInsertions(): Promise<number> {
-    try {
-      const res = await this.runner.run({ argv: ["git", "diff", "--stat"], cwd: this.repoDir });
-      if (res.exitCode !== 0) return 0;
-      const lines = res.stdout.trim().split("\n");
-      const tail = lines[lines.length - 1] ?? "";
-      const match = /(?<!\d)(\d+) insertion/.exec(tail);
-      return match?.[1] ? Number.parseInt(match[1], 10) : 0;
-    } catch {
-      return 0;
-    }
   }
 
   now(): Date {

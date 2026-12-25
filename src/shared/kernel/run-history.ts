@@ -86,6 +86,8 @@ export function toRunEvent(
 
 /** What only the first or a repeated row of a run says, and every event of it should. */
 interface RunFacts {
+  /** The pipeline run that a build loop works for. */
+  run_id?: string;
   issue?: number | string;
   pipeline?: string;
   model?: string;
@@ -101,6 +103,9 @@ function factsPerRun(rows: readonly JournalRow[]): Map<string, RunFacts> {
         pipeline: text(data.template),
         repo: text(data.repo),
       });
+    } else if (type === "loop.started" && text(data.pipeline_run)) {
+      const run = String(data.pipeline_run);
+      facts.set(run_id, { ...facts.get(run), run_id: run });
     } else if (type === "pipeline.cost") {
       facts.set(run_id, { ...facts.get(run_id), model: text(data.model) });
     }
@@ -135,7 +140,7 @@ export function toRunEvents(rows: readonly JournalRow[]): readonly RunEvent[] {
     const own = facts.get(runId);
     const stage = known(stageFields(row, lastAt.get(row.run_id)));
     events.push({
-      ...(own ? { ...known(own), run_id: runId } : {}),
+      ...(own ? { run_id: runId, ...known(own) } : {}),
       ...("stage_cost_usd" in stage ? withoutCost(base) : base),
       ...stage,
     } as RunEvent);

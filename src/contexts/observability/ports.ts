@@ -1,3 +1,4 @@
+import type { RunEvent } from "../../shared/kernel/run-history";
 import type { ActivityEvent } from "./domain/activity";
 import type { DoraEvent } from "./domain/dora";
 import type { PsPane } from "./domain/ps";
@@ -13,7 +14,7 @@ import type {
   TrackerConfigRecord,
   WorktreePipelineMeta,
 } from "./domain/status-types";
-import type { BudgetConfigRecord, ProgressRecord } from "./domain/vitals";
+import type { BudgetConfigRecord } from "./domain/vitals";
 
 /** Ports for the `observability` bounded context (`activity`, `dora`, `logs`, `ps`, `status`, `vitals`). */
 
@@ -91,15 +92,15 @@ export interface VitalsStore {
   readonly defaultStateFile: string;
   readonly defaultArtifactsDir: string;
   readPipelineState(stateFile: string): Promise<string | null>;
-  readProgress(issueNum: string): Promise<ProgressRecord | null>;
-  writeLastHealthScore(issueNum: string, score: number): Promise<void>;
+  readRunEvents(): Promise<readonly RunEvent[]>;
+  /** The same text for two errors that differ only in numbers, paths or ids. */
+  errorSignature(error: string): string;
   readErrorStats(
     errorLogPath: string,
   ): Promise<{ readonly total: number; readonly unique: number }>;
   readBudgetConfig(): Promise<BudgetConfigRecord | null>;
   readTodaySpendUsd(todayEpochSec: number): Promise<number>;
   readAverageStageCostUsd(): Promise<number>;
-  readGitDiffInsertions(): Promise<number>;
   now(): Date;
 }
 
