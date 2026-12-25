@@ -37,7 +37,7 @@ export interface Pipeline {
   maxIterations: number;
   stagesDone: string[];
   linesWritten: number;
-  testsPassing: boolean;
+  testsPassing?: boolean;
   cost?: number;
 }
 

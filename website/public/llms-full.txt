@@ -983,7 +983,7 @@ Critical issues can bypass the normal queue. When an issue has a priority label 
 
 ## Org-Wide Mode
 
-Instead of watching a single repository, the daemon can poll issues across all repositories in a GitHub organization.
+One daemon can work for all repositories of a GitHub organization. You need no checkouts: the daemon looks for open issues with the watch label, clones each repository that has one, and builds from its default branch.
 
 ```json
 {
@@ -997,7 +997,22 @@ Instead of watching a single repository, the daemon can poll issues across all r
 | ------------- | ----------------------------------------- |
 | `watch_mode`  | Set to `"org"` for organization mode      |
 | `org`         | GitHub organization name                  |
-| `repo_filter` | Optional regex to filter repository names |
+| `repo_filter` | Optional regex that has to fit the whole name of a repository, without its owner |
+
+Before the first start, let git use your GitHub login, because the daemon fetches and pushes in its own clones:
+
+```bash
+gh auth setup-git
+shipwright daemon start
+```
+
+- `max_parallel`, the auto-scaler and the priority lane count for all repositories together. The repositories take turns, so a long queue in one does not hold up the others.
+- The clones are in `~/shipwright-worktrees/<owner>/<repo>/clone`. Your own checkouts are never touched.
+- `shipwright status` shows each job with its repository. To approve a run that waits for you, name the repository too: `shipwright pipeline approve --issue my-org/api#5`.
+- A repository that can't be cloned does not stop the others. The daemon says why and tries again after ten minutes.
+- `issue_limit` counts per repository. `base_branch` is not used here.
+
+To work in checkouts that you already have, use [`shipwright fleet`](/shipwright/guides/fleet/) instead.
 
 ## Proactive Patrol
 
@@ -1248,7 +1263,7 @@ An exposed dashboard needs **GitHub OAuth** and a fleet token (`SHIPWRIGHT_FLEET
 
 ## Answer a run that waits for you
 
-**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change:
+**Runs → Waiting for you** lists the runs that stopped for a person. Open one and press **Approve** or **Reject**. The control panel under **Safety → Proof & Quality** does the same by issue number, and can ask for a change. While several repositories are at work, the page calls an issue `owner/name#5`, so that an answer or a stop reaches the right run:
 
 | Button | What happens |
 | --- | --- |
@@ -6069,7 +6084,7 @@ Watch issues across all repositories in a GitHub organization.
 | ------------- | -------- | ----------------------------------------------------------- |
 | `watch_mode`  | `"repo"` | `"repo"` for single repo, `"org"` for org-wide              |
 | `org`         | `null`   | GitHub organization name (required for org mode)            |
-| `repo_filter` | `null`   | Regex filter for repository names (e.g. `"api-.*\|web-.*"`) |
+| `repo_filter` | `null`   | Regex that has to fit the whole repository name (e.g. `"api-.*\|web-.*"`) |
 
 ### Patrol Settings
 

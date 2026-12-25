@@ -136,31 +136,11 @@ export function fetchGithubIssueSummary(
   const repo = issueRepo(ref);
   const where = repo ? ["--repo", repo] : [];
   try {
-    const issueRaw = run(
-      "gh",
-      [
-        "issue",
-        "view",
-        String(issueNumber(ref)),
-        ...where,
-        "--json",
-        "title,state,labels,assignees,url",
-      ],
-      UTF8_OPTS,
-    );
-    const prRaw = run(
-      "gh",
-      [
-        "pr",
-        "list",
-        "--search",
-        `issue-${issueNumber(ref)}`,
-        ...where,
-        "--json",
-        "number,state,url,statusCheckRollup,reviews",
-      ],
-      UTF8_OPTS,
-    );
+    const number = String(issueNumber(ref));
+    const issueFields = ["--json", "title,state,labels,assignees,url"];
+    const issueRaw = run("gh", ["issue", "view", number, ...where, ...issueFields], UTF8_OPTS);
+    const prFields = ["--json", "number,state,url,statusCheckRollup,reviews"];
+    const prRaw = run("gh", ["pr", "list", "--search", `issue-${number}`, ...where, ...prFields], UTF8_OPTS);
     return formatGithubIssueSummary(JSON.parse(issueRaw), JSON.parse(prRaw));
   } catch {
     return { configured: false };

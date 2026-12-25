@@ -193,7 +193,7 @@ function assembleFleetState(
 ): FleetState {
   const now = Math.floor(Date.now() / 1000);
   const breaker = evaluateBreakerSnapshot(events);
-  const economics = computeFactoryEconomics(events, costInfo.today_spent);
+  const economics = computeFactoryEconomics(events);
   const daemonSlice = extractDaemonFleetSlice({
     daemonState,
     now,
@@ -264,7 +264,7 @@ export function createFleetStateService(opts: {
     ghCached: createGhCache(),
     getFleetState: () => assembleFleetState(readEvents(), readDaemonState(), getCostInfo(), p.costsFile, logFileOf, getAgents(), getMachines(), opts.teamStore, opts.feed.latest()),
     getPipelineDetail: (issue) => readPipelineDetail({ issue, events: readEvents(), daemonState: readDaemonState(), worktreeBase: findWorktreeBase(issue), readProofArtifacts }),
-    getMetricsHistory: (days = 7) => computeMetricsHistory(readEvents(), days, getCostInfo().today_spent),
+    getMetricsHistory: (days = 7) => computeMetricsHistory(readEvents(), days),
     getTimeline: (hours) => computeTimeline(readEvents(), readDaemonState(), hours),
     getPlanContent: (issue) => { const wt = findWorktreeBase(issue); return { content: wt ? readFileOr(join(wt, ".claude", "pipeline-artifacts", "plan.md"), "") : "" }; },
     getActivityFeed: (limit, offset, typeFilter, issueFilter) => computeActivityFeed(readEvents(), readDaemonState(), limit, offset, typeFilter, issueFilter),

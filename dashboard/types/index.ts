@@ -31,7 +31,7 @@ export interface Pipeline {
   maxIterations: number;
   stagesDone: string[];
   linesWritten: number;
-  testsPassing: boolean;
+  testsPassing?: boolean;
 }
 
 export interface QueueItem {

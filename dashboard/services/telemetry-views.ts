@@ -100,7 +100,6 @@ function aggregateMetricsEvents(events: readonly DaemonEvent[], nowEpoch: number
 export function computeMetricsHistory(
   events: readonly DaemonEvent[],
   doraPeriodDays: number,
-  todaySpentUsd: number,
   nowEpoch = Math.floor(Date.now() / 1000),
 ): MetricsHistoryView {
   const agg = aggregateMetricsEvents(events, nowEpoch);
@@ -117,7 +116,7 @@ export function computeMetricsHistory(
     stage_durations: averageStageDurations(agg.stageDurations),
     daily_counts,
     dora_grades: computeDoraGrades([...events], doraPeriodDays),
-    economics: computeFactoryEconomics(events, todaySpentUsd),
+    economics: computeFactoryEconomics(events),
   };
 }
 

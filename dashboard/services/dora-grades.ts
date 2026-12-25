@@ -81,12 +81,12 @@ export function computeDoraGrades(events: DoraEventLike[], periodDays: number): 
   const avgMttr = recoveryTimes.length > 0 ? round2(recoveryTimes.reduce((a, b) => a + b, 0) / recoveryTimes.length) : 0;
   const mttrGrade: DoraGrade =
     total === 0 ? "N/A" : recoveryTimes.length === 0 ? (failed === 0 ? "Elite" : "N/A") : gradeHours(avgMttr, recoveryTimes.length);
-  const econ = computeFactoryEconomics(recent, 0);
+  const econ = computeFactoryEconomics(recent);
   return {
     deploy_freq: { value: deploysPerDay, unit: "per day", grade: deployGrade },
     lead_time: { value: avgLead, unit: "hours", grade: gradeHours(avgLead, leadTimes.length) },
     cfr: { value: cfr, unit: "%", grade: cfrGrade },
     mttr: { value: avgMttr, unit: "hours", grade: mttrGrade },
-    rework_rate: { value: econ.rework_rate_pct, unit: "%", grade: econ.dora_rework_grade as DoraGrade },
+    rework_rate: { value: econ.rework_rate_pct ?? 0, unit: "%", grade: econ.dora_rework_grade as DoraGrade },
   };
 }

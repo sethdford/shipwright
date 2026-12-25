@@ -23,9 +23,9 @@ export interface BreakerSnapshot {
 
 export interface FactoryEconomics {
   cost_per_pr: number;
-  first_pass_yield_pct: number;
-  rework_rate_pct: number;
-  autonomy_rate_pct: number;
+  first_pass_yield_pct: number | null;
+  rework_rate_pct: number | null;
+  autonomy_rate_pct: number | null;
   total_cost_usd: number;
   shipped_prs: number;
   rework_runs: number;
@@ -297,5 +297,4 @@ export interface View {
   render(state: FleetState): void;
   destroy(): void;
 }
-
 export type { QualityEventGroup, QualityRow, QualitySummary } from "./quality";

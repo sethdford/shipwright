@@ -128,7 +128,7 @@ function handleCostBreakdown(url: URL, deps: TelemetryDeps): Response {
     total: Math.round(total * 100) / 100,
     dailyBudget: costInfo.daily_budget,
     spentToday: costInfo.today_spent,
-    economics: computeFactoryEconomics(events, total || costInfo.today_spent),
+    economics: computeFactoryEconomics(events.filter((e) => (e.ts_epoch || 0) >= cutoff)),
   }));
 }
 

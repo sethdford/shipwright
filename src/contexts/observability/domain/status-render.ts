@@ -154,9 +154,8 @@ function renderDaemonLists(
   if (daemon.queued.length > 0) {
     lines.push("", `  Queued (${daemon.queued.length})`);
     for (const q of daemon.queued) {
-      lines.push(
-        `    ${typeof q === "number" ? `#${q}` : q}  ${daemon.titles?.[String(q)] ?? ""}`.trimEnd(),
-      );
+      const name = typeof q === "number" ? issueName({ issue: q }) : q;
+      lines.push(`    ${name}  ${daemon.titles?.[String(q)] ?? ""}`.trimEnd());
     }
   }
   if (daemon.recent_completions.length > 0) {

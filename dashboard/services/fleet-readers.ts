@@ -86,35 +86,19 @@ export function readDaemonStateFromSources(
   }
 }
 
-const EMPTY_LOG_ITERATIONS: LogIterations = {
-  iteration: 0,
-  maxIterations: 20,
-  linesWritten: 0,
-  testsPassing: false,
-};
+/** The daemon writes this line before each attempt, and keeps what earlier ones printed. */
+const ATTEMPT = "══ Shipwright daemon, attempt ";
 
-export function readLogIterationsFromFile(
-  logFile: string,
-): LogIterations {
-  if (!existsSync(logFile)) return { ...EMPTY_LOG_ITERATIONS };
+/** How far the build loop of the newest attempt is, from what the pipeline prints. */
+export function readLogIterationsFromFile(logFile: string): LogIterations {
+  let text = "";
   try {
-    const content = readFileSync(logFile, "utf-8");
-    const iters = [...content.matchAll(/Iteration (\d+)\/(\d+)/g)];
-    const last = iters.length > 0 ? iters[iters.length - 1] : null;
-    const lineMatches = [...content.matchAll(/(\d+) insertions?\(\+\)/g)];
-    const linesWritten = lineMatches.reduce((sum, m) => sum + parseInt(m[1], 10), 0);
-    const testsPassing =
-      content.includes("Tests: passed") ||
-      content.toLowerCase().includes("tests passed");
-    return {
-      iteration: last ? parseInt(last[1], 10) : 0,
-      maxIterations: last ? parseInt(last[2], 10) : 20,
-      linesWritten,
-      testsPassing,
-    };
-  } catch {
-    return { ...EMPTY_LOG_ITERATIONS };
-  }
+    if (existsSync(logFile)) text = readFileSync(logFile, "utf-8");
+  } catch { /* the log went away meanwhile */ }
+  const newest = text.slice(Math.max(0, text.lastIndexOf(ATTEMPT)));
+  const [, iteration = "0", most = "20"] = [...newest.matchAll(/Iteration (\d+)\/(\d+)/g)].at(-1) ?? [];
+  const added = [...newest.matchAll(/Git: \+(\d+) insertions/g)].map(([, lines]) => Number(lines));
+  return { iteration: Number(iteration), maxIterations: Number(most), linesWritten: added.reduce((sum, n) => sum + n, 0) };
 }
 
 function classifyHeartbeatStatus(age: number): AgentInfo["status"] {

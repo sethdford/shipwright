@@ -5,7 +5,6 @@ export interface LogIterations {
   iteration: number;
   maxIterations: number;
   linesWritten: number;
-  testsPassing: boolean;
 }
 
 export interface FleetPipeline {
@@ -18,7 +17,8 @@ export interface FleetPipeline {
   maxIterations: number;
   stagesDone: string[];
   linesWritten: number;
-  testsPassing: boolean;
+  /** Absent until the run has tested its change. */
+  testsPassing?: boolean;
   cost?: number;
 }
 
@@ -56,7 +56,6 @@ function mapDaemonPipelines(
       maxIterations: logInfo.maxIterations,
       stagesDone: [],
       linesWritten: logInfo.linesWritten,
-      testsPassing: logInfo.testsPassing,
     };
   });
 }
@@ -96,6 +95,12 @@ export function extractDaemonFleetSlice(deps: {
   };
 }
 
+/** What the newest run of an issue did: an earlier one may have come further. */
+function newestRun(events: ReadonlyArray<Record<string, unknown>>, issue: IssueRef) {
+  const own = events.filter((e) => e.issue === issue);
+  return own.slice(Math.max(0, own.map((e) => e.type).lastIndexOf("pipeline.started")));
+}
+
 export function extractEventFleetSlice(
   events: Array<Record<string, unknown>>,
   pipelines: FleetPipeline[],
@@ -117,21 +122,14 @@ export function extractEventFleetSlice(
       break;
     }
   }
-  const issueStages: Record<IssueRef, string[]> = {};
-  let completed = 0;
-  let failed = 0;
-  for (const e of events) {
-    const issue = e.issue as IssueRef | undefined;
-    if (issue && issueNumber(issue) > 0 && e.type === "stage.completed") {
-      if (!issueStages[issue]) issueStages[issue] = [];
-      issueStages[issue].push(String(e.stage || ""));
-    } else if (e.type === "pipeline.completed") {
-      if (e.result === "success") completed++;
-      else failed++;
-    }
-  }
+  const ended = events.filter((e) => e.type === "pipeline.completed");
+  const completed = ended.filter((e) => e.result === "success").length;
+  const failed = ended.length - completed;
   for (const p of pipelines) {
-    if (issueStages[p.issue]) p.stagesDone = issueStages[p.issue];
+    const run = newestRun(events, p.issue);
+    p.stagesDone = run.filter((e) => e.type === "stage.completed").map((e) => String(e.stage || ""));
+    const tested = run.filter((e) => e.stage === "test" && /^stage\.(completed|failed)$/.test(String(e.type))).at(-1);
+    if (tested) p.testsPassing = tested.type === "stage.completed";
     if (issueCosts[p.issue]) p.cost = issueCosts[p.issue];
   }
   return { scale, completed, failed };

@@ -307,6 +307,7 @@ flowchart LR
   main --> adapters_durability
   main --> adapters_git
   main --> adapters_github
+  main --> adapters_orchestration
   main --> adapters_process
   main --> adapters_state
   main --> cli
