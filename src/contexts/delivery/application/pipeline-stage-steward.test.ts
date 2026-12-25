@@ -109,7 +109,7 @@ describe("pipeline steward stage", () => {
     expect(st.ok && st.value.updates?.stewardDone).toBe(true);
   });
 
-  test("in CI a PR with no checks is never done (SW_REQUIRE_CI)", async () => {
+  test("in CI a PR with no checks is never done", async () => {
     const none = fakeSteward([[]]);
     const r = await runStewardStage(state(), makeCtx(none.ports, { ciMode: true }).ctx);
     expect(r.ok).toBe(false);

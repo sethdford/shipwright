@@ -2,7 +2,7 @@
  * Shipwright v16.0 Pack 1 (ADR-0041): F2 CLI handler for `shipwright ops`.
  *
  * Runs closed-loop AIOps remediation verification: alert -> bounded plan + inverse rollback
- * -> live Z3 QF_LIA blast-radius proof. It changes nothing in any cluster (ADR-0068). The demo also
+ * -> live Z3 QF_LIA blast-radius proof. It changes nothing in any cluster (ADR-0070). The demo also
  * shows on the side-effect ledger that a repeated or stale write would be refused.
  */
 

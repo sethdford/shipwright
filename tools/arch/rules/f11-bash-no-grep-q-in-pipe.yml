@@ -1,7 +1,7 @@
 # F11 (bash correctness under pipefail): `cmd | grep -q x` exits on the first match, so the writer
 # can die of SIGPIPE; with `set -o pipefail` the whole condition is then false although the
-# pattern matched. It made tests flake and could misclassify failures in production
-# (lib/auto-recovery.sh). Use `| grep >/dev/null x` (reads all input, same exit status) or
+# pattern matched. It made tests flake and could misclassify failures in production.
+# Use `| grep >/dev/null x` (reads all input, same exit status) or
 # `grep -q x <<<"$var"`. Pinned in tools/arch/meta.test.ts.
 id: F11-bash-no-grep-q-in-pipe
 language: Bash

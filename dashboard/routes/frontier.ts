@@ -6,7 +6,6 @@ import { eventLogPath, readEventLog } from "../services/event-log.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
 import { loadFrontierScorecard } from "../services/frontier-versions.js";
-import { ingestGitHubWebhook } from "../services/github-webhook-ingest.js";
 import {
   createTraceStreamResponse,
   listHitlActions,
@@ -44,17 +43,6 @@ async function readJsonBody(req: Request): Promise<unknown> {
   }
 }
 
-async function handleGitHubWebhookPost(req: Request, home: string): Promise<Response> {
-  const res = ingestGitHubWebhook({
-    home,
-    rawBody: await req.text(),
-    eventType: req.headers.get("x-github-event") ?? "",
-    deliveryId: req.headers.get("x-github-delivery") ?? "",
-    signature: req.headers.get("x-hub-signature-256") ?? "",
-  });
-  return jsonResponse(res.body, res.status);
-}
-
 async function handleFrontierPost(
   req: Request,
   url: URL,
@@ -79,7 +67,6 @@ async function handleFrontierPost(
     return jsonResponse(ingestOtlpTraces(env.home, await readJsonBody(req), slo), 202);
   }
   if (pathname === "/api/sre/trigger") return jsonResponse(triggerSreIncident(env.home, await readJsonBody(req)), 202);
-  if (pathname === "/api/webhook/github") return handleGitHubWebhookPost(req, env.home);
   return null;
 }
 

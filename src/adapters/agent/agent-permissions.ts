@@ -28,7 +28,7 @@ export const AGENT_ALLOWED_TOOLS: readonly string[] = [
   "Read",
   "Glob",
   "Grep",
-  // The read-only repository world model server (ADR-0016), attached only by scripts/lib/repo-model.sh.
+  // The read-only repository world model server (ADR-0016).
   "mcp__repomodel",
   "Edit(./**)",
   "Bash(git status)",
@@ -111,12 +111,6 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   "Edit(config/models.json)",
   "Edit(tools/models/**)",
   "Edit(scripts/lib/test-gate-env.sh)",
-  "Edit(scripts/lib/pipeline-base.sh)",
-  "Edit(scripts/lib/pipeline-base-proof.sh)",
-  "Edit(scripts/lib/test-gate-baseline.sh)",
-  "Edit(scripts/lib/test-gate-base-safety.sh)",
-  "Edit(scripts/lib/pipeline-stages-build.sh)",
-  "Edit(scripts/lib/pipeline-test-judge.sh)",
   "Edit(.github/**)",
   "Edit(tools/arch/**)",
   "Edit(~/.gitconfig)",

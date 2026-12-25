@@ -253,7 +253,7 @@ files in `src/adapters/{github,state}`. One composition, `shipwright gates check
 
 | Caller                                                 | Where                                                                                                                                                         |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bash daemon                                            | `scripts/lib/safety-gates.sh` (`safety_gates_ok`): once per poll cycle and per spawn; `patrol_issue_create` runs `intake check` before every auto-filed issue |
+| `shipwright daemon`                                    | `src/contexts/orchestration/application`: once per poll cycle and per start; patrol runs `intake check` before every issue it files                            |
 | `shipwright-dispatch.yml`, `shipwright-auto-retry.yml` | the composite action `.github/actions/safety-gates`; markers only from bot comments (`scripts/ci/`)                                                           |
 | Dashboard and fleet workers                            | fleet token and request guard: [dashboard-exposure.md](dashboard-exposure.md)                                                                                 |
 
@@ -339,7 +339,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0065 The dashboard asks shipwright for the runs](adr/0065-the-dashboard-asks-shipwright.md)
 - [0066 A model of another company reviews last](adr/0066-a-model-of-another-company-reviews-last.md)
 - [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
-- [0068 The enterprise packs check plans and carry none out](adr/0068-packs-check-plans-and-carry-none-out.md)
+- [0068 One implementation, and something starts it](adr/0068-one-implementation-that-something-starts.md)
+- [0070 The enterprise packs check plans and carry none out](adr/0070-packs-check-plans-and-carry-none-out.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

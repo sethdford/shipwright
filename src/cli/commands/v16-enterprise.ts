@@ -9,7 +9,7 @@ import { runDataCommand, runSupplyChainCommand } from "../../contexts/quality";
 import type { Command } from "../command";
 
 const CHECKS_ONLY =
-  "Shipwright checks such a plan with `verify`; carry it out with your own tools (ADR-0068).";
+  "Shipwright checks such a plan with `verify`; carry it out with your own tools (ADR-0070).";
 
 export const opsCommand: Command = {
   name: "ops",

@@ -1949,7 +1949,7 @@ SIGNALS
 
 ## `webhook`
 
-GitHub Webhook Receiver and event dispatcher
+GitHub's webhooks: wake the daemon at once when there may be new work
 
 ```text
 shipwright webhook <status|secret|logs|process|help>

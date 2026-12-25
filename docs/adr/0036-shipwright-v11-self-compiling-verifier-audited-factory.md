@@ -1,8 +1,8 @@
 # 0036. Shipwright v11.0: Self-Compiling, Verifier-Audited Autonomous Software Factory
 
-Status: accepted, partly superseded by [ADR-0068](0068-packs-check-plans-and-carry-none-out.md) · Date: 2026-12-21
+Status: accepted, partly superseded by [ADR-0070](0070-packs-check-plans-and-carry-none-out.md) · Date: 2026-12-21
 
-> Changed by ADR-0068: The symbolic path explorer (decision 4) was never used by a command and is gone.
+> Changed by ADR-0070: The symbolic path explorer (decision 4) was never used by a command and is gone.
 
 ## Context
 

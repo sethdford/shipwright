@@ -7,6 +7,6 @@ test("every script directly under scripts/ is committed as executable", () => {
   const listed = Bun.spawnSync(["git", "ls-files", "-s", "--", "scripts/*.sh"], { cwd: ROOT });
   const rows = listed.stdout.toString().trim().split("\n");
   const top = rows.filter((r) => /\tscripts\/[^/]+$/.test(r));
-  expect(top.length).toBeGreaterThan(50);
+  expect(top.length).toBeGreaterThan(30);
   expect(top.filter((r) => !r.startsWith("100755"))).toEqual([]);
 });

@@ -39,6 +39,25 @@ shipwright daemon logs --follow
 shipwright daemon stop
 ```
 
+## Start at once with a webhook
+
+The daemon looks at GitHub every `poll_interval` seconds. With a webhook, GitHub tells the [dashboard](/shipwright/guides/dashboard/) about new work, and the dashboard wakes the daemon of the same machine within a second. The daemon then looks as it always does, with its own label, limits and gates, so an event can start nothing that a poll would not.
+
+```bash
+shipwright webhook secret show   # the secret to give GitHub
+shipwright webhook status        # whether a secret is set, and the last event
+shipwright webhook logs          # the events that woke the daemon
+```
+
+On GitHub, open **Settings → Webhooks → Add webhook** in your repository:
+
+- **Payload URL**: `https://<your dashboard>/api/webhook/github`. GitHub must be able to reach it, and its address must be in `SW_DASHBOARD_ORIGINS`.
+- **Content type**: `application/json`
+- **Secret**: the one from `shipwright webhook secret show`
+- **Events**: Issues and Pull requests
+
+A pull request that you merge wakes the daemon too, so the run that waited for it ends at once.
+
 ## DORA Metrics
 
 The daemon tracks delivery performance using the four DORA metrics:

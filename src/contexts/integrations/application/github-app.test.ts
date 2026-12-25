@@ -30,7 +30,7 @@ function world(config: object | string | null, files: Record<string, string> = {
     files: { ...(config ? { [FILE]: text } : {}), ...files },
     events: [
       event("pipeline.started", {}),
-      event("webhook.enqueued", { event: "issues", runId: "issue-4", status: "enqueued" }),
+      event("webhook.received", { event: "issues", action: "labeled", issue: 4 }),
     ],
   });
   const run = (...args: string[]) => runGithubApp(args, w.ws, app, w.io);
@@ -85,7 +85,7 @@ describe("github-app", () => {
   test("events are the webhooks that the dashboard took in", async () => {
     const w = world(null);
     expect(await w.run("events")).toBe(0);
-    expect(w.output()).toContain("2026-12-22T10:00:00Z  issues  issue-4  enqueued");
+    expect(w.output()).toContain("2026-12-22T10:00:00Z  issues.labeled  #4");
     const quiet = fakeWorkspace();
     const app = {} as GithubAppPort;
     expect(await runGithubApp(["events"], quiet.ws, app, quiet.io)).toBe(0);

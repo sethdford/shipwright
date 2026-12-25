@@ -140,55 +140,6 @@ assert_eq "policy_get returns default from empty policy" "60" "$got"
 rm -rf "$tmp"
 
 # ═══════════════════════════════════════════════════════════════════════
-# Test 3: pipeline-quality.sh reads policy thresholds
-# ═══════════════════════════════════════════════════════════════════════
-echo ""
-echo -e "  ${BOLD}Pipeline Quality Thresholds from Policy${RESET}"
-
-tmp2=$(mktemp -d "${TMPDIR:-/tmp}/sw-policy-e2e.XXXXXX")
-mkdir -p "$tmp2/config"
-cat > "$tmp2/config/policy.json" <<'POLICY'
-{
-  "pipeline": {
-    "coverage_threshold_percent": 75,
-    "quality_gate_score_threshold": 80
-  },
-  "quality": {
-    "coverage_threshold": 75,
-    "gate_score_threshold": 80
-  }
-}
-POLICY
-
-# Source pipeline-quality.sh in a subshell with our mock policy
-# shellcheck disable=SC2097,SC2098
-got_cov=$(REPO_DIR="$tmp2" SCRIPT_DIR="$SCRIPT_DIR" bash -c '
-  unset _PIPELINE_QUALITY_LOADED POLICY_LOADED 2>/dev/null
-  source "$1/lib/pipeline-quality.sh"
-  echo "$PIPELINE_COVERAGE_THRESHOLD"
-' _ "$SCRIPT_DIR")
-assert_eq "pipeline-quality reads coverage threshold from policy" "75" "$got_cov"
-
-# shellcheck disable=SC2097,SC2098
-got_gate=$(REPO_DIR="$tmp2" SCRIPT_DIR="$SCRIPT_DIR" bash -c '
-  unset _PIPELINE_QUALITY_LOADED POLICY_LOADED 2>/dev/null
-  source "$1/lib/pipeline-quality.sh"
-  echo "$PIPELINE_QUALITY_GATE_THRESHOLD"
-' _ "$SCRIPT_DIR")
-assert_eq "pipeline-quality reads gate threshold from policy" "80" "$got_gate"
-
-# Verify pipeline_quality_min_threshold function
-# shellcheck disable=SC2097,SC2098
-got_min=$(REPO_DIR="$tmp2" SCRIPT_DIR="$SCRIPT_DIR" bash -c '
-  unset _PIPELINE_QUALITY_LOADED POLICY_LOADED 2>/dev/null
-  source "$1/lib/pipeline-quality.sh"
-  pipeline_quality_min_threshold
-' _ "$SCRIPT_DIR")
-assert_eq "pipeline_quality_min_threshold returns policy value" "80" "$got_min"
-
-rm -rf "$tmp2"
-
-# ═══════════════════════════════════════════════════════════════════════
 # Test 4: daemon policy_get integration (poll interval, stage timeouts)
 # ═══════════════════════════════════════════════════════════════════════
 echo ""

@@ -14,7 +14,7 @@
 # The writer may answer not_testable with a reason (docs or config-only changes); that is
 # recorded in the artifacts and the run continues without an acceptance gate.
 #
-# Source from pipeline-stages-build.sh. Requires ARTIFACTS_DIR, PROJECT_ROOT, SCRIPT_DIR.
+# Source from acceptance-exec.sh. Requires ARTIFACTS_DIR, PROJECT_ROOT, SCRIPT_DIR.
 
 [[ -n "${_ACCEPTANCE_TESTS_LOADED:-}" ]] && return 0
 _ACCEPTANCE_TESTS_LOADED=1
