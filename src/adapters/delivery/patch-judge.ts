@@ -1,3 +1,4 @@
+import type { PatchFile } from "../../contexts/delivery";
 import { patchMayLand } from "../../shared/kernel/verified-core";
 
 /**
@@ -20,6 +21,19 @@ const items = (line: string): readonly string[] => line.split(";").filter(Boolea
 
 const lines = (stats: readonly string[], column: 0 | 1): number =>
   stats.reduce((sum, line) => sum + (Number.parseInt(line.split("\t")[column] ?? "", 10) || 0), 0);
+
+const count = (n: string | undefined): number | null => (/^\d+$/.test(n ?? "") ? Number(n) : null);
+
+/** The files of the patch: the lines after the first four, `added<TAB>deleted<TAB>path`. */
+export const patchFiles = (facts: string): readonly PatchFile[] =>
+  facts
+    .split("\n")
+    .slice(4)
+    .filter(Boolean)
+    .map((line) => {
+      const [added, deleted, ...path] = line.split("\t");
+      return { path: path.join("\t"), added: count(added), deleted: count(deleted) };
+    });
 
 /**
  * Why a judged patch may not enter the trusted checkout, or null when it may. The decision is the
