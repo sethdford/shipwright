@@ -10,7 +10,7 @@ const CLEAN = [
   "VERDICT: APPROVE",
 ].join("\n");
 
-const ANY_TAG = /\[(Blocking|Critical|Locked)\]/;
+const ANY_TAG = /\[(Blocking|Critical|Locked|Gap)\]/;
 
 describe("a line that says no tagged finding exists is not a finding (#9243)", () => {
   test("a clean review with the tags in its 'none found' line approves", () => {
@@ -30,6 +30,7 @@ describe("a line that says no tagged finding exists is not a finding (#9243)", (
       "I did not find any **[Critical]** problems, and this is not a [Blocking] issue.",
       "That isn't a [Blocking] issue.",
       "No blocking or [Critical] findings.",
+      "The locked tests are right, and I found no [Locked] or [Gap] findings.",
       "- **[Blocking]:** none.",
       "[Critical] or [Locked] findings: none",
     ])
@@ -49,6 +50,7 @@ describe("a line that says no tagged finding exists is not a finding (#9243)", (
       "No [Critical] issues, but [Blocking] src/a.ts drops the last row",
       "[Locked] The test is wrong, though there is no [Blocking] issue in the code.",
       "2. **[Locked] The test misses lines added after `Output tokens`.** The comparison stops there.",
+      "No [Locked] findings. [Gap] f(-1) is not tried",
       "No [Blocking] issues except the token that src/a.ts prints",
       "None of the [Blocking] issues from the last round is fixed.",
       "There is no test for the [Critical] path, and that is a problem",

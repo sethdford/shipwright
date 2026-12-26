@@ -10,7 +10,7 @@ import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
 // 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
-const TEST_TIMEOUT_MS = 1_800_000;
+export const TEST_TIMEOUT_MS = 1_800_000;
 
 const fullOutput = (o: CommandOutcome): string => o.output ?? o.tail;
 

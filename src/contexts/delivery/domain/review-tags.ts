@@ -1,6 +1,6 @@
 /**
- * Review reports tag findings with `[Blocking]`, `[Critical]` or `[Locked]`. A reviewer also writes the
- * tags to say that there are none, on a line of its own (#9243) or at the end of one ("Nothing in it is
+ * Review reports tag findings with `[Blocking]`, `[Critical]`, `[Locked]` or `[Gap]`. A reviewer also
+ * writes the tags to say that there are none, on a line of its own (#9243) or at the end of one ("Nothing in it is
  * wrong, so there's no `[Locked]` finding.", #9248). Only such words are left out. Another tag on the
  * same line still counts.
  */

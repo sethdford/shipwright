@@ -98,6 +98,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0082](0082-a-fleet-shares-its-workers.md) | Each daemon of a fleet works out its share of the workers from what waits in the shared store | accepted | Orchestration |
 | [0083](0083-the-second-reader-reports-tests-that-are-too-strict.md) | The second reader also sends back acceptance tests that reject a correct change, and must name that change | accepted | Verification |
 | [0084](0084-a-strategic-cycle-proposes-and-a-person-picks.md) | `strategic run` has Claude propose issues from the strategy; a person picks what is built | accepted | Learning |
+| [0085](0085-gaps-that-the-review-names-are-closed-beside-the-locked-tests.md) | A gap that the review names in the locked tests gives a test writer one round to add a test beside them; a wrong locked test still waits for a person | accepted | Delivery |
 
 ## How the records fit together
 

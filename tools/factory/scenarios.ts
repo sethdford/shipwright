@@ -4,6 +4,7 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  gapNamingReviewer,
   gappyEngineer,
   objectingEngineer,
   slippingEngineer,
@@ -208,6 +209,16 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "test-gap",
     shows: "tests that miss a wrong version of the change get one more, and the change then merges",
     world: { respond: gappyEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "review-gap",
+    shows:
+      "a gap that the review names in the locked tests is closed beside them, and the change merges",
+    world: { respond: gapNamingReviewer, daemon: { max_retries: 0 } },
     issues: reaches,
     expect: shipped,
     over: allSettled,

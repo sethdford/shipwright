@@ -18,18 +18,24 @@ export function lockedTestsNote(lockJson: string | null): string {
     "Locked acceptance tests (written and locked before the build; the builder cannot change them):",
     ...paths.map((p) => `- ${p}`),
     "Judge the implementation against them. Do not tag a finding about these files [Blocking]: a rebuild cannot change them. If one of them is wrong, tag that finding [Locked] instead; the PR then waits for a person.",
+    "If they are right, but a wrong version of something the requirements ask for passes every test in this change, tag that finding [Gap], on one line, with the input and the result that is not checked. A test writer then adds a test. Do not tag a gap that another test covers, or one in something nobody asked for.",
   ].join("\n");
 }
 
-/** The reviewer's findings about a locked test (tagged `[Locked]`), first line of each, at most 3. */
-export function lockedTestConcerns(report: string): string[] {
-  return taggedFindings(report, /\[Locked\]/)
+const firstLines = (report: string, tag: RegExp, maxChars: number): string[] =>
+  taggedFindings(report, tag)
     .map((line) =>
       line
         .replace(/^[\s*>-]+/, "")
         .trim()
-        .slice(0, 300),
+        .slice(0, maxChars),
     )
     .filter(Boolean)
     .slice(0, 3);
-}
+
+/** The reviewer's findings about a wrong locked test (tagged `[Locked]`), first line of each, at most 3. */
+export const lockedTestConcerns = (report: string): string[] =>
+  firstLines(report, /\[Locked\]/, 300);
+
+/** What the reviewer says the locked tests leave unchecked (tagged `[Gap]`), in the same form. */
+export const lockedTestGaps = (report: string): string[] => firstLines(report, /\[Gap\]/, 600);
