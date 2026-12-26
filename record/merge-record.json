@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-26T06:49:32.600Z",
+  "generatedAt": "2026-12-26T19:22:51.595Z",
   "running": 0,
   "all": {
-    "tried": 29,
+    "tried": 30,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 12,
-    "prOpen": 2,
+    "mergedByPerson": 15,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 14,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      31
+      30
     ]
   },
   "last30Days": {
-    "tried": 29,
+    "tried": 30,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 12,
-    "prOpen": 2,
+    "mergedByPerson": 15,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 14,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      31
+      30
     ]
   },
   "last7Days": {
-    "tried": 20,
+    "tried": 21,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 11,
-    "prOpen": 2,
+    "mergedByPerson": 14,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 15,
+    "ratePercent": 14,
     "intervalPercent": [
       5,
-      36
+      35
     ]
   },
   "harder": {
@@ -75,6 +75,7 @@
     {
       "why": "The run stopped at the intake stage (reading the issue, making the branch)",
       "issues": [
+        9249,
         8800,
         8804,
         8798
@@ -154,10 +155,27 @@
   ],
   "issues": [
     {
+      "issue": 9249,
+      "title": "fuzz: bad --kind, --seed and --iterations values are silently replaced",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The run stopped at the intake stage (reading the issue, making the branch)",
+      "pr": 9378,
+      "firstRunAt": "2026-12-26T17:36:16Z",
+      "runIds": [
+        51983581700,
+        51989960799,
+        51991388278
+      ],
+      "handRestarts": 0,
+      "runMinutes": 64,
+      "costUsd": 8.24
+    },
+    {
       "issue": 9248,
       "title": "roi: --days takes a negative number and shows one day instead",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "the review questions a locked acceptance test: Locked test** ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err",
       "pr": 9371,
       "firstRunAt": "2026-12-26T05:37:33Z",
@@ -211,7 +229,7 @@
       "issue": 9321,
       "title": "retro: build stops runs: no acceptance test could be proven red for the right reason",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
       "pr": 9324,
       "firstRunAt": "2026-12-25T11:36:39Z",

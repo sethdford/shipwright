@@ -1,14 +1,14 @@
 # Merge record
 
-Of 29 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
-Made from public GitHub data on 2026-12-26 06:49 UTC. 0 issue(s) running now are not counted yet.
+Of 30 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
+Made from public GitHub data on 2026-12-26 19:22 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 29 | 4 | 14% (5 to 31%) | 12 | 2 | 11 |
-| Last 30 days | 29 | 4 | 14% (5 to 31%) | 12 | 2 | 11 |
-| Last 7 days | 20 | 3 | 15% (5 to 36%) | 11 | 2 | 4 |
+| All | 30 | 4 | 13% (5 to 30%) | 15 | 0 | 11 |
+| Last 30 days | 30 | 4 | 13% (5 to 30%) | 15 | 0 | 11 |
+| Last 7 days | 21 | 3 | 14% (5 to 35%) | 14 | 0 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 
 ## Why the rest did not merge on their own
@@ -16,7 +16,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | Reason, from the last run | Issues |
 | --- | --- |
 | The run stopped at the build stage | 6 |
-| The run stopped at the intake stage (reading the issue, making the branch) | 3 |
+| The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | The change is over the size limit | 2 |
 | The change touches a high-risk file | 2 |
@@ -33,10 +33,11 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9248](https://github.com/sethdford/shipwright/issues/9248) roi: --days takes a negative number and shows one day instead | 2026-12-26 | Opened a PR; not merged | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | [#9371](https://github.com/sethdford/shipwright/pull/9371) | [1](https://github.com/sethdford/shipwright/actions/runs/51903976183) | 25 | $1.74 |
+| [#9249](https://github.com/sethdford/shipwright/issues/9249) fuzz: bad --kind, --seed and --iterations values are silently replaced | 2026-12-26 | Opened a PR; a person merged it | The run stopped at the intake stage (reading the issue, making the branch) | [#9378](https://github.com/sethdford/shipwright/pull/9378) | [3](https://github.com/sethdford/shipwright/actions/runs/51991388278) | 64 | $8.24 |
+| [#9248](https://github.com/sethdford/shipwright/issues/9248) roi: --days takes a negative number and shows one day instead | 2026-12-26 | Opened a PR; a person merged it | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | [#9371](https://github.com/sethdford/shipwright/pull/9371) | [1](https://github.com/sethdford/shipwright/actions/runs/51903976183) | 25 | $1.74 |
 | [#9339](https://github.com/sethdford/shipwright/issues/9339) cost show: print the average, trend and daily budget that the guide promises (as [#9344](https://github.com/sethdford/shipwright/issues/9344), [#9345](https://github.com/sethdford/shipwright/issues/9345), [#9346](https://github.com/sethdford/shipwright/issues/9346), [#9347](https://github.com/sethdford/shipwright/issues/9347)) | 2026-12-25 | Opened a PR; a person merged it | The change is over the size limit | [#9366](https://github.com/sethdford/shipwright/pull/9366) | [4](https://github.com/sethdford/shipwright/actions/runs/51821092049) | 166 | $11.32 |
 | [#9320](https://github.com/sethdford/shipwright/issues/9320) retro: build stops runs: … still running after 10 min; waiting on 1 child process(es) or agent call(s): | 2026-12-25 | Merged with no help |  | [#9323](https://github.com/sethdford/shipwright/pull/9323) | [1](https://github.com/sethdford/shipwright/actions/runs/51778926678) | 39 | $2.96 |
-| [#9321](https://github.com/sethdford/shipwright/issues/9321) retro: build stops runs: no acceptance test could be proven red for the right reason | 2026-12-25 | Opened a PR; not merged | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | [#9324](https://github.com/sethdford/shipwright/pull/9324) | [1](https://github.com/sethdford/shipwright/actions/runs/51778900313) | 42 | $4.12 |
+| [#9321](https://github.com/sethdford/shipwright/issues/9321) retro: build stops runs: no acceptance test could be proven red for the right reason | 2026-12-25 | Opened a PR; a person merged it | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | [#9324](https://github.com/sethdford/shipwright/pull/9324) | [1](https://github.com/sethdford/shipwright/actions/runs/51778900313) | 42 | $4.12 |
 | [#9247](https://github.com/sethdford/shipwright/issues/9247) cost record: a token count that isn't a number is saved as 0 | 2026-12-25 | Opened a PR; a person merged it | The change touches a high-risk file | [#9305](https://github.com/sethdford/shipwright/pull/9305) | [1](https://github.com/sethdford/shipwright/actions/runs/51731572879) | 32 | $2.30 |
 | [#356](https://github.com/sethdford/shipwright/issues/356) Add RL learning dashboard to shipwright cost show (as [#9296](https://github.com/sethdford/shipwright/issues/9296), [#9297](https://github.com/sethdford/shipwright/issues/9297), [#9298](https://github.com/sethdford/shipwright/issues/9298), [#9299](https://github.com/sethdford/shipwright/issues/9299)) | 2026-12-24 | Opened a PR; a person merged it | an agent resolved a conflict with main in this change | [#9301](https://github.com/sethdford/shipwright/pull/9301) | [4](https://github.com/sethdford/shipwright/actions/runs/51780542010) | 202 | $12.90 |
 | [#9280](https://github.com/sethdford/shipwright/issues/9280) Acceptance tests that break the repo's own test rules are locked anyway | 2026-12-24 | Opened a PR; a person merged it | The change is over the size limit | [#9286](https://github.com/sethdford/shipwright/pull/9286) | [3](https://github.com/sethdford/shipwright/actions/runs/51627920225) | 92 |  |
