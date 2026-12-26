@@ -87,6 +87,25 @@ _acceptance_second_look() {
     return 1
 }
 
+# acceptance_attempts_file — one line per failed attempt at writing the tests, so a run that locks
+# none can say why even when no attempt got as far as proving tests red.
+acceptance_attempts_file() { echo "${ARTIFACTS_DIR}/acceptance-attempts.log"; }
+
+# _acceptance_miss ATTEMPT WHAT [WHY] — warns that an attempt failed and records it with its cause.
+_acceptance_miss() {
+    local what="${2#:}" why="${3:-}"
+    why="${why%%$'\n'*}"
+    why="${why:0:300}"
+    warn "Acceptance tests${2} (attempt ${1})${why:+: $why}"
+    printf 'attempt %s: %s%s\n' "$1" "${what# }" "${why:+: $why}" >>"$(acceptance_attempts_file)"
+}
+
+# acceptance_failure_detail — why no test was locked: each attempt this run, then the last proof.
+acceptance_failure_detail() {
+    head -c 1500 "$(acceptance_attempts_file)" 2>/dev/null || true
+    head -c 2500 "${ARTIFACTS_DIR}/acceptance-red.log" 2>/dev/null || true
+}
+
 # _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON [REQUIREMENTS] — check the tests against
 # the repository's rules for tests, prove them red, let a second reader object when REQUIREMENTS are
 # given, then lock them. Writes why not to acceptance-red.log and returns non-zero when a step fails.
