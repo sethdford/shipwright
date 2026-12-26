@@ -111,6 +111,9 @@ function parseDiffSummary(diff: string): {
   return { paths: [...paths], loc };
 }
 
+const PROT_RE = /^(?:\.\/)?(?:\.github\/workflows\/|tools\/arch\/|config\/policy\.json|AGENTS\.md)/;
+const IRREV_RE = /(?:migration|migrations\/|schema\.sql|\.sql$)/i;
+
 function computeV12Envelope(
   input: PipelineV12GateInput,
   paths: readonly string[],
@@ -118,20 +121,26 @@ function computeV12Envelope(
   satisficingVerdict: SatisficingChallengeReport["verdict"],
 ): AssuranceEnvelope {
   const selfHeals = input.receipt.dora?.selfHealCycles ?? 0;
+  const failRate = Math.min(
+    1,
+    Number((0.05 + selfHeals * 0.15 + (input.testsPassed ? 0 : 0.35)).toFixed(2)),
+  );
+  const touchesProtected = paths.some((p) => PROT_RE.test(p));
+  const sound = input.testsPassed ? (satisficingVerdict === "SOUND_CONTRACT" ? 90 : 70) : 35;
   const base = computeAssuranceEnvelope({
     estimatedFiles: Math.max(1, paths.length),
     estimatedLocDelta: Math.max(1, loc),
-    verifierSoundnessScore: input.testsPassed ? 90 : 40,
-    historicalFailureRate: selfHeals > 0 ? 0.25 : 0.05,
-    reversible: true,
-    touchesProtectedPaths: false,
+    verifierSoundnessScore: sound,
+    historicalFailureRate: failRate,
+    reversible: !paths.some((p) => IRREV_RE.test(p)),
+    touchesProtectedPaths: touchesProtected,
     candidatePaths: paths,
   });
   return shrinkEnvelopeMidRun(base, {
-    unexpectedFilesTouched: 0,
+    unexpectedFilesTouched: touchesProtected ? 1 : 0,
     flakyTestDetected: !input.testsPassed,
     specAmbiguitySpiked: satisficingVerdict !== "SOUND_CONTRACT",
-    protectedPathAttempted: false,
+    protectedPathAttempted: touchesProtected,
     touchedPaths: paths,
   });
 }
