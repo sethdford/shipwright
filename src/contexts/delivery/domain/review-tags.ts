@@ -1,21 +1,31 @@
 /**
- * Review reports tag findings with `[Blocking]`, `[Critical]`, `[Locked]` or `[Gap]`. A reviewer also writes
- * the tags when it says there are none ("No [Blocking], [Critical] or [Locked] issues found."); such
- * a line is not a finding. Counting it sent a clean change back to build once (#9243).
+ * Review reports tag findings with `[Blocking]`, `[Critical]`, `[Locked]` or `[Gap]`. A reviewer also
+ * writes the tags to say that there are none, on a line of its own (#9243) or at the end of one ("Nothing in it is
+ * wrong, so there's no `[Locked]` finding.", #9248). Only such words are left out. Another tag on the
+ * same line still counts.
  */
-/** The line opens by saying none: "No", "None", "Zero", "0", "There are no", "I found no". */
-const OPENS_WITH_NONE_RE =
-  /^[\s*>#\-_`]*(?:no|none|zero|0|there (?:are|were) no|i found no|found no)\b/i;
-/** ...and names the kind of finding right after a tag, in the same sentence: "No [Blocking] issues". */
-const ABOUT_FINDINGS_RE =
-  /^[^.:[]*\[[^\]]+\][^.:]*\b(?:issue|finding|problem|concern|blocker|gap)s?\b/i;
+const MARKS = "[`*_\"']*";
+const TAG = String.raw`${MARKS}(?:\[[A-Za-z]+\]|\b(?:blocking|critical|locked)\b)${MARKS}`;
+/** One tag or a list: "[Blocking], [Critical] or [Locked]". */
+const TAGS = `${TAG}(?:(?:,? (?:and|n?or) |, ?|/)${TAG})*`;
+const NONE = String.raw`(?:\b(?:no|zero|0)|(?:\bnot|n't) (?:an?|(?:find|see|have) any))(?: (?:new|other|further|remaining))?`;
+/** Up to four plain words, then the kind of thing: " issues", " correctness or security findings". */
+const KIND = String.raw`(?: [\w-]+){0,4}? (?:issue|finding|problem|concern|blocker|gap)s?\b`;
+/** "No [Blocking] issues except ..." names one after all. */
+const NO_EXCEPTION = String.raw`(?!,? (?:except|other than|besides|apart from|beyond|but not|more|worse)\b)`;
 
-/** True when the line says that no finding of the tagged kinds exists. */
-export function saysNoneFound(line: string): boolean {
-  return OPENS_WITH_NONE_RE.test(line) && ABOUT_FINDINGS_RE.test(line);
-}
+const NONE_FOUND_RE = new RegExp(`${NONE} ${TAGS}${KIND}${NO_EXCEPTION}`, "gi");
+/** "[Blocking]: none." */
+const TAG_THEN_NONE_RE = new RegExp(
+  String.raw`${TAGS}(?: (?:issues|findings))?:?${MARKS} (?:none|no findings|n/a)(?: found)?(?=[.!]|\s*$)`,
+  "gi",
+);
+
+/** The line without the words that say that no finding of a tagged kind exists. */
+const withoutNoneFound = (line: string): string =>
+  line.replace(NONE_FOUND_RE, "").replace(TAG_THEN_NONE_RE, "");
 
 /** The lines of a report that carry one of these tags and are findings, not a "none found" note. */
 export function taggedFindings(report: string, tag: RegExp): string[] {
-  return report.split("\n").filter((line) => tag.test(line) && !saysNoneFound(line));
+  return report.split("\n").filter((line) => tag.test(line) && tag.test(withoutNoneFound(line)));
 }
