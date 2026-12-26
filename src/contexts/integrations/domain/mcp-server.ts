@@ -102,11 +102,6 @@ async function dispatchToolCall(
     return errRpc(id, -32602, `Invalid params.arguments for ${name} (must be a JSON object)`);
   }
   const toolArgs = (params.arguments ?? {}) as Record<string, unknown>;
-  const schemaErr = validateToolArguments(
-    tools.find((t) => t.name === name),
-    toolArgs,
-  );
-  if (schemaErr) return toolErrorResult(id, schemaErr);
   if (guard) {
     const verdict = guard(name, toolArgs);
     if (!verdict.allowed) {
@@ -116,6 +111,11 @@ async function dispatchToolCall(
       );
     }
   }
+  const schemaErr = validateToolArguments(
+    tools.find((t) => t.name === name),
+    toolArgs,
+  );
+  if (schemaErr) return toolErrorResult(id, schemaErr);
   try {
     const value = await handler(toolArgs);
     return okRpc(id, {
