@@ -4,6 +4,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runMoonshotsVerify } from "./moonshots-verify";
 import { type MoonshotCheckResult, runWave1Checks } from "./moonshots-w1";
 import { runWave2Checks } from "./moonshots-w2";
 import { runWave3Checks, runWave4Checks } from "./moonshots-w34";
@@ -101,10 +102,13 @@ export async function runMoonshotsCommand(
   io: MoonshotCliIO,
 ): Promise<number> {
   if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright moonshots demo [--wave 1|2|3|4] [--json]");
+    io.out(
+      "Usage: shipwright moonshots <verify --file <path> [--issue-text <text>]|demo [--wave 1|2|3|4]> [--json]",
+    );
     return 0;
   }
-  const refused = refuseWithoutInput(args, "moonshots", "demo [--wave 1|2|3|4]", io);
+  if (args[0] === "verify") return runMoonshotsVerify(args, ws, io);
+  const refused = refuseWithoutInput(args, "moonshots", "verify --file <path> | demo", io);
   if (refused !== null) return refused;
   const parsed = parseDemoFlags(args);
   if (!parsed.ok) {

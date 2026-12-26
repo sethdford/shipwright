@@ -1113,7 +1113,7 @@ Run live E2E verification across all 20 v19 Frontier Moonshots (TCB, Formal Eng,
 Aliases: `v19`
 
 ```text
-shipwright moonshots demo [--wave 1|2|3|4] [--json]
+shipwright moonshots <verify --file <path> [--issue-text <text>]|demo [--wave 1|2|3|4]> [--json]
 ```
 
 ## `mutate`
