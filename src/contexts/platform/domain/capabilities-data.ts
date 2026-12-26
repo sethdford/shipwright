@@ -33,7 +33,7 @@ export type CapabilityRow = readonly [
 // biome-ignore format: compact tabular capability rows keep the catalog scannable and under F7 limit
 export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   // delivery
-  ["delivery", "pipeline", "pipeline", "external-fenced", "Run full 17-stage issue-to-PR pipeline"],
+  ["delivery", "pipeline", "pipeline", "external-fenced", "Run the issue-to-PR pipeline"],
   ["delivery", "loop", "loop", "local-write", "Run bounded self-healing build/test agent loop"],
   ["delivery", "steward", "steward", "external-fenced", "Watch PR checks, fix CI, answer reviews, merge"],
   ["delivery", "trust", "trust", "read-only", "Classify diff risk tier (T0-T3) & SLSA receipts", undefined, "shipwright_trust_tier"],

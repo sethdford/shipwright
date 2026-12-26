@@ -84,11 +84,13 @@ export default defineConfig({
           ],
         },
         {
-          label: "v18.0 Deep-Frontier & Universal Control Plane",
+          label: "Verified Autonomy by Release",
           items: [
+            { label: "What v19 and v20 Added", link: "/guides/v19-v20-frontier-engines/" },
             { label: "v18.0 k-Induction, ZK Circuits, Enclave & Autopilot", link: "/guides/v18-inductive-zk-enclave-autopilot/" },
             { label: "v17.0 Distributed BMC, ZK, Runtime & Mesh", link: "/guides/v17-distributed-zk-runtime-mesh/" },
             { label: "v16.0 Universal Control Plane (6 Packs)", link: "/guides/v16-universal-control-plane/" },
+            { label: "What v10 to v15 Added", link: "/guides/v10-v15-verified-autonomy/" },
             { label: "v14 & v15 Machine-Verified TCB", link: "/guides/v14-v15-machine-verified-tcb/" },
             { label: "v9.0 Post-Late-2026-Frontier", link: "/guides/v9-post-frontier/" },
             { label: "v8.0 Beyond-Frontier & Hybrid PQ", link: "/guides/v8-beyond-frontier/" },

@@ -6,9 +6,9 @@ Shipwright orchestrates autonomous coding agents against real repositories. Secu
 
 | Version | Supported |
 | --- | --- |
-| `7.0.x` | Yes |
-| `6.0.x` | Security fixes only |
-| `< 6.0` | No — please [upgrade to 7.0](docs/UPGRADING.md) |
+| Latest major version | Yes |
+| The major version before it | Security fixes only |
+| Older | No. Please [upgrade](docs/UPGRADING.md) |
 
 ## Reporting a Vulnerability
 

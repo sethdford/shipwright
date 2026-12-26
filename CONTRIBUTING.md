@@ -1,6 +1,6 @@
 # Contributing to Shipwright
 
-Thanks for contributing! Shipwright is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts** (127 CLI commands), enforced by executable fitness functions (`bun run arch`).
+Thanks for contributing! Shipwright is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts** (143 CLI commands), enforced by executable fitness functions (`bun run arch`).
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ src/
 └── cli/                         # Thin CLI subcommands wired in src/main.ts (127 commands)
 dashboard/                       # Control Plane Studio frontend (dashboard/src/) + modular server routes (dashboard/routes/)
 tools/arch/                      # Executable fitness rules (F1–F12), ast-grep rules, size ratchet
-docs/                            # Architecture docs, ADRs (0001–0039), switches, generated CLI reference
+docs/                            # Architecture docs, ADRs (ADR-0001 to ADR-0085), switches, generated CLI reference
 website/                         # Astro + Starlight documentation site & llms.txt generator
 ```
 
@@ -36,7 +36,7 @@ bun run check:fast
 bun run check
 bun run dashboard:test
 bun run pack:verify   # Clean-room tarball + packaged dashboard + Z3 6/6 E2E
-./scripts/sw demo     # 22-stage zero-API-key live self-verification showcase
+./scripts/sw demo     # Live checks of Shipwright itself, no API key
 ```
 
 ### Formatting & Linting
@@ -58,12 +58,14 @@ bun run pack:verify   # Clean-room tarball + packaged dashboard + Z3 6/6 E2E
 
 ## Documentation & Reference Sync
 
-When adding or changing CLI flags, environment switches, or ADRs:
+A change that affects what the README, the docs or the website say updates them in the same pull request. `bun run docs:check` (part of `bun run check`) catches part of this: wrong versions and counts, commands missing from the reference pages, and a release that the README or the website guides don't cover. It can't judge prose, so read the page for the feature you changed.
 
-1. Regenerate CLI & dependency reference docs: `bun run docs:gen`
+When adding or changing CLI flags, environment switches, website pages, or ADRs:
+
+1. Regenerate the reference pages, the numbers in the docs, and `llms.txt`: `bun run docs:gen`
 2. Document any new environment variable in [`docs/reference/switches.md`](docs/reference/switches.md) and [`website/src/content/docs/reference/configuration.mdx`](website/src/content/docs/reference/configuration.mdx)
 3. Register new ADRs in both [`docs/adr/README.md`](docs/adr/README.md) and [`docs/architecture.md`](docs/architecture.md)
-4. Regenerate AI docs if website guides changed: `bun run web:llms`
+4. For a new release, add a row to "What's New" in the README and a guide to `website/src/content/docs/guides/`, with a link in `website/astro.config.mjs`
 
 ## Pull Request Checklist
 

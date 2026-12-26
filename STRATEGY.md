@@ -54,7 +54,7 @@ All `100/100` CLI commands now execute in TypeScript (`scripts/sw` → `run_ts`)
 
 ## Technical Principles
 
-1. **TypeScript on Bun, Clean DDD** — all 127 commands live in `src/` behind Clean Architecture boundaries (`F1–F12`, 0 Biome diagnostics)
+1. **TypeScript on Bun, Clean DDD** — all 143 commands live in `src/` behind Clean Architecture boundaries (`F1–F12`, 0 Biome diagnostics)
 2. **Fail-closed trust boundaries** — agents never hold GitHub tokens or permission bypasses (F9); agent output crosses into the trusted checkout only as a judged patch (ADR-0011) gated by the `<250`-LOC PCC kernel (ADR-0031)
 3. **Executable fitness functions** — architecture, safety, and documentation invariants are enforced by `bun run check` with zero baselined debt (ADR-0008)
 4. **Durable, fenced state** — run state flows through `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with lease fence tokens and idempotency keys (ADR-0005, F10)

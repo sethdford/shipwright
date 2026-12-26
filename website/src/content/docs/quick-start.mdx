@@ -1,6 +1,6 @@
 ---
 title: Quick Start
-description: Install Shipwright v17.0.0, run the live checks with no API key, and start your first pipeline.
+description: Install Shipwright, run the live checks with no API key, and start your first pipeline.
 ---
 
 import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
@@ -21,7 +21,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v17.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -29,7 +29,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v17.0.0
+    bun add -g github:sethdford/shipwright#v20.0.1
     ```
   </TabItem>
 </Tabs>
@@ -38,7 +38,7 @@ Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and
 
 ## See It Work Without an API Key
 
-The demo runs 39 checks with no API key. Most of them need only Bun and Z3. A few test machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
+The demo runs 43 checks with no API key. Most of them need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
 
 ```bash
 shipwright demo
@@ -82,10 +82,12 @@ shipwright demo
 
 ## What's Next?
 
+- **[What v19 and v20 Added](/shipwright/guides/v19-v20-frontier-engines/)** — The latest reliability and security fixes, and twenty experimental engines
+- **[v16 Universal Control Plane](/shipwright/guides/v16-universal-control-plane/)** — Check Terraform, migrations, data pipelines and production fixes
 - **[What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/)** — Machine-level verification, spec checks, the assurance gate, and where each one runs
 - **[v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)** — Spec Z3 compiler, SatisFix, Review-by-Exception, Shadow Twin, `<250`-LOC PCC kernel & Progressive Canary
 - **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 `6/6` proofs and 10-CVE checks
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
-- **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (127 commands)
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.1
+- **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (143 CLI commands)
+- **[Upgrading](/shipwright/upgrading/)** — What to check when you come from an earlier version

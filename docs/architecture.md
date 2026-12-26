@@ -1,14 +1,14 @@
 # Architecture
 
-Shipwright v15.0 is a modular monolith in strict TypeScript on Bun (`src/`), organized into
+Shipwright is a modular monolith in strict TypeScript on Bun (`src/`), organized into
 **11 Clean Architecture / DDD bounded contexts**. Every CLI command is TypeScript; `scripts/` keeps
 the `sw` launcher and the bash helpers that have not been retired. An algebraic effect kernel
 (`src/shared/kernel/effect-kernel.ts`) types what each effect may do and makes traces replayable.
 
-Two directories sit outside the TypeScript runtime (ADR-0038, ADR-0039): `native/` holds four Rust
-programs with no external crates (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`,
-`tcb-kernel-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the safety rules in `src/shared/kernel/verified-core.ts`. The
-`prove` and `guard sandbox` commands build and run them from any folder; no pipeline stage
+Two directories sit outside the TypeScript runtime (ADR-0038, ADR-0039): `native/` holds 6 Rust programs
+with no external crates (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`,
+`runtime-guard-rs`, `zk-prover-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the safety rules in `src/shared/kernel/verified-core.ts`. The
+`prove`, `guard sandbox`, `runtime` and `zk` commands build and run them from any folder; no pipeline stage
 depends on them. Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
@@ -28,31 +28,30 @@ Eleven bounded contexts. The authoritative command → context mapping is
 | governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
 | intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router, a second reviewer from another company when one is set up (ADR-0066), Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
-| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v15`)                                                                       |
+| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v19`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
-| platform      | 22-stage zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
+| platform      | zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
 
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
-the replacement. All 127 TypeScript CLI commands, by context:
+the replacement. All 143 TypeScript CLI commands, by context:
 
 | Context       | Commands in TypeScript (`src/`)                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| platform      | `hello`, `demo` (22-stage live proof), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
-| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022) |
-| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), `shadow`, `canary` (ADR-0031), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
+| platform      | `hello`, `demo` (live checks, no API key), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db`, `capabilities`, `moonshots` (v19 engines, on sample data) |
+| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022), `ops` (ADR-0041), `runtime` (ADR-0042), `compose` (ADR-0043) |
+| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), `shadow`, `canary` (ADR-0031), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030), `campaign` (ADR-0033), `migrate` (ADR-0041), `autopilot` (ADR-0043), `progress` |
 | planning      | `spec` (Z3 `unsat`-core compiler, ADR-0031), `triage`, `decompose` (splits big issues, ADR-0064), `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
-| quality       | `pcc` (`<250`-LOC 8-gate merge kernel, ADR-0031), `satisfix` (100% `REQ-NNN` traceability, ADR-0031), `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 `6/6` + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0031), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
-| learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027) |
-| governance    | `exception` (Review-by-Exception policy, ADR-0031), `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
-| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI and the second reviewer, ADR-0026, ADR-0066), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
-| integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10) |
-| observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
+| quality       | `pcc` (`<250`-LOC 8-gate merge kernel, ADR-0031), `satisfix` (100% `REQ-NNN` traceability, ADR-0031), `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 `6/6` + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0031), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen`, `fuzz` (ADR-0034), `data` and `supply-chain` (ADR-0041), `protocol` and `contract` (ADR-0042), `chaos` (ADR-0043) |
+| learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027), `rules` (ADR-0035) |
+| governance    | `exception` (Review-by-Exception policy, ADR-0031), `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight`, `boundary` (ADR-0033), `iac` and `comply` (ADR-0041), `zk` (ADR-0042), `enclave` (ADR-0043) |
+| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI and the second reviewer, ADR-0026, ADR-0066), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence`, `harness` (ADR-0034) |
+| integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10), `mesh` (ADR-0042) |
+| observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025), `ledger` |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
 All 100 original bash commands are retired: ported to TypeScript, or removed with a stub that names
-the replacement. With the 56 commands that were TypeScript from the start, the port tracker
-([`docs/plans/port/progress.json`](plans/port/progress.json)) has 156 entries; 127 of them are
-commands you can run today. `bun run arch` enforces the boundaries.
+the replacement. The port tracker ([`docs/plans/port/progress.json`](plans/port/progress.json)) lists
+them all, with the commands that were TypeScript from the start. `bun run arch` enforces the boundaries.
 
 ## Layers and rules
 

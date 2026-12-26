@@ -11,7 +11,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [../README.md](../README.md)                 | Project overview, quick start, features             |
 | [../STRATEGY.md](../STRATEGY.md)             | Vision, priorities, technical principles            |
 | [../CHANGELOG.md](../CHANGELOG.md)           | Version history                                     |
-| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 15.0)                  |
+| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 20.0)                  |
 | [../SECURITY.md](../SECURITY.md)             | Vulnerability disclosure & enforced trust boundaries|
 | [reference/legacy-guide.md](reference/legacy-guide.md) | Legacy bash command reference                       |
 
@@ -22,9 +22,9 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Doc | Purpose |
 | --- | --- |
 | [architecture.md](architecture.md) | 11 DDD bounded contexts, layers, F1–F12 fitness rules, M1–M3 durability |
-| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0039) and how they fit together |
+| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0085) and how they fit together |
 | [reference/switches.md](reference/switches.md) | Every pipeline switch and ablation arm, with defaults and where it is read |
-| [reference/cli.md](reference/cli.md) | Generated help for all 127 TypeScript commands (`bun run docs:gen`) |
+| [reference/cli.md](reference/cli.md) | Generated help for all 143 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
 | [safety-runbook.md](safety-runbook.md) | Operator runbook for the dispatch gates (ADR-0007) |
@@ -35,6 +35,10 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 
 | Feature | Command | Decision | User guide |
 | --- | --- | --- | --- |
+| Experimental engines, and a check of one file (v19, v20) | `moonshots demo\|verify` | [Changelog](../CHANGELOG.md) | [v19 and v20](https://sethdford.github.io/shipwright/guides/v19-v20-frontier-engines/) |
+| Proofs for runs of any length, enclave quotes, service topologies, fault traces, autopilot (v18) | `protocol --inductive`, `zk --circuit`, `enclave`, `compose`, `chaos`, `autopilot` | [ADR-0043](adr/0043-v18-inductive-zk-enclave-autopilot.md) | [v18](https://sethdford.github.io/shipwright/guides/v18-inductive-zk-enclave-autopilot/) |
+| Protocols, selective disclosure, runtime drift, API contracts, proof mesh (v17) | `protocol`, `zk`, `runtime`, `contract`, `mesh` | [ADR-0042](adr/0042-v17-distributed-temporal-zk-runtime-mesh.md) | [v17](https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/) |
+| Checks beyond code: operations, data, infrastructure, releases, migrations, compliance (v16) | `ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply` | [ADR-0041](adr/0041-v16-universal-control-plane-enterprise-packs.md) | [v16](https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/) |
 | Lean-to-Rust proof bridge, CET audit, hermetic sandbox, machine receipts (v15) | `prove dual-kernel --lean4-bridge`, `prove attest`, `guard sandbox --hermetic`, `pcc verify --machine-tcb` | [ADR-0040](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | [v14 and v15](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/) |
 | Lean 4, Rust, bit-vector and ELF64 verifiers, `seccomp-bpf` sandbox (v14) | `prove lean\|dual-kernel\|bitvec\|binary\|tcb`, `guard sandbox` | [ADR-0039](adr/0039-v14-lean4-and-machine-level-tcb.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
 | Spec probe and repair, spec lock, gate mutation, tail-risk bounds (v13) | `spec probe\|repair`, `guard lock`, `eval mutate-gates\|probes`, `canary dro` | [ADR-0038](adr/0038-v13-ai-research-verified-autonomy.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
