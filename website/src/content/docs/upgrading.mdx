@@ -20,7 +20,7 @@ v8 to v15 add commands and one new gate. They don't remove any command that 7.0 
 
 ### 1. Check how you installed
 
-The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Install from the release tag or a source checkout instead (see [Apply Upgrade](#apply-upgrade)).
+The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Use one of the ways under [Apply Upgrade](#apply-upgrade) instead. The Homebrew tap was stuck on 2.2.1 for a long time, so run `brew update` first if you installed with Homebrew.
 
 ### 2. Expect a new gate before every pull request (v12)
 
@@ -104,6 +104,12 @@ bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
 bun add -g github:sethdford/shipwright#v20.0.1
+
+# Or with the curl installer, which replaces its own older install
+curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+
+# Or with Homebrew
+brew update && brew upgrade shipwright
 
 # Verify
 shipwright --version

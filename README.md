@@ -73,16 +73,22 @@ GitHub issue
 ### Install
 
 ```bash
-# From source, with the dashboard
+# macOS or Linux; checks the download, then installs to ~/.local
+curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+
+# Homebrew, which also installs Bun, jq and tmux
+brew install sethdford/shipwright/shipwright
+
+# From source
 git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
 cd shipwright
 bun install && bun run dashboard:build && bun link
 
-# Or the CLI only (no dashboard bundle)
+# Or with Bun, from GitHub (no dashboard bundle)
 bun add -g github:sethdford/shipwright#v20.0.1
 ```
 
-> The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
+> `curl` and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now.
 
 ### Run
 

@@ -19,6 +19,18 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 ## Installation
 
 <Tabs>
+  <TabItem label="curl">
+    ```bash
+    # macOS or Linux; checks the download, then installs to ~/.local
+    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```bash
+    # Also installs Bun, jq and tmux
+    brew install sethdford/shipwright/shipwright
+    ```
+  </TabItem>
   <TabItem label="From source">
     ```bash
     git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
@@ -34,7 +46,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either. Check the result with `shipwright --version`.
+The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now. Check the result with `shipwright --version`.
 
 ## See It Work Without an API Key
 

@@ -24,85 +24,36 @@ class Shipwright < Formula
   end
 
   depends_on "bash"
+  depends_on "bun"
   depends_on "jq"
   depends_on "sqlite"
   depends_on "tmux"
 
   def install
-    # Preserve tarball layout under libexec so REPO_DIR=libexec (scripts expect SCRIPT_DIR/.. = repo root)
-    libexec.install "scripts" if Dir.exist?("scripts")
-    libexec.install "templates" if Dir.exist?("templates")
-    libexec.install "tmux" if Dir.exist?("tmux")
-    libexec.install "config" if Dir.exist?("config")
-    # TypeScript CLI + bundled standalone entry + built dashboard
-    libexec.install "src" if Dir.exist?("src")
-    libexec.install "dist" if Dir.exist?("dist")
-    libexec.install "dashboard" if Dir.exist?("dashboard")
-    libexec.install "package.json" if File.exist?("package.json")
-    libexec.install "SECURITY.md" if File.exist?("SECURITY.md")
-    (libexec/".claude").install Dir[".claude/agents"] if Dir.exist?(".claude/agents")
-    (libexec/".claude").install Dir[".claude/hooks"] if Dir.exist?(".claude/hooks")
+    # The CLI's packages, among them the Claude binary for this machine. Releases up to 20.0.1 have no lockfile.
+    locked = File.exist?("bun.lock") ? ["--frozen-lockfile"] : []
+    system "bun", "install", "--production", "--ignore-scripts", *locked
 
-    # Make shell scripts executable
-    Dir[libexec/"scripts/*.sh"].each { |f| File.chmod(0755, f) }
-    Dir[libexec/"scripts/lib/*.sh"].each { |f| File.chmod(0755, f) } if Dir.exist?(libexec/"scripts/lib")
+    # The whole release keeps its layout under libexec: scripts/sw finds everything else beside itself.
+    libexec.install Dir["*"], ".claude"
+    %w[shipwright sw cct].each { |name| bin.install_symlink libexec/"scripts/sw" => name }
 
-    # Wrapper runs libexec/scripts/sw so SCRIPT_DIR=libexec/scripts, REPO_DIR=libexec
-    (bin/"shipwright").write <<~EOS
-      #!/usr/bin/env bash
-      exec "#{libexec}/scripts/sw" "$@"
-    EOS
-
-    (bin/"sw").write <<~EOS
-      #!/usr/bin/env bash
-      exec "#{libexec}/scripts/sw" "$@"
-    EOS
-
-    # Install team templates to share for post_install
-    (share/"shipwright/templates").install Dir["tmux/templates/*.json"] if Dir.exist?("tmux/templates")
-    (share/"shipwright/pipelines").install Dir["templates/pipelines/*.json"] if Dir.exist?("templates/pipelines")
-
-    # Install documentation
-    doc.install Dir["docs/*"] if Dir.exist?("docs")
-
-    # Install shell completions
-    if Dir.exist?("completions")
-      bash_completion.install "completions/shipwright.bash" => "shipwright"
-      zsh_completion.install "completions/_shipwright"
-      fish_completion.install "completions/shipwright.fish"
-    end
-  end
-
-  def post_install
-    shipwright_dir = Pathname.new(Dir.home)/".shipwright"
-    templates_dir = shipwright_dir/"templates"
-    pipelines_dir = shipwright_dir/"pipelines"
-
-    templates_dir.mkpath
-    pipelines_dir.mkpath
-
-    (share/"shipwright/templates").children.each do |tpl|
-      dest = templates_dir/tpl.basename
-      FileUtils.cp(tpl, dest) unless dest.exist?
-    end
-
-    (share/"shipwright/pipelines").children.each do |tpl|
-      dest = pipelines_dir/tpl.basename
-      FileUtils.cp(tpl, dest) unless dest.exist?
-    end
+    bash_completion.install_symlink libexec/"completions/shipwright.bash" => "shipwright"
+    zsh_completion.install_symlink libexec/"completions/_shipwright"
+    fish_completion.install_symlink libexec/"completions/shipwright.fish"
   end
 
   def caveats
     <<~EOS
-      Shipwright is installed. Two commands are available:
+      Shipwright is installed. Its commands:
 
         shipwright <command>    Full name
         sw <command>            Short alias
 
       Quick start:
 
+        shipwright init      # copies the templates to ~/.shipwright
         tmux new -s dev
-        shipwright init
         shipwright session my-feature --template feature-dev
 
       Shell completions have been installed for bash, zsh, and fish.
@@ -112,7 +63,11 @@ class Shipwright < Formula
   end
 
   test do
-    assert_match "shipwright", shell_output("#{bin}/shipwright version")
-    assert_match "shipwright", shell_output("#{bin}/sw version")
+    assert_match version.to_s, shell_output("#{bin}/shipwright version")
+    # A TypeScript command: it needs Bun and the packages, which `version` does not.
+    assert_match "delivery", shell_output("#{bin}/sw capabilities --json")
+    # Agents run this binary, and rewriting its library paths would break it.
+    claude = Dir[libexec/"node_modules/@anthropic-ai/claude-agent-sdk-*/claude"].first
+    assert_match(/\d+\.\d+/, shell_output("#{claude} --version"))
   end
 end

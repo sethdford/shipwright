@@ -4715,6 +4715,18 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 
 {/* prettier-ignore */}
 <Tabs>
+  <TabItem label="curl">
+    ```bash
+    # macOS or Linux; checks the download, then installs to ~/.local
+    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```bash
+    # Also installs Bun, jq and tmux
+    brew install sethdford/shipwright/shipwright
+    ```
+  </TabItem>
   <TabItem label="From source">
     ```bash
     git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
@@ -4730,7 +4742,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
+The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.
 
@@ -4754,6 +4766,18 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 ## Installation
 
 <Tabs>
+  <TabItem label="curl">
+    ```bash
+    # macOS or Linux; checks the download, then installs to ~/.local
+    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```bash
+    # Also installs Bun, jq and tmux
+    brew install sethdford/shipwright/shipwright
+    ```
+  </TabItem>
   <TabItem label="From source">
     ```bash
     git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
@@ -4769,7 +4793,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either. Check the result with `shipwright --version`.
+The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now. Check the result with `shipwright --version`.
 
 ## See It Work Without an API Key
 
@@ -7286,7 +7310,7 @@ v8 to v15 add commands and one new gate. They don't remove any command that 7.0 
 
 ### 1. Check how you installed
 
-The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Install from the release tag or a source checkout instead (see [Apply Upgrade](#apply-upgrade)).
+The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Use one of the ways under [Apply Upgrade](#apply-upgrade) instead. The Homebrew tap was stuck on 2.2.1 for a long time, so run `brew update` first if you installed with Homebrew.
 
 ### 2. Expect a new gate before every pull request (v12)
 
@@ -7370,6 +7394,12 @@ bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
 bun add -g github:sethdford/shipwright#v20.0.1
+
+# Or with the curl installer, which replaces its own older install
+curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+
+# Or with Homebrew
+brew update && brew upgrade shipwright
 
 # Verify
 shipwright --version

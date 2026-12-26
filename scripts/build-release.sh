@@ -58,16 +58,17 @@ cp -R "$REPO_ROOT/claude-code" "$STAGING/"
 [[ -d "$REPO_ROOT/completions" ]] && cp -R "$REPO_ROOT/completions" "$STAGING/"
 [[ -d "$REPO_ROOT/docs" ]] && cp -R "$REPO_ROOT/docs" "$STAGING/"
 [[ -d "$REPO_ROOT/config" ]] && cp -R "$REPO_ROOT/config" "$STAGING/"
-# TypeScript CLI + Dashboard: scripts/sw routes ported commands to `bun src/cli.ts` (or `dist/cli.js` when standalone)
+# TypeScript CLI: scripts/sw runs `bun src/cli.ts`. The installers add its packages from bun.lock, because
+# agents need the Claude binary for the machine they run on.
 cp -R "$REPO_ROOT/src" "$STAGING/"
-if command -v bun >/dev/null 2>&1; then
-    mkdir -p "$STAGING/dist"
-    (cd "$REPO_ROOT" && bun build src/cli.ts --target=bun --minify --outfile "$STAGING/dist/cli.js") >/dev/null 2>&1 || true
-fi
+cp "$REPO_ROOT/bun.lock" "$STAGING/"
+# The Rust and Lean verifiers ship as source and are built on first use, as in the npm package
+cp -R "$REPO_ROOT/lean" "$REPO_ROOT/native" "$STAGING/"
+rm -rf "$STAGING"/native/*/target "$STAGING/lean/.lake"
+# A failed dashboard build stops the release.
+command -v bun >/dev/null 2>&1 || { error "Bun is required to build a release (https://bun.sh)"; exit 1; }
 if [[ -d "$REPO_ROOT/dashboard" ]]; then
-    if command -v bun >/dev/null 2>&1; then
-        (cd "$REPO_ROOT" && bun run dashboard:prod) >/dev/null 2>&1 || true
-    fi
+    (cd "$REPO_ROOT" && bun run dashboard:prod) >/dev/null
     cp -R "$REPO_ROOT/dashboard" "$STAGING/"
     rm -rf "$STAGING/dashboard/node_modules" "$STAGING/dashboard/coverage"
     rm -f "$STAGING/dashboard/vitest.config.ts" "$STAGING/dashboard/public/dist/"*.map

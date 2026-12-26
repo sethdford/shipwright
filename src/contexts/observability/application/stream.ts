@@ -135,9 +135,13 @@ const start: Run = async ([team = ""], streams, io) => {
   const panes = await streams.capture(team);
   if (panes === undefined) return fail(io, NO_TMUX);
   const { ws } = streams;
-  const cli = `${ws.packageRoot}/src/cli.ts`;
-  const entry = (await ws.exists(cli)) ? cli : `${ws.packageRoot}/dist/cli.js`;
-  const argv = ["bun", entry, "stream", "collect", ...(team ? [team] : [])];
+  const argv = [
+    "bun",
+    `${ws.packageRoot}/src/cli.ts`,
+    "stream",
+    "collect",
+    ...(team ? [team] : []),
+  ];
   const pid = await ws.spawnDetached?.(argv, { logPath: `${ws.home}/.shipwright/stream.log` });
   if (!pid) return fail(io, `${TITLE} could not be started.`);
   await streams.setCollector(pid);

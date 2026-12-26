@@ -319,6 +319,18 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 
 {/* prettier-ignore */}
 <Tabs>
+  <TabItem label="curl">
+    ```bash
+    # macOS or Linux; checks the download, then installs to ~/.local
+    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```bash
+    # Also installs Bun, jq and tmux
+    brew install sethdford/shipwright/shipwright
+    ```
+  </TabItem>
   <TabItem label="From source">
     ```bash
     git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
@@ -334,6 +346,6 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
+The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.

@@ -73,9 +73,6 @@ async function resolveCliArgv(
   if (await ws.exists(`${root}/src/cli.ts`)) {
     return ["bun", `${root}/src/cli.ts`, ...subArgs];
   }
-  if (await ws.exists(`${root}/dist/cli.js`)) {
-    return ["bun", `${root}/dist/cli.js`, ...subArgs];
-  }
   return ["shipwright", ...subArgs];
 }
 
