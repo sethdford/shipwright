@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { FrontierEngine, FrontierVersion } from "./frontier-catalog.js";
 import { EARLY_VERSIONS } from "./frontier-catalog-v8-to-v13.js";
 import { LATE_VERSIONS } from "./frontier-catalog-v14-to-v18.js";
+import { V19_MOONSHOTS_VERSION } from "./frontier-catalog-v19.js";
 import { packageVersion, readJsonObject } from "./shipwright-files.js";
 
 type Telemetry = Readonly<Record<string, unknown>>;
@@ -76,7 +77,7 @@ function telemetryOf({ version, counters }: FrontierVersion, home: string): Tele
   };
 }
 
-const VERSIONS = new Map([...EARLY_VERSIONS, ...LATE_VERSIONS].map((entry) => [entry.version, entry]));
+const VERSIONS = new Map([...EARLY_VERSIONS, ...LATE_VERSIONS, V19_MOONSHOTS_VERSION].map((entry) => [entry.version, entry]));
 
 /** The scorecard of a version such as "v13", or null when there is no such card. */
 export function loadFrontierScorecard(

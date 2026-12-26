@@ -348,12 +348,17 @@ flowchart LR
   platform --> platform_application
   platform --> platform_domain
   platform_application --> delivery
+  platform_application --> governance
+  platform_application --> integrations
   platform_application --> intelligence
   platform_application --> kernel
   platform_application --> learning
   platform_application --> observability
+  platform_application --> orchestration
+  platform_application --> planning
   platform_application --> platform
   platform_application --> platform_domain
+  platform_application --> quality
   platform_domain --> kernel
   quality --> kernel
   quality --> quality_application

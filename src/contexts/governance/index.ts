@@ -27,6 +27,7 @@ export {
 } from "./domain/brief";
 export * from "./domain/destructive-command";
 export { sectionText } from "./domain/doc";
+export * from "./domain/ebpf-lsm";
 export * from "./domain/enclave-quote";
 export { globMatch } from "./domain/glob";
 export * from "./domain/guard-synthesizer";
@@ -34,6 +35,7 @@ export * from "./domain/iac-parsers";
 export * from "./domain/iac-plan-json";
 export * from "./domain/iac-policy-verifier";
 export * from "./domain/immune-system";
+export * from "./domain/ledger-pack";
 export {
   type Lesson,
   parseLesson,

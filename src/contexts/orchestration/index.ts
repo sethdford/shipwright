@@ -109,6 +109,7 @@ export {
 } from "./domain/remote";
 export * from "./domain/runtime-attestation";
 export * from "./domain/sre-incident";
+export * from "./domain/sre-self-heal";
 export * from "./domain/topology-selector";
 export { detectUsageLimit } from "./domain/usage-limit";
 export type { FixPort, RepoPipelineOutcome } from "./fix-ports";

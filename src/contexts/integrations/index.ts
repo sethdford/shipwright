@@ -36,7 +36,7 @@ export {
   type TeamConfig,
 } from "./domain/connect";
 export * from "./domain/federated-mesh";
-
+export * from "./domain/macaroon-mesh";
 export {
   handleShipwrightMcpRequest,
   type McpToolGuard,

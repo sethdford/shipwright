@@ -1530,5 +1530,16 @@
     "notes": "v18.0 Pillar 6 (ADR-0043): Live Closed-Loop Proof-Carrying Autopilot (shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs).",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "moonshots",
+    "aliases": [
+      "v19"
+    ],
+    "context": "platform",
+    "status": "ts-native",
+    "notes": "v19.0 Frontier Moonshots (M01-M20, ADR-0073): Silicon attestation, Lean/Rust extraction, Goldilocks STARK/FRI, eBPF LSM, C2SP witness quorum, cross-repo trains, shadow equiv, concolic Z3, SRE self-heal, concurrency checker, BOED specs, constrained bandit, causal world model, Macaroon mesh, migration compiler, HW/ledger/AI packs, M4 sovereign mode, and live Trust Feed.",
+    "script": "ts-native",
+    "parity": null
   }
 ]

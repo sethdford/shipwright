@@ -67,6 +67,7 @@ import { memoryCommand } from "./memory";
 import { mergeTrainCommand } from "./merge-train";
 import { missionControlCommand } from "./mission-control";
 import { modelRouteCommand } from "./model-route";
+import { moonshotsCommand } from "./moonshots";
 import { mutateCommand } from "./mutate";
 import { optimizeCommand } from "./optimize";
 import { otelCommand } from "./otel";
@@ -259,6 +260,7 @@ export const commands: readonly Command[] = [
   ...v16EnterpriseCommands,
   ...v17FrontierCommands,
   ...v18FrontierCommands,
+  moonshotsCommand,
 ];
 
 export function findCommand(

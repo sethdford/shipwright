@@ -1106,6 +1106,16 @@ shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S
 
 Also accepts: `--cal-failures <n>`, `--cal-samples <n>`, `--alpha <n>`, `--delta <n>`, `--escalation-rate <n>`, `--verifier-passed <bool>`, `--verifier <kind>`, `--author-provider <name>`, `--demo`, `--file <path>`
 
+## `moonshots`
+
+Run live E2E verification across all 20 v19 Frontier Moonshots (TCB, Formal Eng, Factories, Verticals)
+
+Aliases: `v19`
+
+```text
+shipwright moonshots demo [--wave 1|2|3|4] [--json]
+```
+
 ## `mutate`
 
 Run diff-scoped mutation testing to verify test suites catch injected bugs

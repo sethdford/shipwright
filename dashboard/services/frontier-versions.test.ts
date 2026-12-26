@@ -94,4 +94,12 @@ describe("GET /api/frontier/v8 to v18", () => {
     keep("v15-machine-receipt.json", JSON.stringify({ ...receipt, wotsSignatureChains: chains.slice(1) }));
     expect((await get("v15"))?.telemetry).toMatchObject({ lastReceiptVerifiedOnDisk: false });
   });
+
+  it("v19 serves all 20 Frontier Moonshots under ADR-0073", async () => {
+    const card = await get("v19", "19.0.0");
+    expect(card).toMatchObject({ schema: 1, version: "19.0.0", adr: "ADR-0073", totalEngines: 20 });
+    expect(card?.engines).toHaveLength(20);
+    expect(card?.engines[0]?.id).toBe("M01");
+    expect(card?.engines[19]?.id).toBe("M20");
+  });
 });

@@ -195,6 +195,7 @@ const DEMOS: readonly Stop[] = [
   { argv: "supply-chain demo", says: PASS("supply-chain"), needs: "z3" },
   { argv: "runtime demo", says: PASS("runtime"), needs: "cargo" },
   { argv: "autopilot demo", says: PASS("autopilot"), needs: "cargo" },
+  { argv: "moonshots demo --wave 3", says: /DEMO PASS.*5\/5/ },
   { argv: "demo", says: /✓ \[z3\].*✓ \[v14-lean\]/s, needs: "lean" },
   ...["ops", "data", "iac", "migrate", "comply", "protocol", "zk"].map(solved),
   ...["contract", "mesh", "enclave", "compose", "chaos"].map(solved),

@@ -21,6 +21,7 @@ export { RepoSession } from "./application/session";
 export { callTool } from "./application/tools";
 export * from "./domain/algo-evolve";
 export * from "./domain/certified-cascade";
+export * from "./domain/constrained-bandit";
 export {
   type ContextEfficiencyEvent,
   type CostOutcomeRecord,
@@ -84,6 +85,7 @@ export {
 } from "./domain/routes";
 export type { RoutingStats } from "./domain/stats";
 export { selectAffectedTests } from "./domain/test-selector";
+export * from "./domain/world-model";
 export type {
   CostStore,
   HistoryCommit,
