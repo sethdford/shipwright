@@ -78,22 +78,29 @@ function splitArgs(args: readonly string[]): Result<FuzzArgs, string> {
   return ok({ sub, names, options, json: rest.includes("--json") });
 }
 
+/** The flag's value, or `usual` when it was not given. Anything but digits in range is refused. */
+function wholeNumber(
+  options: ReadonlyMap<string, string>,
+  flag: string,
+  usual: number,
+  least: number,
+): Result<number, string> {
+  const text = options.get(flag);
+  if (text === undefined) return ok(usual);
+  const n = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+  if (Number.isSafeInteger(n) && n >= least && n <= MOST) return ok(n);
+  return err(`${flag} must be a whole number from ${least} to ${MOST}, not "${text}"`);
+}
+
 function requestFrom({ sub, names, options }: FuzzArgs): Result<FuzzRequest, string> {
-  const wholeNumber = (flag: string, usual: number, least: number): Result<number, string> => {
-    const text = options.get(flag);
-    if (text === undefined) return ok(usual);
-    const n = /^\d+$/.test(text) ? Number(text) : Number.NaN;
-    if (Number.isSafeInteger(n) && n >= least && n <= MOST) return ok(n);
-    return err(`${flag} must be a whole number from ${least} to ${MOST}, not "${text}"`);
-  };
   const asked = options.get("--kind") ?? "string";
   const kind = KINDS.find((k) => k === asked);
   if (!kind) return err(`--kind must be one of ${KINDS.join(", ")}, not "${asked}"`);
-  const iterations = wholeNumber("--iterations", sub === "run" ? 500 : 80, 1);
+  const iterations = wholeNumber(options, "--iterations", sub === "run" ? 500 : 80, 1);
   if (!iterations.ok) return iterations;
-  const seed = wholeNumber("--seed", 42, 0);
+  const seed = wholeNumber(options, "--seed", 42, 0);
   if (!seed.ok) return seed;
-  const timeoutS = wholeNumber("--timeout", 60, 1);
+  const timeoutS = wholeNumber(options, "--timeout", 60, 1);
   if (!timeoutS.ok) return timeoutS;
   const [file = "", name = ""] = names;
   const against = options.get("--against");
