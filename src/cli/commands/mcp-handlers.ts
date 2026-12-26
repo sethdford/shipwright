@@ -1,4 +1,4 @@
-/** Pure in-process handlers for all 21 governed Shipwright MCP tools. */
+/** Pure in-process handlers for the governed Shipwright MCP tools. */
 import {
   type CampaignPrNode,
   evaluateProgressiveCanary,

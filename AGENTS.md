@@ -106,6 +106,10 @@ the runner isolates tmux. Details: `.claude/rules/bash.md`. Legacy command refer
 
 ## Docs
 
+A change that affects what the README, the docs or the website say updates them in the same PR.
+`bun run docs:check` fails on a wrong version or count, a command missing from the reference pages, or a release
+without a README entry and a website guide; `bun run docs:gen` fixes the generated parts. Prose is yours to check.
+
 `docs/architecture.md`, `docs/adr/` (index in its README), every env switch in `docs/reference/switches.md`,
 generated `docs/reference/` (`bun run docs:gen`). A new switch or event goes into switches.md and the
 website guide in the same PR.

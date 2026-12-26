@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- The `curl` installer works again. It stopped with "CYAN: unbound variable" before it downloaded anything, and left out most of the release. It now checks the download, tries the new version before it replaces the old one, and leaves no old files behind ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Homebrew gets new releases again. The tap had stayed on 2.2.1 because its update job was not allowed to push ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Pipelines and agents run from a `curl` or Homebrew install. The bundled command-line tool looked for its scripts in the wrong folder and had no Claude binary ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+
+### Changed
+- A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+
+---
+
 ## [20.0.1] — 2026-12-26
 
 The first published release of the 20.0 line. The v20.0.0 tag had a failing check, so it was never published.

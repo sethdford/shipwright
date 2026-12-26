@@ -69,6 +69,12 @@ jobs:
       - name: Build release artifacts
         run: bash scripts/build-release.sh
 
+      - name: Install the new archive before it is published
+        run: |
+          export HOME="$RUNNER_TEMP/try-install"
+          mkdir -p "$HOME"
+          SHIPWRIGHT_DOWNLOAD_URL="file://$PWD/dist" bash scripts/install-remote.sh
+
       - name: Build and ELF64-audit zero-crate Rust TCB binaries
         run: |
           for crate in dual-kernel-rs binary-verifier-rs sandbox-rs tcb-kernel-rs runtime-guard-rs zk-prover-rs; do
@@ -254,3 +260,48 @@ jobs:
               "sha_darwin_x86_64": "${{ steps.tap.outputs.darwin_x86_64 }}",
               "sha_linux_x86_64": "${{ steps.tap.outputs.linux_x86_64 }}"
             }
+
+      - name: Wait until the tap offers this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_VERSION: ${{ steps.tap.outputs.version }}
+        run: ./scripts/ci/wait-for-homebrew-tap.sh "$TAP_VERSION"
+
+  # The documented ways to install, tried on the published release. One that is broken fails the release.
+  verify-installs:
+    needs: homebrew
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install with the curl installer
+        run: |
+          SHIPWRIGHT_VERSION="$TAG" bash scripts/install-remote.sh
+          "$HOME/.local/bin/shipwright" version | tee installed.txt
+          grep -F "$TAG " installed.txt
+
+      - name: Install with Homebrew
+        run: |
+          brew=brew
+          command -v brew >/dev/null || brew=/home/linuxbrew/.linuxbrew/bin/brew
+          "$brew" install sethdford/shipwright/shipwright
+          "$("$brew" --prefix)/bin/shipwright" version | tee installed.txt
+          grep -F "$TAG " installed.txt
+
+      - name: Install with Bun from GitHub
+        run: |
+          bun install -g "github:sethdford/shipwright#$TAG"
+          "$(bun pm bin -g)/shipwright" version | tee installed.txt
+          grep -F "$TAG " installed.txt

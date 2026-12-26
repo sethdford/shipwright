@@ -45,7 +45,7 @@ shipwright autopilot verify --file autopilot-receipt.json --json
 
 ## Control Plane Integration
 
-- **36 Governed MCP Tools:** Adds `shipwright_enclave_verify`, `shipwright_compose_verify`, `shipwright_chaos_synthesize`, and `shipwright_autopilot_verify` behind the TAP Reference Monitor.
-- **43-Stage Zero-API-Key Demo:** `shipwright demo --json` runs all 43 verification stages live, including all 6 v18 pillars.
+- **MCP Tools:** Adds `shipwright_enclave_verify`, `shipwright_compose_verify`, `shipwright_chaos_synthesize`, and `shipwright_autopilot_verify` behind the TAP Reference Monitor.
+- **Demo:** `shipwright demo --json` includes four checks that cover all 6 pillars, with no API key.
 - **Dashboard Studio Telemetry:** `GET /api/frontier/v18` exposes live counters from `~/.shipwright/v18-telemetry.json` and renders the v18 card in Control Plane Studio.
 - **6 Zero-Crate Rust TCB Binaries:** `.github/workflows/release.yml` builds, ELF64-audits (PIE + NX + Full RELRO), and self-tests `dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`, `runtime-guard-rs`, and `zk-prover-rs`.

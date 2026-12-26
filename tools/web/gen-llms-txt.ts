@@ -14,7 +14,7 @@ const VERSION = (
   JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version: string }
 ).version;
 const CLI_REFERENCE = join(REPO_ROOT, "docs", "reference", "cli.md");
-const FRONTIER_GROUP = "Verified Autonomy (v5 to v15)";
+const FRONTIER_GROUP = "Verified autonomy, release by release";
 
 /** Commands in the generated CLI reference, so the count cannot drift from the registry. */
 function commandCount(): number {
@@ -75,21 +75,18 @@ function renderIndex(entries: readonly DocEntry[]): string {
     "Getting Started & Overview": [],
   };
   const frontierSlugs = new Set([
-    "guides/v10-v15-verified-autonomy",
-    "guides/v14-v15-machine-verified-tcb",
-    "guides/v9-post-frontier",
-    "guides/v8-beyond-frontier",
-    "guides/v7-zero-human-review",
     "guides/formal-verification",
-    "guides/v6-safeguards",
     "guides/trust-and-attestations",
     "guides/verification-frontier",
     "guides/adversarial-redteam",
     "guides/self-evolving-factory",
     "guides/a2a-protocol",
   ]);
+  /** Every release guide (`guides/v18-…`), so that a new one needs no change here. */
+  const isFrontier = (slug: string): boolean =>
+    /^guides\/v\d+-/.test(slug) || frontierSlugs.has(slug);
   for (const e of entries) {
-    if (frontierSlugs.has(e.slug)) groups[FRONTIER_GROUP]?.push(e);
+    if (isFrontier(e.slug)) groups[FRONTIER_GROUP]?.push(e);
     else if (e.slug.startsWith("guides/")) groups.Guides?.push(e);
     else if (e.slug.startsWith("reference/")) groups.Reference?.push(e);
     else groups["Getting Started & Overview"]?.push(e);
@@ -133,8 +130,21 @@ function renderFull(entries: readonly DocEntry[]): string {
 }
 
 const entries = loadEntries();
-writeFileSync(join(PUBLIC_DIR, "llms.txt"), renderIndex(entries), "utf8");
-writeFileSync(join(PUBLIC_DIR, "llms-full.txt"), renderFull(entries), "utf8");
-console.log(
-  `llms.txt ok — indexed ${entries.length} docs pages into website/public/llms.txt & llms-full.txt`,
-);
+const outputs = [
+  { path: join(PUBLIC_DIR, "llms.txt"), text: renderIndex(entries) },
+  { path: join(PUBLIC_DIR, "llms-full.txt"), text: renderFull(entries) },
+];
+if (Bun.argv.includes("--check")) {
+  const stale = outputs.filter(
+    (o) => !existsSync(o.path) || readFileSync(o.path, "utf8") !== o.text,
+  );
+  for (const o of stale) {
+    console.error(`${relative(REPO_ROOT, o.path)} is stale. Run: bun run docs:gen`);
+  }
+  if (stale.length > 0) process.exit(1);
+} else {
+  for (const o of outputs) writeFileSync(o.path, o.text, "utf8");
+  console.log(
+    `llms.txt ok — indexed ${entries.length} docs pages into website/public/llms.txt & llms-full.txt`,
+  );
+}
