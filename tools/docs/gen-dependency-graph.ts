@@ -91,4 +91,6 @@ if (import.meta.main) {
   } else {
     await Bun.write(file, md);
   }
+  // dependency-cruiser starts TypeScript 7.1's API server and never stops it. Bun would wait for it.
+  process.exit(0);
 }
