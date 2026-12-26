@@ -107,7 +107,7 @@ function buildTriagePort(
 ): GhTriagePort {
   const runner = new BunProcessRunner();
   const dur = durability();
-  return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects), dur, env);
+  return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects, env), dur, env);
 }
 
 function buildSplitPort(
@@ -119,7 +119,7 @@ function buildSplitPort(
   return new GhSplitPort({
     runner,
     durability,
-    writer: new GhGithubWriter(runner, durability.sideEffects),
+    writer: new GhGithubWriter(runner, durability.sideEffects, env),
     safety,
     events: () => RunHistoryReader.fromEnv(env).events(),
     botLogin: env.SHIPWRIGHT_BOT_LOGIN,

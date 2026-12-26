@@ -40,7 +40,9 @@ const HELP_TEXT = [
   "  --timeout <secs>     Staleness threshold (default: 120)",
 ].join("\n");
 
-function parseWriteOpts(args: readonly string[]): Heartbeat {
+function parseWriteOpts(
+  args: readonly string[],
+): { ok: true; value: Heartbeat } | { ok: false; error: string } {
   let pid = 0;
   let issue: number | null = null;
   let stage: string | null = null;
@@ -48,13 +50,26 @@ function parseWriteOpts(args: readonly string[]): Heartbeat {
   let activity = "";
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--pid" && args[i + 1]) pid = Number(args[++i]) || 0;
-    else if (a === "--issue" && args[i + 1]) issue = Number(args[++i]);
-    else if (a === "--stage" && args[i + 1]) stage = args[++i] ?? null;
-    else if (a === "--iteration" && args[i + 1]) iteration = Number(args[++i]);
-    else if (a === "--activity" && args[i + 1]) activity = args[++i] ?? "";
+    if (a === "--pid" && args[i + 1]) {
+      const v = Number(args[++i]);
+      if (!Number.isInteger(v) || v < 0) return { ok: false, error: "--pid needs a whole number" };
+      pid = v;
+    } else if (a === "--issue" && args[i + 1]) {
+      const v = Number(args[++i]);
+      if (!Number.isInteger(v) || v < 1) {
+        return { ok: false, error: "--issue needs a positive issue number" };
+      }
+      issue = v;
+    } else if (a === "--stage" && args[i + 1]) stage = args[++i] ?? null;
+    else if (a === "--iteration" && args[i + 1]) {
+      const v = Number(args[++i]);
+      if (!Number.isInteger(v) || v < 0) {
+        return { ok: false, error: "--iteration needs a whole number" };
+      }
+      iteration = v;
+    } else if (a === "--activity" && args[i + 1]) activity = args[++i] ?? "";
   }
-  return { pid, issue, stage, iteration, activity };
+  return { ok: true, value: { pid, issue, stage, iteration, activity } };
 }
 
 async function handleWrite(
@@ -68,7 +83,12 @@ async function handleWrite(
     io.err("Usage: shipwright heartbeat write <job-id> [options]");
     return 1;
   }
-  await writeHeartbeat(ws, jobId, parseWriteOpts(args.slice(1)), nowIso);
+  const parsed = parseWriteOpts(args.slice(1));
+  if (!parsed.ok) {
+    io.err(parsed.error);
+    return 1;
+  }
+  await writeHeartbeat(ws, jobId, parsed.value, nowIso);
   return 0;
 }
 

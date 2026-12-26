@@ -42,7 +42,13 @@ function build(specs: Spec[], costs: [number, number][]) {
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const entries = costs.map(([ago, usd]) => cost(NOW - ago, usd));
   const l = summarizeLearning(runs, entries, NOW);
-  const json = learningJson(l) as { improvement: any };
+  type WindowJson = { runs: number; success_rate: number | null; cost_per_run_usd: number | null };
+  type ImpJson = {
+    recent: WindowJson;
+    prior: WindowJson;
+    change: { success_rate: number | null; cost_per_run_usd: number | null } | null;
+  };
+  const json = learningJson(l) as { improvement: ImpJson };
   return { json: json.improvement, text: renderLearningLines(l).join("\n") };
 }
 
@@ -97,8 +103,8 @@ describe("improvement: last 7 days vs the 30 days before", () => {
     expect(json.prior.runs).toBe(4);
     expect(json.prior.success_rate).toBeCloseTo(0.5, 4);
     expect(json.prior.cost_per_run_usd).toBeCloseTo(2, 4);
-    expect(json.change.success_rate).toBeCloseTo(0.3, 4);
-    expect(json.change.cost_per_run_usd).toBeCloseTo(-0.8, 4);
+    expect(json.change?.success_rate).toBeCloseTo(0.3, 4);
+    expect(json.change?.cost_per_run_usd).toBeCloseTo(-0.8, 4);
     for (const s of [
       "Improvement:",
       "80%",
@@ -134,10 +140,11 @@ describe("improvement: last 7 days vs the 30 days before", () => {
     ],
   ])("AC-3 and AC-4: empty %s window says no runs and has no change", (empty, specs, costs) => {
     const { json, text } = build(specs, costs);
-    const other = empty === "recent" ? "prior" : "recent";
-    expect(json[empty].runs).toBe(0);
-    expect(json[empty].success_rate).toBeNull();
-    expect(json[empty].cost_per_run_usd).toBeNull();
+    const key = empty as "recent" | "prior";
+    const other = key === "recent" ? "prior" : "recent";
+    expect(json[key].runs).toBe(0);
+    expect(json[key].success_rate).toBeNull();
+    expect(json[key].cost_per_run_usd).toBeNull();
     expect(json[other].runs).toBe(specs.length);
     expect(json[other].success_rate).not.toBeNull();
     expect(json.change).toBeNull();

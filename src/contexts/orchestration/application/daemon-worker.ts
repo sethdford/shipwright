@@ -242,15 +242,17 @@ export interface DispatchOptions {
   readonly priorityOnly?: boolean;
 }
 
+export type DispatchOutcome = "dispatched" | "skipped" | "empty";
+
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
-export async function claimAndDispatchOne(
+export async function claimAndDispatchStep(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
   opts: DispatchOptions,
-): Promise<boolean> {
+): Promise<DispatchOutcome> {
   // Daemon-local, before the ADR-0007 gates: a usage limit stops every claim, whatever the gates say.
-  if (!(await usageLimitAllowsDispatch(ports, config, state, opts))) return false;
+  if (!(await usageLimitAllowsDispatch(ports, config, state, opts))) return "empty";
   await retriageAfterResume(ports, config, state, { ...opts, leaseMs: workerLeaseMs(config) });
   const preGates = await checkDispatchGates(ports.safety, {
     github: !opts.noGithub,
@@ -264,20 +266,31 @@ export async function claimAndDispatchOne(
     leaseMs: workerLeaseMs(config),
     maxActive: state.effectiveParallel + (config.priorityLane ? config.priorityLaneMax : 0),
   });
-  if (!lease) return false;
+  if (!lease) return "empty";
   const { fence, payload } = lease;
   const item = parseQueuedPayload(payload);
   if (!item || state.active.has(item.issue)) {
     await ports.durability.queue.complete(fence, "failed");
-    return false;
+    return "skipped";
   }
   // The gates above ran for retry 0; only the retry cap depends on the item. Past it is final.
   if (!fixLoopAllows(item.retryAttempt)) {
     const why = `retry ${item.retryAttempt} is over the retry cap`;
     await escalateFailure(ports, config, { fence, ...item }, "retry_cap", why, opts.noGithub);
-    return false;
+    return "skipped";
   }
-  if (await settleOrphan(ports, config, { fence, ...item }, opts.noGithub)) return false;
-  if (await settleUnneeded(ports, config, { fence, ...item }, opts)) return false;
-  return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
+  if (await settleOrphan(ports, config, { fence, ...item }, opts.noGithub)) return "skipped";
+  if (await settleUnneeded(ports, config, { fence, ...item }, opts)) return "skipped";
+  return (await spawnAndTrack(ports, config, state, fence, item, opts.noGithub))
+    ? "dispatched"
+    : "skipped";
+}
+
+export async function claimAndDispatchOne(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  opts: DispatchOptions,
+): Promise<boolean> {
+  return (await claimAndDispatchStep(ports, config, state, opts)) === "dispatched";
 }

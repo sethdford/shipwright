@@ -132,8 +132,14 @@ function buildDecideArgv<T>(claude: string, req: DecideRequest<T>, schemaJson: s
   ];
 }
 
+const SAFE_SESSION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
 function buildTaskArgv(claude: string, spec: TaskSpec): string[] {
   const allowed = scopeAllowedTools(spec.allowedTools);
+  const resume =
+    spec.resumeSessionId && SAFE_SESSION_ID_RE.test(spec.resumeSessionId)
+      ? ["--resume", spec.resumeSessionId]
+      : [];
   return [
     claude,
     "-p",
@@ -141,6 +147,9 @@ function buildTaskArgv(claude: string, spec: TaskSpec): string[] {
     "--verbose",
     "--permission-mode",
     "dontAsk",
+    "--setting-sources",
+    "user",
+    ...resume,
     "--model",
     spec.model,
     "--effort",
@@ -206,7 +215,7 @@ export class SandboxAgentRunner implements AgentRunner {
       cwd: spec.cwd,
       readOnly: this.config.readOnlyWorkspace === true,
     };
-    const exec = await this.invoke(inner, stdin, spec.timeoutMs, mount);
+    const exec = await this.invoke(inner, stdin, spec.timeoutMs, mount, spec.signal);
     if (!exec.ok) return exec;
     const { out, usage } = exec.value;
     return ok({
@@ -222,6 +231,7 @@ export class SandboxAgentRunner implements AgentRunner {
     stdin: string,
     timeoutMs: number,
     workspace?: WorkspaceMount,
+    signal?: AbortSignal,
   ): Promise<Result<{ readonly out: ParsedOutput; readonly usage: AgentUsage }, AgentFailure>> {
     const startedAt = this.now();
     const env = sanitizeSandboxEnv(this.parentEnv);
@@ -234,6 +244,7 @@ export class SandboxAgentRunner implements AgentRunner {
       stdin,
       env,
       timeoutMs,
+      ...(signal ? { abort: signal } : {}),
     });
     const out = parseOutput(proc.stdout);
     const durationMs = Math.max(0, this.now() - startedAt);

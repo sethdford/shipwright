@@ -175,7 +175,8 @@ export class GhGithubWriter
   }
 
   commentOnPr(fence: FenceToken, key: IdempotencyKey, pr: number, body: string) {
-    return this.fencedGh(fence, key, ["pr", "comment", String(pr), "--body", body]);
+    const args = ["pr", "comment", String(pr), "--body-file", "-"];
+    return this.fencedGh(fence, key, args, h.withMarker(body, key));
   }
 
   /** Merges as the push identity (SHIPWRIGHT_PUSH_TOKEN) when set, so the push to base starts CI. */
