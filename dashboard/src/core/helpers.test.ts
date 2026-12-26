@@ -81,8 +81,8 @@ describe("helpers", () => {
       expect(escapeHtml('<img src="x">')).toBe("&lt;img src=&quot;x&quot;&gt;");
     });
 
-    it("leaves single quote unchanged (not escaped in impl)", () => {
-      expect(escapeHtml("'")).toBe("'");
+    it("escapes single quote to prevent single-quoted attribute XSS", () => {
+      expect(escapeHtml("'")).toBe("&#39;");
     });
   });
 

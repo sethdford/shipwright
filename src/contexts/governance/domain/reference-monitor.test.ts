@@ -111,4 +111,32 @@ describe("TAP Formally Verified Tool-Call Reference Monitor (arXiv:2612.19882)",
     const done = evaluateMonitorCall(edited.nextState, { tool: "finish", kind: "complete" });
     expect(done.ruleId).toBe("SOP-TEST-BEFORE-COMPLETE");
   });
+
+  test("hostile regressions: blocks .. path traversal, bogus fenceToken='x', and governs v16-v18 mutating tools", () => {
+    const s0 = createMonitorState();
+    const trav = evaluateMonitorCall(s0, {
+      tool: "edit_file",
+      kind: "edit",
+      targetPath: "src/../.github/workflows/ci.yml",
+    });
+    expect(trav.allowed).toBe(false);
+    expect(trav.ruleId).toBe("SOP-PROTECTED-PATH");
+
+    const nested = classifyMcpToolCall("shipwright_edit", {
+      files: ["src/ok.ts", "foo/../tools/arch/ast-scan.ts"],
+    });
+    expect(evaluateMonitorCall(s0, nested).allowed).toBe(false);
+
+    const s1 = evaluateMonitorCall(s0, { tool: "read_issue", kind: "untrusted_read" }).nextState;
+    const fakeFence = classifyMcpToolCall("shipwright_pr_create", { fenceToken: "x" });
+    expect(fakeFence.hasFencedAuth).toBe(false);
+    expect(evaluateMonitorCall(s1, fakeFence).allowed).toBe(false);
+
+    const realFence = classifyMcpToolCall("shipwright_ops_plan", {
+      fenceToken: "fence:work_12345678:epoch:2",
+    });
+    expect(realFence.kind).toBe("external_write");
+    expect(realFence.hasFencedAuth).toBe(true);
+    expect(evaluateMonitorCall(s1, realFence).allowed).toBe(true);
+  });
 });

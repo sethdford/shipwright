@@ -7,6 +7,34 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [18.1.0] — 2026-12-22
+
+Shipwright **18.1.0** completes the **full 3-track hostile red-team adversarial audit** alongside **ADR-0044 (Trusted Receipt Seals)**, **ADR-0045 (No Pass Without Evidence)**, and **ADR-0046 (Proofs About the Shipped Code)**, eliminating every verified CRITICAL, HIGH, and key MEDIUM finding end to end:
+
+### Wave A — Cryptography, Zero-Knowledge & Rust TCB Hardening ([#9168](https://github.com/sethdford/shipwright/pull/9168))
+- **secp256k1 Prime-Order ZK Prover (`native/zk-prover-rs`):** true zero-crate secp256k1 elliptic-curve Pedersen commitments, nothing-up-my-sleeve `HashToCurve` generator $H$, OS CSPRNG (`/dev/urandom`), 24-bit CDS 1-out-of-2 OR bit-range proofs inside `--prove-balance`/`--verify` and `--prove-slo`/`--verify-slo`, and strict recursive-descent JSON parsing.
+- **Rust TCB Binary & Runtime Guards (`native/runtime-guard-rs`, `native/binary-verifier-rs`):** checks all 4 Linux UID fields (`ruid/euid/suid/fsuid`), `--pid`, `--require-non-root`, regular-file + 128 MB cap, paired `--config`/`--expected-config-sha256`, authoritative `PT_DYNAMIC` `BIND_NOW` + `PT_GNU_RELRO` coverage + overlapping `PT_LOAD` W^X + `DT_SYMTAB` symbol checks + AArch64 `SVC` mask + CET `endbr64` verification.
+- **RFC 6962 Transparency, Enclave & ZK Disclosure:** raw 32-byte RFC 6962 leaf/node hashing + `BigInt` power-of-2 splits, canonical JSON enclave quote digests + mandatory `--expected-measurement`, CSPRNG ZK disclosure nonces, exact Merkle depth/bit-position binding, `ZkVerifyPolicy`, and default-deny confidentiality.
+
+### Wave B — Formal Methods, SMT, Lean 4 & Chaos Soundness ([#9170](https://github.com/sethdford/shipwright/pull/9170))
+- **Contract Liskov Prover (`shipwright contract`):** disjoined negated field obligations `(assert (or ...))`, full OpenAPI 3.x (`requestBody`/`responses`/`$ref`) & Swagger 2.0, one-sided & scaled decimal bounds, covariant response enums, inverted `min > max` rejection, balanced-brace Protobuf parser with `map<>` & `repeated` wire-type check.
+- **Assume-Guarantee Composition (`shipwright compose`):** strict topology schema validation blocking negative/NaN bounds, duplicate-name cycle bypasses, unknown edge targets, and SMT comment injection; sums diamond fan-in RPS in static analysis & Z3; includes `callAmplification` in retry-storm product; 3-state Z3 status (`unsat`/`sat`/`error`).
+- **Unbounded $k$-Induction & Lean 4 (`shipwright protocol --inductive`):** SMT-LIB2 token validation blocking injection & unknown `tr.updates` keys, `nonVacuitySmt2`, `stale_writes` epoch-fencing invariant + Lean 4 theorems proved under `lean --trust=0 -DwarningAsError=true`.
+- **Chaos-to-Invariant Synthesizer (`shipwright chaos`):** full Delta Debugging (`ddmin` subsets + complements), live `evaluateGuardedChaosTrace`, and dynamic trace-to-SMT `QF_LIA` compilation directly from `minimalTrace`.
+
+### Trusted Seals, No-Pass-Without-Evidence & Verified Core ([#9167](https://github.com/sethdford/shipwright/pull/9167), [#9171](https://github.com/sethdford/shipwright/pull/9171), [#9173](https://github.com/sethdford/shipwright/pull/9173), [#9174](https://github.com/sethdford/shipwright/pull/9174))
+- **ADR-0044 (`receipt-seal.ts`):** Ed25519 + ML-DSA-65 receipt seals verified against trusted local/operator keyrings instead of self-contained public keys, plus Fulcio-chained Sigstore verification with required `--expected-subject`.
+- **ADR-0045 (No Pass Without Evidence):** commands refuse missing input instead of silently passing demo data; sample data is never sealed; proof-carrying PR gates and destructive-command guards block unsafe changes.
+- **ADR-0046 (`verified-core.ts` & `lean/ShipwrightKernel/CoreTheorems.lean`):** compiles Z3 SMT and Lean 4 proofs directly from the shipped TypeScript decision kernel.
+- **Build-Loop & Sandbox Hardening:** stops non-exiting build loops (`#9173`), preserves sticky quality-gate verdicts (`#9166`), and keeps the build agent's shell inside the sandbox (`#9174`).
+
+### Wave C — TAP Monitor, MCP Schema Validation, Pipeline & Dashboard E2E
+- **TAP Reference Monitor (`reference-monitor.ts`):** full `..`/double-slash path canonicalization across nested path keys/arrays, governance coverage for v16–v18 mutating tools, and structured `fenceToken` validation alongside the Lean-proved `verified-core.ts` kernel.
+- **36-Tool MCP Server (`mcp-server.ts`):** strict JSON-Schema argument validation rejecting arrays, primitives, wrong types, missing required params, and invalid enums with `-32602`.
+- **Pipeline PR Gate & Control Plane Studio E2E:** fixes `state.stageStatuses` Merkle leaves in `pipeline-proof-receipt.ts`, enforces fail-closed PR blocking on `!diffAuditPassed`, single-quote HTML escaping (`&#39;`), dynamic `PKG_VERSION` on `/api/frontier/summary`, explicit error/empty card states, sequential `v18-telemetry.json` writes, and real Chromium Playwright verification of the v18 Control Plane card.
+
+---
+
 ## [18.0.0] — 2026-12-22
 
 Shipwright **18.0.0 (`ADR-0043`)** pushes formal verification and autonomous operations past bounded checks into **unbounded inductive proofs with Lean 4 export, true 255-bit arithmetic zero-knowledge proofs in zero-crate Rust, RFC 6962 transparency logs + hardware enclave quote verification, multi-service assume-guarantee composition, ddmin chaos-to-invariant synthesis, and a live closed-loop Proof-Carrying Autopilot**:

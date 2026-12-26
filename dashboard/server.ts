@@ -50,6 +50,8 @@ const PORT = parseInt(process.argv[2] || process.env.SHIPWRIGHT_DASHBOARD_PORT |
 const HOST = process.env.SW_DASHBOARD_HOST || "127.0.0.1";
 const HOME = process.env.HOME || "";
 const PUBLIC_DIR = join(import.meta.dir, "public");
+let PKG_VERSION = "18.1.0";
+try { PKG_VERSION = (JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf-8")) as { version?: string }).version || PKG_VERSION; } catch {}
 const WS_PUSH_INTERVAL_MS = 2000;
 const NOTIFY_INTERVAL_MS = 10_000;
 const MAX_WS_CLIENTS = 50;
@@ -193,7 +195,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
     dbQueryHeartbeats: db.queryHeartbeats, getDb: db.getDb,
   });
   if (telemetryRes) return telemetryRes;
-  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents, a2a: a2aCommands, hitl: { answerRun, brake: (actor) => { pauseIntake(HOME, actor); return runEmergencyBrake(fleet.readDaemonState()); } } }))
+  return (await handleFrontierRoute(req, url, { home: HOME, version: PKG_VERSION, readEvents: fleet.readEvents, a2a: a2aCommands, hitl: { answerRun, brake: (actor) => { pauseIntake(HOME, actor); return runEmergencyBrake(fleet.readDaemonState()); } } }))
     ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents, told: fleet.told })
     ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents, memory: () => fleet.told()?.memory ?? null })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })

@@ -151,6 +151,11 @@ async function writeReceiptArtifacts(
   };
 }
 
+const diffBlockReason = (r: ProofReceipt): string | undefined =>
+  r.verification.diffAuditPassed
+    ? undefined
+    : `Diff audit blocked PR: ${r.verification.diffBlocking.join("; ") || "integrity check failed"}`;
+
 async function buildReceiptAndPrBody(
   state: PipelineState,
   branch: string,
@@ -187,7 +192,8 @@ async function buildReceiptAndPrBody(
   });
   const withPcc = `${body}\n\n**Proof-carrying change:** ${art.pccSummary}`;
   const fullBody = art.blueprintMd ? `${withPcc}\n\n${art.blueprintMd}\n` : withPcc;
-  return art.blockReason ? { body: fullBody, blockReason: art.blockReason } : { body: fullBody };
+  const blockReason = art.blockReason ?? diffBlockReason(receipt);
+  return blockReason ? { body: fullBody, blockReason } : { body: fullBody };
 }
 
 /** Keyed by commit: a resumed run whose branch moved on since the first push has to push again. */

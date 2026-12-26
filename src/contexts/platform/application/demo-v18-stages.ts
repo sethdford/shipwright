@@ -16,19 +16,21 @@ async function stageV18InductiveZk(
 ): Promise<DemoStageResult> {
   return timedStage(
     "v18-inductive-zk",
-    "v18.0 Pillars 1-2: Unbounded k-Induction+Lean4 & Rust 255-bit ZK Circuit",
+    "v18.1 Pillars 1-2: Unbounded k-Induction+Lean4 & Rust secp256k1 ZK Circuit",
     async () => {
-      const [ind, zk] = await Promise.all([
-        ws.run(await resolve(ws, ["protocol", "--inductive", "--json"]), { timeoutMs: 30_000 }),
-        ws.run(await resolve(ws, ["zk", "--circuit", "--json"]), { timeoutMs: 30_000 }),
-      ]);
+      const ind = await ws.run(await resolve(ws, ["protocol", "--inductive", "--json"]), {
+        timeoutMs: 30_000,
+      });
+      const zk = await ws.run(await resolve(ws, ["zk", "--circuit", "--json"]), {
+        timeoutMs: 30_000,
+      });
       const d1 = parseObject(ind.stdout);
       const d2 = parseObject(zk.stdout);
       const ok =
         ind.exitCode === 0 && d1.passed === true && zk.exitCode === 0 && d2.passed === true;
       return {
         passed: ok,
-        detail: `kIndLease=${String(d1.leaseUnboundedProved)} lean4=${String(d1.lean4Verified)} zk255=${String(d2.pedersenBalanceProved)} cdsRange=${String(d2.cdsBitRangeSloProved)}`,
+        detail: `kIndLease=${String(d1.leaseUnboundedProved)} lean4=${String(d1.lean4Verified)} secp256k1=${String(d2.pedersenBalanceProved)} cdsRange=${String(d2.cdsBitRangeSloProved)}`,
       };
     },
   );
@@ -37,7 +39,7 @@ async function stageV18InductiveZk(
 async function stageV18Enclave(ws: WorkspaceStore, resolve: ResolveArgv): Promise<DemoStageResult> {
   return timedStage(
     "v18-enclave",
-    "v18.0 Pillar 3: RFC 6962 Transparency Log & Hardware Enclave Quote",
+    "v18.1 Pillar 3: RFC 6962 Transparency Log & Hardware Enclave Quote",
     async () => {
       const res = await ws.run(await resolve(ws, ["enclave", "demo", "--json"]), {
         timeoutMs: 20_000,
@@ -58,12 +60,14 @@ async function stageV18ComposeChaos(
 ): Promise<DemoStageResult> {
   return timedStage(
     "v18-compose-chaos",
-    "v18.0 Pillars 4-5: Assume-Guarantee Compose & ddmin Chaos Synthesizer",
+    "v18.1 Pillars 4-5: Assume-Guarantee Compose & ddmin Chaos Synthesizer",
     async () => {
-      const [comp, ch] = await Promise.all([
-        ws.run(await resolve(ws, ["compose", "demo", "--json"]), { timeoutMs: 25_000 }),
-        ws.run(await resolve(ws, ["chaos", "demo", "--json"]), { timeoutMs: 25_000 }),
-      ]);
+      const comp = await ws.run(await resolve(ws, ["compose", "demo", "--json"]), {
+        timeoutMs: 25_000,
+      });
+      const ch = await ws.run(await resolve(ws, ["chaos", "demo", "--json"]), {
+        timeoutMs: 25_000,
+      });
       const d1 = parseObject(comp.stdout);
       const d2 = parseObject(ch.stdout);
       const ok =

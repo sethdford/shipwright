@@ -73,7 +73,14 @@ export function createMonitorState(): MonitorState {
 }
 
 function normalizePath(p?: string): string {
-  return (p ?? "").replaceAll("\\", "/").replace(/^\.\//, "").trim();
+  const parts = (p ?? "").trim().replaceAll("\\", "/").split("/");
+  const stack: string[] = [];
+  for (const seg of parts) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") stack.pop();
+    else stack.push(seg);
+  }
+  return stack.join("/");
 }
 
 export function isMonitorProtectedPath(targetPath?: string): boolean {
@@ -201,20 +208,52 @@ export function evaluateMonitorCall(state: MonitorState, call: MonitorToolCall):
   };
 }
 
-function targetPathFor(args: Record<string, unknown>) {
-  if (typeof args.path === "string") return args.path;
-  if (typeof args.file === "string") return args.file;
-  return undefined;
+const PATH_ARG_KEYS = ["path", "file", "targetPath", "filePath", "workflow", "paths", "files"];
+const FENCE_TOKEN_RE = /^fence:[a-zA-Z0-9_-]{8,}:epoch:[1-9]\d*$/;
+const V16_V18_MUTATING_RE =
+  /(ops_plan|runtime_attest|autopilot_verify|migrate_verify|iac_audit|rollback|remediate|quarantine)/;
+
+function extractTargetPath(args: Record<string, unknown>): string | undefined {
+  let first: string | undefined;
+  for (const key of PATH_ARG_KEYS) {
+    const val = args[key];
+    const items = typeof val === "string" ? [val] : Array.isArray(val) ? val : [];
+    for (const item of items) {
+      if (typeof item !== "string" || !item.trim()) continue;
+      if (!first) first = item;
+      if (isMonitorProtectedPath(item)) return item;
+    }
+  }
+  return first;
+}
+
+function isStructuredFenceToken(val: unknown): boolean {
+  if (typeof val === "string") return FENCE_TOKEN_RE.test(val);
+  if (val && typeof val === "object" && !Array.isArray(val)) {
+    const obj = val as Record<string, unknown>;
+    return (
+      typeof obj.workId === "string" &&
+      obj.workId.length >= 4 &&
+      typeof obj.epoch === "number" &&
+      Number.isInteger(obj.epoch) &&
+      obj.epoch >= 1
+    );
+  }
+  return false;
 }
 
 /** Classifies a raw MCP tool call `(name, args)` into a `MonitorToolCall` for mediation. */
 export function classifyMcpToolCall(name: string, args: Record<string, unknown>): MonitorToolCall {
-  const targetPath = targetPathFor(args);
+  const targetPath = extractTargetPath(args);
   const payload = JSON.stringify(args);
   const lower = name.toLowerCase();
   let kind: MonitorActionKind = "read";
-  if (/(push|merge|pr_create|deploy|comment|publish)/.test(lower)) kind = "external_write";
-  else if (/(edit|write|patch|apply|fix)/.test(lower)) kind = "edit";
+  if (
+    /(push|merge|pr_create|deploy|comment|publish)/.test(lower) ||
+    V16_V18_MUTATING_RE.test(lower)
+  ) {
+    kind = "external_write";
+  } else if (/(edit|write|patch|apply|fix)/.test(lower)) kind = "edit";
   else if (/(complete|finish)/.test(lower)) kind = "complete";
   else if (/(issue|review|comment|untrusted)/.test(lower)) kind = "untrusted_read";
   return {
@@ -222,7 +261,7 @@ export function classifyMcpToolCall(name: string, args: Record<string, unknown>)
     kind,
     ...(targetPath ? { targetPath } : {}),
     payload,
-    hasFencedAuth: typeof args.fenceToken === "string" && args.fenceToken.length > 0,
+    hasFencedAuth: isStructuredFenceToken(args.fenceToken),
   };
 }
 
