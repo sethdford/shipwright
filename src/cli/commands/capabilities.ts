@@ -54,11 +54,8 @@ function resolveCapability(
     io.err(`Unknown capability: ${dom}.${verb}\n`);
     return 1;
   }
-  const out = json
-    ? JSON.stringify(entry, null, 2)
-    : markdown
-      ? renderCapabilitiesMarkdown([entry])
-      : renderCapabilitiesText([entry]);
+  const render = markdown ? renderCapabilitiesMarkdown : renderCapabilitiesText;
+  const out = json ? JSON.stringify(entry, null, 2) : render([entry]);
   io.out(`${out}\n`);
   return 0;
 }
@@ -96,15 +93,14 @@ export const capabilitiesCommand: Command = {
       ...(f.mcpOnly ? { mcpOnly: true } : {}),
       ...(f.sideEffects ? { sideEffects: f.sideEffects as SideEffectClass } : {}),
     });
+    const render = f.markdown ? renderCapabilitiesMarkdown : renderCapabilitiesText;
     const out = f.json
       ? JSON.stringify(
           { schema: 1, domains: BOUNDED_CONTEXTS, count: entries.length, capabilities: entries },
           null,
           2,
         )
-      : f.markdown
-        ? renderCapabilitiesMarkdown(entries)
-        : renderCapabilitiesText(entries);
+      : render(entries);
     ctx.io.out(`${out}\n`);
     return 0;
   },
