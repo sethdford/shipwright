@@ -98,10 +98,14 @@ async function play(s: Story = {}) {
   const said: string[] = [];
   const { ports, head } = checkout(s, env.ports);
   const runTask = env.ports.agent.runTask.bind(env.ports.agent);
+  const record = (t: TaskSpec) => {
+    asked.push(t);
+    return runTask(t);
+  };
   const all = {
     ...env.ports,
     ...ports,
-    agent: { ...env.ports.agent, runTask: (t: TaskSpec) => runTask((asked.push(t), t)) },
+    agent: { ...env.ports.agent, runTask: record },
     steward: { ...stewardOf(s, head), queue: env.ports.durability.queue },
     baseMerge: { holdsResolvedConflict: async () => s.conflictResolved ?? false },
     loopRunner: {

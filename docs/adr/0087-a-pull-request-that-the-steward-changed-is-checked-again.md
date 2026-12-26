@@ -35,4 +35,6 @@ request waited for a person, also when the fix was one sorted import. Of the 30 
 - A comment on the pull request names the new commit, because its description is about the first one.
 - When the base moves right before the merge (ADR-0049, point 5), the steward's work is not checked again, and the
   pull request waits, as before.
+- `bun run factory red-check` plays it with a scripted model: a pull request whose first check is red. Before this
+  change it ended waiting for a person; now it merges.
 - How many more changes this merges is not known yet. The merge record will show it.

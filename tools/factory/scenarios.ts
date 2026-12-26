@@ -4,10 +4,12 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  forgetfulEngineer,
   gapNamingReviewer,
   gappyEngineer,
   objectingEngineer,
   slippingEngineer,
+  wantsHeader,
 } from "./bad-engineers";
 import { caresForItself, handedBackAndShipped, oneFeatureFails } from "./daemon-care";
 import {
@@ -219,6 +221,15 @@ export const SCENARIOS: readonly Scenario[] = [
     shows:
       "a gap that the review names in the locked tests is closed beside them, and the change merges",
     world: { respond: gapNamingReviewer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "red-check",
+    shows: "a pull request that the steward had to fix is checked again, and merges by itself",
+    world: { respond: forgetfulEngineer, ci: wantsHeader, daemon: { max_retries: 0 } },
     issues: reaches,
     expect: shipped,
     over: allSettled,
