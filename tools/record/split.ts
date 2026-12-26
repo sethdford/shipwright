@@ -2,7 +2,7 @@
  * A big issue that the pipeline works off as several small ones is one try (ADR-0056): its pieces
  * fold into one line, so splitting can neither add merges to the record nor hide a stop. Pure.
  */
-import { groupOf } from "./classify";
+import { membership } from "./classify";
 import type { IssueRecord, Outcome, RawIssue } from "./types";
 
 const STUCK_LABEL = "split:stuck";
@@ -55,7 +55,7 @@ function foldOne(
   return {
     issue: parent.number,
     title: parent.title,
-    group: groupOf(parent, firstRunAt),
+    ...membership(parent, firstRunAt),
     ...verdict(parent, lines, own, of),
     firstRunAt,
     runIds: all.flatMap((l) => l.runIds),

@@ -30,8 +30,12 @@ event log and the PRs, and nobody could say how many issues had been tried.
    Who chose the issue and started the first run does not matter. Auto-retry is the pipeline's own work.
 5. **Harder issues are counted apart**, with the label `record:harder`, and only when the label was there before
    the first run, so a bad result cannot be moved out of the main rate.
-6. **A paced queue feeds it.** `shipwright-feed.yml` gives the pipeline the oldest open issue labelled
-   `record:queue`, at most two a day and one at a time. It rests while a run is going and for 24 hours after the
+6. **A fresh set is also shown on its own.** Old rows describe an older Shipwright, so 20 new issues, labelled
+   `record:fresh` before their first run, get their own row. They stay in the main rate as well. Membership is
+   read from the issue's history, so taking the label off later does not take a bad result out of the set.
+7. **A paced queue feeds it.** `shipwright-feed.yml` gives the pipeline the oldest open issue labelled
+   `record:queue`, at most two a day and one at a time. Queued issues of the fresh set follow each other without
+   waiting for those two times; the $25 daily budget of the safety gates sets their pace. The queue rests while a run is going and for 24 hours after the
    model account stopped a run. The repository variable `SHIPWRIGHT_FEED=off` stops it. The dispatcher's safety
    gates and the merge rule ([ADR-0047](0047-merge-follows-the-proved-rule.md)) still decide what starts and
    what merges.

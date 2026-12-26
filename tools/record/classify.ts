@@ -2,6 +2,7 @@
 import type { Group, IssueRecord, Outcome, RawIssue, RawPr, RawRun, RunEvent } from "./types";
 
 export const HARDER_LABEL = "record:harder";
+export const FRESH_LABEL = "record:fresh";
 /** Names the pipeline commits under. Any other name on a PR means a person (or their agent) helped. */
 const PIPELINE_AUTHORS = new Set(["shipwright[bot]", "shipwright-pipeline"]);
 /** Dispatcher and auto-retry post their marker just before they start the run. */
@@ -138,9 +139,18 @@ function verdict(
   return { outcome: "stopped", why: stopReason(issue, last, events), pr: null };
 }
 
-export function groupOf(issue: RawIssue, firstRunAt: string): Group {
-  const early = issue.labelled.some((l) => l.label === HARDER_LABEL && ms(l.at) < ms(firstRunAt));
-  return early ? "harder" : "main";
+/** Read from the issue's history, so taking a label off later changes nothing. */
+const labelledBefore = (issue: RawIssue, label: string, firstRunAt: string): boolean =>
+  issue.labelled.some((l) => l.label === label && ms(l.at) < ms(firstRunAt));
+
+export function membership(
+  issue: RawIssue,
+  firstRunAt: string,
+): { readonly group: Group; readonly fresh: boolean } {
+  return {
+    group: labelledBefore(issue, HARDER_LABEL, firstRunAt) ? "harder" : "main",
+    fresh: labelledBefore(issue, FRESH_LABEL, firstRunAt),
+  };
 }
 
 function totalCost(tries: readonly RawRun[], events: Events): number | null {
@@ -166,7 +176,7 @@ export function classifyIssue(issue: RawIssue, events: Events): IssueRecord | nu
   return {
     issue: issue.number,
     title: issue.title,
-    group: groupOf(issue, first.createdAt),
+    ...membership(issue, first.createdAt),
     ...verdict(issue, tries, handRestarts, events),
     firstRunAt: first.createdAt,
     runIds: tries.map((run) => run.id),

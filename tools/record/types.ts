@@ -78,6 +78,8 @@ export interface IssueRecord {
   readonly issue: number;
   readonly title: string;
   readonly group: Group;
+  /** Part of the fresh set, which is also shown on its own. */
+  readonly fresh: boolean;
   readonly outcome: Outcome;
   /** Why it did not merge with no help. Empty for `merged_alone` and `running`. */
   readonly why: string;
@@ -117,6 +119,8 @@ export interface MergeRecord {
   readonly last7Days: Tally;
   /** The `harder` group, never mixed into the tallies above. */
   readonly harder: Tally;
+  /** The fresh set: picked before any of its runs. Its issues are in `all` too. */
+  readonly fresh: Tally;
   /** Why the rest of `all` did not merge with no help, most frequent first. */
   readonly reasons: readonly { readonly why: string; readonly issues: readonly number[] }[];
   readonly issues: readonly IssueRecord[];
