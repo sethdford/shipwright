@@ -46,4 +46,25 @@ describe("roi CLI command", () => {
     expect(report.models[0]?.model).toBe("sonnet");
     expect(report.models[0]?.riskGrade).toBe("A");
   });
+
+  test.each(["-5", "0", "1.5"])(
+    "exits non-zero and names %s when --days is not a whole number of 1 or more",
+    async (value) => {
+      const obs = {
+        dora: {
+          hasEventsSource: async () => false,
+          readEvents: async () => [],
+          now: () => new Date(),
+        },
+      } as unknown as ObservabilityPorts;
+      const io = captureIO();
+      const rc = await roiCommand.run(
+        ["--days", value],
+        commandContext(io, undefined, {}, undefined, { observability: obs }),
+      );
+      expect(rc).not.toBe(0);
+      expect(io.outLines.join("")).not.toContain("Model ROI");
+      expect(io.errLines.join("")).toContain(value);
+    },
+  );
 });

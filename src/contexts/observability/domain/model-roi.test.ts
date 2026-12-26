@@ -3,7 +3,36 @@ import { computeModelRoi, parseRoiArgs, renderModelRoiTable } from "./model-roi"
 
 describe("model-roi domain", () => {
   test("parses ROI CLI flags", () => {
-    expect(parseRoiArgs(["--days", "14", "--json"])).toEqual({ days: 14, json: true, help: false });
+    expect(parseRoiArgs(["--days", "14", "--json"])).toEqual({
+      ok: true,
+      kind: "run",
+      request: { days: 14, json: true },
+    });
+    expect(parseRoiArgs(["--period", "7"])).toEqual({
+      ok: true,
+      kind: "run",
+      request: { days: 7, json: false },
+    });
+    expect(parseRoiArgs([])).toEqual({
+      ok: true,
+      kind: "run",
+      request: { days: 30, json: false },
+    });
+    expect(parseRoiArgs(["--help"])).toEqual({ ok: true, kind: "help" });
+  });
+
+  test("refuses --days and --period values that are not whole numbers of 1 or more", () => {
+    for (const flag of ["--days", "--period"]) {
+      for (const value of ["-5", "0", "1.5", "abc", "30x"]) {
+        const parsed = parseRoiArgs([flag, value]);
+        expect(parsed.ok).toBe(false);
+        if (!parsed.ok) {
+          expect(parsed.error).toContain(flag);
+          expect(parsed.error).toContain(value);
+        }
+      }
+      expect(parseRoiArgs([flag]).ok).toBe(false);
+    }
   });
 
   test("attributes cost per merged PR, rework, mutation kill score, and recommends routing shift", () => {

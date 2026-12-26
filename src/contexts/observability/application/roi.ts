@@ -18,7 +18,11 @@ export async function runRoi(
   io: RoiIO,
 ): Promise<number> {
   const parsed = parseRoiArgs(args);
-  if (parsed.help) {
+  if (!parsed.ok) {
+    io.err(`✗ ${parsed.error}`);
+    return 1;
+  }
+  if (parsed.kind === "help") {
     io.out(renderRoiHelp());
     return 0;
   }
@@ -26,10 +30,10 @@ export async function runRoi(
   const now = store.now();
   const report = computeModelRoi(
     events,
-    parsed.days,
+    parsed.request.days,
     Math.floor(now.getTime() / 1000),
     now.toISOString().replace(/\.\d{3}Z$/, "Z"),
   );
-  io.out(parsed.json ? JSON.stringify(report, null, 2) : renderModelRoiTable(report));
+  io.out(parsed.request.json ? JSON.stringify(report, null, 2) : renderModelRoiTable(report));
   return 0;
 }

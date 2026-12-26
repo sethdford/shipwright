@@ -32,10 +32,16 @@ export interface ModelRoiReport {
 export interface RoiArgs {
   readonly days: number;
   readonly json: boolean;
-  readonly help: boolean;
 }
 
-export function parseRoiArgs(args: readonly string[]): RoiArgs {
+export type ParseRoiResult =
+  | { readonly ok: true; readonly kind: "help" }
+  | { readonly ok: true; readonly kind: "run"; readonly request: RoiArgs }
+  | { readonly ok: false; readonly error: string };
+
+const WHOLE_DAYS = /^[1-9][0-9]*$/;
+
+export function parseRoiArgs(args: readonly string[]): ParseRoiResult {
   let days = 30;
   let json = false;
   let help = false;
@@ -43,11 +49,22 @@ export function parseRoiArgs(args: readonly string[]): RoiArgs {
     const a = args[i] ?? "";
     if (a === "--help" || a === "-h" || a === "help") help = true;
     else if (a === "--json") json = true;
-    else if ((a === "--days" || a === "--period") && args[i + 1]) {
-      days = Math.max(1, Number.parseInt(args[++i] ?? "30", 10) || 30);
+    else if (a === "--days" || a === "--period") {
+      const raw = args[++i];
+      if (raw === undefined) {
+        return { ok: false, error: `${a} requires a value (a whole number of 1 or more)` };
+      }
+      if (!WHOLE_DAYS.test(raw) || !Number.isSafeInteger(Number(raw))) {
+        return {
+          ok: false,
+          error: `Invalid ${a} value "${raw}": expected a whole number of 1 or more`,
+        };
+      }
+      days = Number(raw);
     }
   }
-  return { days, json, help };
+  if (help) return { ok: true, kind: "help" };
+  return { ok: true, kind: "run", request: { days, json } };
 }
 
 function round1(n: number): number {
