@@ -200,8 +200,8 @@ route_quality() {
     local subcmd="${1:-help}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        code-review)          retired_command "code-review" "shipwright evaluate" ;;
-        security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
+        code-review)          retired_command "code-review" "shipwright eval" ;;
+        security-audit|audit) retired_command "security-audit" "shipwright eval" ;;
         validate|gate)        retired_command "validate" "shipwright verify / shipwright eval" ;;
         pcc)                  run_ts pcc "$@" ;;
         prove)                run_ts prove "$@" ;;
@@ -396,7 +396,7 @@ main() {
         triage) run_ts triage "$@" ;;
         pipeline-composer|composer) run_ts pipeline-composer "$@" ;;
         oversight) run_ts oversight "$@" ;;
-        code-review) retired_command "code-review" "shipwright evaluate" ;;
+        code-review) retired_command "code-review" "shipwright eval" ;;
         pm) run_ts pm "$@" ;;
         team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;
@@ -405,8 +405,8 @@ main() {
         shadow) run_ts shadow "$@" ;;
         pcc) run_ts pcc "$@" ;;
         canary) run_ts canary "$@" ;;
-        e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
-        security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
+        e2e) retired_command "e2e" "shipwright eval / shipwright pipeline" ;;
+        security-audit|audit) retired_command "security-audit" "shipwright eval" ;;
         help|--help|-h) [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]] && show_help_all || show_help ;;
         version)
             case "${1:-show}" in

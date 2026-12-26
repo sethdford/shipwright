@@ -138,6 +138,7 @@ export type {
 export * from "./domain/shadow-equiv";
 export * from "./domain/silicon-attest";
 export * from "./domain/spec-lock";
+export { extractFunctionSpecs } from "./domain/spec-synth-ast";
 export * from "./domain/stark-prover";
 export * from "./domain/supply-chain";
 export * from "./domain/supply-chain-release";

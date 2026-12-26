@@ -160,10 +160,11 @@ function extractDivisions(
     const denom = m[1] ?? "";
     if (!params.has(denom) || seen.has(denom)) continue;
     seen.add(denom);
-    const offsetLines = stripped.slice(0, m.index ?? 0).split("\n").length - 1;
+    const beforeDiv = stripped.slice(0, m.index ?? 0);
+    const offsetLines = beforeDiv.split("\n").length - 1;
     sites.push({
       denominator: denom,
-      guardedZero: hasZeroGuardInBody(stripped, denom),
+      guardedZero: hasZeroGuardInBody(beforeDiv, denom),
       line: baseLine + offsetLines,
     });
   }

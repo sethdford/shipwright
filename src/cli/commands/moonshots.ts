@@ -9,7 +9,8 @@ export const moonshotsCommand: Command = {
   aliases: ["v19"],
   summary:
     "Run live E2E verification across all 20 v19 Frontier Moonshots (TCB, Formal Eng, Factories, Verticals)",
-  usage: "shipwright moonshots demo [--wave 1|2|3|4] [--json]",
+  usage:
+    "shipwright moonshots <verify --file <path> [--issue-text <text>]|demo [--wave 1|2|3|4]> [--json]",
   run(args, ctx) {
     return runMoonshotsCommand(args, ctx.workspace(), ctx.io);
   },
