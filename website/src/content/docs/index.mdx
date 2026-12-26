@@ -1,17 +1,17 @@
 ---
 title: Shipwright
-description: Universal Formally Verified Autonomous Control Plane — from code & PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations & Regulated Compliance.
+description: The control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks it before it gets out.
 template: splash
 hero:
-  title: The Universal Formally Verified Autonomous Control Plane
-  tagline: Shipwright v16.0 (ADR-0041) extends 100% Zero-Bash TypeScript + Lean 4.37.1 (--trust=0) + 4 zero-crate Rust TCB binaries + F10 durability fencing + WOTS-SHA256-w16 post-quantum receipts across 6 Enterprise Domain Packs — Autonomous Ops/AIOps, Verified Data Pipelines, IaC/FinOps, Zero-Trust Supply-Chain, Zero-Downtime DB Migrations, and MLOps & Regulated Compliance.
+  title: The control plane for autonomous agents
+  tagline: Claude Code agents do the work in a copy of your repository. Shipwright checks code, infrastructure, migrations, data and production changes, and decides what gets out.
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: v16.0 Universal Control Plane
-      link: /shipwright/guides/v16-universal-control-plane/
+    - text: What v19 and v20 added
+      link: /shipwright/guides/v19-v20-frontier-engines/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -65,42 +65,20 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v15.0.1)
+## By the Numbers
 
-<div class="stats-grid">
-  <div class="stat">
-    <div class="stat-number">127</div>
-    <div class="stat-label">CLI commands, all in TypeScript</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">16</div>
-    <div class="stat-label">Pipeline stages, each one optional</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">28</div>
-    <div class="stat-label">Live demo checks, no API key needed</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">6 / 6</div>
-    <div class="stat-label">Built-in safety theorems proved with Z3</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">25</div>
-    <div class="stat-label">Lean 4 theorems about the trusted kernel</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">4</div>
-    <div class="stat-label">Rust verifiers with no external crates</div>
-  </div>
-</div>
+143 CLI commands, a 16-stage pipeline, 43 checks in the demo, 73 Lean 4 theorems, 6 Rust verifiers with no external crates, and 36 MCP tools.
 
 ---
 
-## What v15 Can Do
+## What It Can Do
 
 <CardGrid>
   <Card title="Machine-level verification" icon="approve-check">
     Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v15-verified-autonomy/)
+  </Card>
+  <Card title="Checks beyond code" icon="setting">
+    Check Terraform, database migrations, API changes, data pipelines and production fixes before anyone applies them. [Read guide &rarr;](/shipwright/guides/v16-universal-control-plane/)
   </Card>
   <Card title="Specs that can fail" icon="document">
     Compile requirements to Z3, find contradictions, and catch specs that are trivial or impossible before anyone builds them. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
@@ -121,7 +99,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     A finding is reported only when a sandboxed exploit confirms it. Skills and MCP servers are pinned by hash. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
   </Card>
   <Card title="Works with other agents" icon="open-book">
-    An A2A v1.0 agent card, an MCP server with 21 tools, and docs for agents at `/shipwright/llms.txt`. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
+    An A2A v1.0 agent card, an MCP server, and docs for agents at `/shipwright/llms.txt`. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
   </Card>
 </CardGrid>
 
@@ -343,7 +321,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
+    git clone --branch v20.0.1 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -351,7 +329,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.1
+    bun add -g github:sethdford/shipwright#v20.0.1
     ```
   </TabItem>
 </Tabs>

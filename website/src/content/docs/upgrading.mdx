@@ -1,6 +1,17 @@
 ---
 title: Upgrading Shipwright
-description: Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.1.
+description: Migration checklists for upgrading Shipwright from any version since 3.x to the current release.
+---
+
+## 15.x to 20.0
+
+v16 to v20 add commands. They don't remove any. What needs your attention came with v18.1:
+
+1. **The pipeline can merge by itself.** The `merge` stage merges a small, low-risk change when the proved rule allows it, and otherwise waits for you ([ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md)). The `standard` template still asks before it merges, and `fast` stops at the pull request. `autonomous` does not ask.
+2. **A run can stop at its budget.** When it has spent what was planned, it waits. Continue it with `shipwright pipeline approve <stage>`.
+3. **Old receipts no longer verify.** `prove attest --verify` and the other `verify` commands accept only receipts sealed by a key you trust: this machine's own, or a public key in `~/.shipwright/trusted-keys/`.
+4. **Commands without input refuse to pass.** `ops verify`, `iac verify` and the like exit with 2 when you give them nothing to check. Use `demo` for the sample data. Update scripts that relied on the old behavior.
+
 ---
 
 ## 7.x to 15.0
@@ -29,11 +40,11 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 | `prove lean` | Lean 4 |
 | `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
 
-`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+`shipwright demo` runs 43 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
 
-See the [v10 to v15 guide](/shipwright/guides/v10-v15-verified-autonomy/) for what each release added.
+See the [v10 to v15 guide](/shipwright/guides/v10-v15-verified-autonomy/) for what each of those releases added.
 
 ## 6.x to 7.0
 
@@ -88,11 +99,11 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
 
 ```bash
 # Source checkout: everything, including the dashboard
-git fetch --tags && git checkout v15.0.1
+git fetch --tags && git checkout v20.0.1
 bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
-bun add -g github:sethdford/shipwright#v15.0.1
+bun add -g github:sethdford/shipwright#v20.0.1
 
 # Verify
 shipwright --version

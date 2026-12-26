@@ -25,7 +25,7 @@ export interface DemoReport {
 }
 
 export const DEMO_HELP_TEXT = [
-  "shipwright demo — Zero-setup live E2E proof of Shipwright v9.0 (22 live stages, no API key)",
+  "shipwright demo — Zero-setup live checks of Shipwright itself (no API key)",
   "",
   "USAGE",
   "  shipwright demo [--json] [--help]",
@@ -53,6 +53,27 @@ export const DEMO_HELP_TEXT = [
   " 20. v9 Z3 Guard Synthesizer  Synthesize TS guard & prove bypass-free via live Z3 (unsat)",
   " 21. v9 Blame & ToM-SWE       Pinpoint root-cause span & score silent maintainer taste",
   " 22. v9 AlphaEvolve Eq        Hard-veto fast buggy rewrite & promote Pareto-equivalent win",
+  " 23. v14 Rust CIC Kernel      Recheck dependent-type proofs in Rust (needs Rust)",
+  " 24. v14 Lean 4 Kernel        Check the Lean 4 theorems (needs Lean 4)",
+  " 25. v14 Bit-Vector Proofs    Prove 32- and 64-bit overflow safety & recheck the certificate",
+  " 26. v14 ELF64 Verifier       Audit compiled binaries (needs Rust)",
+  " 27. v14 seccomp Sandbox      Prove & try the system-call filter (needs Rust, Linux)",
+  " 28. v14 Native Rust Core     Cross-check the core rules in Rust (needs Rust, Linux)",
+  " 29. v16 Ops                  Prove a safe fix & refuse one that breaches its limits",
+  " 30. v16 Data                 Catch personal data that leaks through a pipeline",
+  " 31. v16 IaC                  Refuse a hostile Terraform plan & right-size the cloud bill",
+  " 32. v16 Supply Chain         Audit, sandbox & attest a release (needs Rust)",
+  " 33. v16 Migrations           Catch an unsafe migration & try both versions on SQLite",
+  " 34. v16 Compliance           Check an ML release gate, a ledger & an evidence bundle",
+  " 35. v17 Protocol             Find a split brain within k steps & prove the lease rule",
+  " 36. v17 Selective Disclosure Disclose some audit facts & keep the rest hidden",
+  " 37. v17 Runtime Guard        Catch a changed binary & prove the rollback (needs Rust)",
+  " 38. v17 API Contracts        Catch a breaking API or Protobuf change",
+  " 39. v17 Proof Mesh           Verify proofs across repositories & refuse a changed handoff",
+  " 40. v18 k-Induction & ZK     Prove the lease rule for any run length & a sum in zero knowledge (needs Rust)",
+  " 41. v18 Transparency Log     Check log inclusion & refuse a rewritten history",
+  " 42. v18 Compose & Chaos      Catch a retry storm & shrink a failing fault trace",
+  " 43. v18 Autopilot            Run migration, guard & rollback as one loop (needs Rust)",
 ].join("\n");
 
 export function parseDemoArgs(args: readonly string[]): DemoOptions {

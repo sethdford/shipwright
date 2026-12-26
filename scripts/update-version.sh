@@ -92,3 +92,4 @@ fi
 
 echo ""
 info "Bumped ${BOLD}$COUNT${RESET} files to ${CYAN}v${NEW_VERSION}${RESET}"
+info "Next: describe the release in CHANGELOG.md, then run ${BOLD}bun run docs:gen${RESET} to update the docs and the website"
