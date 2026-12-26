@@ -5,6 +5,10 @@
  */
 import { engineBadge, hydrateScorecard, renderScorecard } from "./scorecard";
 
+function renderV19Card(): string {
+  return renderScorecard({ attr: "data-autonomy-v19", title: "v19/v20.0 20 Frontier Moonshots &amp; Project Groundtruth (Silicon, STARK/FRI, eBPF, C2SP, AST Graph &amp; Live Bandit)", badge: ["v19-verdict-badge", "v19.0 Loading…"], bar: ["v19-telemetry-bar", "Reading live ADR-0073 telemetry: Moonshots Verified, AST Blast-Radius Checks &amp; Spec Locks…"], grid: ["v19-engines-grid", "Loading 20 Frontier Moonshots…"] });
+}
+
 function renderV18Card(): string {
   return renderScorecard({ attr: "data-autonomy-v18", title: "v18.0 Unbounded k-Induction+Lean4, Rust 255-bit ZK Circuits, RFC 6962 Enclave &amp; Proof-Carrying Autopilot", badge: ["v18-verdict-badge", "v18.0 Loading…"], bar: ["v18-telemetry-bar", "Reading live ADR-0043 telemetry: Unbounded k-Induction+Lean4, Rust zk-prover-rs, RFC 6962 + Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos &amp; Autopilot…"], grid: ["v18-engines-grid", "Loading v18.0 Deep-Frontier engines…"] });
 }
@@ -19,6 +23,7 @@ function renderV16Card(): string {
 
 export function renderV13ToV15Cards(): string {
   return [
+    renderV19Card(),
     renderV18Card(),
     renderV17Card(),
     renderV16Card(),
@@ -26,6 +31,14 @@ export function renderV13ToV15Cards(): string {
     renderScorecard({ attr: "data-autonomy-v14", title: "v14.0 Lean 4 Machine-Checked TCB &amp; Machine-Level Verification", badge: ["v14-verdict-badge", "v14.0 Loading…"], bar: ["v14-telemetry-bar", "Reading live ADR-0039 telemetry: Rust CIC, 25 Lean 4 theorems, QF_BV + LRAT, ELF64, seccomp-bpf &amp; Native Rust TCB…"], grid: ["v14-engines-grid", "Loading v14.0 Lean 4 &amp; Machine-Level TCB engines…"] }),
     renderScorecard({ attr: "data-autonomy-v13", title: "v13.0 AI-Research Verified Autonomy Control Plane", badge: ["v13-verdict-badge", "v13.0 Loading…"], bar: ["v13-telemetry-bar", "Reading live ADR-0038 telemetry: Honesty Lock, Z3 #probe, B1–B8 Claim Gate, Rust Dual-Kernel LRAT &amp; DRO TailCVaR…"], grid: ["v13-engines-grid", "Loading v13.0 AI-Research engines…"] }),
   ].join("");
+}
+
+function formatV19Telemetry(t: Record<string, unknown>): string {
+  return [
+    `Moonshots Verified: ${String(t.moonshotsVerified ?? 0)}`,
+    `AST Blast-Radius Checks: ${String(t.blastRadiusChecks ?? 0)}`,
+    `Spec Locks Verified: ${String(t.specLocksVerified ?? 0)}`,
+  ].join(" · ");
 }
 
 function formatV18Telemetry(t: Record<string, unknown>): string {
@@ -96,9 +109,10 @@ export function hydrateV13ToV15Cards(root: HTMLElement): void {
   const cards: ReadonlyArray<
     [string, string, string, (t: Record<string, unknown>) => string]
   > = [
+    ["v19", "/api/frontier/v19", "20.0.0", formatV19Telemetry],
     ["v18", "/api/frontier/v18", "18.0.0", formatV18Telemetry],
-    ["v17", "/api/frontier/v17", "18.0.0", formatV17Telemetry],
-    ["v16", "/api/frontier/v16", "18.0.0", formatV16Telemetry],
+    ["v17", "/api/frontier/v17", "17.0.0", formatV17Telemetry],
+    ["v16", "/api/frontier/v16", "16.0.0", formatV16Telemetry],
     ["v15", "/api/frontier/v15", "15.0.0", formatV15Telemetry],
     ["v14", "/api/frontier/v14", "14.0.0", formatV14Telemetry],
     ["v13", "/api/frontier/v13", "13.0.0", formatV13Telemetry],

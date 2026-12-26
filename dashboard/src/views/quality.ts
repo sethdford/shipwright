@@ -5,6 +5,7 @@
 import * as api from "../core/api";
 import { escapeHtml } from "../core/helpers";
 import type { QualityEventGroup, QualityRow, QualitySummary, View } from "../types/api";
+import { closeHitlStream } from "./frontier-hitl";
 import { mountFrontierStudio } from "./frontier-studio";
 
 type Cell = unknown;
@@ -187,7 +188,9 @@ export const qualityView: View = {
     load();
   },
   render() {},
-  destroy() {},
+  destroy() {
+    closeHitlStream();
+  },
 };
 
 export const __test = { render };

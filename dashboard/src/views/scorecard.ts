@@ -82,6 +82,7 @@ export function hydrateScorecard(root: HTMLElement, card: ScorecardSource): void
     .then((r) => (r.ok ? r.json() : null))
     .then(fill)
     .catch(() => {
-      /* keep the waiting text */
+      const badge = find(card.ids.badge);
+      if (badge) badge.textContent = "Unavailable";
     });
 }

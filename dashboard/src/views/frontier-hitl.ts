@@ -71,9 +71,12 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, issue, reason }),
       })
-        .then((r) => r.json())
+        .then(async (r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return (await r.json()) as Record<string, unknown>;
+        })
         .then((res: Record<string, unknown>) => {
-          appendTraceLine(out, `[HITL] ${escapeHtml(String(res.action ?? action))} → ${String(res.outcome ?? res.error ?? res.status)}`);
+          appendTraceLine(out, `[HITL] ${String(res.action ?? action)} → ${String(res.outcome ?? res.error ?? res.status)}`);
         })
         .catch((err: unknown) => {
           appendTraceLine(out, `[HITL error] ${String(err)}`);
@@ -127,20 +130,32 @@ const SCORECARDS: readonly ScorecardSource[] = [
 
 let activeTraceSource: EventSource | null = null;
 
+export function closeHitlStream(): void {
+  if (activeTraceSource) {
+    activeTraceSource.close();
+    activeTraceSource = null;
+  }
+}
+
+function setStreamBadge(badge: HTMLElement | null, tone: string, text: string): void {
+  if (!badge) return;
+  badge.setAttribute("data-tone", tone);
+  badge.textContent = text;
+}
+
 export function wireHitlAndTracePanel(root: HTMLElement): void {
   for (const card of SCORECARDS) hydrateScorecard(root, card);
   const out = root.querySelector<HTMLElement>("#hitl-trace-output");
   if (!out) return;
   wireHitlButtons(root, out);
-  if (activeTraceSource) {
-    activeTraceSource.close();
-    activeTraceSource = null;
-  }
+  closeHitlStream();
+  const badge = root.querySelector<HTMLElement>("#hitl-stream-badge");
   if (typeof EventSource === "function") {
     try {
       const es = new EventSource("/api/frontier/trace-stream");
       activeTraceSource = es;
       const onMsg = (ev: MessageEvent) => {
+        setStreamBadge(badge, "ok", "SSE Live");
         try {
           const frame = JSON.parse(String(ev.data)) as { ts?: string; summary?: string };
           appendTraceLine(out, `${frame.ts?.slice(11, 19) ?? ""} ${frame.summary ?? ""}`.trim());
@@ -148,6 +163,7 @@ export function wireHitlAndTracePanel(root: HTMLElement): void {
           appendTraceLine(out, String(ev.data));
         }
       };
+      es.onerror = () => setStreamBadge(badge, "warn", "SSE Reconnecting");
       es.addEventListener("trace", onMsg as EventListener);
       es.addEventListener("hitl", onMsg as EventListener);
       es.addEventListener("heartbeat", onMsg as EventListener);
@@ -156,5 +172,6 @@ export function wireHitlAndTracePanel(root: HTMLElement): void {
       /* fallback below */
     }
   }
+  setStreamBadge(badge, "muted", "SSE Unavailable");
   out.textContent = "Trace stream ready (EventSource unavailable in this environment).";
 }

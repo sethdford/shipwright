@@ -7,6 +7,33 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [20.0.0] — 2026-12-26
+
+Shipwright **20.0.0 — Project GROUNDTRUTH** closes every verified P0 runtime/security bug, intelligence/learning loop gap, live frontier wiring gap, and Dashboard/CLI/CI friction point identified in the 4-track empirical deep bug hunt:
+
+### Wave 1 — Zero P0 Runtime & Security Bugs ([#9379](https://github.com/sethdford/shipwright/pull/9379))
+- **Strict Lease-Fenced Execution (`pipeline-orchestrator.ts`, `pipeline-lease.ts`, `pipeline.ts`, `daemon-reaper.ts`):** Checks `Result` on every `queue.heartbeat()` (failing closed / killing local worker on `stale_fence`), wraps `withLeaseKeepAlive` against transient DB rejections without masking stage outcomes, and checks `signals.send`/`artifacts.write` Results in `handleAbort`/`handleApprove`.
+- **Starvation-Free Daemon Dispatch (`daemon-worker.ts`, `daemon-cycle.ts`):** Splits `claimAndDispatchStep` (`"dispatched" | "skipped" | "empty"`) so invalid/retry-capped/orphan/withdrawn items no longer starve queued issues.
+- **End-to-End Agent Cancellation, Resume & Resilience (`cli-agent-runner.ts`, `sandbox-agent-runner.ts`, `http-provider-runner.ts`):** Threads `spec.signal` and real `durationMs` through `CliAgentRunner`, adds `AbortSignal`, `resumeSessionId`, and `--setting-sources user` to `SandboxAgentRunner`, and catches `res.json()`/`res.text()` failures + combines `AbortSignal.any` in `OpenAiCompatibleAgentRunner`.
+- **GitHub Idempotency, Protected-Path Guard & `#9250`:** Switches `commentOnPr` to `--body-file -` with `idempotencyMarker`, passes `env` (`SHIPWRIGHT_PUSH_TOKEN`) in `buildTriagePort`/`buildSplitPort`, canonicalizes paths in `action-verifier.ts` to block `../` and absolute escapes, validates numeric `--issue`/`--pid`/`--iteration` in `heartbeat write`, and eliminates all remaining Biome warnings (0 errors, 0 warnings).
+
+### Wave 2 — Real Intelligence & Closed-Loop Learning ([#9380](https://github.com/sethdford/shipwright/pull/9380))
+- **M20.1 Syntax-Aware Semantic World Graph (`ast-graph.ts`):** Strips comments before extracting relative imports, re-exports, dynamic imports, exports, SQL table writes, `@slo` tags, and taint sinks into M13 `WorldGraph`.
+- **M20.2 Live Closed-Loop Contextual Bandit (`live-bandit.ts`):** Aggregates durable run outcomes + persisted `template-weights.json`/`modelPriorBonus` weights into M12 `routeWithConstrainedBandit` while surfacing under-sampled safe exploration arms.
+- **M20.3 Honest Execution-Grounded Evolution (`mgm-evolve.ts`):** Removes fabricated `+4.5` / `Math.max` fitness on unexecuted mutants/hybrids (ADR-0045) and adds `applyExecutedScores(...)`.
+- **M20.4 Real Pipeline v12 & MCP Redteam (`pipeline-stage-v12.ts`, `mcp-handlers.ts`):** Computes real protected-path/reversibility/failure-rate metrics for the Assurance Envelope and wires `scanDiffAttackSurface` into MCP `shipwright_redteam_scan`.
+
+### Wave 3 — Live Frontier Wiring, Proof Soundness & CLI Fixes ([#9381](https://github.com/sethdford/shipwright/pull/9381))
+- **Real-Repo `shipwright moonshots verify` (`moonshots-verify.ts`):** Runs M20.1/M13 semantic blast-radius, M11 BOED spec lock, and M20 Trust Feed on real workspace files (`sampleDemo: false`) and persists live counters to `~/.shipwright/v19-telemetry.json`.
+- **Pre-Division Guard Soundness (`spec-synth-ast.ts`):** Only treats zero-guards strictly preceding a division statement as guarding that division.
+- **CLI Retired-Command Fix (`scripts/sw`):** Fixes all broken `"shipwright evaluate"` guidance to `"shipwright eval"`.
+
+### Wave 4 — Dashboard v19/v20 UI, SSE Cleanup, Vitest `vmThreads` & Release CI
+- **Dashboard Studio (`frontier-v15.ts`, `frontier-catalog-v19.ts`, `frontier-studio.ts`, `frontier-hitl.ts`, `quality.ts`, `scorecard.ts`):** Renders and hydrates live `v19/v20` Moonshots card with real `v19-telemetry.json` counters, fixes `v16`/`v17` version fallbacks, checks `r.ok` on A2A & HITL POSTs, closes SSE `EventSource` in `qualityView.destroy()`, adds SSE `onerror` badge state, removes double HTML escaping into `textContent`, and shows explicit fetch error states.
+- **Test & Release Velocity (`dashboard/vitest.config.ts`, `.github/workflows/release.yml`):** Enables `pool: "vmThreads"` in Vitest and fixes `release.yml` version extraction on `workflow_dispatch`.
+
+---
+
 ## [19.0.0] — 2026-12-26
 
 Shipwright **19.0.0 (`ADR-0073`)** ships all **20 Frontier Moonshots (M01–M20)** across 4 waves, end-to-end verified with real Ed25519 cryptography, live Z3 SMT proofs, CLI + Tour + Dashboard `/api/frontier/v19` wiring, and a full **3-track hostile adversarial review** (53 verified findings remediated and locked with regression tests):

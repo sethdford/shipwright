@@ -207,7 +207,10 @@ function wireA2AConsole(root: HTMLElement): void {
         params: { skill, message: { parts: [{ type: "text", text }] } },
       }),
     })
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((res: unknown) => {
         out.textContent = JSON.stringify(res, null, 2).slice(0, 700);
       })
@@ -226,8 +229,8 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
     slot.setAttribute("data-frontier-studio", "1");
     slot.className = "frontier-studio";
     slot.innerHTML =
-      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v18.1)</h2>` +
-      `<p class="frontier-muted">Universal Verified Control Plane: Unbounded k-Induction+Lean 4 (--trust=0), secp256k1 Pedersen+CDS ZK Circuits, RFC 6962+Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos &amp; Proof-Carrying Autopilot.</p></div></div>` +
+      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v20.0)</h2>` +
+      `<p class="frontier-muted">Project Groundtruth &amp; 20 Frontier Moonshots: Syntax-Aware AST World Model, Closed-Loop Live Bandit, Silicon/STARK/eBPF/C2SP TCB &amp; Universal Verified Control Plane.</p></div></div>` +
       `<div class="frontier-grid" data-frontier-p0p4="1"></div>` +
       `<div class="frontier-grid" data-frontier-versions="1">${renderV13ToV15Cards()}${renderHitlAndTraceCard()}</div>`;
     hostPanel.prepend(slot);

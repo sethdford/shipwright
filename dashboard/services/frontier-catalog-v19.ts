@@ -10,6 +10,7 @@ export const V19_MOONSHOTS_VERSION: FrontierVersion = {
     generation: "20-frontier-moonshots",
     waves: 4,
   },
+  counters: ["moonshotsVerified", "blastRadiusChecks", "specLocksVerified"],
   engines: [
     { id: "M01", name: "M1: Silicon-Rooted Remote Attestation", pillar: "wave-1-tcb", command: "shipwright moonshots demo --wave 1 --json", detail: "Full AMD SEV-SNP / Intel TDX / AWS Nitro cert-chain, pinned vendor root, TCB SVN & reportData binding." },
     { id: "M02", name: "M2: Verified Core Extraction (Lean 4 ↔ Rust ↔ TS)", pillar: "wave-1-tcb", command: "shipwright moonshots demo --wave 1 --json", detail: "Generates Lean 4 + Rust no_std predicates with Z3 equivalence miter proving zero translation drift." },
