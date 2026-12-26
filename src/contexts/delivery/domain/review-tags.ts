@@ -1,5 +1,5 @@
 /**
- * Review reports tag findings with `[Blocking]`, `[Critical]` or `[Locked]`. A reviewer also writes
+ * Review reports tag findings with `[Blocking]`, `[Critical]`, `[Locked]` or `[Gap]`. A reviewer also writes
  * the tags when it says there are none ("No [Blocking], [Critical] or [Locked] issues found."); such
  * a line is not a finding. Counting it sent a clean change back to build once (#9243).
  */
@@ -8,7 +8,7 @@ const OPENS_WITH_NONE_RE =
   /^[\s*>#\-_`]*(?:no|none|zero|0|there (?:are|were) no|i found no|found no)\b/i;
 /** ...and names the kind of finding right after a tag, in the same sentence: "No [Blocking] issues". */
 const ABOUT_FINDINGS_RE =
-  /^[^.:[]*\[[^\]]+\][^.:]*\b(?:issues?|findings?|problems?|concerns?|blockers?)\b/i;
+  /^[^.:[]*\[[^\]]+\][^.:]*\b(?:issue|finding|problem|concern|blocker|gap)s?\b/i;
 
 /** True when the line says that no finding of the tagged kinds exists. */
 export function saysNoneFound(line: string): boolean {

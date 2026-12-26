@@ -101,14 +101,33 @@ const withoutEdge = (f: Feature): Feature => ({
   ...f,
   cases: f.cases.filter(([args]) => args !== EDGE),
 });
-const edgeTest = (f: Feature): readonly string[] => [
-  `cat > ${f.name}-edge.test.ts <<'TEST'\n${testFile({ ...f, cases: f.cases.filter(([args]) => args === EDGE) }, "./", `${f.name} at the edge`)}\nTEST`,
-  `git add ${f.name}-edge.test.ts && git commit -q -m "test: ${f.name} at the edge"`,
+/** Adds one test file, `<feature>-<kind>.test.ts`, and commits it. */
+const addTest = (f: Feature, kind: string, cases: Feature["cases"]): readonly string[] => [
+  `cat > ${f.name}-${kind}.test.ts <<'TEST'\n${testFile({ ...f, cases }, "./", `${f.name}: ${kind}`)}\nTEST`,
+  `git add ${f.name}-${kind}.test.ts && git commit -q -m "test: ${f.name}, ${kind}"`,
 ];
-const edgeBuilder = builder(edgeTest);
+const edgeBuilder = builder((f) =>
+  addTest(
+    f,
+    "edge",
+    f.cases.filter(([args]) => args === EDGE),
+  ),
+);
 
 /** Right code, but no test tries two equal numbers until a round names the wrong version that passes. */
 export const gappyEngineer = (call: ModelCall): ModelTurn =>
   call.prompt.includes("## Wrong versions that pass")
     ? edgeBuilder(call)
     : goodEngineer(call, FEATURES.map(withoutEdge));
+
+const negativeBuilder = builder((f) => addTest(f, "negative", [["-1, -2", 1]]));
+
+/** A reviewer who misses a case in the locked tests, until a test writer has added it beside them. */
+export const gapNamingReviewer = (call: ModelCall): ModelTurn => {
+  if (call.prompt.includes("## Gaps that the review named")) return negativeBuilder(call);
+  if (roleOf(call.prompt) !== "review" || call.prompt.includes("reaches-negative.test.ts")) {
+    return goodEngineer(call);
+  }
+  const gap = "- [Gap] No test tries numbers below zero: reaches(-1, -2) must be 1.";
+  return { text: `The change is right.\n${gap}\n\nVERDICT: APPROVE`, tokens };
+};

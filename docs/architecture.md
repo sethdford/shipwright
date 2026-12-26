@@ -356,6 +356,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0082 A fleet shares its workers by what waits](adr/0082-a-fleet-shares-its-workers.md)
 - [0083 The second reader reports acceptance tests that reject a correct change](adr/0083-the-second-reader-reports-tests-that-are-too-strict.md)
 - [0084 A strategic cycle proposes, and a person picks](adr/0084-a-strategic-cycle-proposes-and-a-person-picks.md)
+- [0085 Gaps that the review names are closed beside the locked tests](adr/0085-gaps-that-the-review-names-are-closed-beside-the-locked-tests.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

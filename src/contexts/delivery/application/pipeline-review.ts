@@ -1,14 +1,16 @@
 /** The review stage: each specialist that the team has, then the independent reviewer (F2). */
-import { ok } from "../../../shared/kernel/result";
+import { ok, type Result } from "../../../shared/kernel/result";
 import { cutDiffNote } from "../domain/cut-diff";
 import { renderPersonNotes } from "../domain/person-notes";
 import type { PipelineState } from "../domain/pipeline-types";
-import { lockedTestConcerns, lockedTestsNote } from "../domain/review-locked-tests";
+import { lockedTestConcerns, lockedTestGaps, lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
-import { alsoSpent, type StageUsage } from "../domain/stage-usage";
+import { addUsage, alsoSpent, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { type AgentRoleName, REVIEW_MAX_TURNS, type TeamPlan } from "../domain/team-planner";
+import { closeNamedGaps } from "./pipeline-review-gaps";
 import { type ReviewerPassSpec, runReviewerPass } from "./pipeline-reviewer-pass";
 import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
+import { runTest } from "./pipeline-stage-test";
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
@@ -96,7 +98,19 @@ function specOf(
   };
 }
 
-export async function runReview(state: PipelineState, ctx: StageContext): Promise<StageResult> {
+interface Reviewed {
+  readonly usage: StageUsage;
+  /** Findings that a locked test is wrong: a person decides. */
+  readonly wrong: readonly string[];
+  /** Findings that the locked tests leave something unchecked: a test writer can close them. */
+  readonly gaps: readonly string[];
+}
+
+/** Every reviewer looks at the change as it is now; the first one that refuses it ends the review. */
+async function reviewOnce(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<Reviewed, StageFailure>> {
   const team = resolveTeamPlan(state, ctx);
   const onTeam = SPECIALISTS.filter((s) => team.roles.some((r) => r.role === s.role));
   const reviewers = [...onTeam, EVALUATOR];
@@ -110,14 +124,41 @@ export async function runReview(state: PipelineState, ctx: StageContext): Promis
   }
   const second = alsoSpent(await askSecondReviewer(data, ctx), spent);
   if (!second.ok) return second;
-  spent = second.value;
-  const lockedTestConcern = await readLockedTestConcerns(
-    ctx,
-    ctx.ports.secondReviewer ? [...reviewers, SECOND_REVIEWER] : reviewers,
-  );
+  const asked = ctx.ports.secondReviewer ? [...reviewers, SECOND_REVIEWER] : reviewers;
+  const reports = await readReports(ctx, asked);
+  return ok({
+    usage: addUsage(second.value, {}),
+    wrong: reports.flatMap(lockedTestConcerns),
+    gaps: reports.flatMap(lockedTestGaps),
+  });
+}
+
+/** An approved change. What is still said against its locked tests is kept for the merge stage. */
+function approved(r: Reviewed, tested: Partial<PipelineState>, ctx: StageContext): StageResult {
+  const lockedTestConcern = [...r.wrong, ...r.gaps].join(" | ");
   if (lockedTestConcern)
     ctx.emit(`  \u26a0 Review questions a locked acceptance test: ${lockedTestConcern}`);
-  return ok({ ...spent, updates: { reviewApproved: true, lockedTestConcern } });
+  return ok({ ...r.usage, updates: { ...tested, reviewApproved: true, lockedTestConcern } });
+}
+
+/**
+ * Reviews the change. When only gaps in the locked tests are named, a test writer gets one round, and what
+ * it added is tested and reviewed like the rest of the change (ADR-0085).
+ */
+export async function runReview(state: PipelineState, ctx: StageContext): Promise<StageResult> {
+  const first = await reviewOnce(state, ctx);
+  if (!first.ok) return first;
+  // A person has to look at a wrong test anyway, so a round would gain nothing.
+  const gaps = first.value.wrong.length > 0 ? [] : first.value.gaps;
+  const { landed, usage } = await closeNamedGaps(state, gaps, ctx);
+  if (!landed) return alsoSpent(approved(first.value, {}, ctx), usage);
+  const spent = addUsage(first.value.usage, usage);
+  const tested = await runTest(state, ctx);
+  if (!tested.ok) return alsoSpent(tested, spent);
+  ctx.emit("  New tests were added, so the change is reviewed again");
+  const again = await reviewOnce(state, ctx);
+  if (!again.ok) return alsoSpent(again, spent);
+  return alsoSpent(approved(again.value, tested.value.updates ?? {}, ctx), spent);
 }
 
 /** Asked last, about a change that Claude's reviewers already accept. */
@@ -135,14 +176,10 @@ async function askSecondReviewer(data: string, ctx: StageContext): Promise<Stage
   return ok(pass.error.usage ?? {});
 }
 
-/** What the reviewers said about locked tests; the merge stage then waits for a person. */
-async function readLockedTestConcerns(
-  ctx: StageContext,
-  reviewers: readonly Reviewer[],
-): Promise<string> {
+async function readReports(ctx: StageContext, reviewers: readonly Reviewer[]): Promise<string[]> {
   const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const reports = await Promise.all(
     reviewers.map((r) => ctx.ports.artifacts.read(`${dir}/${r.artifactName}`)),
   );
-  return reports.flatMap((r) => (r.ok ? lockedTestConcerns(r.value) : [])).join(" | ");
+  return reports.flatMap((r) => (r.ok ? [r.value] : []));
 }
