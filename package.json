@@ -1,6 +1,6 @@
 {
   "name": "shipwright-cli",
-  "version": "19.0.0",
+  "version": "20.0.0",
   "description": "Universal Formally Verified Autonomous Control Plane — 100% Zero-Bash TypeScript + Lean 4 ↔ 6 Zero-Crate Rust TCB Binaries, Unbounded k-Induction, 255-bit Arithmetic ZK Circuits, RFC 6962 Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos Synthesizer, Proof-Carrying Autopilot & 6 Enterprise Domain Packs.",
   "bin": {
     "shipwright": "scripts/sw",

@@ -1,4 +1,4 @@
-# Shipwright v19.0.0: self-hosted autonomous software factory
+# Shipwright v20.0.0: self-hosted autonomous software factory
 
 > Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 143 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
