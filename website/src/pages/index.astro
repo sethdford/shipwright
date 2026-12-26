@@ -10,14 +10,17 @@ const site = "https://sethdford.github.io/shipwright/";
 const repo = "https://github.com/sethdford/shipwright";
 const title = "Shipwright: the control plane for autonomous agents";
 const description =
-  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks code, infrastructure, migrations, data and production changes.";
+  "An open source control plane for autonomous agents, with formally verified safety rules. It checks code, infrastructure, APIs, migrations, data and production changes.";
 const install = `bun add -g github:sethdford/shipwright#v${version}`;
 const human = (id: string) => id.replaceAll("_", " ");
 const list = (ids: string[]) =>
   ids.length < 2 ? ids.join("") : `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
 const summary = (t: (typeof TEMPLATES)[number]) =>
   `${t.use} Runs ${t.runs.length} of ${STAGES.length} stages and ${
-    t.waits.length ? `waits for you at ${list(t.waits.map(human))}.` : "never waits for approval."
+    t.waits.length ? `waits for you at ${list(t.waits.map(human))}.`
+      : t.runs.includes("merge")
+        ? "has no fixed stops. A merge still waits for you if the safety rule says no."
+        : "never waits for approval."
   }`;
 
 const steps = [
@@ -44,7 +47,7 @@ const steps = [
   {
     stages: ["steward", "merge", "deploy", "validate", "monitor"],
     title: "And it stays on watch",
-    text: "It fixes failing CI and answers review comments. Merging, deploying and monitoring depend on the template you pick next.",
+    text: "It fixes failing CI and answers review comments. It merges by itself only when a formally verified rule says yes. Otherwise the pull request waits for you.",
   },
 ];
 
@@ -172,7 +175,7 @@ const fleet = [
       </header>
       <div class="pitch" id="main" tabindex="-1">
         <h1><span>Let agents work.</span> <span>Keep the helm.</span></h1>
-        <p>Shipwright is an open source control plane for autonomous agents. They do the work in a copy of your repository. Shipwright decides what gets out, and asks a theorem prover when a rule can be written as logic.</p>
+        <p>Shipwright is an open source control plane for autonomous agents, with formally verified safety rules. Agents work in a copy of your repository, and only a checked patch gets out.</p>
         <div class="command">
           <code>{install}</code>
           <button type="button" data-copy={install}><span data-label>Copy</span></button>
