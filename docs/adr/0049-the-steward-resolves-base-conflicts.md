@@ -42,7 +42,7 @@ else to fix. Before, it answered `done`.
 ## Consequences
 
 - Two issues that change the same lines both end in a PR that can be merged.
-- A PR with a resolved conflict always waits for a person, like every PR that the steward changed.
+- A PR with a resolved conflict always waits for a person, also after ADR-0087.
   The merge commit says that an agent resolved it, so a later run of the same branch waits too.
 - The daemon needs network access to `origin` for an up-to-date start. Without it, it uses what it has.
 - Two changes that merge cleanly but break each other are not found here: CI on the merged result does that.

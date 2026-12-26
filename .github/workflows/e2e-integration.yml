@@ -7,7 +7,7 @@ name: Real model run
 # planted bugs the adversarial round finds in ten small changes, and its false alarms; it stops at $10.
 # `planted-bugs-large` does the same with ten changes that span several files.
 # `planted-review` and `planted-review-large` review the same changes with and without the map of what a
-# run recorded (ADR-0086); each stops at $10.
+# run recorded (ADR-0086), and `planted-review-haiku` does both with a small model; each stops at $10.
 # `foreign` gives it four real issues of projects that it has never seen, each at most $10.
 # `decompose` asks for the split of three old issues of our own, at most $1 each, and saves nothing.
 # `lessons` builds seven issues with and without stored lessons; each run stops at $2, all at $40.
@@ -17,10 +17,10 @@ on:
       scenario:
         description: "Which run"
         type: choice
-        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, planted-review, planted-review-large, lessons, foreign, decompose]
+        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, planted-review, planted-review-large, planted-review-haiku, lessons, foreign, decompose]
         default: real-model
       rounds:
-        description: "For lessons: how often each issue is built on each side"
+        description: "For lessons and planted-review-haiku: how often each case is tried on each side"
         default: "1"
       cases:
         description: "For foreign: which projects, such as attrs-names or issue-9236 (an old issue of ours); empty for all but ours"
@@ -91,6 +91,8 @@ jobs:
             bun run planted:review
           elif [[ "$SCENARIO" == "planted-review-large" ]]; then
             bun run planted:review large
+          elif [[ "$SCENARIO" == "planted-review-haiku" ]]; then
+            bun run planted:review haiku "$ROUNDS"
           elif [[ "$SCENARIO" == "lessons" ]]; then
             bun run lessons:compare "$ROUNDS"
           elif [[ "$SCENARIO" == "foreign" ]]; then

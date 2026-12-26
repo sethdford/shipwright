@@ -1,6 +1,7 @@
 /**
  * Whether reviewers find more with the map of what a run recorded (ADR-0086), measured with the real
- * model: `bun run planted:review`, or `large` for changes that span several files. Each change is
+ * model: `bun run planted:review`, or `large` for changes that span several files. `haiku [rounds]` reviews
+ * all twenty with a small model, because a large one finds every bug with or without the map. Each change is
  * reviewed in both versions, once as reviewers saw it before and once with the map. The map says what a
  * run would honestly have recorded when nobody noticed the bug: every requirement has a locked test, all
  * tests pass, and the builder says that all is done. So it helps only by where it makes the reviewer look.
@@ -69,7 +70,7 @@ export async function reviewCase(
   c: PlantedCase,
   version: Version,
   arm: Arm,
-  agent?: AgentRunner,
+  { agent, model }: { readonly agent?: AgentRunner; readonly model?: string } = {},
 ): Promise<Reviewed> {
   const opened = openCase(root, c, version);
   const { ctx, notes } = opened;
@@ -83,7 +84,11 @@ export async function reviewCase(
     secondReviewer: undefined,
     agent: arm === "with the map" ? real : withoutMap(real),
   };
-  const res = await runReview(state, { ...ctx, ports });
+  const res = await runReview(state, {
+    ...ctx,
+    ports,
+    opts: { ...ctx.opts, model: model ?? ctx.opts.model },
+  });
   const answered = res.ok || res.error.nothingToRepair !== true;
   const costUsd = (res.ok ? res.value.costUsd : res.error.usage?.costUsd) ?? 0;
   const said = res.ok ? [] : [res.error.message];
@@ -96,16 +101,22 @@ if (import.meta.main) {
     console.error("This needs the real model: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.");
     process.exit(2);
   }
-  const cases = process.argv[2] === "large" ? LARGE_CASES : CASES;
+  const [which, rounds = "1"] = process.argv.slice(2);
+  const small = which === "haiku";
+  const chosen = which === "large" ? LARGE_CASES : CASES;
+  const cases = small
+    ? Array.from({ length: Number(rounds) }, () => [...CASES, ...LARGE_CASES]).flat()
+    : chosen;
+  const using = small ? { model: "haiku" } : {};
   const root = mkdtempSync(join(tmpdir(), "sw-review-"));
   const arms: readonly Arm[] = ["diff only", "with the map"];
   // Side by side, so that a run which stops at its limit has tried both arms on the same changes.
   const jobs = cases.flatMap((c) =>
-    arms.flatMap((arm) => bothVersions([c], (one, v) => reviewCase(root, one, v, arm))),
+    arms.flatMap((arm) => bothVersions([c], (one, v) => reviewCase(root, one, v, arm, using))),
   );
   const done = await tryAll(jobs);
   for (const arm of arms) console.log(`\n${arm}\n${summary(done.filter((t) => t.arm === arm))}`);
   console.log("\nA refusal of a wrong version counts as found. Read the reasons above.");
   const silent = done.filter((t) => t.outcome === "no answer").length;
-  if (done.length < jobs.length || silent > 4) process.exit(1);
+  if (done.length < jobs.length || silent > jobs.length / 10) process.exit(1);
 }

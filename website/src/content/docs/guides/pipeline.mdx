@@ -29,7 +29,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
 | **build**             | Writes and locks acceptance tests, then runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
 | **test**              | Check and run the locked acceptance tests, then the full test suite                                                                                                                                               |
-| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. No clear verdict fails the stage                                                                                                                                     |
+| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. Next to the diff it gets a map of what the run recorded: which test covers each requirement, what failed on the way, and what the builder claims. No clear verdict fails the stage                                                                                                                                     |
 | **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
 | **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
@@ -225,7 +225,9 @@ shipwright pipeline reject --issue 119 "We no longer need this"
 
 The daemon acts on the answer by itself. It also goes on when you merge the pull request on GitHub, and then finishes the issue. When no daemon is running, run `shipwright pipeline resume` in the checkout where the run started.
 
-`--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+`--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests in which an agent resolved a conflict or answered a person's review comment. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+
+When the steward fixes a red check, the pull request has a new commit that nobody has checked. Its tests, review and audit then run again, and a new receipt is sealed for that commit. If they pass, the change can still merge by itself under the same rule. If not, it waits for you, and the comment says what they found. To leave every such change to a person, set `recheck` to `false` in the [template's steward stage](/shipwright/reference/templates/). See [ADR-0087](https://github.com/sethdford/shipwright/blob/main/docs/adr/0087-a-pull-request-that-the-steward-changed-is-checked-again.md).
 
 ## Issues too big for one pull request
 

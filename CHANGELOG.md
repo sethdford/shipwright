@@ -7,6 +7,22 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Added
+- A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
+- Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
+- `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
+
+### Changed
+- `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
+- An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
+
+### Fixed
+- The built-in model prices were out of date: Opus $5/$25 is now $4/$20, Sonnet $3/$15 is now $2/$10, and Haiku $1/$5 is now $0.10/$0.50, or five times that for prompts of more than 100,000 tokens.
+
+---
+
 ## [20.0.1] — 2026-12-26
 
 The first published release of the 20.0 line. The v20.0.0 tag had a failing check, so it was never published.

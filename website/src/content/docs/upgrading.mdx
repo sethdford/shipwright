@@ -3,6 +3,13 @@ title: Upgrading Shipwright
 description: Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.1.
 ---
 
+## 20.0 to the next release
+
+- **Claude Opus 5.6 and Sonnet 5.6.** `opus` and `sonnet` now mean the 5.6 models; `haiku` stays Haiku 5.5. Update Claude Code to 2.1.354 or later (`claude update`), because older versions don't know the new models.
+- **Organizations with zero data retention:** Opus 5.6 requires [30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention) unless your organization is eligible to use it without. To stay on Opus 5.5, set `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5` where Shipwright runs.
+- **Cost figures are lower.** The [built-in prices](/shipwright/guides/cost/) were out of date and too high. If you changed them with `shipwright cost update-pricing`, your own prices stay.
+- **More pull requests can merge by themselves.** One that the steward fixed is now [checked again](/shipwright/guides/pipeline/#when-a-merge-waits-for-you) and no longer always waits for you. To keep the old behaviour, set `recheck` to `false` in the template's steward stage.
+
 ## 7.x to 15.0
 
 v8 to v15 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.

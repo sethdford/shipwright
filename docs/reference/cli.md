@@ -380,7 +380,7 @@ PIPELINE INTEGRATION
 EFFICIENCY & PRICING
   efficiency [--json]                         Show cost/success efficiency metrics
   update-pricing [model] [in] [out]           Show or update model pricing
-  Current: opus $5/$25, sonnet $3/$15, haiku $1/$5
+  Current: opus $4/$20, sonnet $2/$10, haiku $0.1/$0.5
 ```
 
 ## `daemon`

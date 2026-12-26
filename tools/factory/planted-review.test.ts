@@ -24,7 +24,7 @@ async function reviewed(arm: Arm, summary: string) {
   } as unknown as AgentRunner;
   const first = CASES[0];
   if (!first) throw new Error("no cases");
-  return { ...(await reviewCase(root, first, "wrong", arm, agent)), seen };
+  return { ...(await reviewCase(root, first, "wrong", arm, { agent })), seen };
 }
 
 test("the two arms differ only in the map and in the rule that speaks of it", async () => {
