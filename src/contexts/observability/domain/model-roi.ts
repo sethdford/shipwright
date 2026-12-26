@@ -33,21 +33,39 @@ export interface RoiArgs {
   readonly days: number;
   readonly json: boolean;
   readonly help: boolean;
+  /** Set when `--days` / `--period` is missing its value or is not a whole number of 1 or more. */
+  readonly error?: string;
+}
+
+/** A whole number of 1 or more, spelled in plain digits; `undefined` for anything else. */
+function parseWholeDays(raw: string | undefined): number | undefined {
+  if (raw === undefined || !/^\d+$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 ? n : undefined;
 }
 
 export function parseRoiArgs(args: readonly string[]): RoiArgs {
   let days = 30;
   let json = false;
   let help = false;
+  let error: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
     if (a === "--help" || a === "-h" || a === "help") help = true;
     else if (a === "--json") json = true;
-    else if ((a === "--days" || a === "--period") && args[i + 1]) {
-      days = Math.max(1, Number.parseInt(args[++i] ?? "30", 10) || 30);
+    else if (a === "--days" || a === "--period") {
+      const raw = args[++i];
+      const parsed = parseWholeDays(raw);
+      if (parsed !== undefined) days = parsed;
+      else {
+        error ??=
+          raw === undefined
+            ? `roi: ${a} needs a value: a whole number of days, 1 or more`
+            : `roi: invalid value for ${a}: "${raw}" (expected a whole number of days, 1 or more)`;
+      }
     }
   }
-  return { days, json, help };
+  return error === undefined ? { days, json, help } : { days, json, help, error };
 }
 
 function round1(n: number): number {

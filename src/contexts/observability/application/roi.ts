@@ -22,6 +22,10 @@ export async function runRoi(
     io.out(renderRoiHelp());
     return 0;
   }
+  if (parsed.error !== undefined) {
+    io.err(parsed.error);
+    return 1;
+  }
   const events = (await store.hasEventsSource()) ? await store.readEvents() : [];
   const now = store.now();
   const report = computeModelRoi(

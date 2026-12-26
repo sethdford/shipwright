@@ -6,6 +6,16 @@ describe("model-roi domain", () => {
     expect(parseRoiArgs(["--days", "14", "--json"])).toEqual({ days: 14, json: true, help: false });
   });
 
+  test("refuses --days / --period values that are not whole numbers of 1 or more", () => {
+    for (const flag of ["--days", "--period"]) {
+      for (const bad of ["-5", "0", "1.5", "abc", "7abc", ""]) {
+        expect(parseRoiArgs([flag, bad]).error).toContain(`"${bad}"`);
+      }
+      expect(parseRoiArgs([flag]).error).toContain(flag);
+      expect(parseRoiArgs([flag, "7"]).error).toBeUndefined();
+    }
+  });
+
   test("attributes cost per merged PR, rework, mutation kill score, and recommends routing shift", () => {
     const now = 1_766_000_000;
     const events = [
