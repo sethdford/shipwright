@@ -30,6 +30,17 @@ const REVIEWED_HOTSPOTS = [
     reason: "the cloud metadata address is refused here",
   },
   {
+    file: "src/contexts/governance/domain/ebpf-lsm.ts",
+    rule: "sonarjs/no-hardcoded-ip",
+    reason: "the IPv6 cloud metadata address is refused here",
+  },
+  {
+    file: "src/contexts/platform/application/moonshots-w1.ts",
+    rule: "sonarjs/no-hardcoded-ip",
+    reason:
+      "the self-check asks that the cloud metadata address is refused; nothing connects to it",
+  },
+  {
     file: "src/contexts/governance/application/iac-cli.ts",
     rule: "sonarjs/no-hardcoded-ip",
     reason: "a private range in the example that `iac demo` checks",

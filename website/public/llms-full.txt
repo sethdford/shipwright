@@ -7422,8 +7422,8 @@ List normalized DDD capabilities, side-effect classes, and MCP tools
 Aliases: `caps`
 
 ```text
-shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json]
-  shipwright capabilities resolve <domain> <verb> [--json]
+shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json|--markdown]
+  shipwright capabilities resolve <domain> <verb> [--json|--markdown]
 ```
 
 ## `changelog`

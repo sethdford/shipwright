@@ -6,6 +6,7 @@
  * and synthesizes a reverse-order atomic rollback plan.
  */
 import { sha256Hex } from "../../../shared/kernel/sha256";
+import { topoLayers } from "../../../shared/kernel/topo-layers";
 
 export interface WireField {
   readonly name: string;
@@ -68,37 +69,18 @@ function checkWireCompatibility(repo: RepoReleaseSpec): string[] {
   return violations;
 }
 
-function topoWaves(specs: readonly RepoReleaseSpec[]): { waves: string[][]; cycle: boolean } {
-  const byRepo = new Map(specs.map((s) => [s.repo, s]));
-  const indeg = new Map<string, number>(specs.map((s) => [s.repo, 0]));
-  const children = new Map<string, string[]>(specs.map((s) => [s.repo, []]));
-  for (const s of specs) {
-    for (const dep of s.dependsOn) {
-      if (!byRepo.has(dep)) continue;
-      indeg.set(s.repo, (indeg.get(s.repo) ?? 0) + 1);
-      children.get(dep)?.push(s.repo);
-    }
-  }
-  const waves: string[][] = [];
-  let visited = 0;
-  let frontier = [...indeg.entries()]
-    .filter(([, d]) => d === 0)
-    .map(([r]) => r)
-    .sort();
-  while (frontier.length > 0) {
-    waves.push(frontier);
-    visited += frontier.length;
-    const next: string[] = [];
-    for (const r of frontier) {
-      for (const ch of children.get(r) ?? []) {
-        const d = (indeg.get(ch) ?? 1) - 1;
-        indeg.set(ch, d);
-        if (d === 0) next.push(ch);
-      }
-    }
-    frontier = next.sort();
-  }
-  return { waves, cycle: visited !== byRepo.size };
+/** SMT clause that holds when the published major of `dep` is outside the range that `s` accepts. */
+function incompatibleClause(
+  s: RepoReleaseSpec,
+  dep: string,
+  idxByRepo: ReadonlyMap<string, number>,
+): string {
+  const depIdx = idxByRepo.get(dep);
+  if (depIdx === undefined) return "true";
+  const minM = s.minDepMajor[dep] ?? 0;
+  const maxM = s.maxDepMajor[dep] ?? 9999;
+  if (!isNonNegInt(minM) || !isNonNegInt(maxM) || minM > maxM) return "true";
+  return `(or (< pub_repo_${depIdx} ${minM}) (> pub_repo_${depIdx} ${maxM}))`;
 }
 
 function buildCompatibilitySmt2(specs: readonly RepoReleaseSpec[]): string {
@@ -107,7 +89,6 @@ function buildCompatibilitySmt2(specs: readonly RepoReleaseSpec[]): string {
     "(set-logic QF_LIA)",
   ];
   const idxByRepo = new Map<string, number>();
-  const badClauses: string[] = [];
   for (let i = 0; i < specs.length; i++) {
     const s = specs[i];
     if (!s || idxByRepo.has(s.repo)) continue;
@@ -115,22 +96,9 @@ function buildCompatibilitySmt2(specs: readonly RepoReleaseSpec[]): string {
     const maj = isNonNegInt(s.publishedMajor) ? s.publishedMajor : -1;
     lines.push(`(define-fun pub_repo_${i} () Int ${maj < 0 ? "(- 1)" : String(maj)})`);
   }
-  for (const s of specs) {
-    for (const dep of s.dependsOn) {
-      const depIdx = idxByRepo.get(dep);
-      if (depIdx === undefined) {
-        badClauses.push("true");
-        continue;
-      }
-      const minM = s.minDepMajor[dep] ?? 0;
-      const maxM = s.maxDepMajor[dep] ?? 9999;
-      if (!isNonNegInt(minM) || !isNonNegInt(maxM) || minM > maxM) {
-        badClauses.push("true");
-      } else {
-        badClauses.push(`(or (< pub_repo_${depIdx} ${minM}) (> pub_repo_${depIdx} ${maxM}))`);
-      }
-    }
-  }
+  const badClauses = specs.flatMap((s) =>
+    s.dependsOn.map((dep) => incompatibleClause(s, dep, idxByRepo)),
+  );
   lines.push(badClauses.length > 0 ? `(assert (or ${badClauses.join(" ")}))` : "(assert false)");
   lines.push("(check-sat)");
   return lines.join("\n");
@@ -163,7 +131,9 @@ function checkDepRanges(specs: readonly RepoReleaseSpec[], violations: string[])
 }
 
 export function planCrossRepoReleaseTrain(specs: readonly RepoReleaseSpec[]): ReleaseTrainPlan {
-  const { waves, cycle } = topoWaves(specs);
+  const { layers: waves, cyclic: cycle } = topoLayers(
+    specs.map((s) => ({ id: s.repo, dependsOn: s.dependsOn })),
+  );
   const wireViolations = specs.flatMap(checkWireCompatibility);
   checkDepRanges(specs, wireViolations);
   const rollbackOrder = [...waves].reverse().flat();

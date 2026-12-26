@@ -4,6 +4,7 @@
  * Bridges durable run outcomes + persisted `template-weights.json` / `mgm-archive.json`
  * directly into M12 `routeWithConstrainedBandit` so learning artifacts actually govern routing.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import {
   type BanditRouteDecision,
   type BanditRoutingPolicy,
@@ -85,7 +86,7 @@ export function recommendLiveModelRoute(
   const appliedWeightKeys = [
     ...Object.keys(weights?.templateWeights ?? {}),
     ...Object.keys(weights?.modelPriorBonus ?? {}),
-  ].sort();
+  ].sort(byCodeUnit);
   return {
     decision,
     arms,

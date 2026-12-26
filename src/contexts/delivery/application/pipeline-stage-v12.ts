@@ -121,12 +121,11 @@ function computeV12Envelope(
   satisficingVerdict: SatisficingChallengeReport["verdict"],
 ): AssuranceEnvelope {
   const selfHeals = input.receipt.dora?.selfHealCycles ?? 0;
-  const failRate = Math.min(
-    1,
-    Number((0.05 + selfHeals * 0.15 + (input.testsPassed ? 0 : 0.35)).toFixed(2)),
-  );
+  const testPenalty = input.testsPassed ? 0 : 0.35;
+  const failRate = Math.min(1, Number((0.05 + selfHeals * 0.15 + testPenalty).toFixed(2)));
   const touchesProtected = paths.some((p) => PROT_RE.test(p));
-  const sound = input.testsPassed ? (satisficingVerdict === "SOUND_CONTRACT" ? 90 : 70) : 35;
+  const testedScore = satisficingVerdict === "SOUND_CONTRACT" ? 90 : 70;
+  const sound = input.testsPassed ? testedScore : 35;
   const base = computeAssuranceEnvelope({
     estimatedFiles: Math.max(1, paths.length),
     estimatedLocDelta: Math.max(1, loc),

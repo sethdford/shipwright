@@ -7,6 +7,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [20.0.1] — 2026-12-26
+
+The first published release of the 20.0 line. The v20.0.0 tag had a failing check, so it was never published.
+
+### Added
+- `shipwright capabilities --markdown` prints the capability catalog as a table ([#9384](https://github.com/sethdford/shipwright/pull/9384), by @zt90nqm).
+
+### Fixed
+- `shipwright fuzz` refuses a bad `--kind`, `--seed` or `--iterations` value and names it ([#9378](https://github.com/sethdford/shipwright/pull/9378)).
+- A build that proves no acceptance test red says why, and what to do next ([#9324](https://github.com/sethdford/shipwright/pull/9324)).
+- The Solidity audit finds a state change in a nested mapping after an external call ([#9385](https://github.com/sethdford/shipwright/pull/9385)).
+
+### Changed
+- TypeScript 7.1 and the other root dependencies ([#9385](https://github.com/sethdford/shipwright/pull/9385)).
+
+---
+
 ## [20.0.0] — 2026-12-26
 
 Shipwright **20.0.0 — Project GROUNDTRUTH** closes every verified P0 runtime/security bug, intelligence/learning loop gap, live frontier wiring gap, and Dashboard/CLI/CI friction point identified in the 4-track empirical deep bug hunt:

@@ -23,11 +23,13 @@ export interface ParsedModuleInfo {
   readonly isSensitiveSink: boolean;
 }
 
-const IMPORT_RE =
-  /(?:import|export)\s+(?:type\s+)?(?:[^'";]+?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+/** An import or export up to its first string; `importSpecs` decides whether that names a module. */
+const STATIC_IMPORT_RE = /(?:import|export)\s([^'";]*)["']([^"']+)["']/g;
+const FROM_RE = /\sfrom\s+$/;
+const DYNAMIC_IMPORT_RE = /import\(\s*["']([^"']+)["']\s*\)/g;
 const EXPORT_SYM_RE =
   /\bexport\s+(?:async\s+)?(?:function|class|const|let|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
-const SQL_WRITE_RE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|ALTER\s+TABLE)\s+([a-zA-Z_][\w]*)/gi;
+const SQL_WRITE_RE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|ALTER\s+TABLE)\s+([a-z_]\w*)/gi;
 const SLO_TAG_RE = /@slo\s+([a-zA-Z0-9._-]+)/g;
 const SINK_RE =
   /\b(?:execFileSync|execSync|spawnSync|Bun\.spawn|child_process|eval\(|new\s+Function|gh-github-writer|deleteBranch|mergePullRequest)\b/;
@@ -63,16 +65,22 @@ function resolveImportPath(
   return null;
 }
 
+function importSpecs(src: string): string[] {
+  const specs: string[] = [];
+  for (const [, clause = "", spec = ""] of src.matchAll(STATIC_IMPORT_RE)) {
+    const bare = clause.trim() === "" || clause.trim() === "type";
+    if (bare || FROM_RE.test(clause)) specs.push(spec);
+  }
+  for (const [, spec = ""] of src.matchAll(DYNAMIC_IMPORT_RE)) specs.push(spec);
+  return specs;
+}
+
 export function parseSourceModule(file: SourceFileInput): ParsedModuleInfo {
   const clean = stripComments(file.content);
-  const imports = new Set<string>();
+  const imports = new Set(importSpecs(clean));
   const exports = new Set<string>();
   const dbTables = new Set<string>();
   const slos = new Set<string>();
-  for (const m of clean.matchAll(IMPORT_RE)) {
-    const spec = m[1] ?? m[2];
-    if (spec) imports.add(spec);
-  }
   for (const m of clean.matchAll(EXPORT_SYM_RE)) {
     if (m[1]) exports.add(m[1]);
   }
@@ -92,15 +100,27 @@ export function parseSourceModule(file: SourceFileInput): ParsedModuleInfo {
   };
 }
 
+/** Adds one shared node per table or SLO and an edge to it from each module that names it. */
+function linkShared(
+  graph: { readonly nodes: WorldNode[]; readonly edges: WorldEdge[] },
+  from: string,
+  ids: readonly string[],
+  shared: Pick<WorldNode, "kind" | "owner"> & Pick<WorldEdge, "relation">,
+): void {
+  const { relation, ...rest } = shared;
+  for (const id of ids) {
+    if (!graph.nodes.some((n) => n.id === id)) graph.nodes.push({ id, ...rest, incidentCount: 0 });
+    graph.edges.push({ from, to: id, relation });
+  }
+}
+
 export function buildSemanticWorldGraph(files: readonly SourceFileInput[]): WorldGraph {
   const parsed = files.map((f) => ({ input: f, info: parseSourceModule(f) }));
   const knownPaths = new Set(parsed.map((p) => p.info.path));
-  const nodes: WorldNode[] = [];
-  const edges: WorldEdge[] = [];
-  const extraNodes = new Set<string>();
+  const graph = { nodes: [] as WorldNode[], edges: [] as WorldEdge[] };
 
   for (const { input, info } of parsed) {
-    nodes.push({
+    graph.nodes.push({
       id: info.path,
       kind: info.isSensitiveSink ? "taint_sink" : "module",
       owner: input.owner ?? info.path.split("/")[0] ?? "core",
@@ -109,24 +129,20 @@ export function buildSemanticWorldGraph(files: readonly SourceFileInput[]): Worl
     });
     for (const spec of info.imports) {
       const target = resolveImportPath(info.path, spec, knownPaths);
-      if (target) edges.push({ from: info.path, to: target, relation: "imports" });
+      if (target) graph.edges.push({ from: info.path, to: target, relation: "imports" });
     }
-    for (const tbl of info.dbTables) {
-      const id = `table:${tbl}`;
-      if (!extraNodes.has(id)) {
-        extraNodes.add(id);
-        nodes.push({ id, kind: "db_table", owner: "data", incidentCount: 0 });
-      }
-      edges.push({ from: info.path, to: id, relation: "writes_table" });
-    }
-    for (const slo of info.slos) {
-      const id = `slo:${slo}`;
-      if (!extraNodes.has(id)) {
-        extraNodes.add(id);
-        nodes.push({ id, kind: "slo", owner: "sre", incidentCount: 0 });
-      }
-      edges.push({ from: info.path, to: id, relation: "affects_slo" });
-    }
+    linkShared(
+      graph,
+      info.path,
+      info.dbTables.map((t) => `table:${t}`),
+      { kind: "db_table", owner: "data", relation: "writes_table" },
+    );
+    linkShared(
+      graph,
+      info.path,
+      info.slos.map((slo) => `slo:${slo}`),
+      { kind: "slo", owner: "sre", relation: "affects_slo" },
+    );
   }
-  return { nodes, edges };
+  return graph;
 }

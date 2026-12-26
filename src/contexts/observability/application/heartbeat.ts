@@ -40,36 +40,50 @@ const HELP_TEXT = [
   "  --timeout <secs>     Staleness threshold (default: 120)",
 ].join("\n");
 
+const wholeNumber = (text: string, least: number): number | null => {
+  const n = Number(text);
+  return Number.isInteger(n) && n >= least ? n : null;
+};
+
+type HeartbeatDraft = { -readonly [K in keyof Heartbeat]: Heartbeat[K] };
+
+/** Sets one option. Returns what is wrong with its value, or `undefined` for an unknown flag. */
+function setWriteOpt(draft: HeartbeatDraft, flag: string, value: string): string | undefined {
+  switch (flag) {
+    case "--pid": {
+      const pid = wholeNumber(value, 0);
+      draft.pid = pid ?? 0;
+      return pid === null ? "--pid needs a whole number" : "";
+    }
+    case "--issue":
+      draft.issue = wholeNumber(value, 1);
+      return draft.issue === null ? "--issue needs a positive issue number" : "";
+    case "--iteration":
+      draft.iteration = wholeNumber(value, 0);
+      return draft.iteration === null ? "--iteration needs a whole number" : "";
+    case "--stage":
+      draft.stage = value;
+      return "";
+    case "--activity":
+      draft.activity = value;
+      return "";
+    default:
+      return undefined;
+  }
+}
+
 function parseWriteOpts(
   args: readonly string[],
 ): { ok: true; value: Heartbeat } | { ok: false; error: string } {
-  let pid = 0;
-  let issue: number | null = null;
-  let stage: string | null = null;
-  let iteration: number | null = null;
-  let activity = "";
+  const draft: HeartbeatDraft = { pid: 0, issue: null, stage: null, iteration: null, activity: "" };
   for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--pid" && args[i + 1]) {
-      const v = Number(args[++i]);
-      if (!Number.isInteger(v) || v < 0) return { ok: false, error: "--pid needs a whole number" };
-      pid = v;
-    } else if (a === "--issue" && args[i + 1]) {
-      const v = Number(args[++i]);
-      if (!Number.isInteger(v) || v < 1) {
-        return { ok: false, error: "--issue needs a positive issue number" };
-      }
-      issue = v;
-    } else if (a === "--stage" && args[i + 1]) stage = args[++i] ?? null;
-    else if (a === "--iteration" && args[i + 1]) {
-      const v = Number(args[++i]);
-      if (!Number.isInteger(v) || v < 0) {
-        return { ok: false, error: "--iteration needs a whole number" };
-      }
-      iteration = v;
-    } else if (a === "--activity" && args[i + 1]) activity = args[++i] ?? "";
+    const value = args[i + 1];
+    if (!value) continue;
+    const problem = setWriteOpt(draft, args[i] ?? "", value);
+    if (problem) return { ok: false, error: problem };
+    if (problem === "") i++;
   }
-  return { ok: true, value: { pid, issue, stage, iteration, activity } };
+  return { ok: true, value: draft };
 }
 
 async function handleWrite(

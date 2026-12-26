@@ -41,7 +41,7 @@ export interface ShadowEquivReport {
   readonly reportDigest: string;
 }
 
-const VALID_SMT_IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const VALID_SMT_IDENT = /^[a-zA-Z_]\w*$/;
 
 function percentile99(values: readonly number[]): number {
   if (values.length === 0) return 0;
