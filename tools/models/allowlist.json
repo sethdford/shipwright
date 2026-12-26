@@ -16,7 +16,7 @@
   "lines": [
     {
       "file": ".github/workflows/review-remediation.yml",
-      "contains": "REMEDIATION_MODEL=\"claude-sonnet-5-5\""
+      "contains": "REMEDIATION_MODEL=\"claude-sonnet-5-6\""
     }
   ]
 }

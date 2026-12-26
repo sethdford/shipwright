@@ -15,7 +15,7 @@ describe("multi-model ROI router and cross-family adversarial reviewer", () => {
 
   test("routes fast/cheap models for triage and uses ROI history when sampleCount >= 3", () => {
     const fast = selectModelForStage("triage", "S", ["anthropic", "openai", "google"]);
-    expect(fast.model).toBe("gpt-6-luna");
+    expect(fast.model).toBe("haiku");
 
     const roiWinner = selectModelForStage(
       "build",

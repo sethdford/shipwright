@@ -169,6 +169,8 @@ export interface PipelineState {
   readonly lockedTestsReplaced?: string;
   /** Checks that failed, got no change, and passed when run again. The PR then waits for a person. */
   readonly passedOnRerun?: string;
+  /** Why a PR that the steward changed got no new clearance (ADR-0087). It then waits for a person. */
+  readonly notRechecked?: string;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;

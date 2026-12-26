@@ -3,10 +3,12 @@ import { ok, type Result } from "../../../shared/kernel/result";
 import { cutDiffNote } from "../domain/cut-diff";
 import { renderPersonNotes } from "../domain/person-notes";
 import type { PipelineState } from "../domain/pipeline-types";
+import { EVIDENCE_RULE } from "../domain/review-evidence";
 import { lockedTestConcerns, lockedTestGaps, lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, alsoSpent, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { type AgentRoleName, REVIEW_MAX_TURNS, type TeamPlan } from "../domain/team-planner";
+import { loadEvidenceMap } from "./pipeline-evidence";
 import { closeNamedGaps } from "./pipeline-review-gaps";
 import { type ReviewerPassSpec, runReviewerPass } from "./pipeline-reviewer-pass";
 import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
@@ -14,13 +16,14 @@ import { runTest } from "./pipeline-stage-test";
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [stat, diff, files, plan, dod, lock] = await Promise.all([
+  const [stat, diff, files, plan, dod, lock, evidence] = await Promise.all([
     ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
     ctx.ports.git.changedFiles?.(ctx.repoRoot, state.baseBranch) ?? null,
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/dod.md`),
     ctx.ports.artifacts.read(`${artDir}/acceptance-lock.json`),
+    loadEvidenceMap(state, ctx),
   ]);
   return [
     `Goal: ${state.goal}`,
@@ -29,6 +32,7 @@ async function buildReviewData(state: PipelineState, ctx: StageContext): Promise
     plan.ok ? `Plan:\n${plan.value}` : "",
     dod.ok ? `Definition of Done:\n${dod.value}` : "",
     lockedTestsNote(lock.ok ? lock.value : null),
+    evidence,
     `Diff stat:\n${stat}`,
     diff ? `Diff:\n${diff}` : "",
     cutDiffNote(diff ?? "", files ?? []),
@@ -87,7 +91,7 @@ function specOf(
 ): ReviewerPassSpec {
   const role = team.roles.find((r) => r.role === reviewer.role);
   return {
-    prompt: reviewer.prompt,
+    prompt: `${reviewer.prompt} ${EVIDENCE_RULE}`,
     data,
     artifactName: reviewer.artifactName,
     failPrefix: reviewer.failPrefix,
@@ -167,6 +171,7 @@ async function askSecondReviewer(data: string, ctx: StageContext): Promise<Stage
   if (!second) return ok({});
   const pass = await runReviewerPass(ctx, {
     ...SECOND_REVIEWER,
+    prompt: `${SECOND_REVIEWER.prompt} ${EVIDENCE_RULE}`,
     ...{ agent: second.agent, model: second.model, data },
     ...{ effort: "high", allowedTools: [], maxTurns: 1 },
   });

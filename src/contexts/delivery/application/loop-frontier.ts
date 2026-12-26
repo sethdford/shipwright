@@ -18,7 +18,7 @@ import {
   recordMemoryTrace,
   renderMemTraceSection,
 } from "../domain/mem-trace";
-import { buildZeroDiffDiagnostic } from "../domain/probe-critic";
+import { buildZeroDiffDiagnostic, criticDetails } from "../domain/probe-critic";
 import type { IterationSnapshot } from "../domain/progress";
 import type { OpenLoopFailure } from "../lesson-ports";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
@@ -202,6 +202,7 @@ function refuseCandidate(
     ctx.emit(
       `  ⚠ Probe critic rejected (${ctx.probeRounds}/${MAX_PROBE_ROUNDS}) — resuming: ${check.verdict.summary}`,
     );
+    for (const line of criticDetails(check.verdict)) ctx.emit(line);
     return { accepted: false, state };
   }
   ctx.emit(`✗ Circuit breaker tripped (probe critic rejected after ${ctx.probeRounds} rounds).`);
@@ -235,6 +236,7 @@ export async function verifyCandidateWithProbeCritic(
   };
   if (check.decision.action === "accept") {
     ctx.emit(`  ✓ Probe critic approved (round ${ctx.probeRounds}/${MAX_PROBE_ROUNDS})`);
+    for (const line of criticDetails(check.verdict)) ctx.emit(line);
     return { accepted: true, state: nextState };
   }
   return refuseCandidate(nextState, check, ctx);

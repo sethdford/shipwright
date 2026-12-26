@@ -16,6 +16,7 @@ import { PLANNING_MAX_TURNS } from "../domain/team-planner";
 import { buildWithObjection } from "./pipeline-build-objection";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
+import { keepBuildEvidence } from "./pipeline-evidence";
 import { buildSubtasksFirst } from "./pipeline-frontier-build";
 import { passesHiddenTests } from "./pipeline-hidden-tests";
 import { describeRepair } from "./pipeline-lessons";
@@ -225,6 +226,7 @@ async function applyWinner(
   const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, b.baseSha, dir, msg);
   if (!applied.ok) return applied;
   ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
+  if (applied.value.applied) await keepBuildEvidence(state, winner.output, ctx);
   const updates = applied.value.applied
     ? await describeRepair(state, ctx, b.baseSha, winner.output)
     : {};

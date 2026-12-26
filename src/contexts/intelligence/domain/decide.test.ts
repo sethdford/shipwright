@@ -78,7 +78,7 @@ describe("decideRoute", () => {
     expect(fromSonnet.difficulty.tier).toBe("medium");
     expect(fromSonnet.applied.model).toBe("opus");
     const fromFullId = decideRoute(
-      req("docs: fix typo", { escalateFrom: "claude-sonnet-5-5" }),
+      req("docs: fix typo", { escalateFrom: "claude-sonnet-5-6" }),
       [],
     );
     expect(fromFullId.applied.model).toBe("opus");

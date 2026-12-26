@@ -254,7 +254,7 @@ jobs:
           else
             # Install Claude Code for triage (lightweight, cached by npm)
             if ! command -v claude &>/dev/null; then
-              npm install -g @anthropic-ai/claude-code@2.1.301 2>/dev/null || true
+              npm install -g @anthropic-ai/claude-code@2.1.358 2>/dev/null || true
             fi
 
             # W2-07: the triage model is the haiku alias from config/models.json. A null or missing alias is an error,
@@ -493,7 +493,7 @@ jobs:
         if: steps.allowed.outputs.asked == 'true'
         run: |
           bun install --frozen-lockfile --ignore-scripts
-          npm install -g @anthropic-ai/claude-code@2.1.301
+          npm install -g @anthropic-ai/claude-code@2.1.358
           scripts/ci/agent-sandbox-setup.sh
 
       - name: Split the issue
@@ -616,7 +616,7 @@ jobs:
 
       - name: Install Claude Code
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.301
+          npm install -g @anthropic-ai/claude-code@2.1.358
 
       - name: Install agent sandbox (bubblewrap, socat; AppArmor on Ubuntu 24.04) (#8614)
         # Agents refuse to start without the sandbox (sandbox.failIfUnavailable). This step fails the job

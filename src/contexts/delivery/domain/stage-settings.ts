@@ -53,7 +53,14 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   test: ["coverage_min", "close_gaps"],
   review: ["model"],
   compound_quality: ["adversarial", "max_cycles", "model"],
-  steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],
+  steward: [
+    "model",
+    "max_rounds",
+    "max_iterations",
+    "wait_timeout_s",
+    "poll_interval_s",
+    "recheck",
+  ],
   merge: ["auto_merge"],
   validate: ["smoke_cmd", "health_url"],
   monitor: [

@@ -120,7 +120,10 @@ function world(agent: (clone: string) => void, over: Record<string, unknown> = {
     baseMerge: new GitBaseMerge(runner, vars()),
     handoff: new ScriptPatchHandoff(runner, vars(), SCRIPTS),
     steward: { reader: reader(), queue: createInMemoryDurability(() => 0).queue },
-    artifacts: { read: async () => err({ kind: "not_found", message: "none" }) },
+    artifacts: {
+      read: async () => err({ kind: "not_found", message: "none" }),
+      write: async () => ok(undefined),
+    },
     loopRunner: {
       runBuildLoop: async (req: { repoDir: string; goal: string }) => {
         seen.goals.push(req.goal);
@@ -250,7 +253,7 @@ describe("the base moves right before the merge", () => {
   test("the steward resolves it, and an approval of the old commit no longer counts", async () => {
     mergeElsewhere("limits.ts", "export const LIMIT = 20;\nexport const NAME = 'b';\n");
     const receipt = JSON.stringify({ commitSha: remoteHead(), verification: {} });
-    const artifacts = { read: async () => ok(receipt) };
+    const artifacts = { read: async () => ok(receipt), write: async () => ok(undefined) };
     const { ctx, seen, emitted } = world(resolve, { artifacts });
     const r = await runMergeStage(state({ stewardDone: true, approvedStage: "merge" }), ctx);
     expect(r).toMatchObject({ ok: true, value: { needsApproval: true, costUsd: 0.5 } });

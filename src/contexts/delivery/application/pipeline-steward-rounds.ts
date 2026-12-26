@@ -12,6 +12,7 @@ import { branchRejectedReason } from "../domain/push-rejection";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import { addUsage, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { conflictBrief, type FixBrief } from "../domain/steward-brief";
+import { keepBuildEvidence } from "./pipeline-evidence";
 import { loopCostCap } from "./pipeline-run-budget";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
@@ -98,6 +99,7 @@ async function agentRound(
     if (!applied.ok) return spent(applied.error);
     const { applied: changed, sha } = applied.value;
     if (!changed || !sha) return err({ ...NO_CHANGE, usage });
+    await keepBuildEvidence(state, built.value.output, ctx);
     return ok({ sha, usage });
   } finally {
     await ctx.ports.handoff.cleanup(clone.value);

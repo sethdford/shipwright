@@ -46,6 +46,8 @@ test("so is one that ran out of turns, was refused, or answered with an API erro
   };
   expect(await kind({ subtype: "error_max_turns", is_error: true })).toBe("max_turns");
   expect(await kind({ subtype: "success", stop_reason: "refusal", result: "" })).toBe("refusal");
+  const broken = { subtype: "success", stop_reason: "schema_enforcement_failed", result: "{}" };
+  expect(await kind(broken)).toBe("schema");
   const busy = { subtype: "success", is_error: true, result: "API Error: 529 overloaded" };
   expect(await kind(busy)).toBe("transient");
 });

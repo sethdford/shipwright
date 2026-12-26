@@ -5,13 +5,13 @@ import { auditDiffIntegrity } from "../domain/proof-receipt";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
+import { runStewardAndRecheck } from "./pipeline-recheck";
 import { runReview } from "./pipeline-review";
 import { runMonitorStage } from "./pipeline-stage-canary";
 import type { StageResult } from "./pipeline-stage-intake";
 import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
-import { runStewardStage } from "./pipeline-stage-steward";
 import { runCoreStage, type StageContext } from "./pipeline-stages";
 import { runTestAndCloseGaps } from "./pipeline-test-gaps";
 
@@ -132,7 +132,7 @@ export async function executePipelineStage(
   }
   if (stage === "proof") return runProofStage(state, ctx);
   if (stage === "pr") return runPr(state, ctx);
-  if (stage === "steward") return runStewardStage(state, ctx);
+  if (stage === "steward") return runStewardAndRecheck(state, ctx, executePipelineStage);
   if (stage === "merge") return runMergeStage(state, ctx);
   if (stage === "deploy") return runDeployStage(state, ctx);
   if (stage === "validate") return runValidateStage(state, ctx);

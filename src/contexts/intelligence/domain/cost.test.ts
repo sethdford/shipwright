@@ -10,12 +10,12 @@ import { summarizeContextEfficiency, summarizeCosts, summarizeOutcomes } from ".
 
 describe("cost domain", () => {
   test("resolves model tiers and calculates token costs accurately", () => {
-    expect(resolveModelTier("claude-opus-5-5")).toBe("opus");
+    expect(resolveModelTier("claude-opus-5-6")).toBe("opus");
     expect(resolveModelTier("claude-sonnet-4-6")).toBe("sonnet");
     expect(resolveModelTier("claude-haiku-4-5")).toBe("haiku");
     expect(resolveModelTier("unknown-model")).toBe("sonnet");
-    // 50k input ($5/M = 0.25) + 10k output ($25/M = 0.25) = 0.50
-    expect(calculateTokenCost(50_000, 10_000, "opus", DEFAULT_MODEL_PRICING)).toBe(0.5);
+    // 50k input ($4/M = 0.20) + 10k output ($20/M = 0.20) = 0.40
+    expect(calculateTokenCost(50_000, 10_000, "opus", DEFAULT_MODEL_PRICING)).toBe(0.4);
   });
 
   test("evaluates daily budget fail-closed with shared cap semantics", () => {

@@ -93,6 +93,6 @@ describe("cost token count validation", () => {
     expect(a.out).toMatch(/\d/);
     const b = await run(store, ["calculate", "50000", "10000", "opus"]);
     expect(b.code).toBe(0);
-    expect(b.out).toContain("0.5000");
+    expect(b.out).toContain("0.4000");
   });
 });

@@ -162,7 +162,8 @@ export function isCleanSuccess(r: SDKResultMessage | undefined): r is Success {
     r?.subtype === "success" &&
     !r.is_error &&
     r.stop_reason !== "refusal" &&
-    r.stop_reason !== "max_tokens"
+    r.stop_reason !== "max_tokens" &&
+    r.stop_reason !== "schema_enforcement_failed"
   );
 }
 

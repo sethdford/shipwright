@@ -20,9 +20,9 @@ source "$SCRIPT_DIR/lib/models.sh"
 
 # ─── Resolver ────────────────────────────────────────────────────────────────
 print_test_section "resolver: aliases and listed IDs"
-assert_eq "alias opus resolves to its full ID" "claude-opus-5-5" "$(models_resolve opus)"
+assert_eq "alias opus resolves to its full ID" "claude-opus-5-6" "$(models_resolve opus)"
 assert_eq "alias haiku resolves to its full ID" "claude-haiku-5-5" "$(models_resolve haiku)"
-assert_eq "a listed full ID passes through" "claude-sonnet-5-5" "$(models_resolve claude-sonnet-5-5)"
+assert_eq "a listed full ID passes through" "claude-sonnet-5-6" "$(models_resolve claude-sonnet-5-6)"
 assert_eq "the default alias is sonnet" "sonnet" "$(models_default_alias)"
 
 print_test_section "resolver: fails closed for unknown, empty, missing and malformed input"
@@ -41,12 +41,12 @@ assert_eq "a malformed models file fails" "1" "$(SW_MODELS_FILE="$bad_dir/malfor
 assert_eq "a models file without .aliases fails" "1" "$(SW_MODELS_FILE="$bad_dir/no-aliases.json" mdl_rc opus)"
 
 print_test_section "resolver: alias values must be non-empty strings matching ^claude-[a-z0-9-]+\$"
-for bad_value in '123' '{"x":1}' '"  claude-opus-5-5"' '"gpt-4"' '""' '"claude-OPUS"' 'null' '["claude-opus-5-5"]'; do
+for bad_value in '123' '{"x":1}' '"  claude-opus-5-6"' '"gpt-4"' '""' '"claude-OPUS"' 'null' '["claude-opus-5-6"]'; do
     printf '{"aliases":{"opus":%s}}' "$bad_value" > "$bad_dir/bad-value.json"
     assert_eq "alias value $bad_value is refused" "1" "$(SW_MODELS_FILE="$bad_dir/bad-value.json" mdl_rc opus)"
 done
-printf '{"aliases":{"opus":"claude-opus-5-5"}}' > "$bad_dir/good-value.json"
-assert_eq "a well-formed alias value is accepted" "claude-opus-5-5" "$(SW_MODELS_FILE="$bad_dir/good-value.json" models_resolve opus)"
+printf '{"aliases":{"opus":"claude-opus-5-6"}}' > "$bad_dir/good-value.json"
+assert_eq "a well-formed alias value is accepted" "claude-opus-5-6" "$(SW_MODELS_FILE="$bad_dir/good-value.json" models_resolve opus)"
 
 # ─── Launcher: what claude receives ──────────────────────────────────────────
 bin="$TEST_TEMP_DIR/bin"
@@ -72,19 +72,19 @@ argv_of() { tr '\0' '\n' < "$rec.argv" 2>/dev/null; }
 
 print_test_section "launcher: --model is resolved and required"
 assert_eq "an alias is accepted and sent as its full ID" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model opus)"
-assert_contains "the full ID reaches claude" "$(argv_of)" "claude-opus-5-5"
+assert_contains "the full ID reaches claude" "$(argv_of)" "claude-opus-5-6"
 assert_eq "an unknown --model is refused" "1" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model gpt-4)"
 assert_eq "--model=null is refused" "1" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model=null)"
 assert_eq "an empty --model is refused" "1" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model "")"
-assert_eq "a call with no --model gets the default alias (claude-sonnet-5-5)" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi)"
-assert_contains "the injected default is the sonnet ID" "$(argv_of)" "claude-sonnet-5-5"
+assert_eq "a call with no --model gets the default alias (claude-sonnet-5-6)" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi)"
+assert_contains "the injected default is the sonnet ID" "$(argv_of)" "claude-sonnet-5-6"
 
 print_test_section "launcher: --fallback-model is resolved, and dropped when it equals the model"
 assert_eq "a fallback alias is resolved" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model opus --fallback-model sonnet)"
-assert_contains "the fallback reaches claude as a full ID" "$(argv_of)" "claude-sonnet-5-5"
+assert_contains "the fallback reaches claude as a full ID" "$(argv_of)" "claude-sonnet-5-6"
 assert_eq "an unlisted --fallback-model is refused" "1" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model opus --fallback-model claude-opus-4-1)"
 assert_eq "an unlisted --fallback-model=VALUE is refused" "1" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model opus --fallback-model=claude-opus-4-1)"
-assert_eq "a fallback equal to the model (alias vs full ID) is dropped" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model claude-sonnet-5-5 --fallback-model sonnet)"
+assert_eq "a fallback equal to the model (alias vs full ID) is dropped" "0" "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model claude-sonnet-5-6 --fallback-model sonnet)"
 assert_eq "the dropped fallback is not sent" "no" "$(if grep -aF -- '--fallback-model' "$rec.argv" >/dev/null 2>&1; then echo yes; else echo no; fi)"
 
 print_test_section "launcher: no ambient model override reaches claude"

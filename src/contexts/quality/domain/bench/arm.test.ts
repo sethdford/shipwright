@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { expandArgv, parseArms } from "./arm";
 
-const cc = { id: "claude-code", kind: "claude-code", model: "claude-opus-5-5", estimateUsd: 2 };
+const cc = { id: "claude-code", kind: "claude-code", model: "claude-opus-5-6", estimateUsd: 2 };
 const sw = {
   id: "shipwright-k3",
   kind: "shipwright",
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   attempts: 3,
   estimateUsd: 9,
 };
