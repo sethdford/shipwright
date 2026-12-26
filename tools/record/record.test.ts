@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { classifyIssue, HARDER_LABEL } from "./classify";
+import { classifyIssue, FRESH_LABEL, HARDER_LABEL } from "./classify";
 import { allPages, collectIssues, type GitHubGet, parseRunEvents, patiently } from "./collect";
-import { chooseNext, type FeedView, lastBlocked } from "./feed";
+import { chooseNext, type FeedView, lastBlocked, onlyIssues, QUEUE_LABEL, withLabel } from "./feed";
 import { readFlags } from "./flags";
-import { buildRecord, interval, renderMarkdown } from "./summary";
+import { buildRecord, FRESH_WORDS, interval, renderMarkdown } from "./summary";
 import type { RawComment, RawIssue, RawPr, RawRun, RunEvent } from "./types";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 23, 12, minute)).toISOString();
@@ -137,6 +137,15 @@ describe("one line of the record", () => {
     expect(classifyIssue(issue({ labelled: labelled(-1) }), merged)?.group).toBe("harder");
     expect(classifyIssue(issue({ labelled: labelled(5) }), merged)?.group).toBe("main");
   });
+
+  test("the fresh set is fixed before the first run", () => {
+    const labelled = (minute: number) => [{ label: FRESH_LABEL, at: at(minute) }];
+    expect(classifyIssue(issue({ labelled: labelled(-1) }), merged)).toMatchObject({
+      group: "main",
+      fresh: true,
+    });
+    expect(classifyIssue(issue({ labelled: labelled(5) }), merged)?.fresh).toBe(false);
+  });
 });
 
 describe("the whole record", () => {
@@ -165,6 +174,16 @@ describe("the whole record", () => {
     const later = buildRecord("o/r", "2026-11-26", Date.parse(at(0)) + 8 * 86_400_000, lines);
     expect(later.last7Days).toMatchObject({ tried: 0, ratePercent: null, intervalPercent: null });
     expect(later.last30Days.tried).toBe(2);
+  });
+
+  test("the fresh set has its own row and stays in the main rate", () => {
+    const labelled = [{ label: FRESH_LABEL, at: at(-9) }];
+    const more = [...lines, line({ number: 13, labelled })];
+    const withFresh = buildRecord("o/r", "2026-11-26", Date.parse(at(59)), more);
+    expect(withFresh.fresh).toMatchObject({ tried: 1, mergedAlone: 1 });
+    expect(withFresh.all.tried).toBe(3);
+    expect(renderMarkdown(withFresh)).toContain(`| ${FRESH_WORDS} | 1 | 1 |`);
+    expect(renderMarkdown(record)).not.toContain(FRESH_WORDS);
   });
 
   test("the page says the count first and a title cannot add markup", () => {
@@ -305,6 +324,16 @@ describe("the queue", () => {
     expect(chooseNext({ ...view, queued: [] }).issue).toBeNull();
     expect(chooseNext({ ...view, activeRuns: 1 }).issue).toBeNull();
     expect(chooseNext({ ...view, waitingToStart: 1 }).issue).toBeNull();
+  });
+
+  test("a pull request with the label is not an issue that waits", () => {
+    expect(onlyIssues([{ number: 1, pull_request: {} }, { number: 2 }])).toEqual([{ number: 2 }]);
+  });
+
+  test("can be held to one label", () => {
+    const [a, b] = [{ labels: [{ name: QUEUE_LABEL }] }, { labels: [{ name: FRESH_LABEL }] }];
+    expect(withLabel([a, b], FRESH_LABEL)).toEqual([b]);
+    expect(withLabel([a, b])).toEqual([a, b]);
   });
 
   test("rests for a day after the model account stopped a run", () => {

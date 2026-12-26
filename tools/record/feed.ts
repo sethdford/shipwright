@@ -2,7 +2,9 @@
  * Which queued issue the pipeline should try next (ADR-0056). Prints one issue number, or nothing.
  * Only reads: shipwright-feed.yml puts the label on, and the dispatcher's own gates still decide.
  *
- *   bun tools/record/feed.ts --repo owner/name [--events events.jsonl]
+ *   bun tools/record/feed.ts --repo owner/name [--events events.jsonl] [--only label]
+ *
+ * `--only` leaves out queued issues without that label.
  */
 import { readFileSync } from "node:fs";
 import { allPages, ghGet } from "./collect";
@@ -39,6 +41,19 @@ export function chooseNext(view: FeedView): FeedChoice {
   return { issue, why: `oldest of ${view.queued.length} queued` };
 }
 
+interface Labelled {
+  readonly labels?: readonly { readonly name?: string }[];
+}
+
+export function withLabel<T extends Labelled>(issues: readonly T[], label?: string): T[] {
+  return issues.filter((i) => !label || i.labels?.some((l) => l.name === label));
+}
+
+/** GitHub lists pull requests as issues too, to a token that may read them. */
+export function onlyIssues<T extends { readonly pull_request?: unknown }>(list: readonly T[]): T[] {
+  return list.filter((i) => !i.pull_request);
+}
+
 export function lastBlocked(jsonl: string): number | null {
   let last: number | null = null;
   for (const line of jsonl.split("\n")) {
@@ -54,10 +69,12 @@ export function lastBlocked(jsonl: string): number | null {
 }
 
 async function main(): Promise<void> {
-  const { repo, events } = readFlags(process.argv.slice(2), ["repo", "events"]);
+  const { repo, events, only } = readFlags(process.argv.slice(2), ["repo", "events", "only"]);
   if (!repo) throw new Error("--repo owner/name is required");
-  const open = (label: string) =>
-    allPages(ghGet, `repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}`);
+  const open = async (label: string) =>
+    onlyIssues(
+      await allPages(ghGet, `repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}`),
+    );
   const runs = `repos/${repo}/actions/workflows/shipwright-pipeline.yml/runs`;
   const [queued, started, ...active] = await Promise.all([
     open(QUEUE_LABEL),
@@ -71,7 +88,7 @@ async function main(): Promise<void> {
     (list) => !list.some((c) => /SHIPWRIGHT-(?:DISPATCHED|RUN-ID):/.test(String(c.body))),
   );
   const choice = chooseNext({
-    queued: queued.map((i) => Number(i.number)),
+    queued: withLabel(queued, only).map((i) => Number(i.number)),
     activeRuns: active.reduce((sum, r) => sum + Number(r.total_count), 0),
     waitingToStart: waiting.length,
     lastBlockedMs: events ? lastBlocked(readFileSync(events, "utf8")) : null,

@@ -1,14 +1,16 @@
 name: Shipwright Feed
 
 # Keeps the merge record fed (ADR-0056): twice a day, gives the pipeline the oldest open issue with
-# the `record:queue` label, one at a time. It only adds the `shipwright` label; the scheduled
-# dispatcher starts the run, behind the safety gates. Nothing is added while a run is going or for a
-# day after the model account stopped a run.
+# the `record:queue` label, one at a time. Queued issues of the fresh set (`record:fresh`) don't wait for
+# those two times: the next one follows as soon as nothing runs, and the $25 daily budget sets the pace.
+# It only adds the `shipwright` label; the scheduled dispatcher starts the run, behind the safety gates.
+# Nothing is added while a run is going or for a day after the model account stopped a run.
 # Off switch: set the repository variable SHIPWRIGHT_FEED to `off`.
 on:
   schedule:
     - cron: "20 5 * * *"
     - cron: "20 17 * * *"
+    - cron: "5,35 * * * *" # the fresh set only
   workflow_dispatch: {}
 
 permissions:
@@ -44,8 +46,14 @@ jobs:
         run: scripts/ci/state-sync.sh restore
 
       - name: Queue the next issue
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          NEXT=$(bun tools/record/feed.ts --repo "$GITHUB_REPOSITORY" --events "$HOME/.shipwright/events.jsonl")
+          ONLY=()
+          if [[ "$SCHEDULE" == "5,35 * * * *" ]]; then
+            ONLY=(--only record:fresh)
+          fi
+          NEXT=$(bun tools/record/feed.ts --repo "$GITHUB_REPOSITORY" --events "$HOME/.shipwright/events.jsonl" "${ONLY[@]}")
           if [[ -z "$NEXT" ]]; then
             exit 0
           fi

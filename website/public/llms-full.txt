@@ -4796,6 +4796,7 @@ Shipwright works on issues in its own repository. This page counts every one it 
 
 - **Tried** means a pipeline run was started for the issue. GitHub's own list of runs decides that, so a failed run can't be left out. An issue counts once, however many runs it took.
 - **A big issue that was split** into small ones also counts once. It merged with no help only when every piece did.
+- **The fresh set** is 20 issues picked from December 26, 2026, before any of them ran, to see how the current Shipwright does. They count in "All" as well.
 - **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
 - **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
 - **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.
@@ -6362,7 +6363,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
 | `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Once a day, file an issue for each fixable cause that stopped pipeline runs (at most 3, none while 3 are open) |
-| `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue`, for the [merge record](/shipwright/record/) |
+| `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue` (issues also labelled `record:fresh` follow as soon as nothing runs), for the [merge record](/shipwright/record/) |
 | `split:ok` (issue label) | absent | present | none | Split this big issue into small ones that run one after the other and may spend $36 together |
 | `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |
 | `SW_ENV_CACHE` | `on` | `on`, `off` | none | The daemon installs the project's packages in each new worktree and keeps a copy for the next one; it tells the pipeline so with `SW_PREPARE_ENV` (`full` or `restore`) |
