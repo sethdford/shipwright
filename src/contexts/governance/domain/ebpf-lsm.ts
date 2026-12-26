@@ -107,32 +107,50 @@ function isPathDenied(norm: string, deniedPrefixes: readonly string[]): boolean 
   );
 }
 
-export function evaluateEbpfLsmEvent(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): LsmVerdict {
-  let allowed = false;
-  let reason = "default-deny";
-  if (ev.hook === "bprm_check_security") {
-    const bin = normalizePath(ev.binary ?? "");
-    allowed = Boolean(bin) && policy.allowedBinaries.map(normalizePath).includes(bin);
-    reason = allowed ? `execve allowed: ${bin}` : `execve denied: ${bin || "<empty>"}`;
-  } else if (ev.hook === "file_open") {
-    const norm = normalizePath(ev.path ?? "");
-    allowed = !isPathDenied(norm, policy.deniedPathPrefixes);
-    reason = allowed ? `file_open allowed: ${norm}` : `file_open denied protected path: ${norm}`;
-  } else if (ev.hook === "socket_connect") {
-    const ip = (ev.remoteIp ?? "").trim();
-    const v4 = parseStrictIpv4(ip);
-    if (policy.blockMetadataImds && isImdsIp(ip)) {
-      reason = `socket_connect denied cloud metadata IMDS: ${ip}`;
-    } else if (v4 !== null) {
-      allowed = policy.allowedEgressCidrs.some((c) => {
-        const parsed = parseCidr(c);
-        return parsed !== null && (v4 & parsed.mask) >>> 0 === parsed.net;
-      });
-      reason = allowed ? `socket_connect allowed: ${ip}` : `socket_connect denied egress: ${ip}`;
-    } else {
-      reason = `socket_connect denied non-canonical IP: ${ip}`;
-    }
+type Ruling = Pick<LsmVerdict, "allowed" | "reason">;
+
+function ruleOnExec(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): Ruling {
+  const bin = normalizePath(ev.binary ?? "");
+  const allowed = Boolean(bin) && policy.allowedBinaries.map(normalizePath).includes(bin);
+  const reason = allowed ? `execve allowed: ${bin}` : `execve denied: ${bin || "<empty>"}`;
+  return { allowed, reason };
+}
+
+function ruleOnOpen(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): Ruling {
+  const norm = normalizePath(ev.path ?? "");
+  const allowed = !isPathDenied(norm, policy.deniedPathPrefixes);
+  const reason = allowed
+    ? `file_open allowed: ${norm}`
+    : `file_open denied protected path: ${norm}`;
+  return { allowed, reason };
+}
+
+function ruleOnConnect(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): Ruling {
+  const ip = (ev.remoteIp ?? "").trim();
+  if (policy.blockMetadataImds && isImdsIp(ip)) {
+    return { allowed: false, reason: `socket_connect denied cloud metadata IMDS: ${ip}` };
   }
+  const v4 = parseStrictIpv4(ip);
+  if (v4 === null) {
+    return { allowed: false, reason: `socket_connect denied non-canonical IP: ${ip}` };
+  }
+  const allowed = policy.allowedEgressCidrs.some((c) => {
+    const parsed = parseCidr(c);
+    return parsed !== null && (v4 & parsed.mask) >>> 0 === parsed.net;
+  });
+  const reason = allowed ? `socket_connect allowed: ${ip}` : `socket_connect denied egress: ${ip}`;
+  return { allowed, reason };
+}
+
+function ruleOn(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): Ruling {
+  if (ev.hook === "bprm_check_security") return ruleOnExec(policy, ev);
+  if (ev.hook === "file_open") return ruleOnOpen(policy, ev);
+  if (ev.hook === "socket_connect") return ruleOnConnect(policy, ev);
+  return { allowed: false, reason: "default-deny" };
+}
+
+export function evaluateEbpfLsmEvent(policy: EbpfLsmPolicy, ev: RuntimeSyscallEvent): LsmVerdict {
+  const { allowed, reason } = ruleOn(policy, ev);
   const auditDigest = sha256Hex(JSON.stringify([policy.policyId, ev.hook, allowed, reason]));
   return { allowed, hook: ev.hook, reason, auditDigest };
 }

@@ -38,7 +38,7 @@ export interface ExploitWitness {
   readonly pocDigest: string;
 }
 
-const VALID_VAR_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const VALID_VAR_RE = /^[a-zA-Z_]\w*$/;
 
 function validateTarget(target: ConcolicTarget): string {
   const safeId = target.targetId.replace(/[\r\n]/g, " ").trim();
@@ -96,8 +96,7 @@ export function buildConcolicQueries(target: ConcolicTarget): readonly ConcolicQ
 /** Parses Z3 `(define-fun name () Int|Bool value)` lines including negative `(- 5)` literals. */
 export function parseZ3ModelWitness(stdout: string): Readonly<Record<string, number | boolean>> {
   const out: Record<string, number | boolean> = {};
-  const re =
-    /\(define-fun\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+\(\)\s+(Int|Bool)\s+(\(-\s*\d+\)|[^\s()]+)\s*\)/g;
+  const re = /\(define-fun\s+([a-zA-Z_]\w*)\s+\(\)\s+(Int|Bool)\s+(\(-\s*\d+\)|[^\s()]+)\s*\)/g;
   for (const m of stdout.matchAll(re)) {
     const name = m[1];
     const sort = m[2];

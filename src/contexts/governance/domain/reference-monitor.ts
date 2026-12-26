@@ -213,18 +213,15 @@ const FENCE_TOKEN_RE = /^fence:[a-zA-Z0-9_-]{8,}:epoch:[1-9]\d*$/;
 const V16_V18_MUTATING_RE =
   /(ops_plan|runtime_attest|autopilot_verify|migrate_verify|iac_audit|rollback|remediate|quarantine)/;
 
+function pathsIn(val: unknown): string[] {
+  const items: unknown[] = Array.isArray(val) ? val : [val];
+  return items.filter((x): x is string => typeof x === "string" && x.trim() !== "");
+}
+
+/** The first protected path among the arguments, or else the first path. */
 function extractTargetPath(args: Record<string, unknown>): string | undefined {
-  let first: string | undefined;
-  for (const key of PATH_ARG_KEYS) {
-    const val = args[key];
-    const items = typeof val === "string" ? [val] : Array.isArray(val) ? val : [];
-    for (const item of items) {
-      if (typeof item !== "string" || !item.trim()) continue;
-      if (!first) first = item;
-      if (isMonitorProtectedPath(item)) return item;
-    }
-  }
-  return first;
+  const paths = PATH_ARG_KEYS.flatMap((key) => pathsIn(args[key]));
+  return paths.find((p) => isMonitorProtectedPath(p)) ?? paths[0];
 }
 
 function isStructuredFenceToken(val: unknown): boolean {

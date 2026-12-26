@@ -5,6 +5,7 @@
  * symbol removals, and cyclic dependencies while packing modules into bisectable PR waves.
  */
 import { sha256Hex } from "../../../shared/kernel/sha256";
+import { topoLayers } from "../../../shared/kernel/topo-layers";
 
 export interface MigrationUnit {
   readonly moduleId: string;
@@ -91,35 +92,11 @@ function topoSortLayers(byId: ReadonlyMap<string, MigrationUnit>): {
   layers: MigrationUnit[][];
   cyclic: boolean;
 } {
-  const indeg = new Map<string, number>([...byId.keys()].map((id) => [id, 0]));
-  const children = new Map<string, string[]>([...byId.keys()].map((id) => [id, []]));
-  for (const u of byId.values()) {
-    for (const dep of u.dependsOn) {
-      if (!byId.has(dep)) continue;
-      indeg.set(u.moduleId, (indeg.get(u.moduleId) ?? 0) + 1);
-      children.get(dep)?.push(u.moduleId);
-    }
-  }
-  const layers: MigrationUnit[][] = [];
-  let visited = 0;
-  let frontier = [...indeg.entries()]
-    .filter(([, d]) => d === 0)
-    .map(([id]) => id)
-    .sort();
-  while (frontier.length > 0) {
-    layers.push(frontier.map((id) => byId.get(id)).filter((x): x is MigrationUnit => Boolean(x)));
-    visited += frontier.length;
-    const next: string[] = [];
-    for (const id of frontier) {
-      for (const ch of children.get(id) ?? []) {
-        const d = (indeg.get(ch) ?? 1) - 1;
-        indeg.set(ch, d);
-        if (d === 0) next.push(ch);
-      }
-    }
-    frontier = next.sort();
-  }
-  return { layers, cyclic: visited !== byId.size };
+  const units = [...byId.values()].map((u) => ({ id: u.moduleId, dependsOn: u.dependsOn }));
+  const { layers, cyclic } = topoLayers(units);
+  const unitsOf = (ids: readonly string[]) =>
+    ids.map((id) => byId.get(id)).filter((u): u is MigrationUnit => u !== undefined);
+  return { layers: layers.map(unitsOf), cyclic };
 }
 
 export function compileMigrationPlan(

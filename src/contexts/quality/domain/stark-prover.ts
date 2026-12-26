@@ -63,9 +63,10 @@ export interface StarkVerifyResult {
 }
 
 const deriveChallengeIndices = (seed: string, steps: number, count: number): number[] =>
-  Array.from({ length: count }, (_, i) =>
-    Number(BigInt(`0x${sha256Hex(`${seed}|q|${i}`).slice(0, 12)}`) % BigInt(steps - 1)),
-  );
+  Array.from({ length: count }, (_, i) => {
+    const digest = sha256Hex(`${seed}|q|${i}`).slice(0, 12);
+    return Number(BigInt(`0x${digest}`) % BigInt(steps - 1));
+  });
 
 const deriveFoldAlpha = (traceRoot: string, pub: StarkPublicInputs): bigint =>
   fpMod(BigInt(`0x${sha256Hex(JSON.stringify(["fri-alpha", traceRoot, pub])).slice(0, 16)}`)) || 7n;

@@ -28,6 +28,10 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
 
+/** `x =`, `x[i] -=` or `x[i][j] +=`, but no comparison: those have no name or `]` before the `=`. */
+const SOL_ASSIGNMENT_RE = /[\w\]]\s*[-+]?=(?!=)/;
+const SOL_DELETE_RE = /\bdelete\s+[a-zA-Z_]\w*/;
+
 function auditSolidity(raw: string): string[] {
   const src = stripComments(raw);
   const findings: string[] = [];
@@ -40,9 +44,7 @@ function auditSolidity(raw: string): string[] {
   const extIdx = src.search(/\.\s*(call|send|transfer)\s*[{(]/);
   if (extIdx >= 0) {
     const after = src.slice(extIdx);
-    if (
-      /(?:\b[a-zA-Z_]\w*\s*(?:\[[^\]]+\])?\s*(?:-=|\+=|=)(?!=)|\bdelete\s+[a-zA-Z_]\w*)/.test(after)
-    ) {
+    if (SOL_ASSIGNMENT_RE.test(after) || SOL_DELETE_RE.test(after)) {
       findings.push("SOL-03: CEI reentrancy violation — state mutation occurs after external call");
     }
   }
@@ -101,13 +103,14 @@ function buildConservationSmt2(lang: TargetLanguage, findingsCount: number): str
   ].join("\n");
 }
 
+const AUDITS: Readonly<Record<TargetLanguage, (source: string) => string[]>> = {
+  solidity: auditSolidity,
+  verilog: auditVerilog,
+  "rust-nostd": auditRustNoStd,
+};
+
 export function verifyHwOrContractArtifact(artifact: HwContractArtifact): HwContractVerdict {
-  const findings =
-    artifact.language === "solidity"
-      ? auditSolidity(artifact.source)
-      : artifact.language === "verilog"
-        ? auditVerilog(artifact.source)
-        : auditRustNoStd(artifact.source);
+  const findings = AUDITS[artifact.language](artifact.source);
   if (!artifact.source.trim()) findings.push("Artifact source cannot be empty");
   const invariantSmt2 = buildConservationSmt2(artifact.language, findings.length);
   const passed = findings.length === 0;

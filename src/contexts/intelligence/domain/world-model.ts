@@ -5,6 +5,7 @@
  * Handles empty-string IDs safely, clamps incidentCount & riskScore to [0, 100],
  * deduplicates nodes preserving `isSensitiveSink`, and normalizes `topK >= 0`.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { sha256Hex } from "../../../shared/kernel/sha256";
 
 export interface WorldNode {
@@ -103,7 +104,7 @@ function rankContext(
     );
     ranked.push({ id: n.id, distance: dist, relevanceScore: score, owner: n.owner });
   }
-  return ranked.sort((a, b) => b.relevanceScore - a.relevanceScore).slice(0, limit);
+  return ranked.toSorted((a, b) => b.relevanceScore - a.relevanceScore).slice(0, limit);
 }
 
 function buildAdjacency(edges: readonly WorldEdge[]) {
@@ -140,8 +141,8 @@ export function analyzeCausalBlastRadius(
   const { fwd, rev } = buildAdjacency(graph.edges);
   const downDist = bfsDistances(targetId, fwd);
   const upDist = bfsDistances(targetId, rev);
-  const downstreamImpacted = [...downDist.keys()].filter((id) => id !== targetId).sort();
-  const upstreamCallers = [...upDist.keys()].filter((id) => id !== targetId).sort();
+  const downstreamImpacted = [...downDist.keys()].filter((id) => id !== targetId).sort(byCodeUnit);
+  const upstreamCallers = [...upDist.keys()].filter((id) => id !== targetId).sort(byCodeUnit);
   const affectedSlos = downstreamImpacted.filter((id) => nodeById.get(id)?.kind === "slo");
   const reachableTaintSinks = downstreamImpacted.filter((id) => {
     const n = nodeById.get(id);

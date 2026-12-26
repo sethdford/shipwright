@@ -5,6 +5,7 @@
  * backslashes, non-http/https schemes, and invalid IPv4 octets > 255), pins offline
  * toolchain SHA-256 mirrors, and validates sneakernet proof bundles with JSON framing.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { sha256Hex } from "../../../shared/kernel/sha256";
 
 export interface OfflineMirrorEntry {
@@ -86,7 +87,7 @@ function computeBundleDigest(b: Omit<SneakernetProofBundle, "bundleDigest">): st
       b.generatedAtIso,
       b.hsmKeyId,
       b.mirrorManifestSha256,
-      [...b.receiptDigests].sort(),
+      [...b.receiptDigests].sort(byCodeUnit),
     ]),
   );
 }
@@ -132,7 +133,7 @@ export function verifySovereignM4Config(
     generatedAtIso: nowIso,
     hsmKeyId: cfg.hsmKeyId,
     mirrorManifestSha256,
-    receiptDigests: [...receiptDigests].sort(),
+    receiptDigests: [...receiptDigests].sort(byCodeUnit),
   };
   return {
     schema: "sovereign-m4-verdict-v1",
