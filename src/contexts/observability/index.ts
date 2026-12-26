@@ -82,6 +82,7 @@ export type {
   TraceIssueMeta,
   TracePrMeta,
 } from "./domain/trace";
+export * from "./domain/trust-feed";
 export type {
   BudgetConfigRecord,
   ProgressRecord,

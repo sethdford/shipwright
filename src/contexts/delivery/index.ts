@@ -102,6 +102,7 @@ export {
 } from "./domain/loop-state";
 export * from "./domain/mem-trace";
 export * from "./domain/merge-train";
+export * from "./domain/migration-compiler";
 export * from "./domain/migration-verifier";
 export {
   type HunkRange,
@@ -180,6 +181,7 @@ export {
   type ReviewVerdict,
   renderPrBodyWithProof,
 } from "./domain/proof-receipt";
+export * from "./domain/release-train";
 export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export * from "./domain/scope-blast-radius";
 export { SELECTION_RULE, type Selection } from "./domain/selection";

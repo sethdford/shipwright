@@ -7,6 +7,44 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [19.0.0] — 2026-12-26
+
+Shipwright **19.0.0 (`ADR-0073`)** ships all **20 Frontier Moonshots (M01–M20)** across 4 waves, end-to-end verified with real Ed25519 cryptography, live Z3 SMT proofs, CLI + Tour + Dashboard `/api/frontier/v19` wiring, and a full **3-track hostile adversarial review** (53 verified findings remediated and locked with regression tests):
+
+### Wave 1 — Machine-Checked Reality & TCB (M01–M05)
+- **M01 Silicon-Rooted Remote Attestation (`silicon-attest.ts`):** AMD SEV-SNP / Intel TDX / AWS Nitro cert-chain verification with recomputed root/cert fingerprints, canonical TBS & quote binding, TCB SVN floor, debug-bit rejection, and `reportData` nonce+receipt binding.
+- **M02 Verified Core Extraction (`verified-extract.ts`):** extracts Lean 4 + Rust `no_std` (`checked_add`) predicates alongside an injection-hardened Z3 equivalence miter.
+- **M03 Goldilocks STARK/FRI Execution Trace Prover (`stark-prover.ts`, `stark-merkle.ts`):** 64-bit Goldilocks prime field AIR, Merkle-committed trace & FRI fold roots with boundary proofs (`initPath`/`finalPath`), verified `foldedPath` openings, exact depth checks, `steps <= 65536`, and full Fiat-Shamir transcript binding.
+- **M04 Linux eBPF LSM Runtime Policy Compiler (`ebpf-lsm.ts`):** strict IPv4 CIDR bitmasking, IPv4/IPv6 IMDS blocking, backslash-safe path normalization, and non-vacuous Z3 policy-soundness proofs.
+- **M05 Multi-Witness C2SP Transparency Quorum (`witness-quorum.ts`):** strict C2SP `tlog-checkpoint` origin syntax, exact `noteText` binding, keyId/PEM/name deduplication, lowercase SHA-256 roots, and split-view/rollback equivocation detection.
+
+### Wave 2 — Autonomous Formal Engineering (M06–M10)
+- **M06 Cross-Repo Atomic Release Trains (`release-train.ts`):** multi-repo DAG topological waves, `optional->required` + removal + type-change wire checks, Z3 version compatibility prover, and reverse-order rollback.
+- **M07 Production Traffic Shadowing & Observational Equivalence (`shadow-equiv.ts`):** status/body parity, `NaN`/0-baseline-safe p99 latency gate, SQL `seq_scan` regression check, and injection-hardened Z3 refactor equivalence.
+- **M08 24/7 Concolic Bug-Hunting Engine (`concolic-hunter.ts`):** Z3 branch-negation + base-path synthesis, negative-integer witness parsing (`(- 5)`), and strict no-issue-without-PoC gate.
+- **M09 Closed-Loop Self-Healing Production SRE (`sre-self-heal.ts`):** fail-closed `NaN` SLO burn detector, counterfactual bisect suspect ranking, and ADR-0047 human approval canary gating.
+- **M10 Concurrency & Distributed-Lock Model Checker (`concurrency-checker.ts`):** explicit-state BFS AB-BA deadlock & mutex checker failing closed on `maxStates` truncation, worker-index lock ownership, JSON state keys, and non-vacuous Z3 mutex proof.
+
+### Wave 3 — Self-Improving Autonomous Factories (M11–M15)
+- **M11 Spec-First BOED Synthesis (`spec-first.ts`):** Shannon-entropy-ranked ambiguity elicitation binding spec `body` and unresolved IDs into `specLockDigest`.
+- **M12 Online Constrained-Bandit Model Router (`constrained-bandit.ts`):** cost-per-surviving-merge selection subject to a hard UCB defect-escape ceiling, failing closed on invalid telemetry or zero-survival arms.
+- **M13 Live Causal Codebase World Model (`world-model.ts`):** transitive blast radius over modules, DB tables, SLOs, and taint sinks with top-K surgical context ranking.
+- **M14 Cross-Org Federated Macaroon Capability Mesh (`macaroon-mesh.ts`):** RFC 2104 HMAC-SHA256 chained attenuated Macaroon tokens with JSON-framed fields, constant-time MAC verification, and fail-closed unknown caveats.
+- **M15 Autonomous Large-Scale Migration Compiler (`migration-compiler.ts`):** bisectable size-bounded PR waves rejecting duplicate modules, cycles, destructive DDL, and breaking symbol removals.
+
+### Wave 4 — Universal Control Plane & Verticals (M16–M20)
+- **M16 HW/Firmware & Smart-Contract Pack (`hw-contract-pack.ts`):** comment-stripped Solidity CEI/reentrancy, Verilog/SV RTL race, and Rust `no_std` unsafe/panic checks + non-vacuous Z3 conservation invariant.
+- **M17 Verified Financial & Billing Ledger Pack (`ledger-pack.ts`):** `BigInt` + `Number.isSafeInteger` double-entry conservation, canonical idempotency without double-counting, normalized SOX segregation-of-duties, and Z3 proof.
+- **M18 AI/LLM Application Verification Pack (`ai-app-pack.ts`):** dataset PII-IFC lineage, duplicate `probeId` rejection, red-team resistance floor, and finite eval/cost/latency gates.
+- **M19 M4 Air-Gapped Sovereign Mode (`sovereign-mode.ts`):** WHATWG `new URL` egress validation rejecting userinfo/backslashes/bad octets, SHA-256 offline mirrors, HSM sealing, and JSON-framed sneakernet proof bundles.
+- **M20 Live Cryptographic Trust Feed (`trust-feed.ts`):** tamper-evident Trust Feed recomputing counts, roots, escape rate, and verified posture over C2SP + STARK + DORA + SOC2/ISO-27001/FedRAMP controls.
+
+### CLI, Tour, Dashboard & 3-Track Hostile Audit
+- Added `shipwright moonshots demo [--wave 1|2|3|4] [--json]` (alias `v19`) with ADR-0045 strict input/flag enforcement, `tools/tour/stops.ts` coverage, `docs/plans/port/progress.json` entry, and `GET /api/frontier/v19` serving all 20 moonshots.
+- Remediated all 53 verified findings across Crypto/TCB, Formal Methods/SMT, and Systems/ADR-0045 tracks, locked by `src/testing/moonshots-hostile-regressions.test.ts` (23/23 E2E & hostile tests, 125 assertions).
+
+---
+
 ## [18.1.0] — 2026-12-22
 
 Shipwright **18.1.0** completes the **full 3-track hostile red-team adversarial audit** alongside **ADR-0044 (Trusted Receipt Seals)**, **ADR-0045 (No Pass Without Evidence)**, and **ADR-0046 (Proofs About the Shipped Code)**, eliminating every verified CRITICAL, HIGH, and key MEDIUM finding end to end:

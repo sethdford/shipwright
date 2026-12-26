@@ -70,6 +70,7 @@ export * from "./domain/spec-compiler";
 export * from "./domain/spec-compiler-relational";
 export * from "./domain/spec-diff";
 export * from "./domain/spec-faithfulness";
+export * from "./domain/spec-first";
 export * from "./domain/spec-properties";
 export * from "./domain/spec-satisficing";
 export {

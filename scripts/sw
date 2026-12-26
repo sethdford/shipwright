@@ -5,7 +5,7 @@
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 
-VERSION="18.1.0"
+VERSION="19.0.0"
 
 # Resolve symlinks (required for npm global install where bin/ symlinks to node_modules/)
 SOURCE="${BASH_SOURCE[0]}"
@@ -468,7 +468,7 @@ main() {
         capabilities|caps) run_ts capabilities "$@" ;;
         progress) run_ts progress "$@" ;; ledger) run_ts ledger "$@" ;; rules) run_ts rules "$@" ;;
         ops) run_ts ops "$@" ;; data) run_ts data "$@" ;; iac) run_ts iac "$@" ;; supply-chain) run_ts supply-chain "$@" ;; migrate) run_ts migrate "$@" ;; comply) run_ts comply "$@" ;;
-        protocol) run_ts protocol "$@" ;; zk) run_ts zk "$@" ;; runtime) run_ts runtime "$@" ;; contract) run_ts contract "$@" ;; mesh) run_ts mesh "$@" ;; enclave) run_ts enclave "$@" ;; compose) run_ts compose "$@" ;; chaos) run_ts chaos "$@" ;; autopilot) run_ts autopilot "$@" ;;
+        protocol) run_ts protocol "$@" ;; zk) run_ts zk "$@" ;; runtime) run_ts runtime "$@" ;; contract) run_ts contract "$@" ;; mesh) run_ts mesh "$@" ;; enclave) run_ts enclave "$@" ;; compose) run_ts compose "$@" ;; chaos) run_ts chaos "$@" ;; autopilot) run_ts autopilot "$@" ;; moonshots|v19) run_ts moonshots "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

@@ -59,6 +59,7 @@ export {
 } from "./application/verifier-train";
 export type { ArchitecturePort } from "./architecture-ports";
 export type { DiffVerifyPort } from "./diff-verify-ports";
+export * from "./domain/ai-app-pack";
 export type { ArchitectureModel, RepoSnapshot } from "./domain/architecture";
 export * from "./domain/bench";
 export * from "./domain/binary-verifier";
@@ -72,6 +73,8 @@ export {
   parseAddedLines,
   type SurvivalInput,
 } from "./domain/code-survival";
+export * from "./domain/concolic-hunter";
+export * from "./domain/concurrency-checker";
 export * from "./domain/contract-prover";
 export * from "./domain/data-pipeline-verifier";
 export { headerPath } from "./domain/diff-paths";
@@ -89,6 +92,7 @@ export {
 export type { FormalProofCertificate } from "./domain/formal-prover";
 export * from "./domain/fuzz-corpus";
 export * from "./domain/holdout-corpus";
+export * from "./domain/hw-contract-pack";
 export * from "./domain/lean-prover";
 export * from "./domain/machine-receipt";
 export * from "./domain/mutation";
@@ -131,11 +135,15 @@ export type {
   PullRecord,
   Scorecard,
 } from "./domain/scorecard";
+export * from "./domain/shadow-equiv";
+export * from "./domain/silicon-attest";
 export * from "./domain/spec-lock";
+export * from "./domain/stark-prover";
 export * from "./domain/supply-chain";
 export * from "./domain/supply-chain-release";
 export * from "./domain/swe-fuzz";
 export * from "./domain/tcb-kernel";
+export * from "./domain/verified-extract";
 export * from "./domain/verifier-audit";
 export { PRIOR_MODEL } from "./domain/verifier-model";
 export {
@@ -143,6 +151,7 @@ export {
   type Verdict,
   type VerifierMode,
 } from "./domain/verifier-policy";
+export * from "./domain/witness-quorum";
 export type {
   CapturedArtifactInfo,
   EvidenceHttpRequest,
