@@ -135,12 +135,9 @@ export function reactionNormMutate(
   const mergedDirectives = [...new Set([...parent.promptDirectives, ...directives])].slice(-12);
   const mergedFlags = [...new Set([...parent.verificationFlags, ...flags])];
   const nextWeights: Record<string, number> = { ...parent.routingWeights };
-  const nextScores: Record<string, number> = { ...parent.taskScores };
   for (const t of trajectories) {
     const prev = nextWeights[t.category] ?? 0.5;
     nextWeights[t.category] = round2(Math.min(1, prev + 0.08));
-    const curScore = nextScores[t.category] ?? parent.fitness;
-    nextScores[t.category] = round2(Math.min(100, curScore + 4.5));
   }
   return {
     id: `${parent.lineageId}-g${parent.generation + 1}-rn`,
@@ -151,9 +148,22 @@ export function reactionNormMutate(
     promptDirectives: mergedDirectives,
     routingWeights: nextWeights,
     verificationFlags: mergedFlags,
-    taskScores: nextScores,
-    fitness: meanScore(nextScores),
+    // ADR-0045: never fabricate higher fitness before executing the mutated scaffold.
+    taskScores: { ...parent.taskScores },
+    fitness: meanScore(parent.taskScores),
   };
+}
+
+/** Records real measured evaluation scores after executing a mutated or hybridized scaffold. */
+export function applyExecutedScores(
+  genome: ScaffoldGenome,
+  observedTaskScores: Readonly<Record<string, number>>,
+): ScaffoldGenome {
+  const merged: Record<string, number> = { ...genome.taskScores };
+  for (const [cat, score] of Object.entries(observedTaskScores)) {
+    if (Number.isFinite(score)) merged[cat] = round2(Math.max(0, Math.min(100, score)));
+  }
+  return { ...genome, taskScores: merged, fitness: meanScore(merged) };
 }
 
 /**
@@ -170,7 +180,8 @@ export function crossLineageHybridize(
   for (const cat of allCats) {
     const ps = primary.taskScores[cat] ?? 0;
     const ds = donor.taskScores[cat] ?? 0;
-    taskScores[cat] = round2(Math.max(ps, ds));
+    // Conservative baseline (mean of parents) until executed on real holdout tasks.
+    taskScores[cat] = round2((ps + ds) / 2);
     const pw = primary.routingWeights[cat] ?? 0.5;
     const dw = donor.routingWeights[cat] ?? 0.5;
     routingWeights[cat] = ps >= ds ? pw : dw;

@@ -103,6 +103,7 @@ export {
   renderMemoryStats,
 } from "./domain/memory-render";
 export {
+  applyExecutedScores,
   type CrossBackboneEval,
   crossLineageHybridize,
   type MgmEvolutionReport,

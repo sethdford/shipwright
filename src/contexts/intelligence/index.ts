@@ -20,6 +20,7 @@ export {
 export { RepoSession } from "./application/session";
 export { callTool } from "./application/tools";
 export * from "./domain/algo-evolve";
+export * from "./domain/ast-graph";
 export * from "./domain/certified-cascade";
 export * from "./domain/constrained-bandit";
 export {
@@ -54,6 +55,7 @@ export {
   settledTier,
   tierFromPoints,
 } from "./domain/issue-size";
+export * from "./domain/live-bandit";
 export {
   type AuthorStat,
   type FileEntry,

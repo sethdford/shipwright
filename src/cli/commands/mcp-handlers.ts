@@ -35,6 +35,7 @@ import { BOUNDED_CONTEXTS, isBoundedContext, listCapabilities } from "../../cont
 import {
   fuzzSelfTest,
   type PccBundle,
+  scanDiffAttackSurface,
   scanSatisficingSignals,
   verifyProofCarryingChange,
 } from "../../contexts/quality";
@@ -83,6 +84,8 @@ function buildIntelHandlers(): Record<string, McpToolHandler> {
       const baseMs = needNumber(a, "baselineMs");
       const candMs = needNumber(a, "candidateMs");
       const mismatches = needNumber(a, "mismatchCount");
+      const candMem = typeof a.candidateMemoryKb === "number" ? a.candidateMemoryKb : 128;
+      const baseMem = typeof a.baselineMemoryKb === "number" ? a.baselineMemoryKb : 128;
       return selectBestEquivalentCandidate(
         [
           {
@@ -91,10 +94,10 @@ function buildIntelHandlers(): Record<string, McpToolHandler> {
             equivalent: mismatches === 0,
             checkedCases: needNumber(a, "checkedCases"),
             latencyMs: candMs,
-            memoryKb: 128,
+            memoryKb: candMem,
           },
         ],
-        { latencyMs: baseMs, memoryKb: 128 },
+        { latencyMs: baseMs, memoryKb: baseMem },
       );
     },
   };
@@ -124,12 +127,13 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
   return {
     shipwright_redteam_scan: (a) => {
       const diff = needText(a, "diff");
-      const hits: string[] = [];
-      if (/eval\s*\(|new\s+Function\s*\(/.test(diff)) hits.push("dynamic-code-exec");
+      const candidates = scanDiffAttackSurface(diff);
+      const hits = new Set<string>(candidates.map((c) => c.category));
+      if (/eval\s*\(|new\s+Function\s*\(/.test(diff)) hits.add("dynamic-code-exec");
       if (/dangerously-skip-permissions|bypassPermissions/.test(diff))
-        hits.push("permission-bypass");
-      if (/GH_TOKEN|GITHUB_TOKEN/.test(diff)) hits.push("token-exposure");
-      return { clean: hits.length === 0, findings: hits };
+        hits.add("permission-bypass");
+      if (/GH_TOKEN|GITHUB_TOKEN/.test(diff)) hits.add("token-exposure");
+      return { clean: hits.size === 0, findings: [...hits], candidates };
     },
     shipwright_satisfix_audit: (a) => {
       const signals = scanSatisficingSignals(needText(a, "diff"));
