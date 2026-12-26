@@ -40,6 +40,7 @@ export {
   BOUNDED_CONTEXTS,
   isBoundedContext,
   listCapabilities,
+  renderCapabilitiesMarkdown,
   renderCapabilitiesText,
   resolveDomainVerb,
   type SideEffectClass,

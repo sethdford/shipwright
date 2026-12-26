@@ -64,6 +64,19 @@ export function resolveDomainVerb(domain: string, verb: string): CapabilityEntry
   return CAPABILITY_CATALOG.find((c) => c.domain === normDomain && c.verb === normVerb) ?? null;
 }
 
+const escapeCell = (value: string): string => value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+
+export function renderCapabilitiesMarkdown(entries: readonly CapabilityEntry[]): string {
+  const header = "| Domain | Verb | CLI Command | MCP Tool | Side Effects | Summary |";
+  const separator = "| --- | --- | --- | --- | --- | --- |";
+  const rows = entries.map((c) => {
+    const cli = c.subcommand ? `${c.command} ${c.subcommand}` : c.command;
+    const mcp = c.mcpTool ? `\`${escapeCell(c.mcpTool)}\`` : "—";
+    return `| ${escapeCell(c.domain)} | ${escapeCell(c.verb)} | \`sw ${escapeCell(cli)}\` | ${mcp} | ${escapeCell(c.sideEffects)} | ${escapeCell(c.summary)} |`;
+  });
+  return [header, separator, ...rows].join("\n");
+}
+
 export function renderCapabilitiesText(entries: readonly CapabilityEntry[]): string {
   const lines: string[] = [];
   let currentDomain = "";
