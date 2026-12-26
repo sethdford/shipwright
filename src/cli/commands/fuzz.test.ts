@@ -98,7 +98,9 @@ test("what cannot run is refused with the reason", async () => {
   expect(await why(...PARSE, "--against", "nowhere")).toContain('no commit "nowhere"');
   expect(await why(...PARSE, "--against", "--output=x")).toContain("no commit");
   expect(await why(...PARSE, "--kind", "date")).toContain("--kind must be one of");
-  expect(await why(...PARSE, "--iterations", "0")).toContain("whole numbers");
+  expect(await why(...PARSE, "--iterations", "0")).toContain(
+    '--iterations must be a whole number from 1 to 1000000, not "0"',
+  );
   expect(await why(...PARSE, "--seed")).toContain("--seed needs a value");
   expect(await why("fly")).toContain("Unknown fuzz subcommand: fly");
   write("export const parse = () => process.exit(0);\n");

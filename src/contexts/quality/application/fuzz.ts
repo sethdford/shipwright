@@ -59,6 +59,7 @@ interface FuzzArgs {
 
 const VALUE_FLAGS = ["--kind", "--iterations", "--seed", "--timeout", "--against"];
 const KINDS: readonly FuzzInputKind[] = ["string", "number", "json"];
+const MOST = 1_000_000;
 
 function splitArgs(args: readonly string[]): Result<FuzzArgs, string> {
   const [sub = "help", ...rest] = args;
@@ -78,20 +79,33 @@ function splitArgs(args: readonly string[]): Result<FuzzArgs, string> {
 }
 
 function requestFrom({ sub, names, options }: FuzzArgs): Result<FuzzRequest, string> {
-  const number = (flag: string, usual: number, least: number) => {
-    const n = Number(options.get(flag) ?? usual);
-    return Number.isInteger(n) && n >= least && n <= 1_000_000 ? n : null;
+  const wholeNumber = (flag: string, usual: number, least: number): Result<number, string> => {
+    const text = options.get(flag);
+    if (text === undefined) return ok(usual);
+    const n = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+    if (Number.isSafeInteger(n) && n >= least && n <= MOST) return ok(n);
+    return err(`${flag} must be a whole number from ${least} to ${MOST}, not "${text}"`);
   };
-  const kind = KINDS.find((k) => k === (options.get("--kind") ?? "string"));
-  const iterations = number("--iterations", sub === "run" ? 500 : 80, 1);
-  const seed = number("--seed", 42, 0);
-  const timeoutS = number("--timeout", 60, 1);
-  if (!kind) return err(`--kind must be one of ${KINDS.join(", ")}`);
-  if (iterations === null || seed === null || timeoutS === null)
-    return err("--iterations, --seed and --timeout take whole numbers up to 1000000");
+  const asked = options.get("--kind") ?? "string";
+  const kind = KINDS.find((k) => k === asked);
+  if (!kind) return err(`--kind must be one of ${KINDS.join(", ")}, not "${asked}"`);
+  const iterations = wholeNumber("--iterations", sub === "run" ? 500 : 80, 1);
+  if (!iterations.ok) return iterations;
+  const seed = wholeNumber("--seed", 42, 0);
+  if (!seed.ok) return seed;
+  const timeoutS = wholeNumber("--timeout", 60, 1);
+  if (!timeoutS.ok) return timeoutS;
   const [file = "", name = ""] = names;
   const against = options.get("--against");
-  return ok({ file, name, kind, iterations, seed, timeoutS, ...(against ? { against } : {}) });
+  return ok({
+    file,
+    name,
+    kind,
+    iterations: iterations.value,
+    seed: seed.value,
+    timeoutS: timeoutS.value,
+    ...(against ? { against } : {}),
+  });
 }
 
 type FuzzTelemetryStore = {
