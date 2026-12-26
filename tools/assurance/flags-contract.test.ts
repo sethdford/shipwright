@@ -59,6 +59,8 @@ const NOT_OWN: Readonly<Record<string, readonly string[]>> = {
     "--file",
     "--text",
     "--min-score",
+    "--poc",
+    "--lock",
   ],
   autopilot: [
     "--prove-slo",
