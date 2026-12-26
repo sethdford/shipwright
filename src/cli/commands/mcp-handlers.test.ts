@@ -63,6 +63,8 @@ const AUTOPILOT_RECEIPT: AutopilotReceipt = createAutopilotReceipt(
 
 const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   shipwright_capabilities_list: { domain: "quality" },
+  shipwright_model_route: { stage: "build" },
+  shipwright_cross_family_review_plan: { authorProvider: "anthropic" },
   shipwright_harness_audit: { runId: "r1", turns: [] },
   shipwright_algo_evolve: { baselineMs: 10, candidateMs: 3.5, mismatchCount: 0, checkedCases: 5 },
   shipwright_spec_check: { text: "# Spec\n- Acceptance criteria: returns 200 OK." },
@@ -74,6 +76,7 @@ const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   shipwright_boundary_check: { envKeys: ["PATH", "HOME"] },
   shipwright_exception_triage: { paths: ["src/contexts/platform/domain/capabilities.ts"] },
   shipwright_trust_tier: { files: ["README.md"], linesChanged: 5, signed: true },
+  shipwright_campaign_plan: { campaignId: "camp-1", prs: [] },
   shipwright_canary_evaluate: {
     stage: 1,
     errorRatePct: 0.1,

@@ -24,7 +24,8 @@ export function escapeHtml(str: string | null | undefined): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /** `#5`, or `acme/calc#5` where the feed names issues so because several repositories are at work. */

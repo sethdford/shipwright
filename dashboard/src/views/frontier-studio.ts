@@ -226,8 +226,8 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
     slot.setAttribute("data-frontier-studio", "1");
     slot.className = "frontier-studio";
     slot.innerHTML =
-      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v16.0)</h2>` +
-      `<p class="frontier-muted">Universal Verified Control Plane: 6 Enterprise Packs (Ops, Data, IaC/FinOps, Supply-Chain, Migrations, Compliance) + Lean 4 ↔ Rust CIC, Intel CET/Hermetic, WOTS-SHA256-w16 receipts &amp; Z3 proofs.</p></div></div>` +
+      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v18.1)</h2>` +
+      `<p class="frontier-muted">Universal Verified Control Plane: Unbounded k-Induction+Lean 4 (--trust=0), secp256k1 Pedersen+CDS ZK Circuits, RFC 6962+Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos &amp; Proof-Carrying Autopilot.</p></div></div>` +
       `<div class="frontier-grid" data-frontier-p0p4="1"></div>` +
       `<div class="frontier-grid" data-frontier-versions="1">${renderV13ToV15Cards()}${renderHitlAndTraceCard()}</div>`;
     hostPanel.prepend(slot);

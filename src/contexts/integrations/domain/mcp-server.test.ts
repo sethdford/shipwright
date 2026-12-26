@@ -25,7 +25,10 @@ describe("Shipwright MCP JSON-RPC 2.0 server", () => {
         jsonrpc: "2.0",
         id: 3,
         method: "tools/call",
-        params: { name: "shipwright_trust_tier", arguments: { files: ["src/auth/login.ts"] } },
+        params: {
+          name: "shipwright_trust_tier",
+          arguments: { files: ["src/auth/login.ts"], linesChanged: 20 },
+        },
       },
       { shipwright_trust_tier: (a) => ({ tier: "T3", files: a.files }) },
     );
@@ -46,5 +49,54 @@ describe("Shipwright MCP JSON-RPC 2.0 server", () => {
       {},
     );
     expect(badMethod.error?.code).toBe(-32601);
+  });
+
+  test("hostile regressions: rejects array arguments, wrong argument types, and missing required params fail-closed", async () => {
+    let called = false;
+    const handlers = {
+      shipwright_trust_tier: (a: Record<string, unknown>) => {
+        called = true;
+        return { ok: true, files: a.files };
+      },
+    };
+    const arrArgs = await handleShipwrightMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 6,
+        method: "tools/call",
+        params: {
+          name: "shipwright_trust_tier",
+          arguments: ["evil"] as unknown as Record<string, unknown>,
+        },
+      },
+      handlers,
+    );
+    expect(arrArgs.error?.code).toBe(-32602);
+
+    const wrongType = await handleShipwrightMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: {
+          name: "shipwright_trust_tier",
+          arguments: { files: "not-an-array", linesChanged: 10 },
+        },
+      },
+      handlers,
+    );
+    expect((wrongType.result as { isError: boolean }).isError).toBe(true);
+
+    const missingReq = await handleShipwrightMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 8,
+        method: "tools/call",
+        params: { name: "shipwright_trust_tier", arguments: {} },
+      },
+      handlers,
+    );
+    expect((missingReq.result as { isError: boolean }).isError).toBe(true);
+    expect(called).toBe(false);
   });
 });

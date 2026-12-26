@@ -29,7 +29,7 @@ export type McpToolGuard = (
 export const SHIPWRIGHT_MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SHIPWRIGHT_MCP_SERVER_INFO = {
   name: "shipwright-mcp",
-  version: "17.0.0",
+  version: "18.1.0",
 } as const;
 
 function okRpc(id: JsonRpcId, result: unknown): McpJsonRpcResponse {
@@ -44,19 +44,69 @@ function toolErrorResult(id: JsonRpcId, text: string): McpJsonRpcResponse {
   return okRpc(id, { content: [{ type: "text", text }], isError: true });
 }
 
+function matchesSchemaType(val: unknown, expected: unknown): boolean {
+  if (typeof expected !== "string") return true;
+  if (expected === "string") return typeof val === "string";
+  if (expected === "boolean") return typeof val === "boolean";
+  if (expected === "number") return typeof val === "number" && Number.isFinite(val);
+  if (expected === "integer") return typeof val === "number" && Number.isInteger(val);
+  if (expected === "array") return Array.isArray(val);
+  if (expected === "object") return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+  return true;
+}
+
+function validateToolArguments(
+  spec: McpToolSpec | undefined,
+  args: Record<string, unknown>,
+): string | null {
+  if (!spec?.inputSchema) return null;
+  const schema = spec.inputSchema as {
+    readonly required?: readonly string[];
+    readonly properties?: Readonly<
+      Record<string, { readonly type?: string; readonly enum?: readonly unknown[] }>
+    >;
+  };
+  for (const reqKey of schema.required ?? []) {
+    if (!(reqKey in args) || args[reqKey] === undefined) {
+      return `Missing required MCP argument '${reqKey}' for ${spec.name}`;
+    }
+  }
+  const props = schema.properties ?? {};
+  for (const [k, val] of Object.entries(args)) {
+    const def = props[k];
+    if (!def || val === undefined) continue;
+    if (!matchesSchemaType(val, def.type)) {
+      return `Invalid type for '${k}' in ${spec.name} (expected ${String(def.type)})`;
+    }
+    if (Array.isArray(def.enum) && !def.enum.includes(val)) {
+      return `Invalid value for '${k}' in ${spec.name} (expected one of ${def.enum.join(", ")})`;
+    }
+  }
+  return null;
+}
+
+const isPlainObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 async function dispatchToolCall(
   id: JsonRpcId,
   params: Record<string, unknown>,
   handlers: Readonly<Record<string, McpToolHandler>>,
+  tools: readonly McpToolSpec[],
   guard?: McpToolGuard,
 ): Promise<McpJsonRpcResponse> {
   const name = typeof params.name === "string" ? params.name : "";
   const handler = handlers[name];
   if (!handler) return errRpc(id, -32602, `Unknown MCP tool: ${name}`);
-  const toolArgs =
-    params.arguments && typeof params.arguments === "object"
-      ? (params.arguments as Record<string, unknown>)
-      : {};
+  if (params.arguments !== undefined && !isPlainObj(params.arguments)) {
+    return errRpc(id, -32602, `Invalid params.arguments for ${name} (must be a JSON object)`);
+  }
+  const toolArgs = (params.arguments ?? {}) as Record<string, unknown>;
+  const schemaErr = validateToolArguments(
+    tools.find((t) => t.name === name),
+    toolArgs,
+  );
+  if (schemaErr) return toolErrorResult(id, schemaErr);
   if (guard) {
     const verdict = guard(name, toolArgs);
     if (!verdict.allowed) {
@@ -84,7 +134,9 @@ export async function handleShipwrightMcpRequest(
   tools: readonly McpToolSpec[] = SHIPWRIGHT_MCP_TOOLS,
   guard?: McpToolGuard,
 ): Promise<McpJsonRpcResponse> {
-  if (!raw || typeof raw !== "object") return errRpc(null, -32600, "Invalid JSON-RPC request");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return errRpc(null, -32600, "Invalid JSON-RPC request");
+  }
   const req = raw as McpJsonRpcRequest;
   const id = req.id ?? null;
   if (req.method === "initialize") {
@@ -96,6 +148,8 @@ export async function handleShipwrightMcpRequest(
   }
   if (req.method === "ping") return okRpc(id, {});
   if (req.method === "tools/list") return okRpc(id, { tools });
-  if (req.method === "tools/call") return dispatchToolCall(id, req.params ?? {}, handlers, guard);
+  if (req.method === "tools/call") {
+    return dispatchToolCall(id, req.params ?? {}, handlers, tools, guard);
+  }
   return errRpc(id, -32601, `Method not found: ${String(req.method)}`);
 }

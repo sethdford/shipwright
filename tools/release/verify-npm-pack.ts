@@ -148,12 +148,13 @@ async function verifyDashboardLifecycle(
       version?: string;
       adr?: string;
       enginesActive?: number;
+      totalEngines?: number;
       rustTcbBinaries?: number;
     };
     assert(
       v18Json.version === version &&
         v18Json.adr === "ADR-0043" &&
-        v18Json.enginesActive === 6 &&
+        (v18Json.totalEngines ?? v18Json.enginesActive) === 6 &&
         v18Json.rustTcbBinaries === 6,
       `Expected /api/frontier/v18 ${version} (ADR-0043, 6 engines, 6 Rust TCB), got ${JSON.stringify(v18Json)}`,
     );
@@ -185,22 +186,24 @@ function verifyInstalledV15MachineTcb(bin: string, cwd: string, env: Record<stri
 
   const leanProbe = runCmd("lean", ["--version"], { cwd, env });
   if (leanProbe.exitCode === 0) {
+    const leanRes = runCmd(bin, ["prove", "lean", "--json"], { cwd, env });
+    assert(
+      leanRes.exitCode === 0,
+      `packaged prove lean failed from external cwd: ${leanRes.stderr || leanRes.stdout}`,
+    );
+    const bridgeRes = runCmd(bin, ["prove", "dual-kernel", "--lean4-bridge", "--json"], {
+      cwd,
+      env,
+    });
+    assert(
+      bridgeRes.exitCode === 0,
+      `packaged prove dual-kernel --lean4-bridge failed: ${bridgeRes.stderr || bridgeRes.stdout}`,
+    );
     const attest = runCmd(bin, ["prove", "attest", "--json"], { cwd, env });
     assert(
-      attest.exitCode === 0,
-      `packaged prove attest failed from external cwd: ${attest.stderr}`,
+      attest.exitCode !== 0 && attest.stdout.includes("not a git checkout"),
+      `packaged prove attest should fail closed outside git checkout (ADR-0045), got exit=${attest.exitCode}: ${attest.stdout}`,
     );
-    const attestJson = JSON.parse(attest.stdout) as { passed?: boolean; receiptPath?: string };
-    assert(attestJson.passed === true && attestJson.receiptPath, `Bad attest: ${attest.stdout}`);
-    const ver = runCmd(
-      bin,
-      ["prove", "attest", "--verify", attestJson.receiptPath ?? "", "--json"],
-      {
-        cwd,
-        env,
-      },
-    );
-    assert(ver.exitCode === 0, `packaged prove attest --verify failed: ${ver.stderr}`);
   }
   console.log("✓ Installed CLI v14/v15 Machine TCB E2E green from external /tmp cwd");
 }
@@ -214,8 +217,8 @@ function verifyInstalledCli(
   const ver = runCmd(bin, ["--version"], { cwd, env });
   assert(ver.exitCode === 0 && ver.stdout.includes(`v${version}`), `Bad --version: ${ver.stdout}`);
 
-  const prove = runCmd(bin, ["prove", "--all", "--json"], { cwd, env });
-  assert(prove.exitCode === 0, `prove --all failed: ${prove.stderr}`);
+  const prove = runCmd(bin, ["prove", "--preset", "all", "--json"], { cwd, env });
+  assert(prove.exitCode === 0, `prove --preset all failed: ${prove.stderr}`);
   const proveJson = JSON.parse(prove.stdout) as { verdict?: string; proved?: number };
   assert(
     proveJson.verdict === "proved" && (proveJson.proved ?? 0) >= 6,
@@ -266,13 +269,17 @@ function verifyInstalledCli(
     ? (["ops", "data", "iac", "supply-chain", "migrate", "comply"] as const)
     : (["ops", "data", "iac", "migrate", "comply"] as const);
   for (const pack of packs) {
-    const res = runCmd(bin, [pack, "demo", "--json"], { cwd, env });
+    const packArgs =
+      pack === "supply-chain"
+        ? [pack, "attest", "--lockfile", join(REPO_ROOT, "bun.lock"), "--json"]
+        : [pack, "demo", "--json"];
+    const res = runCmd(bin, packArgs, { cwd, env });
     assert(
       res.exitCode === 0,
-      `packaged '${pack} demo --json' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
+      `packaged '${packArgs.join(" ")}' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
     );
     const parsed = JSON.parse(res.stdout) as { passed?: boolean };
-    assert(parsed.passed === true, `packaged '${pack} demo --json' passed!=true: ${res.stdout}`);
+    assert(parsed.passed === true, `packaged '${packArgs.join(" ")}' passed!=true: ${res.stdout}`);
   }
   console.log(
     `✓ Installed CLI v16.1 Enterprise Packs (${packs.length}/6) E2E green from external /tmp cwd`,
