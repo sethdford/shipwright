@@ -9,7 +9,7 @@ import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
 import { takeWakes } from "./daemon-wake";
 import {
-  claimAndDispatchOne,
+  claimAndDispatchStep,
   type DispatchOptions,
   pollAndEnqueueIssues,
   type WorkerLoopState,
@@ -36,6 +36,8 @@ export async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): P
   }
 }
 
+const MAX_SKIPS_PER_CYCLE = 16;
+
 /** An urgent issue does not wait for a free slot: the lane has a few of its own. */
 async function fillPriorityLane(
   ports: DaemonPorts,
@@ -44,8 +46,10 @@ async function fillPriorityLane(
   opts: DispatchOptions,
 ): Promise<void> {
   const most = state.effectiveParallel + (config.priorityLane ? config.priorityLaneMax : 0);
+  let skips = 0;
   while (state.active.size >= state.effectiveParallel && state.active.size < most) {
-    if (!(await claimAndDispatchOne(ports, config, state, { ...opts, priorityOnly: true }))) return;
+    const out = await claimAndDispatchStep(ports, config, state, { ...opts, priorityOnly: true });
+    if (out === "empty" || (out === "skipped" && ++skips >= MAX_SKIPS_PER_CYCLE)) return;
   }
 }
 
@@ -67,9 +71,10 @@ export async function runSingleCycle(
     active: state.active.size,
     effective_parallel: state.effectiveParallel,
   });
+  let skips = 0;
   while (state.active.size < state.effectiveParallel) {
-    const dispatched = await claimAndDispatchOne(ports, config, state, opts);
-    if (!dispatched) break;
+    const out = await claimAndDispatchStep(ports, config, state, opts);
+    if (out === "empty" || (out === "skipped" && ++skips >= MAX_SKIPS_PER_CYCLE)) break;
   }
   await fillPriorityLane(ports, config, state, opts);
   return reaped;

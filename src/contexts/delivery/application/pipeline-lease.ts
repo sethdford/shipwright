@@ -32,7 +32,14 @@ async function whileBeating<T>(
       await sleep(TICK_MS);
       if (ports.now() === before) return;
       waited += TICK_MS;
-      if (!done && waited % everyMs === 0) await beat();
+      if (!done && waited % everyMs === 0) {
+        try {
+          const keepGoing = await beat();
+          if (keepGoing === false) return;
+        } catch {
+          // Heartbeat transport errors must not mask fn()'s result or cause unhandled rejections.
+        }
+      }
     }
   })();
   try {
@@ -52,8 +59,16 @@ export function withLeaseKeepAlive<T>(
   ports: Pick<PipelinePorts, "durability" | "sleep" | "now">,
   fence: FenceToken,
   fn: () => Promise<T>,
+  onStaleFence?: () => void,
 ): Promise<T> {
-  const renew = () => ports.durability.queue.heartbeat(fence, PIPELINE_LEASE_MS);
+  const renew = async () => {
+    const res = await ports.durability.queue.heartbeat(fence, PIPELINE_LEASE_MS);
+    if (!res.ok) {
+      onStaleFence?.();
+      return false;
+    }
+    return true;
+  };
   return whileBeating(ports, RENEW_EVERY_MS, renew, fn);
 }
 

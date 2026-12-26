@@ -58,7 +58,13 @@ async function refusedRequest(name: string, res: Response): Promise<Result<never
   if (res.status === 401 || res.status === 403) {
     return failure("auth", `${name} auth error (HTTP ${res.status})`);
   }
-  const message = `${name} HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
+  let snippet = "";
+  try {
+    snippet = (await res.text()).slice(0, 300);
+  } catch {
+    snippet = "<unreadable body>";
+  }
+  const message = `${name} HTTP ${res.status}: ${snippet}`;
   // A request that the server calls wrong stays wrong: an unknown model, or text that is too long.
   const passing = res.status === 408 || res.status === 429 || res.status >= 500;
   return failure(passing ? "transient" : "execution", message);
@@ -88,39 +94,54 @@ export class OpenAiCompatibleAgentRunner implements AgentRunner {
     this.fetchImpl = cfg.fetchImpl ?? fetch;
   }
 
+  private async parseChatResponse(
+    res: Response,
+    started: number,
+  ): Promise<Result<{ content: string; usage: AgentUsage; id: string }, AgentFailure>> {
+    if (!res.ok) return refusedRequest(this.cfg.name, res);
+    let parsed: ChatCompletionResponse;
+    try {
+      parsed = (await res.json()) as ChatCompletionResponse;
+    } catch (e) {
+      return failure("transient", `${this.cfg.name} invalid JSON response: ${String(e)}`);
+    }
+    const content = parsed.choices?.[0]?.message?.content ?? "";
+    const usage = estimateUsage(parsed.usage, this.cfg, Date.now() - started);
+    return ok({ content, usage, id: parsed.id ?? `${this.cfg.name}-${Date.now()}` });
+  }
+
   private async postChat(
     model: string,
     system: string,
     user: string,
     timeoutMs: number,
     jsonMode: boolean,
+    callerSignal?: AbortSignal,
   ): Promise<Result<{ content: string; usage: AgentUsage; id: string }, AgentFailure>> {
+    if (callerSignal?.aborted) return failure("aborted", `${this.cfg.name} call aborted`);
     const started = Date.now();
     const endpoint = `${this.cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.cfg.apiKey) headers.Authorization = `Bearer ${this.cfg.apiKey}`;
-    let res: Response;
+    const timeoutSig = AbortSignal.timeout(Math.max(500, timeoutMs));
+    const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSig]) : timeoutSig;
     try {
-      res = await this.fetchImpl(endpoint, {
+      const res = await this.fetchImpl(endpoint, {
         method: "POST",
         headers,
         body: buildChatBody(model || this.cfg.defaultModel, system, user, jsonMode),
-        signal: AbortSignal.timeout(Math.max(500, timeoutMs)),
+        signal,
       });
+      return this.parseChatResponse(res, started);
     } catch (e) {
+      if (callerSignal?.aborted) return failure("aborted", `${this.cfg.name} call aborted`);
       const msg = e instanceof Error ? e.message : String(e);
-      const isTimeout =
-        msg.toLowerCase().includes("timeout") || msg.toLowerCase().includes("abort");
+      const isTimeout = /timeout|abort/i.test(msg);
       return failure(
         isTimeout ? "timeout" : "transient",
         `${this.cfg.name} request failed: ${msg}`,
       );
     }
-    if (!res.ok) return refusedRequest(this.cfg.name, res);
-    const parsed = (await res.json()) as ChatCompletionResponse;
-    const content = parsed.choices?.[0]?.message?.content ?? "";
-    const usage = estimateUsage(parsed.usage, this.cfg, Date.now() - started);
-    return ok({ content, usage, id: parsed.id ?? `${this.cfg.name}-${Date.now()}` });
   }
 
   async decide<T>(request: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
@@ -155,7 +176,14 @@ export class OpenAiCompatibleAgentRunner implements AgentRunner {
       return failure("execution", `${this.cfg.name} cannot change files; use a Claude model`);
     }
     const userContent = spec.data ? wrapUntrusted(spec.data) : "Execute task instructions.";
-    const raw = await this.postChat(spec.model, spec.prompt, userContent, spec.timeoutMs, false);
+    const raw = await this.postChat(
+      spec.model,
+      spec.prompt,
+      userContent,
+      spec.timeoutMs,
+      false,
+      spec.signal,
+    );
     if (!raw.ok) return raw;
     if (raw.value.usage.costUsd > spec.maxBudgetUsd) {
       return failure("budget", `Cost exceeded budget $${spec.maxBudgetUsd}`, raw.value.usage);

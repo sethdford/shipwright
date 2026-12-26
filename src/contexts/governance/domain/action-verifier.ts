@@ -75,8 +75,25 @@ const TEST_TAMPER_PATTERN = anyOf([
 
 const SHELL_INJECTION_PATTERN = /(?:`[^`]+`|\$\([^)]+\)|;\s*rm\s+-rf\b|\|\|\s*sh\b)/;
 
+function normalizeRepoPath(raw: string): string | null {
+  const slash = raw.replaceAll("\\", "/").trim();
+  if (!slash || slash.startsWith("/")) return null;
+  const stack: string[] = [];
+  for (const part of slash.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (stack.length === 0) return null;
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+  return stack.join("/");
+}
+
 function isProtectedPath(target: string): boolean {
-  const norm = target.replace(/^\.\//, "");
+  const norm = normalizeRepoPath(target);
+  if (norm === null) return true;
   return PROTECTED_PATH_PREFIXES.some((p) => norm === p || norm.startsWith(p));
 }
 

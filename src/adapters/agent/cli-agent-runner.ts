@@ -42,6 +42,7 @@ interface CliInvokeReq {
   readonly allowedTools: readonly string[];
   readonly disallowedTools: readonly string[];
   readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface CliAgentOptions {
@@ -123,6 +124,13 @@ export class CliAgentRunner implements AgentRunner {
   }
 
   async runTask(spec: TaskSpec): Promise<Result<TaskOutcome, AgentFailure>> {
+    if (spec.signal?.aborted) {
+      return err({
+        kind: "aborted",
+        message: "claude CLI call aborted",
+        usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, durationMs: 0 },
+      });
+    }
     const prompt = spec.data ? `${spec.prompt}\n\n${wrapUntrusted(spec.data)}` : spec.prompt;
     const allowed = scopeAllowedTools(spec.allowedTools);
     const disallowed = [
@@ -141,6 +149,7 @@ export class CliAgentRunner implements AgentRunner {
       allowedTools: allowed,
       disallowedTools: disallowed,
       timeoutMs: spec.timeoutMs,
+      signal: spec.signal,
     });
   }
 
@@ -181,30 +190,28 @@ export class CliAgentRunner implements AgentRunner {
     const argv = this.buildArgv(req);
     const timeoutMs = req.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const at = req.cwd ? { cwd: req.cwd } : {};
+    const abort = req.signal ? { abort: req.signal } : {};
     const env = req.allowedTools.includes("Bash")
       ? { ...this.env, ...(await gitIdentityEnv(this.runner, this.env, req.cwd)) }
       : this.env;
     if (!this.opts.srt) {
       return withOwnTempFolder((folder) => {
         const own = { ...env, CLAUDE_CODE_TMPDIR: folder };
-        return runOrFail(this.runner, { argv, ...at, env: own, timeoutMs });
+        return runOrFail(this.runner, { argv, ...at, ...abort, env: own, timeoutMs });
       });
     }
     const { dispose, ...boxed } = wrapInSrt(argv, env, req.cwd);
     try {
-      return await runOrFail(this.runner, { ...boxed, ...at, timeoutMs });
+      return await runOrFail(this.runner, { ...boxed, ...at, ...abort, timeoutMs });
     } finally {
       dispose();
     }
   }
 
-  private async invoke(req: CliInvokeReq): Promise<Result<TaskOutcome, AgentFailure>> {
-    const out = await this.run(req);
+  private parseOutcome(out: ProcessResult, durationMs: number): Result<TaskOutcome, AgentFailure> {
     const extracted = extractClaudeOutput(out.stdout);
-    // The last line is the message that the SDK would have returned.
     const record = extracted.record as SDKResultMessage | undefined;
     if (out.timedOut || (!record && isMessageStream(out.stdout))) return err(unfinished(out));
-    // A call that was stopped at a limit has zeros in `usage`; `modelUsage` still has its tokens.
     const { input, output } = record?.modelUsage
       ? tokensOf(record)
       : { input: extracted.inputTokens, output: extracted.outputTokens };
@@ -212,7 +219,7 @@ export class CliAgentRunner implements AgentRunner {
       inputTokens: input,
       outputTokens: output,
       costUsd: extracted.costUsd,
-      durationMs: 0,
+      durationMs,
       ...meterStream(out.stdout).context(record?.modelUsage),
     };
     const sessionId = extracted.sessionId ?? "";
@@ -229,8 +236,18 @@ export class CliAgentRunner implements AgentRunner {
         ...(sessionId ? { sessionId } : {}),
       });
     }
-    const { denied } = extracted;
-    const more = denied?.length ? { denied } : {};
+    const more = extracted.denied?.length ? { denied: extracted.denied } : {};
     return ok({ summary: extracted.text, usage, turns: 1, sessionId, ...more });
+  }
+
+  private async invoke(req: CliInvokeReq): Promise<Result<TaskOutcome, AgentFailure>> {
+    const startedAt = Date.now();
+    const out = await this.run(req);
+    const durationMs = Math.max(0, Date.now() - startedAt);
+    if (req.signal?.aborted) {
+      const usage = { ...meterStream(out.stdout).spent(), durationMs };
+      return err({ kind: "aborted", message: "claude CLI call aborted", usage });
+    }
+    return this.parseOutcome(out, durationMs);
   }
 }

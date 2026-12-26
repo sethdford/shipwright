@@ -110,13 +110,18 @@ async function handleAbort(
   if (!md.ok) return err({ kind: "not_found", message: "No active pipeline state to abort." });
   const parsed = parsePipelineStateMarkdown(md.value);
   if (parsed.runId) {
-    await ports.durability.signals.send({
+    const sent = await ports.durability.signals.send({
       runId: parsed.runId,
       name: CANCEL_SIGNAL,
       payload: { at: new Date(ports.now()).toISOString(), reason: "pipeline abort" },
     });
+    if (!sent.ok) return err({ kind: "failed", message: sent.error.message });
   }
-  await ports.artifacts.write(statePath, md.value.replace(/^status:\s*.*/m, "status: aborted"));
+  const wrote = await ports.artifacts.write(
+    statePath,
+    md.value.replace(/^status:\s*.*/m, "status: aborted"),
+  );
+  if (!wrote.ok) return wrote;
   emit("✓ Pipeline aborted.");
   return ok({ exitCode: 0, status: "aborted" });
 }
@@ -133,8 +138,10 @@ async function handleApprove(
   const runId = explicitRunId ?? parsed?.runId;
   if (!runId) return err({ kind: "not_found", message: "No pipeline run found to approve." });
   const payload = { stage, at: new Date(ports.now()).toISOString() };
-  await ports.durability.signals.send({ runId, name: `approve:${stage}`, payload });
-  await ports.durability.signals.send({ runId, name: goOnSignal(stage), payload });
+  const s1 = await ports.durability.signals.send({ runId, name: `approve:${stage}`, payload });
+  if (!s1.ok) return err({ kind: "failed", message: s1.error.message });
+  const s2 = await ports.durability.signals.send({ runId, name: goOnSignal(stage), payload });
+  if (!s2.ok) return err({ kind: "failed", message: s2.error.message });
   emit(`✓ Approval signal sent for stage ${stage} (run ${runId})`);
   return ok({ exitCode: 0, runId });
 }

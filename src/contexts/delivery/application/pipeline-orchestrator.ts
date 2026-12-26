@@ -174,7 +174,12 @@ async function runStageEffect(
 ): Promise<PipelineState> {
   const { state: entered, went } = await followPerson(before, stage, env);
   if (went) return went;
-  await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
+  const hb = await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
+  if (!hb.ok) {
+    env.emit(`✗ Lost pipeline lease before stage ${stage}: ${hb.error.message}`);
+    const lost = decide(entered, { type: "stage_failed", stage, error: hb.error.message });
+    return applyEffects(lost.state, lost.effects, env);
+  }
   const state = await withinRunBudget(entered, stage, env);
   if (state === null) {
     const held = decide(entered, { type: "stage_needs_approval", stage });

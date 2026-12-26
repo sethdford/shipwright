@@ -171,7 +171,12 @@ export async function reapAndHeartbeatActive(
     const polled = await ports.workers.pollJob(worker.job);
     const durSec = Math.max(0, Math.floor(ports.now() / 1000) - worker.job.startedEpochSec);
     if (polled.state === "running") {
-      await ports.durability.queue.heartbeat(worker.fence, workerLeaseMs(config));
+      const hb = await ports.durability.queue.heartbeat(worker.fence, workerLeaseMs(config));
+      if (!hb.ok) {
+        opts.onLog?.(`✗ Lost lease for #${issue} (${hb.error.message}); stopping local worker`);
+        await ports.workers.killJob(worker.job);
+        continue;
+      }
       // Reaped as a failure once it has stopped, so that nothing still writes in its worktree.
       const why = await stopReason(ports, config, state, worker, { durSec, onLog: opts.onLog });
       if (why) await ports.workers.killJob(worker.job);
