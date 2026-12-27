@@ -88,7 +88,8 @@ Only a person starts it: the workflow [Public benchmark](../../.github/workflows
 the account behind `CLAUDE_CODE_OAUTH_TOKEN` and stops at the budget it is given. Each of its 20 parts gets its tasks' share
 of the budget and starts no new try after 3.7 hours. To go on, start it again with the number of the earlier run.
 
-On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 and Bun:
+On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 and Bun. Install Harbor
+with `pip` in a virtual environment: with `pipx` it does not find the contestants.
 
 ```bash
 bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: measured

@@ -57,7 +57,10 @@ jobs:
         run: |
           bun install --frozen-lockfile --ignore-scripts
           npm install -g @anthropic-ai/claude-code@2.1.358
-          pipx install harbor==0.31.0
+          # Not with pipx: it starts Harbor in a mode that ignores PYTHONPATH, where the contestants are.
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.31.0
+          echo "$RUNNER_TEMP/harbor/bin" >>"$GITHUB_PATH"
 
       # Tools of the runner that no task uses: a compiled project can take 20 GB.
       - name: Make room on the disk
