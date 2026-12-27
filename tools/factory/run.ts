@@ -1,6 +1,6 @@
 import { collect, livePipelines, readJournal, stageCosts, watchPipelines } from "./evidence";
 import { hiddenFailures, tooManyMissed } from "./hidden-tests";
-import { takePart } from "./part";
+import { allOf, takeCount, takePart } from "./part";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
 import { createWorld, hasModelSignIn, type World } from "./world";
@@ -127,9 +127,28 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
   }
 }
 
+/** One scenario in a process of its own, so that scenarios beside each other share nothing. */
+async function playAlone(s: Scenario, keep: boolean): Promise<{ code: number; text: string }> {
+  const child = Bun.spawn(
+    [process.execPath, import.meta.path, s.name, ...(keep ? ["--keep"] : [])],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  const [out, errors, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  const lines = `${out}${errors}`.split("\n").filter((l) => !/^\d+ of \d+ scenarios hold$/.test(l));
+  return { code, text: lines.join("\n").trimEnd() };
+}
+
 if (import.meta.main) {
   const keep = process.argv.includes("--keep");
-  const { part, rest } = takePart(process.argv.slice(2));
+  const { part, rest: afterPart } = takePart(process.argv.slice(2));
+  const { count: atOnce, rest } = takeCount(afterPart, "--at-once");
   const names = rest.filter((a) => a !== "--keep");
   const unknown = names.find((n) => !SCENARIOS.some((s) => s.name === n));
   if (unknown) {
@@ -147,14 +166,20 @@ if (import.meta.main) {
     process.exit(2);
   }
   let failed = 0;
-  for (const s of chosen) {
+  const playHere = async (s: Scenario): Promise<void> => {
     console.log(`▸ ${s.name}: ${s.shows}`);
     const r = await runScenario(s, keep);
     if (r.problems.length > 0) failed += 1;
     console.log(`${r.problems.length > 0 ? "✗" : "✓"} ${r.name} (${r.seconds} s)`);
     for (const p of r.problems) console.log(`    ${p}`);
     if (keep) console.log(`    kept in ${r.root}`);
-  }
+  };
+  const playBeside = async (s: Scenario): Promise<void> => {
+    const { code, text } = await playAlone(s, keep);
+    if (code !== 0) failed += 1;
+    console.log(text);
+  };
+  await allOf(chosen, atOnce, atOnce > 1 ? playBeside : playHere);
   console.log(`${chosen.length - failed} of ${chosen.length} scenarios hold`);
   process.exit(failed > 0 ? 1 : 0);
 }

@@ -64,10 +64,33 @@ jobs:
         run: bun run docs:check
       - name: Proofs are about the current code
         run: bun run proofs:check
-      - name: Proofs hold, and every wrong version of the code breaks one
-        run: bun run proofs:mutants
       - name: Router points at TypeScript only for parity-green commands
         run: bun run port:check
+
+  # Beside `check`, because every pipeline run waits for the slowest job: the two took 5 minutes as one.
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install zstd
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zstd
+      - name: Install Lean 4.37.1 kernel for ShipwrightKernel proofs
+        env:
+          LEAN_VERSION: "4.37.1"
+        run: |
+          mkdir -p "$HOME/.local/lean4"
+          curl -fsSL "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst" -o /tmp/lean4.tar.zst
+          tar --zstd -xf /tmp/lean4.tar.zst -C "$HOME/.local/lean4" --strip-components=1
+          rm -f /tmp/lean4.tar.zst
+          echo "$HOME/.local/lean4/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/lean4/bin/lean" --version
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Proofs hold, and every wrong version of the code breaks one
+        run: bun run proofs:mutants
 
   parity:
     runs-on: ubuntu-latest

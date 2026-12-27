@@ -219,7 +219,7 @@ async function watchPr(
       const done = await act(state, ctx, ports, report.value, loop);
       if (done) return done;
     }
-    await sleep(ctx, setting("poll_interval_s", 60) * 1000);
+    await sleep(ctx, setting("poll_interval_s", 30) * 1000);
   }
   return fail(`steward: PR #${pr} not green after ${Math.round(waitMs / 60_000)} min; left open`);
 }

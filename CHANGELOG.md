@@ -18,6 +18,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
 
 ### Changed
+- A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in five parts with three beside each other (`bun run factory --at-once 3`), and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
