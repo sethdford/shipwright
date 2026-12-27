@@ -1,4 +1,10 @@
 {
-  "updated_at": "2026-12-20T03:07:28Z",
-  "weights": {}
+  "updated_at": "2026-12-27T03:07:27Z",
+  "weights": {
+    "standard": {
+      "weight": 1.11,
+      "success_rate": 0.609,
+      "runs": 23
+    }
+  }
 }

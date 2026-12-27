@@ -1,4 +1,5 @@
 Shipwright Self-Optimization Report
-  Outcomes analyzed:   0 (0 succeeded, 0% pass rate)
-  Templates tracked:   0
-  Context efficiency:  healthy — Context budget utilization and trim ratio are healthy.
+  Outcomes analyzed:   23 (14 succeeded, 61% pass rate)
+  Templates tracked:   1
+  Context efficiency:  healthy — The context window has room, and little of the test output is cut.
+  - template=standard: weight=1.11, success=61% (n=23)
