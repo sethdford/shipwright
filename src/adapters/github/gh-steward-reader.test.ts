@@ -166,6 +166,33 @@ test("jobLog returns the log, keeping only the tail of a huge one", async () => 
   expect(big.ok && big.value.endsWith("END")).toBe(true);
 });
 
+test("jobLog asks again when gh refuses to print a log with colour codes (#9249)", async () => {
+  const path = `${R}/actions/jobs/9/logs`;
+  const refused: ScriptedCall = {
+    prefix: ["gh", "api", "-X", "GET", path],
+    result: {
+      exitCode: 1,
+      stdout: "",
+      stderr:
+        "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway",
+    },
+  };
+  const red = "\u001b[31m(fail) sorts the list\u001b[0m";
+  const coloured = new FakeProcessRunner([
+    { prefix: [...refused.prefix, "--allow-escape-sequences"], result: ok(red) },
+    refused,
+  ]);
+  expect(await new GhStewardReader(coloured).jobLog(9)).toEqual({ ok: true, value: red });
+  // Any other failure is not asked again with the flag, which an older gh does not know.
+  const gone: ScriptedCall = {
+    prefix: refused.prefix,
+    result: { exitCode: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" },
+  };
+  const runner = new FakeProcessRunner([gone]);
+  expect((await new GhStewardReader(runner).jobLog(9)).ok).toBe(false);
+  expect(runner.calls).toHaveLength(1);
+});
+
 test("comments reads all three kinds, marks outdated inline comments, sorts oldest first", async () => {
   const base = { login: "alice", association: "MEMBER" };
   const runner = new FakeProcessRunner([

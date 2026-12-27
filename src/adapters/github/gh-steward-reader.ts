@@ -9,6 +9,7 @@ import { classifyGhError } from "./gh-json";
 
 const REPO = "repos/{owner}/{repo}";
 const MAX_LOG_BYTES = 2_000_000;
+const ALLOW_ESCAPES = "--allow-escape-sequences";
 
 /** Runs `gh api <path> --jq <filter>` (GET) and returns stdout. */
 export async function ghGet(
@@ -16,8 +17,9 @@ export async function ghGet(
   path: string,
   jq: string | null,
   paginate = false,
+  more: readonly string[] = [],
 ): Promise<Result<string, AdapterError>> {
-  const argv = ["gh", "api", "-X", "GET", path];
+  const argv = ["gh", "api", "-X", "GET", path, ...more];
   if (paginate) argv.push("--paginate");
   if (jq !== null) argv.push("--jq", jq);
   const r = await runOrFail(runner, { argv, timeoutMs: 60_000 });
@@ -227,9 +229,19 @@ export class GhStewardReader implements StewardReader {
   }
 
   async jobLog(jobId: number): Promise<Result<string, AdapterError>> {
-    const r = await ghGet(this.runner, `${REPO}/actions/jobs/${jobId}/logs`, null);
+    const r = await this.readLog(`${REPO}/actions/jobs/${jobId}/logs`);
     if (!r.ok) return r;
     return ok(r.value.length > MAX_LOG_BYTES ? r.value.slice(-MAX_LOG_BYTES) : r.value);
+  }
+
+  /**
+   * A log with colour codes: newer versions of gh print it only with a flag that older ones do not know.
+   * It goes through `cleanLog`, never to a terminal.
+   */
+  private async readLog(path: string): Promise<Result<string, AdapterError>> {
+    const plain = await ghGet(this.runner, path, null);
+    if (plain.ok || !plain.error.message.includes(ALLOW_ESCAPES)) return plain;
+    return ghGet(this.runner, path, null, false, [ALLOW_ESCAPES]);
   }
 
   async comments(pr: number): Promise<Result<readonly PrComment[], AdapterError>> {
