@@ -102,6 +102,7 @@ describe("testsManyPackages", () => {
 
   test("sees a script that hands on to the packages of a monorepo", () => {
     expect(says("pnpm test", "turbo test --continue --filter=./packages/*")).toBe(true);
+    expect(says("npm test", "npm run test -w server && npm run test -w client")).toBe(true);
     expect(says("npm test", "nx run-many -t test")).toBe(true);
     expect(says("yarn test", "yarn workspaces foreach run test")).toBe(true);
     expect(says("pnpm run test", "pnpm -r test")).toBe(true);

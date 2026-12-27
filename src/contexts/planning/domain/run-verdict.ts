@@ -72,7 +72,12 @@ const FAILURE_RULES: readonly Rule[] = [
     "missing_feature",
   ],
   [
-    /\b(SyntaxError|ParseError|IndentationError|TabError)\b|error TS\d+|Unexpected token|Transform failed|error: Expected .+ but found|Unterminated string|expected expression/i,
+    // Not what a program says about JSON that it reads: the file ran, and may have logged it on purpose.
+    /\b(SyntaxError|ParseError)\b(?!.*\bJSON\b)|Unexpected token(?!.*\bJSON\b)|Unterminated string(?!.*\bJSON\b)/i,
+    "test_broken",
+  ],
+  [
+    /\b(IndentationError|TabError)\b|error TS\d+|Transform failed|error: Expected .+ but found|expected expression/i,
     "test_broken",
   ],
   [

@@ -148,6 +148,13 @@ test("the writer and the builder both hear how long a change may be (ADR-0064)",
   const res = await prepareAcceptance(STATE, ctx, "bun test");
   expect(acc.prepares.map((p) => p.maxTestLines)).toEqual([75]);
   expect(res.ok && res.value.brief).toContain("at most 150 lines");
+
+  const local = fakeAcceptance({ prepared: LOCKED });
+  const there = ctxWith(local).ctx;
+  const opts = { ...there.opts, noGithub: true };
+  const alone = await prepareAcceptance(STATE, { ...there, opts }, "bun test");
+  expect(local.prepares.map((p) => p.maxTestLines)).toEqual([0]);
+  expect(alone.ok && alone.value.brief).not.toContain("at most 150 lines");
 });
 
 describe("the repository's rules for test files (#9280)", () => {

@@ -57,6 +57,12 @@ const MAX_TEST_LINES = 75;
 const SIZE_NOTE =
   "Size: a change of at most 150 lines (added plus removed) in 6 files, tests included, can merge without a person. Stay within that when the requirements allow it: no rewrites beyond them, and extra tests as rows of a table. Never leave out a requirement for it.";
 
+/** A run that opens no pull request has none to keep small enough to merge by itself. */
+const sizeRule = (ctx: StageContext) =>
+  ctx.opts.noGithub
+    ? { maxTestLines: 0, note: "" }
+    : { maxTestLines: MAX_TEST_LINES, note: SIZE_NOTE };
+
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
  * and commits and locks them. A self-healing build or a resumed run reuses the branch's lock.
@@ -84,7 +90,7 @@ export async function prepareAcceptance(
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
     ...(await repoCommands(ctx)),
-    maxTestLines: MAX_TEST_LINES,
+    maxTestLines: sizeRule(ctx).maxTestLines,
     ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
@@ -94,7 +100,7 @@ export async function prepareAcceptance(
   // The test writer is a separate program, so its cost does not pass through `meteredAgent`.
   await recordUsage(ctx.ports.costs, ctx.opts.model, state.issueNumber, usage);
   if (status === "locked") {
-    const said = [brief, SIZE_NOTE, decisionBrief(verdict, replaced !== "")]
+    const said = [brief, sizeRule(ctx).note, decisionBrief(verdict, replaced !== "")]
       .filter(Boolean)
       .join("\n\n");
     return ok({ brief: said, tests, ...blocking(mode, lockFile), replaced, usage });

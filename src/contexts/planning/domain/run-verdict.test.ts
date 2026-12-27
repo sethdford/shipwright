@@ -20,6 +20,11 @@ describe("redVerdict: fails for the right reason", () => {
       "assertion",
     ],
     [
+      "a program that logs JSON it cannot read",
+      run(1, `[sync] Unexpected token 'o', "not json" is not valid JSON\n${P}\nAssertionError: 1`),
+      "assertion",
+    ],
+    [
       "missing module",
       run(1, `error: Cannot find module './login' from '${P}'`),
       "missing_feature",

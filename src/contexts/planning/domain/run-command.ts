@@ -202,7 +202,7 @@ function isFileRunner(words: readonly string[]): boolean {
 const PACKAGE_SCRIPT = /^(?:npm|pnpm|yarn)(?: run)? test\b/;
 const WORKSPACE_TOOLS = [
   /\b(?:turbo|nx|lerna|rush|wireit|concurrently|npm-run-all)\b/,
-  /\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\s(?:-r|-ws|-C|--recursive|--filter|--parallel)\b/,
+  /\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\s(?:-r|-ws?|-C|--recursive|--filter|--parallel)\b/,
   /\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\s(?:--cwd|--prefix|--workspaces?|workspaces?)\b/,
 ];
 
