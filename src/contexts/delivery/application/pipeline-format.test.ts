@@ -50,6 +50,23 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     expect(putBack).toEqual(["README.md", "src/b.ts"]);
   });
 
+  test("a formatter that the project does not use changes nothing", async () => {
+    const { env, ran } = withFormatter("ruff format .", true);
+    const putBack: string[] = [];
+    env.ports.git.filesUnlike = async (_cwd, base) => {
+      if (base === "HEAD") return [];
+      return ran.length === 0 ? ["a.py"] : ["a.py", "b.py", "c.py"];
+    };
+    env.ports.git.countLike = async () => 3;
+    env.ports.git.putBack = async (_cwd, files) => {
+      putBack.push(...files);
+    };
+    const out: string[] = [];
+    await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
+    expect(putBack).toEqual(["b.py", "c.py", "a.py"]);
+    expect(out.join("\n")).toContain("Not formatted: `ruff format .`");
+  });
+
   test("a formatter that fails is reported and the change goes on", async () => {
     const { env, ran } = withFormatter("bun run format", false);
     const out: string[] = [];

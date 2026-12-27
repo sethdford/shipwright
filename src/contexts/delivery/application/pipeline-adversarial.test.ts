@@ -20,7 +20,7 @@ interface Given {
   readonly config?: Record<string, unknown>;
   /** What the attacker answers, round by round; the last one repeats. */
   readonly attacker: readonly string[];
-  readonly judge?: string;
+  readonly judge?: string | null;
   /** Names of tests that fail whenever their file is there, until the build repaired them. */
   readonly bugs?: readonly string[];
   /** The build repairs what it was told about. */
@@ -74,8 +74,11 @@ async function run(given: Given) {
           const round = asked.filter((a) => a === "attack").length - 1;
           const summary = attacks
             ? given.attacker[Math.min(round, given.attacker.length - 1)]
-            : (given.judge ?? "It is fair.\nTEST: VALID");
-          if (summary === undefined) return err({ kind: "timeout", message: "too slow", usage });
+            : given.judge === undefined
+              ? "It is fair.\nTEST: VALID"
+              : given.judge;
+          if (summary === undefined || summary === null)
+            return err({ kind: "timeout", message: "too slow", usage });
           return ok({ summary, usage, turns: 1, sessionId: "a" });
         },
       },
@@ -203,4 +206,10 @@ test("an answer is read strictly", () => {
   for (const no of ["TEST: INVALID", "", "TEST: VALID\nor not", "I say TEST: VALID"]) {
     expect([no, saysValid(no)]).toEqual([no, false]);
   }
+});
+
+test("a test that nobody could judge does not block, and the log says so", async () => {
+  const r = await run({ attacker: [answer(attack("limit"))], bugs: ["limit"], judge: null });
+  expect(r.exitCode).toBe(0);
+  expect(r.log).toContain("nobody judged the test (too slow): limit is wrong");
 });

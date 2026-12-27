@@ -23,6 +23,8 @@ import { takeEarlyAttack } from "./pipeline-attack-early";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 
 const CONFIRM_CAP_USD = 0.5;
+/** It reads the code before it judges. With 6 turns it ran out in a large project, and a real bug passed. */
+const CONFIRM_MAX_TURNS = 20;
 
 /** A second look at each failing test: a wrong test must not send good work back. */
 async function confirm(
@@ -40,12 +42,17 @@ async function confirm(
       prompt: CONFIRM_PROMPT,
       data: `${requirements(state)}\n\n${test}\n\nOutput:\n${output}\n\nDiff:\n${diff}`,
       allowedTools: ["Read", "Glob", "Grep"],
-      maxTurns: 6,
+      maxTurns: CONFIRM_MAX_TURNS,
       maxBudgetUsd: CONFIRM_CAP_USD,
     });
     usage = addUsage(usage, res.ok ? res.value.usage : res.error.usage);
     if (res.ok && saysValid(res.value.summary)) fair.push(attack);
-    else ctx.emit(`  \u25cb Not blocking, the test may be wrong: ${attack.claim}`);
+    else {
+      const why = res.ok
+        ? "the test may be wrong"
+        : `nobody judged the test (${res.error.message})`;
+      ctx.emit(`  \u25cb Not blocking, ${why}: ${attack.claim}`);
+    }
   }
   return { fair, usage };
 }

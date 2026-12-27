@@ -57,8 +57,11 @@ export interface TeamPlan {
 const READ_ONLY_TOOLS = ["Read", "Glob", "Grep"] as const;
 const BUILD_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"] as const;
 
-/** Turns for a plan or design agent: it reads a few files before it writes, and 6 turns was not enough. */
-export const PLANNING_MAX_TURNS = 15;
+/**
+ * Turns for a plan or design agent: it reads before it writes. In a large project 15 was not enough, and
+ * the run went on with neither. What it may spend is limited apart from this.
+ */
+export const PLANNING_MAX_TURNS = 30;
 
 /**
  * Turns for a reviewer. It reads the diff and the files around it before it can give a verdict;
