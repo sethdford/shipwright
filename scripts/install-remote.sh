@@ -3,188 +3,168 @@
 # ║  Shipwright — Remote Installer                                          ║
 # ║  curl -fsSL https://raw.githubusercontent.com/.../install-remote.sh | bash║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
+#
+# It runs on its own, straight from curl: nothing from this repository is there to source.
+#
+#   SHIPWRIGHT_VERSION       install this release (20.0.1) instead of the newest one
+#   SHIPWRIGHT_INSTALL_DIR   where the commands go   (default ~/.local/bin)
+#   SHIPWRIGHT_INSTALL_LIB   where the files go      (default ~/.local/lib/shipwright)
+#   SHIPWRIGHT_DOWNLOAD_URL  where the release files are, for a mirror or a test
 set -euo pipefail
 
-# Ensure HOME is set (portability: some curl|sh environments don't set it)
-HOME="${HOME:-${USERPROFILE:-$(cd ~ 2>/dev/null && pwd || true)}}"
-[[ -z "$HOME" ]] && { echo "Error: could not determine HOME directory"; exit 1; }
+CYAN='\033[38;2;0;212;255m'
+GREEN='\033[38;2;74;222;128m'
+YELLOW='\033[38;2;250;204;21m'
+RED='\033[38;2;248;113;113m'
+DIM='\033[2m'
+BOLD='\033[1m'
+RESET='\033[0m'
+WORK=""
 
-VERSION="20.0.1"
-REPO="${SHIPWRIGHT_GITHUB_REPO:-sethdford/shipwright}"
-INSTALL_DIR="${SHIPWRIGHT_INSTALL_DIR:-$HOME/.local/bin}"
-INSTALL_LIB="${SHIPWRIGHT_INSTALL_LIB:-$HOME/.local/lib/shipwright}"
+info()    { echo -e "${CYAN}${BOLD}▸${RESET} $*"; }
+success() { echo -e "${GREEN}${BOLD}✓${RESET} $*"; }
+warn()    { echo -e "${YELLOW}${BOLD}⚠${RESET} $*"; }
+fail()    { echo -e "${RED}${BOLD}✗${RESET} $*" >&2; exit 1; }
+cleanup() { if [[ -n "$WORK" ]]; then rm -rf "$WORK"; fi; }
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
-
-# Canonical helpers (colors, output, events)
-# shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
-# Fallbacks when helpers not loaded (e.g. remote install via curl|sh)
-[[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
-[[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
-[[ "$(type -t warn 2>/dev/null)" == "function" ]]    || warn()    { echo -e "\033[38;2;250;204;21m\033[1m⚠\033[0m $*"; }
-[[ "$(type -t error 2>/dev/null)" == "function" ]]   || error()   { echo -e "\033[38;2;248;113;113m\033[1m✗\033[0m $*" >&2; }
-if [[ "$(type -t now_iso 2>/dev/null)" != "function" ]]; then
-  now_iso()   { date -u +"%Y-%m-%dT%H:%M:%SZ"; }
-  now_epoch() { date +%s; }
-fi
-if [[ "$(type -t emit_event 2>/dev/null)" != "function" ]]; then
-  emit_event() {
-    local event_type="$1"; shift; mkdir -p "${HOME}/.shipwright"
-    local payload="{\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"type\":\"$event_type\""
-    while [[ $# -gt 0 ]]; do local key="${1%%=*}" val="${1#*=}"; payload="${payload},\"${key}\":\"${val}\""; shift; done
-    echo "${payload}}" >> "${HOME}/.shipwright/events.jsonl"
-  }
-fi
-# ─── Banner ────────────────────────────────────────────────────────────────
-echo ""
-echo -e "${CYAN}${BOLD}  ╔═══════════════════════════════════════╗${RESET}"
-echo -e "${CYAN}${BOLD}  ║  ⚓ Shipwright Installer  v${VERSION}     ║${RESET}"
-echo -e "${CYAN}${BOLD}  ╚═══════════════════════════════════════╝${RESET}"
-echo ""
-
-# ─── Detect platform ──────────────────────────────────────────────────────
 detect_platform() {
     local os arch
-
     case "$(uname -s)" in
         Darwin) os="darwin" ;;
         Linux)  os="linux" ;;
-        *)
-            error "Unsupported OS: $(uname -s)"
-            echo -e "  ${DIM}Shipwright supports macOS and Linux${RESET}"
-            exit 1
-            ;;
+        *) fail "Unsupported OS: $(uname -s). Shipwright supports macOS and Linux." ;;
     esac
-
     case "$(uname -m)" in
         arm64|aarch64) arch="arm64" ;;
         x86_64|amd64)  arch="x86_64" ;;
-        *)
-            error "Unsupported architecture: $(uname -m)"
-            exit 1
-            ;;
+        *) fail "Unsupported architecture: $(uname -m)" ;;
     esac
-
-    # Linux arm64 not currently packaged
-    if [[ "$os" == "linux" && "$arch" == "arm64" ]]; then
-        error "Linux arm64 is not yet supported"
-        echo -e "  ${DIM}Please install from source: git clone + ./install.sh${RESET}"
-        exit 1
-    fi
-
+    # The archive holds scripts and JavaScript only, so arm64 Linux runs the same one.
+    [[ "$os" == "linux" ]] && arch="x86_64"
     echo "${os}-${arch}"
 }
 
-# ─── Check dependencies ───────────────────────────────────────────────────
 check_deps() {
-    local missing=()
+    local cmd
     for cmd in curl tar; do
-        if ! command -v "$cmd" >/dev/null 2>&1; then
-            missing+=("$cmd")
-        fi
+        command -v "$cmd" >/dev/null 2>&1 || fail "Missing required tool: $cmd"
     done
-    if [[ ${#missing[@]} -gt 0 ]]; then
-        error "Missing required tools: ${missing[*]}"
-        exit 1
+    command -v bun >/dev/null 2>&1 ||
+        fail "Shipwright runs on Bun, which is not on your PATH. Install it from https://bun.sh, open a new shell, and run this again."
+    for cmd in git jq tmux; do
+        command -v "$cmd" >/dev/null 2>&1 || warn "$cmd is not installed; some commands need it"
+    done
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'
+}
+
+download_url() {
+    local releases="https://github.com/${SHIPWRIGHT_GITHUB_REPO:-sethdford/shipwright}/releases"
+    if [[ -n "${SHIPWRIGHT_DOWNLOAD_URL:-}" ]]; then
+        echo "$SHIPWRIGHT_DOWNLOAD_URL"
+    elif [[ -n "${SHIPWRIGHT_VERSION:-}" ]]; then
+        echo "${releases}/download/v${SHIPWRIGHT_VERSION#v}"
+    else
+        echo "${releases}/latest/download"
     fi
 }
 
-# ─── Download and install ─────────────────────────────────────────────────
-install() {
-    local platform="$1"
-    local tarball="shipwright-${platform}.tar.gz"
-    local url="https://github.com/${REPO}/releases/latest/download/${tarball}"
-    local tmpdir
-
-    tmpdir="$(mktemp -d)"
-    trap 'rm -rf "$tmpdir"' EXIT
-
-    info "Detected platform: ${BOLD}${platform}${RESET}"
-    info "Downloading ${DIM}${url}${RESET}"
-
-    if ! curl -fsSL --connect-timeout 30 --max-time 120 "$url" -o "$tmpdir/$tarball"; then
-        error "Download failed: could not fetch ${url}"
-        echo -e "  ${DIM}Check https://github.com/${REPO}/releases for available versions${RESET}"
-        echo -e "  ${DIM}Ensure curl has network access and the release exists${RESET}"
-        exit 1
-    fi
-
-    if [[ ! -s "$tmpdir/$tarball" ]]; then
-        error "Download failed: empty or missing tarball"
-        exit 1
-    fi
-
-    info "Extracting..."
-    if ! tar -xzf "$tmpdir/$tarball" -C "$tmpdir"; then
-        error "Extraction failed: tarball may be corrupt"
-        exit 1
-    fi
-
-    # Install library files
-    info "Installing to ${BOLD}${INSTALL_LIB}${RESET}"
-    mkdir -p "$INSTALL_LIB"
-    cp -R "$tmpdir"/scripts "$INSTALL_LIB/"
-    cp -R "$tmpdir"/templates "$INSTALL_LIB/"
-    cp -R "$tmpdir"/tmux "$INSTALL_LIB/"
-    cp -R "$tmpdir"/claude-code "$INSTALL_LIB/"
-    [[ -d "$tmpdir/completions" ]] && cp -R "$tmpdir"/completions "$INSTALL_LIB/"
-    [[ -d "$tmpdir/docs" ]] && cp -R "$tmpdir"/docs "$INSTALL_LIB/"
-
-    # Make scripts executable
-    chmod +x "$INSTALL_LIB"/scripts/*
-
-    # Create symlinks in bin dir
-    mkdir -p "$INSTALL_DIR"
-    ln -sf "$INSTALL_LIB/scripts/sw" "$INSTALL_DIR/shipwright"
-    ln -sf "$INSTALL_LIB/scripts/sw" "$INSTALL_DIR/sw"
-    ln -sf "$INSTALL_LIB/scripts/sw" "$INSTALL_DIR/cct"
-    success "Created symlinks: ${BOLD}shipwright${RESET}, ${BOLD}sw${RESET}, ${BOLD}cct${RESET}"
-
-    # Install shell completions if available
-    if [[ -f "$INSTALL_LIB/scripts/install-completions.sh" ]]; then
-        info "Installing shell completions..."
-        bash "$INSTALL_LIB/scripts/install-completions.sh" 2>/dev/null || true
-    fi
-
-    success "Installed Shipwright v${VERSION}"
+# Leaves the checked release unpacked in $WORK/new.
+download() {
+    local base="$1" tarball="$2" file want got
+    for file in "$tarball" checksums.txt; do
+        info "Downloading ${DIM}${base}/${file}${RESET}"
+        curl -fsSL --connect-timeout 30 --max-time 300 "${base}/${file}" -o "$WORK/$file" ||
+            fail "Could not download ${base}/${file}"
+    done
+    want="$(awk -v f="$tarball" '$2 == f {print $1}' "$WORK/checksums.txt")"
+    got="$(sha256_of "$WORK/$tarball")"
+    [[ -n "$want" && "$want" == "$got" ]] ||
+        fail "The checksum of ${tarball} is wrong, so nothing was installed. Try again in a minute."
+    mkdir "$WORK/new"
+    tar -xzf "$WORK/$tarball" -C "$WORK/new" || fail "Could not unpack ${tarball}"
 }
 
-# ─── Check PATH ────────────────────────────────────────────────────────────
+# The command-line tool's packages, among them the Claude binary for this machine.
+add_packages() {
+    local locked=""
+    [[ -f "$WORK/new/bun.lock" ]] && locked="--frozen-lockfile"
+    info "Adding packages"
+    (cd "$WORK/new" && bun install --production --ignore-scripts $locked) >"$WORK/bun.log" 2>&1 ||
+        fail "Could not add the packages Shipwright needs, so nothing was installed: $(tail -3 "$WORK/bun.log")"
+}
+
+# The release has to run here before it replaces anything.
+try_release() {
+    local version
+    version="$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$WORK/new/package.json")"
+    [[ "$("$WORK/new/scripts/sw" version 2>&1)" == *"v${version} "* ]] ||
+        fail "The downloaded release does not start, so nothing was installed."
+    "$WORK/new/scripts/sw" capabilities --json >/dev/null ||
+        fail "The downloaded release does not run on this Bun ($(bun --version)), so nothing was installed."
+    echo "$version"
+}
+
+# Replaces the whole directory, so no file of an older version stays behind.
+replace_lib() {
+    local lib="$1"
+    if [[ -e "$lib" && ! -f "$lib/scripts/sw" && -n "$(ls -A "$lib")" ]]; then
+        fail "$lib holds something other than Shipwright, so it was left alone. Set SHIPWRIGHT_INSTALL_LIB to another place."
+    fi
+    mkdir -p "$(dirname "$lib")"
+    rm -rf "$lib.new"
+    mv "$WORK/new" "$lib.new"
+    rm -rf "$lib"
+    mv "$lib.new" "$lib"
+}
+
+link_commands() {
+    local lib="$1" bin="$2" name
+    mkdir -p "$bin"
+    for name in shipwright sw cct; do
+        ln -sf "$lib/scripts/sw" "$bin/$name"
+    done
+    success "Commands: ${BOLD}shipwright${RESET}, ${BOLD}sw${RESET}, ${BOLD}cct${RESET} in ${bin}"
+    bash "$lib/scripts/install-completions.sh" >/dev/null 2>&1 ||
+        warn "Shell completions were not installed for ${SHELL:-this shell}"
+}
+
 check_path() {
-    if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-        echo ""
-        warn "${INSTALL_DIR} is not in your PATH"
-        echo ""
-        echo -e "  Add it to your shell profile:"
-        local shell_name
-        shell_name="$(basename "${SHELL:-/bin/bash}")"
-        local rc_file
-        case "$shell_name" in
-            zsh)  rc_file="~/.zshrc" ;;
-            bash) rc_file="~/.bashrc" ;;
-            fish) rc_file="~/.config/fish/config.fish" ;;
-            *)    rc_file="~/.profile" ;;
-        esac
-        echo -e "  ${DIM}echo 'export PATH=\"${INSTALL_DIR}:\$PATH\"' >> ${rc_file}${RESET}"
-        echo -e "  ${DIM}source ${rc_file}${RESET}"
-    fi
+    local bin="$1" rc
+    if [[ ":$PATH:" == *":$bin:"* ]]; then return 0; fi
+    case "$(basename "${SHELL:-/bin/bash}")" in
+        zsh)  rc="$HOME/.zshrc" ;;
+        bash) rc="$HOME/.bashrc" ;;
+        fish) warn "$bin is not in your PATH. Run: fish_add_path $bin"; return 0 ;;
+        *)    rc="$HOME/.profile" ;;
+    esac
+    warn "$bin is not in your PATH. Add it, then open a new shell:"
+    echo "  echo 'export PATH=\"$bin:\$PATH\"' >> $rc"
 }
 
-# ─── Main ──────────────────────────────────────────────────────────────────
+# Called on the last line, so a download of this script that stops halfway runs nothing.
 main() {
+    [[ -n "${HOME:-}" ]] || fail "HOME is not set, so there is nowhere to install to"
+    local bin="${SHIPWRIGHT_INSTALL_DIR:-$HOME/.local/bin}"
+    local lib="${SHIPWRIGHT_INSTALL_LIB:-$HOME/.local/lib/shipwright}"
+    local platform version
     check_deps
-    local platform
     platform="$(detect_platform)"
-    install "$platform"
-    check_path
-
+    WORK="$(mktemp -d)"
+    trap cleanup EXIT
+    download "$(download_url)" "shipwright-${platform}.tar.gz"
+    add_packages
+    version="$(try_release)"
+    replace_lib "$lib"
+    link_commands "$lib" "$bin"
+    success "Installed Shipwright ${BOLD}v${version}${RESET} to ${lib}"
+    check_path "$bin"
     echo ""
-    echo -e "${GREEN}${BOLD}Shipwright CLI installed!${RESET} Next steps:"
-    echo ""
-    echo -e "  ${DIM}shipwright init${RESET}    ${DIM}# Set up tmux, hooks, and templates${RESET}"
-    echo -e "  ${DIM}shipwright doctor${RESET}  ${DIM}# Verify your setup${RESET}"
-    echo ""
+    echo "Next:"
+    echo "  shipwright init      # set up tmux, hooks and templates"
+    echo "  shipwright doctor    # check your setup"
 }
 
-main
+main "$@"

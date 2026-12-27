@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { memoryKeyring } from "../../../testing/memory-keyring";
+import { DEMO_HELP_TEXT } from "../domain/demo";
 import { runDemo } from "./demo";
 
 function createDemoMockWorkspace(): WorkspaceStore {
@@ -526,5 +527,7 @@ describe("runDemo", () => {
     expect(parsed.passed).toBe(true);
     expect(parsed.passedCount).toBe(43);
     expect(parsed.totalCount).toBe(43);
+    // The help lists every stage, and the docs take their count from it (tools/docs/facts.ts).
+    expect(DEMO_HELP_TEXT.match(/^ *\d+\. /gm)).toHaveLength(43);
   });
 });

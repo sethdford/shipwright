@@ -166,11 +166,11 @@ How a user gets a role, in order:
 
 An unknown role string, or a session with no role, is treated as `viewer`. A refused request returns `403` with `{"code":"role_forbidden","required":"<permission>"}` and a readable `error`, which the UI shows. Auth-off mode is single-user, is allowed only on loopback, and has no role check.
 
-## Frontier Control Plane Studio (v5.0 to v15.0)
+## Frontier Control Plane Studio (v5 to v19)
 
 Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/v7`, `GET /api/frontier/v6`, `GET /api/frontier/summary`, `GET /api/frontier/autonomy-v5`, `GET /api/roi`, `POST /api/webhook/github`, `POST /api/otlp/v1/traces`, `POST /api/runs/:id/hitl`, `GET /.well-known/agent.json`, and `POST /a2a`:
 
-- **v8 to v15 (`GET /api/frontier/v8`, `v9`, `v12`, `v13`, `v14`, `v15`)** — One JSON scorecard per release, for example `curl -s http://127.0.0.1:8767/api/frontier/v15`. v10 and v11 have none.
+- **v8 to v19 (`GET /api/frontier/v8`, `v9`, and `v12` to `v19`)** — One JSON scorecard per release, for example `curl -s http://127.0.0.1:8767/api/frontier/v19`. `v20` has none yet. v10 and v11 have none.
 - **v7.0 Zero-Human-Review Readiness (`GET /api/frontier/v7`)** — Tracks all 6 v7.0 pillars (`spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`), `6/6` live Z3 theorems (incl. `PCC-001`), `< 250`-LOC PCC merge kernel `8/8` verdicts (`~/.shipwright/pcc-latest.json`), Shadow-Twin equivalence (`~/.shipwright/shadow-latest.json`), and progressive canary stage (`~/.shipwright/canary-latest.json`).
 - **GitHub webhooks (`POST /api/webhook/github`)** — Checks the `X-Hub-Signature-256` signature and wakes the daemon, so that a labeled issue starts at once instead of at the next poll. See [Start at once with a webhook](/shipwright/guides/daemon/#start-at-once-with-a-webhook).
 - **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).

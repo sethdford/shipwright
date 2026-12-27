@@ -601,7 +601,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 <!-- AUTO:core-scripts -->
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw` | 477 | CLI router |
+| `scripts/sw` | 475 | CLI router |
 | `scripts/sw-fleet-discover.sh` | 551 | Auto-Discovery from GitHub Orgs |
 | `scripts/sw-test-all.sh` | 261 | Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | Set pane border color by agent role |

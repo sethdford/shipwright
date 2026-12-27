@@ -40,7 +40,6 @@ fi
 # Sample scripts: VERSION= must match (check a few key ones)
 SAMPLES=(
   "$REPO_ROOT/scripts/sw"
-  "$REPO_ROOT/scripts/install-remote.sh"
 )
 for f in "${SAMPLES[@]}"; do
   if [[ -f "$f" ]]; then

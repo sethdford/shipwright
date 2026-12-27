@@ -1,0 +1,64 @@
+---
+title: What v19 and v20 Added
+description: Twenty experimental checking engines in v19, and the reliability and security fixes in v20, with what runs in the pipeline and what is only a demo so far.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+v20 makes the pipeline and the daemon more reliable. v19 adds twenty experimental engines behind one command, `shipwright moonshots`.
+
+<Aside type="caution" title="Before you rely on the v19 engines">
+- No pipeline stage uses them. You run them yourself.
+- `moonshots demo` checks built-in sample data. A pass says that the engine works on its sample, not that your project is safe.
+- `moonshots verify` runs three of the twenty on a file of yours. The rest have no command for your own data yet.
+</Aside>
+
+## v20: more reliable runs
+
+These fixes apply to every run. There is nothing to turn on.
+
+| Area | What changed |
+| --- | --- |
+| **Leases** | A worker that has lost its job stops, instead of working on. A short database error no longer hides how a stage ended. |
+| **Daemon** | An issue that cannot be started no longer holds up the ones queued behind it. |
+| **Cancelling** | Stopping a run also stops its agent, whichever agent runner you use. |
+| **Protected paths** | A path such as `../` or an absolute path can't get around the guard on protected files. |
+| **MCP** | `shipwright_redteam_scan` checks the diff that you send. |
+| **Dashboard** | Failed requests show an error, and a card shows the v19 checks that you ran. |
+
+v20.0.1 is the first release of this line. v20.0.0 was tagged but never published. The [changelog](https://github.com/sethdford/shipwright/blob/main/CHANGELOG.md) has every change.
+
+## v19: twenty engines to try
+
+```bash
+shipwright moonshots demo            # all twenty, on sample data
+shipwright moonshots demo --wave 2   # one group
+```
+
+| Group | Engines |
+| --- | --- |
+| **1. Trusted base** | Remote attestation of a machine, code extracted from the verified rules, a proof of an execution trace, a compiler for Linux kernel policies, and a quorum of log witnesses |
+| **2. Formal engineering** | Release trains across repositories, comparison with shadow traffic, a search for inputs that break code, planned rollbacks in production, and a model checker for locks |
+| **3. Self-improving factories** | Questions that settle an unclear spec, a model router with a limit on escaped defects, a map of what a change can affect, delegated permissions between organizations, and large migrations cut into small pull requests |
+| **4. Industry checks** | Smart contracts and hardware code, financial ledgers, AI applications, air-gapped installs, and a public trust feed |
+
+The demo of the attestation and witness engines uses test signatures, not ones from real hardware or real witnesses.
+
+### Check a file of your own
+
+```bash
+shipwright moonshots verify --file src/billing.ts
+shipwright moonshots verify --file src/billing.ts --issue-text "Refunds must not exceed the charge" --json
+```
+
+This maps what the file imports, exports and writes to, and scores the risk of changing it. With `--issue-text` it also locks the text as a spec. It reads that one file, so it does not see who else depends on it.
+
+The last value, `trust`, only says that the summary it has just written is intact. The delivery figures in that summary are placeholders, so don't quote them.
+
+## Scorecard
+
+With the dashboard running, this returns the v19 engines and how often you ran them:
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v19
+```

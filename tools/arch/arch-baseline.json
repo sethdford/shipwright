@@ -6,11 +6,10 @@
   "scriptFiles": {
     "scripts/lib/acceptance-tests.sh": 386,
     "scripts/lib/agent-exec.sh": 420,
-    "scripts/sw": 476,
+    "scripts/sw": 474,
     "scripts/sw-fleet-discover.sh": 550
   },
   "scriptFunctions": {
-    "scripts/install-remote.sh#install": 58,
     "scripts/lib/acceptance-tests.sh#acceptance_generate": 64,
     "scripts/lib/acceptance-tests.sh#acceptance_prompt": 61,
     "scripts/lib/helpers.sh#emit_event": 64,

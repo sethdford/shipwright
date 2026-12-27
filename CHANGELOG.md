@@ -17,8 +17,12 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
+- A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- The `curl` installer works again. It stopped with "CYAN: unbound variable" before it downloaded anything, and left out most of the release. It now checks the download, tries the new version before it replaces the old one, and leaves no old files behind ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Homebrew gets new releases again. The tap had stayed on 2.2.1 because its update job was not allowed to push ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Pipelines and agents run from a `curl` or Homebrew install. The bundled command-line tool looked for its scripts in the wrong folder and had no Claude binary ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 - The built-in model prices were out of date: Opus $5/$25 is now $4/$20, Sonnet $3/$15 is now $2/$10, and Haiku $1/$5 is now $0.10/$0.50, or five times that for prompts of more than 100,000 tokens.
 
 ---

@@ -7,13 +7,24 @@
 - **Cost figures are lower.** The [built-in prices](https://sethdford.github.io/shipwright/guides/cost/) were out of date and too high. If you changed them with `shipwright cost update-pricing`, your own prices stay.
 - **More pull requests can merge by themselves.** One that the steward fixed is now [checked again](https://sethdford.github.io/shipwright/guides/pipeline/#when-a-merge-waits-for-you) and no longer always waits for you. To keep the old behaviour, set `recheck` to `false` in the template's steward stage.
 
+## 15.x to 20.0
+
+v16 to v20 add commands. They don't remove any. What needs your attention came with v18.1:
+
+1. **The pipeline can merge by itself.** The `merge` stage merges a small, low-risk change when the proved rule allows it, and otherwise waits for you ([ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md)). The `standard` template still asks before it merges, and `fast` stops at the pull request. `autonomous` does not ask.
+2. **A run can stop at its budget.** When it has spent what was planned, it waits. Continue it with `shipwright pipeline approve <stage>`.
+3. **Old receipts no longer verify.** `prove attest --verify` and the other `verify` commands accept only receipts sealed by a key you trust: this machine's own, or a public key in `~/.shipwright/trusted-keys/`.
+4. **Commands without input refuse to pass.** `ops verify`, `iac verify` and the like exit with 2 when you give them nothing to check. Use `demo` for the sample data. Update scripts that relied on the old behavior.
+
+---
+
 ## 7.x to 15.0
 
 v8 to v15 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.
 
 ### 1. Check how you installed
 
-The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Install from the release tag or a source checkout instead (see [Apply Upgrade](#apply-upgrade)).
+The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Use one of the ways under [Apply Upgrade](#apply-upgrade) instead. The Homebrew tap was stuck on 2.2.1 for a long time, so run `brew update` first if you installed with Homebrew.
 
 ### 2. Expect a new gate before every pull request (v12)
 
@@ -33,7 +44,7 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 | `prove lean` | Lean 4 |
 | `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
 
-`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+`shipwright demo` runs 43 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
 
@@ -129,11 +140,17 @@ shipwright prove --preset all
 
 ```bash
 # Source checkout: everything, including the dashboard
-git fetch --tags && git checkout v15.0.1
+git fetch --tags && git checkout v20.0.1
 bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
-bun add -g github:sethdford/shipwright#v15.0.1
+bun add -g github:sethdford/shipwright#v20.0.1
+
+# Or with the curl installer, which replaces its own older install
+curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+
+# Or with Homebrew
+brew update && brew upgrade shipwright
 
 # Verify
 shipwright --version
