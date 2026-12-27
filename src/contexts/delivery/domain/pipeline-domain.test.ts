@@ -137,6 +137,21 @@ describe("decide() pure pipeline state machine", () => {
     expect(shouldSkipStage("design", makeState({ complexity: 2 }))).toContain("complexity");
   });
 
+  test("a small issue goes without a design, unless a person has to approve it", () => {
+    const next = (tier: "s" | "m", gate: "auto" | "approve") => {
+      const design = { id: "design" as const, enabled: true, gate, config: {} };
+      const build = { id: "build" as const, enabled: true, gate: "auto" as const, config: {} };
+      const route = { tier, attempts: 1, budgetUsd: 5 };
+      return decide(makeState({ stages: [design, build], route, skipGates: false }), {
+        type: "start",
+      });
+    };
+    expect(next("s", "auto").state.currentStage).toBe("build");
+    expect(next("s", "auto").state.stageStatuses.design).toBe("skipped");
+    expect(next("m", "auto").state.currentStage).toBe("design");
+    expect(next("s", "approve").state.status).toBe("waiting_approval");
+  });
+
   test("self-heals test failure by returning to build up to maxSelfHeal", () => {
     const s = makeState({ selfHealCount: 0, maxSelfHeal: 1 });
     const heal = decide(s, { type: "stage_failed", stage: "test", error: "1 failed" });

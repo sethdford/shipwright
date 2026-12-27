@@ -47,6 +47,19 @@ export function shouldSkipStage(
   return null;
 }
 
+/**
+ * The router's small issue goes without a design: its team has no architect, and the plan is enough
+ * (ADR-0092). A template that wants a person to approve the design keeps it.
+ */
+function tooSmallForDesign({ id, gate }: StageDefinition, { route }: PipelineState): boolean {
+  return id === "design" && gate !== "approve" && (route?.tier === "xs" || route?.tier === "s");
+}
+
+function skipReasonOf(next: StageDefinition, state: PipelineState): string | null {
+  if (next.gate === "skip") return "gate:skip";
+  return tooSmallForDesign(next, state) ? "small issue" : shouldSkipStage(next.id, state);
+}
+
 function isSettled(state: PipelineState, id: StageId, enabled = true): boolean {
   const status = state.stageStatuses[id];
   return stageSettled(enabled, status === "complete", status === "skipped");
@@ -100,7 +113,7 @@ function advance(state: PipelineState): DecideOutcome {
       effects.push({ type: "finish", status: "complete" });
       return { state: { ...curr, status: "complete", currentStage: "" }, effects };
     }
-    const skipReason = next.gate === "skip" ? "gate:skip" : shouldSkipStage(next.id, curr);
+    const skipReason = skipReasonOf(next, curr);
     if (skipReason) {
       curr = { ...curr, stageStatuses: { ...curr.stageStatuses, [next.id]: "skipped" } };
       effects.push({ type: "skip_stage", stage: next.id, reason: skipReason });
