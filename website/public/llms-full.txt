@@ -2585,7 +2585,7 @@ Shipwright tries again by itself, at most 3 times. A run that had already opened
 gh workflow run shipwright-pipeline.yml -f issue_number=119 -f resume_run=<run id>
 ```
 
-When the fault was in Shipwright itself, the run retro files an issue labelled `retro` for it. Once that issue is closed as completed, the stopped issue runs again by itself, once for each fix. See [ADR-0091](https://github.com/sethdford/shipwright/blob/main/docs/adr/0091-a-fixed-fault-restarts-what-it-stopped.md).
+When the fault was in Shipwright itself, the run retro files an issue labelled `retro` for it. Once that issue is closed as completed, the stopped issue runs again by itself, once for each fix. The issue also closes when a run finds the fault already fixed. See [ADR-0091](https://github.com/sethdford/shipwright/blob/main/docs/adr/0091-a-fixed-fault-restarts-what-it-stopped.md).
 
 `resume_run` approves nothing: a run that waits for you still needs `approve_run`. See [ADR-0089](https://github.com/sethdford/shipwright/blob/main/docs/adr/0089-a-retry-goes-on-where-the-run-stopped.md).
 

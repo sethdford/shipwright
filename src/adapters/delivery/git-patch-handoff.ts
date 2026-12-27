@@ -1,12 +1,12 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { PatchFile, PatchHandoffPort } from "../../contexts/delivery";
+import type { PatchFile, PatchHandoffPort, PatchLanding } from "../../contexts/delivery";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { definedEnv } from "./git-loop-ops";
-import { EXPORT_AND_JUDGE, patchFiles, refusePatch } from "./patch-judge";
+import { EXPORT_AND_JUDGE, patchFiles, recordsInTheWay, refusePatch } from "./patch-judge";
 
 const HANDOFF_TIMEOUT_MS = 120_000;
 /**
@@ -96,11 +96,11 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
     agentDir: string,
     commitMessage: string,
     refuse?: (files: readonly PatchFile[]) => string | null,
-  ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>> {
+  ): Promise<Result<PatchLanding, AdapterError>> {
     const dir = mkdtempSync(join(tmpdir(), "sw-patch-"));
     try {
       const patch = join(dir, "agent.patch");
-      const facts = await this.bash(EXPORT_AND_JUDGE, [agentDir, baseSha, trustedRepo, patch]);
+      const { facts, leftOut } = await this.judged([agentDir, baseSha, trustedRepo, patch]);
       if (!facts.ok) return facts;
       if (facts.value === "EMPTY") return ok({ applied: false });
       const refusal =
@@ -113,21 +113,37 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
         commitMessage,
       ]);
       if (!landed.ok) return landed;
-      return ok({ applied: true, sha: landed.value.split("\n").pop()?.trim() ?? "" });
+      const sha = landed.value.split("\n").pop()?.trim() ?? "";
+      return ok({ applied: true, sha, ...(leftOut.length > 0 ? { leftOut } : {}) });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  async protectedPaths(): Promise<readonly string[]> {
+    const listed = await this.bash('printf "%s\\n" "$HANDOFF_PROTECTED"', []);
+    return listed.ok ? listed.value.split("\n").filter(Boolean) : [];
+  }
+
+  /** The patch and what the judge says. Decision records that alone keep it out are left out of it. */
+  private async judged(args: readonly string[]) {
+    const facts = await this.bash(EXPORT_AND_JUDGE, args);
+    const leftOut = facts.ok ? recordsInTheWay(facts.value) : [];
+    if (leftOut.length === 0) return { facts, leftOut };
+    const env = { ...this.env, HANDOFF_LEAVE_OUT_RECORDS: "true" };
+    return { facts: await this.bash(EXPORT_AND_JUDGE, args, env), leftOut };
   }
 
   /** Runs a script with patch-handoff.sh loaded. `args` are data: "$1", "$2" and so on. */
   private async bash(
     script: string,
     args: readonly string[],
+    env = this.env,
   ): Promise<Result<string, AdapterError>> {
     const load = 'set -euo pipefail; source "$1"; shift; ';
     const r = await runOrFail(this.runner, {
       argv: ["bash", "-c", load + script, "_", this.libPath(), ...args],
-      env: this.env,
+      env,
       timeoutMs: HANDOFF_TIMEOUT_MS,
     });
     if (r.exitCode === 0) return ok(r.stdout.trim());

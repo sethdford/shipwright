@@ -260,3 +260,19 @@ jobs:
           if [[ "$READ_FAILURES" -gt 0 || "$CANCEL_FAILURES" -gt 0 ]]; then
             exit 1
           fi
+
+      # A gate that was closed when a run failed also refused its retry, and nothing asked again. This
+      # runs that request once more, one at a time; every check and gate in it decides anew (ADR-0094).
+      - name: Ask again for a retry that a gate refused
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! REFUSED=$(scripts/ci/refused-retry.sh); then
+            echo "::error::cannot list the retries that were refused"
+            exit 1
+          fi
+          if [[ -z "$REFUSED" ]]; then exit 0; fi
+          [[ "$REFUSED" =~ ^[1-9][0-9]*$ ]] || { echo "::error::not a run id"; exit 1; }
+          gh run rerun "$REFUSED"
