@@ -29,7 +29,7 @@ export interface TestRound extends RoundBase {
   readonly goal: string;
   readonly commitMessage: string;
   /** Why the new tests, in a fresh copy of the change, are of no use, or null. */
-  readonly useless: (copy: string) => Promise<string | null>;
+  readonly useless: (copy: string, added: readonly string[]) => Promise<string | null>;
 }
 
 export interface RoundResult {
@@ -97,12 +97,13 @@ export async function useUpRound(state: PipelineState, marker: string, ctx: Stag
 
 async function uselessInCopy(dir: string, r: TestRound, ctx: StageContext): Promise<string | null> {
   const { handoff, git } = ctx.ports;
-  if (!(await git.changedFiles?.(dir, r.head))?.length) return "the agent added no test";
+  const added = (await git.changedFiles?.(dir, r.head)) ?? [];
+  if (added.length === 0) return "the agent added no test";
   const copy = await handoff.carryOver(ctx.repoRoot, r.head, dir, r.head);
   if (!copy.ok) return copy.error.message;
   try {
     await handoff.linkDependencies?.(ctx.repoRoot, copy.value);
-    return await r.useless(copy.value);
+    return await r.useless(copy.value, added);
   } finally {
     await handoff.cleanup(copy.value);
   }

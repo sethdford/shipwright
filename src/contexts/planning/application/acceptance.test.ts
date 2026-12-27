@@ -125,6 +125,16 @@ describe("acceptance workflow", () => {
       ports,
     );
     expect(g).toMatchObject({ ok: true, violations: [], restored: [] });
+
+    exec.calls.length = 0;
+    exec.next = (argv) => (argv[2] === PATH ? green : red);
+    const also = [PATH, "tests/more.test.ts", "scripts/more-test.sh"];
+    const more = await verifyGreen(
+      { lockPath: "/a/lock.json", timeoutMs: 1000, integrity: "enforce", also },
+      ports,
+    );
+    expect(more.ok).toBe(false);
+    expect(exec.calls.map((argv) => argv[2])).toEqual([PATH, "tests/more.test.ts"]);
   });
 
   test("materialize refuses to overwrite an existing file and writes nothing", async () => {

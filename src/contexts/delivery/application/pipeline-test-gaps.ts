@@ -17,7 +17,7 @@ const MARKER = "test-gaps.json";
 
 /** Why the agent's tests are of no use, or null when they catch wrong versions that nothing caught. */
 async function catchesNone(
-  copy: string,
+  copy: Parameters<typeof countClosedGaps>[0],
   gaps: readonly MutantSpec[],
   testCmd: string,
   ctx: StageContext,
@@ -48,7 +48,8 @@ async function planRound(
     ...base,
     goal: gapGoal([state.goal, state.issueBody].filter(Boolean).join("\n\n"), gaps),
     commitMessage: "test: catch wrong versions of the change",
-    useless: (copy) => catchesNone(copy, gaps, testCmd, ctx),
+    useless: (clone, added) =>
+      catchesNone({ clone, files: [...base.change.files, ...added] }, gaps, testCmd, ctx),
   };
 }
 

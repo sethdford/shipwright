@@ -31,7 +31,7 @@ interface World {
   /** Does the test suite pass on this source text? */
   passes: (source: string) => boolean;
   /** Do the run's locked acceptance tests pass on this source text? Unset: the run locked none. */
-  lockedPass?: (source: string) => boolean;
+  lockedPass?: (source: string, also: readonly string[]) => boolean;
   receipt: Record<string, unknown>;
   tamper: Record<string, unknown>;
   sealed: boolean;
@@ -162,9 +162,9 @@ function world(over: Partial<World> = {}) {
       detectTestCmd: async () => "bun test",
     },
     acceptance: {
-      runLocked: async (root: string, lock: string) => {
+      runLocked: async (root: string, lock: string, _ms: number, also: readonly string[] = []) => {
         lockedRuns.push(`${root} ${lock}`);
-        const passed = w.lockedPass?.(store.get("/clone/src/a.ts") ?? "") ?? false;
+        const passed = w.lockedPass?.(store.get("/clone/src/a.ts") ?? "", also) ?? false;
         return ok({ passed, output: "" });
       },
     },
@@ -300,6 +300,26 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect(r.ok && !r.value.needsApproval).toBe(true);
     expect(seen.merged).toEqual([[42, SHA]]);
     expect(lockedRuns[0]).toBe("/clone /repo/.claude/pipeline-artifacts/acceptance-lock.json");
+  });
+
+  test("so do the other tests that the change adds (#9399)", async () => {
+    const lockedPass = (s: string, also: readonly string[]) =>
+      s === SOURCE || !also.includes("src/a.test.ts");
+    const good = { files: ["src/a.ts", "src/a.test.ts"], passes: () => true, lockedPass };
+    const { ctx, seen } = world(good);
+    await runMergeStage(state(), ctx);
+    expect(seen.merged).toEqual([[42, SHA]]);
+    // When they fail on the change itself, only the locked ones count.
+    const failing = (_s: string, also: readonly string[]) => also.length === 0;
+    await expectWait({ ...good, lockedPass: failing }, "tests miss a wrong version");
+  });
+
+  test("a wrong version that runs the same is not tried", async () => {
+    const { ctx, seen } = world({ passes: () => true });
+    Object.assign(ctx.ports.acceptance, { sameProgram: () => true });
+    const r = await runMergeStage(state(), ctx);
+    expect(r.ok && r.value.needsApproval).toBe(true);
+    expect(seen.comments.join()).toContain("no line of the change can be mutated");
   });
 
   test("locked tests that fail on the change as it is are not used to score it", async () => {
