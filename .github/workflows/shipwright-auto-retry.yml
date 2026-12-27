@@ -378,6 +378,7 @@ jobs:
           RUN_ID: ${{ steps.extract.outputs.run_id }}
           CONCLUSION: ${{ steps.extract.outputs.conclusion }}
           ERROR_CATEGORY: ${{ steps.categorize.outputs.error_category }}
+          LAST_ERROR: ${{ steps.categorize.outputs.last_error }}
         run: |
           # Bot-authored comments only (ADR-0007). Unreadable: do not retry, because a
           # missing count would restart the loop at 0.
@@ -432,6 +433,14 @@ jobs:
             echo "Issue #$ISSUE_NUMBER is closed — not retrying"
             echo "should_retry=false" >> "$GITHUB_OUTPUT"
             echo "skip_reason=closed" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The build found nothing to change: that is an answer, not a failure (ADR-0094).
+          if [[ "$LAST_ERROR" == "build: already done: "* ]]; then
+            echo "Run $RUN_ID found the work already done — not retrying"
+            echo "should_retry=false" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=already_done" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -773,6 +782,35 @@ jobs:
             echo "<!-- SHIPWRIGHT-RETRY-CATEGORY: AUTH -->"
           } > "$BODY"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$BODY"
+
+      # ── Already done: say so. The retro's own issue closes, which starts the run it stopped again (ADR-0091) ──
+      - name: Say that the work is already done
+        if: steps.strategy.outputs.skip_reason == 'already_done' && steps.extract.outputs.issue_number != ''
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LAST_ERROR: ${{ steps.categorize.outputs.last_error }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+          RUN_ID: ${{ steps.extract.outputs.run_id }}
+        run: |
+          if ! ISSUE_JSON=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"); then
+            echo "::error::cannot read #$ISSUE_NUMBER"
+            exit 1
+          fi
+          OWN=$(jq -r '.user.login == "github-actions[bot]" and any(.labels[]; .name == "retro")
+            and ((.body // "") | startswith("<!-- shipwright-retro: "))' <<<"$ISSUE_JSON")
+          NEXT="Close the issue if that is right."
+          if [[ "$OWN" == "true" ]]; then NEXT="Shipwright filed this issue itself, so it closes it. If the fault stops a run again, it files a new one."; fi
+          BODY="$RUNNER_TEMP/already-done-body.md"
+          {
+            echo "**Already done.** Run [$RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) found nothing to change. $NEXT"
+            echo
+            echo "> ${LAST_ERROR#build: already done: }"
+          } > "$BODY"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$BODY"
+          if [[ "$OWN" == "true" ]]; then
+            gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
 
       # ── Contamination or invalid input: no retry; post the escalation marker (W2-03) ──
       - name: Handle escalation (no retry)

@@ -61,6 +61,43 @@ describe("an agent's patch", () => {
     expect(readFileSync(join(repo, "b.txt"), "utf8")).toBe("two\n");
   });
 
+  const edit = (dir: string, path: string) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), "changed\n");
+  };
+
+  test("lands without the decision record it also changed, and says so (#9396)", async () => {
+    const record = "docs/adr/0017-pr-steward.md";
+    const done = await handOver((dir) => {
+      add(dir);
+      edit(dir, record);
+    });
+    expect(done).toMatchObject({ applied: true, leftOut: [record] });
+    expect(git("show", "--name-only", "--format=", "HEAD")).toBe("b.txt");
+  });
+
+  test("is refused whole for another protected file, or when it is only a record", async () => {
+    const record = "docs/adr/0017-pr-steward.md";
+    const both = await handOver((dir) => {
+      add(dir);
+      edit(dir, record);
+      edit(dir, ".github/workflows/ci.yml");
+    });
+    expect(both).toContain("protected path: .github/workflows/ci.yml");
+    expect(await handOver((dir) => edit(dir, record))).toContain(`protected path: ${record}`);
+    expect(git("rev-parse", "HEAD")).toBe(base);
+  });
+
+  test("the engineer can be told which paths are protected", async () => {
+    const vars = { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: env.home };
+    const paths = await new ScriptPatchHandoff(
+      new BunProcessRunner(),
+      vars,
+      SCRIPTS,
+    ).protectedPaths();
+    expect(paths).toEqual(expect.arrayContaining(["docs/adr/*", ".github/workflows/*"]));
+  });
+
   test("lands only when the caller has nothing against its files either", async () => {
     const vars = { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: env.home, TMPDIR: env.root };
     const handoff = new ScriptPatchHandoff(new BunProcessRunner(), vars, SCRIPTS);

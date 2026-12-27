@@ -16,6 +16,20 @@ export const EXPORT_AND_JUDGE = [
   'printf "%s\\n" "$HANDOFF_MAX_FILES $HANDOFF_MAX_ADDED $HANDOFF_MAX_DELETED" "$stats"',
 ].join("\n");
 
+/**
+ * The decision records that alone keep a patch out, or none. Only documentation can be left out: the
+ * rest of a patch without a workflow or a policy it needs would be half a change (ADR-0094).
+ */
+export function recordsInTheWay(facts: string): readonly string[] {
+  const refused = items(facts.split("\n")[2] ?? "").filter((why) => why !== "refused by the judge");
+  const records = refused.flatMap(
+    (why) => /^protected path: (docs\/adr\/.+)$/.exec(why)?.[1] ?? [],
+  );
+  return records.length === refused.length && patchFiles(facts).length > records.length
+    ? records
+    : [];
+}
+
 /** The items of a line that `tr` made of several: "a;b;" is a and b. */
 const items = (line: string): readonly string[] => line.split(";").filter(Boolean);
 
