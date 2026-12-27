@@ -1,21 +1,21 @@
 # Merge record
 
-Of 31 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
-Made from public GitHub data on 2026-12-27 06:50 UTC. 0 issue(s) running now are not counted yet.
+Of 33 issues Shipwright tried in this repository since 2026-11-26, 4 merged with no help.
+Made from public GitHub data on 2026-12-27 07:24 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 31 | 4 | 13% (5 to 29%) | 15 | 1 | 11 |
-| Last 30 days | 30 | 4 | 13% (5 to 30%) | 15 | 1 | 10 |
-| Last 7 days | 22 | 3 | 14% (5 to 33%) | 14 | 1 | 4 |
+| All | 33 | 4 | 12% (5 to 27%) | 15 | 1 | 13 |
+| Last 30 days | 32 | 4 | 13% (5 to 28%) | 15 | 1 | 12 |
+| Last 7 days | 24 | 3 | 13% (4 to 31%) | 14 | 1 | 6 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 
 ## Why the rest did not merge on their own
 
 | Reason, from the last run | Issues |
 | --- | --- |
-| The run stopped at the build stage | 6 |
+| The run stopped at the build stage | 8 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The change is over the size limit | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
@@ -33,6 +33,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9396](https://github.com/sethdford/shipwright/issues/9396) retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open | 2026-12-27 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52071228825) | 13 | $4.38 |
+| [#9397](https://github.com/sethdford/shipwright/issues/9397) retro: pr stops runs: push of feat/issue-9249-fuzz-bad-kind-seed-and-iterations-values rejected: or... | 2026-12-27 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52071204344) | 5 | $1.74 |
 | [#9250](https://github.com/sethdford/shipwright/issues/9250) heartbeat write: an issue number that isn't a number is saved as null | 2026-12-27 | Opened a PR; not merged | The change is over the size limit | [#9391](https://github.com/sethdford/shipwright/pull/9391) | [1](https://github.com/sethdford/shipwright/actions/runs/52063720171) | 33 | $2.45 |
 | [#9249](https://github.com/sethdford/shipwright/issues/9249) fuzz: bad --kind, --seed and --iterations values are silently replaced | 2026-12-26 | Opened a PR; a person merged it | The run stopped at the intake stage (reading the issue, making the branch) | [#9378](https://github.com/sethdford/shipwright/pull/9378) | [3](https://github.com/sethdford/shipwright/actions/runs/51991388278) | 64 | $8.24 |
 | [#9248](https://github.com/sethdford/shipwright/issues/9248) roi: --days takes a negative number and shows one day instead | 2026-12-26 | Opened a PR; a person merged it | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | [#9371](https://github.com/sethdford/shipwright/pull/9371) | [1](https://github.com/sethdford/shipwright/actions/runs/51903976183) | 25 | $1.74 |

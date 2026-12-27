@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T06:50:07.731Z",
+  "generatedAt": "2026-12-27T07:24:38.578Z",
   "running": 0,
   "all": {
-    "tried": 31,
+    "tried": 33,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 1,
     "declined": 0,
-    "stopped": 11,
-    "ratePercent": 13,
+    "stopped": 13,
+    "ratePercent": 12,
     "intervalPercent": [
       5,
-      29
+      27
     ]
   },
   "last30Days": {
-    "tried": 30,
+    "tried": 32,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 1,
     "declined": 0,
-    "stopped": 10,
+    "stopped": 12,
     "ratePercent": 13,
     "intervalPercent": [
       5,
-      30
+      28
     ]
   },
   "last7Days": {
-    "tried": 22,
+    "tried": 24,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 14,
     "prOpen": 1,
     "declined": 0,
-    "stopped": 4,
-    "ratePercent": 14,
+    "stopped": 6,
+    "ratePercent": 13,
     "intervalPercent": [
-      5,
-      33
+      4,
+      31
     ]
   },
   "harder": {
@@ -75,6 +75,8 @@
     {
       "why": "The run stopped at the build stage",
       "issues": [
+        9396,
+        9397,
         4566,
         9074,
         8948,
@@ -166,6 +168,38 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9396,
+      "title": "retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open",
+      "group": "main",
+      "fresh": false,
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-27T06:50:29Z",
+      "runIds": [
+        52071228825
+      ],
+      "handRestarts": 0,
+      "runMinutes": 13,
+      "costUsd": 4.38
+    },
+    {
+      "issue": 9397,
+      "title": "retro: pr stops runs: push of feat/issue-9249-fuzz-bad-kind-seed-and-iterations-values rejected: or...",
+      "group": "main",
+      "fresh": false,
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-27T06:50:16Z",
+      "runIds": [
+        52071204344
+      ],
+      "handRestarts": 0,
+      "runMinutes": 5,
+      "costUsd": 1.74
+    },
     {
       "issue": 9250,
       "title": "heartbeat write: an issue number that isn't a number is saved as null",
