@@ -29,6 +29,11 @@ concurrency:
 permissions:
   contents: read
 
+# Named, so that a failure inside a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   play:
     runs-on: ubuntu-latest
