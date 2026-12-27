@@ -203,8 +203,9 @@ tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it ev
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 
-`bun run factory:carry` deletes the machine of a run that waits and lets another one finish it, as
-`shipwright-pipeline.yml` does with `approve_run` (ADR-0057).
+`bun run factory:carry` deletes the machine of a run and lets another one finish it, as
+`shipwright-pipeline.yml` does: once for a run that waits (`approve_run`, ADR-0057) and once for one that
+failed after its pull request (`resume_run`, ADR-0089).
 
 ### Unfamiliar projects
 
@@ -359,6 +360,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0086 Reviewers get a map of what the run recorded](adr/0086-reviewers-get-a-map-of-what-the-run-recorded.md)
 - [0087 A pull request that the steward changed is checked again](adr/0087-a-pull-request-that-the-steward-changed-is-checked-again.md)
 - [0088 The engines that can judge a real change run in `compound_quality`](adr/0088-engines-judge-records-that-a-project-makes.md)
+- [0089 A retry goes on where the run stopped](adr/0089-a-retry-goes-on-where-the-run-stopped.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

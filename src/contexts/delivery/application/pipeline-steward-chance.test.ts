@@ -109,7 +109,7 @@ describe("a check that failed by chance (#357)", () => {
 
   test("a later fix clears the doubt, because every check then runs on new code", async () => {
     const r = await play({ checks: [failed, failed, passed], changes: [false, true] });
-    expect(r.result.ok && r.result.value.updates).toEqual({ stewardDone: true });
+    expect(r.result.ok && r.result.value.updates).toEqual({ stewardDone: true, passedOnRerun: "" });
   });
 });
 

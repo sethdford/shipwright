@@ -37,6 +37,10 @@ export interface Fixture {
   readonly retryState?: Readonly<Record<string, unknown>>;
   /** What `gh api` prints. */
   readonly api?: string;
+  /** What `gh issue view` prints about the issue. */
+  readonly issue?: Readonly<Record<string, unknown>>;
+  /** What the failed run kept for a run that goes on with it. */
+  readonly kept?: readonly Readonly<Record<string, unknown>>[];
   readonly stubBun?: { readonly out: string; readonly rc: number };
 }
 
@@ -45,6 +49,8 @@ export const NO_TIMEOUT = JSON.stringify({
 });
 const GH_STUB = `#!/usr/bin/env bash
 case "$*" in
+  "api "*"/artifacts?"*) cat "$STUB_KEPT" ;;
+  "issue view"*) cat "$STUB_ISSUE" ;;
   "api "*) cat "$STUB_API" ;;
   *"--log-failed"*) cat "$STUB_LOG_FAILED" ;;
   *"--json jobs"*) cat "$STUB_JOBS" ;;
@@ -87,6 +93,11 @@ function sandbox(env: TestEnv, fx: Fixture): Sandbox {
   writeFileSync(join(work, "failed.log"), fx.logFailed);
   writeFileSync(join(work, "jobs.json"), fx.jobs);
   writeFileSync(join(work, "api.json"), fx.api ?? "");
+  writeFileSync(join(work, "kept.json"), JSON.stringify({ artifacts: fx.kept ?? [] }));
+  const open = { number: 42, state: "OPEN", labels: [] };
+  writeFileSync(join(work, "issue.json"), JSON.stringify({ ...open, ...fx.issue }));
+  symlinkSync(join(REPO, "scripts/lib"), join(work, "scripts/lib"));
+  writeExec(join(work, "scripts/ci/pipeline-active.sh"), "#!/usr/bin/env bash\necho false\n");
   const calls = join(work, "calls.txt");
   writeFileSync(calls, "");
   return { work, binDir, calls, output: join(work, "output.txt") };
@@ -129,6 +140,9 @@ export function run(
       STUB_LOG_FAILED: join(sb.work, "failed.log"),
       STUB_JOBS: join(sb.work, "jobs.json"),
       STUB_API: join(sb.work, "api.json"),
+      STUB_KEPT: join(sb.work, "kept.json"),
+      STUB_ISSUE: join(sb.work, "issue.json"),
+      GITHUB_REF_NAME: "main",
       STUB_CALLS: sb.calls,
       STUB_BUN_OUT: fx.stubBun?.out ?? "",
       STUB_BUN_RC: String(fx.stubBun?.rc ?? 0),

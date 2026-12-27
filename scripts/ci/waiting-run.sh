@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# waiting-run.sh — keep a pipeline run that waits for a person after its CI machine is gone (ADR-0057).
+# waiting-run.sh — keep a pipeline run after its CI machine is gone, when it waits for a person (ADR-0057)
+# or failed with its pull request open (ADR-0089).
 #
-#   waiting-run.sh save <dir>                  write the run into <dir>, or nothing when it does not wait
+#   waiting-run.sh save <dir>                  write the run into <dir>, or nothing when it cannot go on
 #   waiting-run.sh fetch <run-id> <issue> <dir>  download it from an earlier run of shipwright-pipeline.yml
-#   waiting-run.sh restore <dir>               put it into this checkout; prints the stage where it waits
+#   waiting-run.sh restore <dir> [failed]      put it into this checkout; prints the stage where it stopped.
+#                                              A failed run needs the word: going on with it approves nothing
 #
 # A run lives in its branch, .claude/pipeline-state.md, the pipeline artifacts, the locked acceptance
 # tests and the durability database. The signing keys in ~/.shipwright/keys never leave the machine:
@@ -20,10 +22,21 @@ die() { echo "waiting-run: $1" >&2; exit 1; }
 # field <name> <file> — a top-level value of the state file, without its quotes.
 field() { sed -n "s/^$1: *//p" "$2" | head -n 1 | tr -d '"'; }
 
+# Before its pull request a failed run is built again from the base. After it, the branch on GitHub holds
+# this run's commits, so only this run can go on.
+can_go_on() {
+    [[ -f "$STATE_FILE" ]] || return 1
+    case "$(field status "$STATE_FILE")" in
+        waiting_approval) return 0 ;;
+        failed) grep -x '  pr: complete' "$STATE_FILE" >/dev/null ;;
+        *) return 1 ;;
+    esac
+}
+
 save() {
     local dir="$1" branch
-    if [[ ! -f "$STATE_FILE" || "$(field status "$STATE_FILE")" != "waiting_approval" ]]; then
-        echo "waiting-run: the run does not wait for a person; nothing to keep"
+    if ! can_go_on; then
+        echo "waiting-run: the run neither waits for a person nor failed after its pull request; nothing to keep"
         return 0
     fi
     branch=$(field branch "$STATE_FILE")
@@ -35,7 +48,7 @@ save() {
     sqlite3 "$STATE_HOME/durability.db" ".backup '$dir/durability.db'"
     if [[ -d "$ARTIFACTS" ]]; then cp -R "$ARTIFACTS" "$dir/pipeline-artifacts"; fi
     if [[ -d "$STATE_HOME/acceptance" ]]; then cp -R "$STATE_HOME/acceptance" "$dir/acceptance"; fi
-    echo "waiting-run: kept the run, which waits before $(field current_stage "$STATE_FILE")"
+    echo "waiting-run: kept the run, which stopped at $(field current_stage "$STATE_FILE")"
 }
 
 fetch() {
@@ -53,9 +66,9 @@ fetch() {
 }
 
 restore() {
-    local dir="$1" state="$1/pipeline-state.md" branch stage
+    local dir="$1" how="$2" state="$1/pipeline-state.md" branch stage
     [[ -f "$state" && -f "$dir/work.bundle" && -f "$dir/durability.db" ]] || die "no waiting run in $dir"
-    [[ "$(field status "$state")" == "waiting_approval" ]] || die "the kept run does not wait"
+    [[ "$(field status "$state")" == "$how" ]] || die "the status of the kept run is not $how"
     [[ -z "${ISSUE_NUMBER:-}" || "$(field issue "$state")" == "$ISSUE_NUMBER" ]] \
         || die "the kept run is for #$(field issue "$state"), not #$ISSUE_NUMBER"
     branch=$(field branch "$state")
@@ -77,6 +90,7 @@ restore() {
 case "${1:-} $#" in
     "save 2") save "$2" ;;
     "fetch 4") fetch "$2" "$3" "$4" ;;
-    "restore 2") restore "$2" ;;
-    *) echo "usage: waiting-run.sh save <dir> | fetch <run-id> <issue> <dir> | restore <dir>" >&2; exit 2 ;;
+    "restore 2") restore "$2" waiting_approval ;;
+    "restore 3") [[ "$3" == "failed" ]] || die "not a way to restore: $3"; restore "$2" failed ;;
+    *) echo "usage: waiting-run.sh save <dir> | fetch <run-id> <issue> <dir> | restore <dir> [failed]" >&2; exit 2 ;;
 esac

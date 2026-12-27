@@ -171,6 +171,8 @@ export interface PipelineState {
   readonly passedOnRerun?: string;
   /** Why a PR that the steward changed got no new clearance (ADR-0087). It then waits for a person. */
   readonly notRechecked?: string;
+  /** The commit where a steward pass stopped after it wrote down what it was asked to change (ADR-0089). */
+  readonly stewardStoppedAt?: string;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;

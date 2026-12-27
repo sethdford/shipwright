@@ -45,6 +45,13 @@ print_test_section "save"
 state running feat/seven build > .claude/pipeline-state.md
 "$KEEPER" save "$T/none" >/dev/null
 assert_eq "a run that does not wait is not kept" "no" "$([[ -e "$T/none" ]] && echo yes || echo no)"
+failed_at() { state failed feat/seven "$1" | sed "s/^---\$/stages:\n  pr: $2\n---/" ; }
+failed_at pr failed > .claude/pipeline-state.md
+"$KEEPER" save "$T/none" >/dev/null
+assert_eq "a run that failed before its pull request is not kept" "no" "$([[ -e "$T/none" ]] && echo yes || echo no)"
+failed_at steward complete > .claude/pipeline-state.md
+"$KEEPER" save "$T/failed" >/dev/null
+assert_eq "a run that failed after it is kept" "yes" "$([[ -f "$T/failed/work.bundle" ]] && echo yes || echo no)"
 state waiting_approval feat/seven review > .claude/pipeline-state.md
 "$KEEPER" save "$T/kept" >/dev/null
 assert_eq "the signing key stays on the machine" "0" "$(find "$T/kept" -name '*.pem' | wc -l | tr -d ' ')"
@@ -54,6 +61,12 @@ cd "$T/two"
 export SW_STATE_HOME="$T/home-two"
 rc=0; ISSUE_NUMBER=8 "$KEEPER" restore "$T/kept" >/dev/null 2>&1 || rc=$?
 assert_eq "the run of another issue is refused" "1" "$rc"
+rc=0; "$KEEPER" restore "$T/failed" >/dev/null 2>&1 || rc=$?
+assert_eq "a failed run is no run to approve" "1" "$rc"
+rc=0; "$KEEPER" restore "$T/kept" failed >/dev/null 2>&1 || rc=$?
+assert_eq "a retry does not take up a run that waits for a person" "1" "$rc"
+assert_eq "a retry goes on where the run failed" "steward" "$("$KEEPER" restore "$T/failed" failed 2>/dev/null)"
+git checkout --quiet main
 assert_eq "prints the stage where it waits" "review" "$(ISSUE_NUMBER=7 "$KEEPER" restore "$T/kept" 2>/dev/null)"
 assert_eq "the change is back, on its branch" "feat/seven work" "$(git branch --show-current) $(cat work.txt)"
 assert_eq "so are the journal, the locks and the plan" "journal lock plan" \
