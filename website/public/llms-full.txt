@@ -3879,9 +3879,9 @@ import { Aside } from "@astrojs/starlight/components";
 v20 makes the pipeline and the daemon more reliable. v19 adds twenty experimental engines behind one command, `shipwright moonshots`.
 
 <Aside type="caution" title="Before you rely on the v19 engines">
-- No pipeline stage uses them. You run them yourself.
+- Runs use five of them. The other fifteen are only a demo or a command that you run yourself.
 - `moonshots demo` checks built-in sample data. A pass says that the engine works on its sample, not that your project is safe.
-- `moonshots verify` runs three of the twenty on a file of yours. The rest have no command for your own data yet.
+- `moonshots verify` runs three of the twenty on a file of yours. Five others judge your own changes [in a run](#in-a-run).
 </Aside>
 
 ## v20: more reliable runs
@@ -3914,6 +3914,42 @@ shipwright moonshots demo --wave 2   # one group
 | **4. Industry checks** | Smart contracts and hardware code, financial ledgers, AI applications, air-gapped installs, and a public trust feed |
 
 The demo of the attestation and witness engines uses test signatures, not ones from real hardware or real witnesses.
+
+### In a run
+
+The next release checks each change with these, in the `compound_quality` stage. A fault goes back to the build, like a failed test.
+
+**Contracts, hardware and firmware** need no setting. When a change touches Solidity, Verilog or `no_std` Rust, only faults that it adds count: for example, state that is written after a call to another contract, or a blocking assignment in a clocked block. This looks at the text of the code and is no audit.
+
+**Four more judge a record that your project makes.** Set them in your [pipeline template](/shipwright/reference/templates/):
+
+```json
+{
+  "id": "compound_quality",
+  "enabled": true,
+  "gate": "auto",
+  "config": {
+    "evidence_cmd": "npm run --silent evidence",
+    "ledger": { "dual_control_cents": 1000000 },
+    "locks": {}
+  }
+}
+```
+
+`evidence_cmd` runs like your tests. It prints one line of JSON with a record for each check that is on:
+
+```json
+{"ledger":[{"txId":"t1","idempotencyKey":"k1","preparerId":"ann","legs":[{"account":"cash","side":"debit","amountCents":100},{"account":"sales","side":"credit","amountCents":100}]}],"locks":[{"name":"checkout","workers":[{"workerId":"w1","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]},{"workerId":"w2","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]}]}]}
+```
+
+| Setting | What stops a change | Its limits |
+| --- | --- | --- |
+| `ledger` | Debits and credits that differ, one key used for two payments, a large payment that nobody else approved | `dual_control_cents` |
+| `ai_app` | Attacks that get through, a lower eval score, personal data sent to an outside model, cost and latency | `min_resistance`, `max_eval_drop`, `max_cost_per_1k_usd`, `max_p95_ms` |
+| `shadow` | Replayed requests that get another status or body, slower answers, a query that lost its index | `min_samples`, `max_latency_pct` |
+| `locks` | An order of steps in which workers block each other or enter one section together | `max_states` (default 20000) |
+
+The fields of the `ai_app` and `shadow` records are in the [ADR](https://github.com/sethdford/shipwright/blob/main/docs/adr/0088-engines-judge-records-that-a-project-makes.md#the-records). A missing, empty or wrong record stops the change too. The limits come only from the template, and a run with a missing limit does not start.
 
 ### Check a file of your own
 
@@ -7116,6 +7152,7 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 | `close_gaps` | test | `false` skips the rounds that add tests. Without it, a run that may merge by itself tries small wrong versions of the change. When the tests catch fewer than 80%, an agent gets one round to add tests, for half of what is left of the budget and at most $2. Only added test lines that catch more wrong versions are kept, and the round never fails a run. A gap in the locked tests that the review names gets one such round too |
 | `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
+| `evidence_cmd`, `ledger`, `ai_app`, `shadow`, `locks` | compound_quality | A command of your project that prints a record, and the checks that judge it with your limits. See [how to set them](/shipwright/guides/v19-v20-frontier-engines/#in-a-run) |
 | `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
 | `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
 | `health_url`, `log_cmd`, `log_pattern` | monitor | What to watch after a deploy, every 30 seconds: an address that must answer with a 2xx, and a command that prints the logs. A log line that is new since the first check and matches `log_pattern` (default `ERROR\|FATAL\|PANIC`) is an error, and so is a `log_cmd` that fails |

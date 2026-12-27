@@ -5,6 +5,7 @@ import { auditDiffIntegrity } from "../domain/proof-receipt";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
+import { runEngineChecks } from "./pipeline-engines";
 import { runStewardAndRecheck } from "./pipeline-recheck";
 import { runReview } from "./pipeline-review";
 import { runMonitorStage } from "./pipeline-stage-canary";
@@ -49,6 +50,16 @@ async function writeAuditArtifacts(
   ]);
 }
 
+/** The engines are free and exact, so they come before the round that pays an agent. */
+async function tryToBreak(
+  state: PipelineState,
+  diff: string,
+  ctx: StageContext,
+): Promise<StageResult> {
+  const engines = await runEngineChecks(state, ctx);
+  return engines.ok ? runAdversarialRound(state, diff, ctx) : engines;
+}
+
 async function runDiffAuditAndQuality(
   stage: "compound_quality" | "audit",
   state: PipelineState,
@@ -86,7 +97,7 @@ async function runDiffAuditAndQuality(
   if (evalGate?.blocking) {
     return err({ kind: "failed", message: `Factory eval gate blocked: ${evalGate.summary}` });
   }
-  return stage === "audit" ? ok({}) : runAdversarialRound(state, diff.value, ctx);
+  return stage === "audit" ? ok({}) : tryToBreak(state, diff.value, ctx);
 }
 
 async function runSpecStage(

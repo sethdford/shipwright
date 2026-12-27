@@ -358,6 +358,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0085 Gaps that the review names are closed beside the locked tests](adr/0085-gaps-that-the-review-names-are-closed-beside-the-locked-tests.md)
 - [0086 Reviewers get a map of what the run recorded](adr/0086-reviewers-get-a-map-of-what-the-run-recorded.md)
 - [0087 A pull request that the steward changed is checked again](adr/0087-a-pull-request-that-the-steward-changed-is-checked-again.md)
+- [0088 The engines that can judge a real change run in `compound_quality`](adr/0088-engines-judge-records-that-a-project-makes.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

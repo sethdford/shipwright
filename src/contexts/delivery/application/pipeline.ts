@@ -16,6 +16,7 @@ import {
 import type { PipelineCommand, PipelineStartOptions, StageId } from "../domain/pipeline-types";
 import { unusedSettings } from "../domain/stage-settings";
 import type { PipelinePorts } from "../pipeline-ports";
+import { templateProblem } from "./pipeline-engines";
 import {
   buildInitialState,
   type PipelineRunResult,
@@ -52,6 +53,8 @@ async function handleStart(
   emit("✓ Pre-flight passed");
   const tplRes = await ports.templates.find(opts.pipelineName, rootRes.value);
   if (!tplRes.ok) return tplRes;
+  const problem = templateProblem(tplRes.value.template);
+  if (problem) return err({ kind: "failed", message: problem });
   const unused = unusedSettings(tplRes.value.template);
   if (unused.length > 0) {
     emit(`  ⚠ The template sets what the pipeline does not use: ${unused.join(", ")}`);

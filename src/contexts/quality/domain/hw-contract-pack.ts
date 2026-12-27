@@ -1,9 +1,9 @@
 /**
- * Moonshot 16 (ADR-0073): Hardware / Firmware & Smart-Contract Verification Pack.
+ * Moonshot 16 (ADR-0073, ADR-0088): Hardware / Firmware & Smart-Contract Verification Pack.
  *
- * Strips comments before scanning (preventing // onlyOwner or // reset bypasses),
- * generalizes Solidity CEI reentrancy detection, covers SystemVerilog always_ff & indexed
- * blocking assignments, catches Rust no_std panics/unsafe fn, and emits non-vacuous Z3 SMT2.
+ * Reads code without its comments and strings, one function or `always` block at a time: a state write in
+ * another function is no reentrancy, and an `assign` after a clocked block is no race. The pipeline stops
+ * a change for a finding, so a false one costs a whole build round.
  */
 import { sha256Hex } from "../../../shared/kernel/sha256";
 
@@ -24,63 +24,141 @@ export interface HwContractVerdict {
   readonly verdictDigest: string;
 }
 
+const blank = (text: string): string => text.replace(/[^\n]/g, " ");
+
+/** Comments and the insides of strings become blanks, so nothing in them counts as code. */
 function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  return src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"/g, (m) =>
+    m.startsWith('"') ? `"${blank(m.slice(2))}"` : blank(m),
+  );
 }
 
-/** `x =`, `x[i] -=` or `x[i][j] +=`, but no comparison: those have no name or `]` before the `=`. */
-const SOL_ASSIGNMENT_RE = /[\w\]]\s*[-+]?=(?!=)/;
-const SOL_DELETE_RE = /\bdelete\s+[a-zA-Z_]\w*/;
+/** Where the bracket that opens at `start` closes; the end of the text when it never does. */
+function closing(src: string, start: number, open: string, close: string): number {
+  let depth = 0;
+  for (let i = start; i < src.length; i++) {
+    if (src[i] === open) depth++;
+    else if (src[i] === close && --depth === 0) return i + 1;
+  }
+  return src.length;
+}
+
+interface Piece {
+  readonly name: string;
+  readonly head: string;
+  readonly body: string;
+}
+
+const SOL_FUNCTION_RE =
+  /\b(?:function\s*([a-zA-Z_$][\w$]*)?|(constructor|receive|fallback)\s*(?=\())/g;
+
+function solidityFunctions(src: string): Piece[] {
+  const pieces: Piece[] = [];
+  for (const m of src.matchAll(SOL_FUNCTION_RE)) {
+    const open = src.indexOf("{", m.index);
+    const end = src.indexOf(";", m.index);
+    if (open < 0 || (end >= 0 && end < open)) continue; // Only declared, as in an interface.
+    const name = m[1] ?? m[2] ?? "fallback";
+    const body = src.slice(open, closing(src, open, "{", "}"));
+    pieces.push({ name, head: src.slice(m.index, open), body });
+  }
+  return pieces;
+}
+
+const EXTERNAL_CALL_RE =
+  /\.\s*(?:call|send|transfer|transferFrom|safeTransfer|safeTransferFrom)\s*[{(]/;
+/** `x =`, `x[i] -=`, `x.y +=` or `x++` as a statement of its own: no comparison and no new local. */
+const SOL_WRITE_RE =
+  /(?:^|[;{})])\s*(?:([a-zA-Z_$][\w$]*)(?:\s*\[[^;{}[\]]*(?:\[[^;{}[\]]*\][^;{}[\]]*)*\]|\s*\.\s*\w+)*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\+\+|--)|(?:delete\s+|\+\+|--)([a-zA-Z_$][\w$]*))/g;
+const SOL_LOCAL_RE =
+  /\b(?:u?int\d*|bool|address(?:\s+payable)?|bytes\d*|string|[A-Z]\w*)(?:\s*\[\w*\])*(?:\s+(?:memory|calldata))?\s+([a-zA-Z_$][\w$]*)\s*(?=[=;,)])/g;
+const GUARDED_RE = /\bnonReentrant\b/;
+const ACCESS_RE =
+  /\b(?:only[A-Z]\w*|auth|requiresAuth)\b|\bmsg\s*\.\s*sender\s*==|==\s*msg\s*\.\s*sender\b|\b_check(?:Owner|Role)\s*\(/;
+
+/** The state that a function writes after its first call to another contract. */
+function writesAfterCall({ head, body }: Piece): boolean {
+  const call = EXTERNAL_CALL_RE.exec(body);
+  if (!call || GUARDED_RE.test(head)) return false;
+  const locals = new Set([...`${head}${body}`.matchAll(SOL_LOCAL_RE)].map((m) => m[1]));
+  const end = body.indexOf(";", call.index);
+  const after = end < 0 ? "" : body.slice(end);
+  return [...after.matchAll(SOL_WRITE_RE)].some((m) => !locals.has(m[1] ?? m[2]));
+}
 
 function auditSolidity(raw: string): string[] {
-  const src = stripComments(raw);
   const findings: string[] = [];
-  if (/\btx\s*\.\s*origin\b/.test(src)) {
+  const src = stripComments(raw);
+  // `msg.sender == tx.origin` only asks whether a person calls directly.
+  const auth = src.replace(/\bmsg\s*\.\s*sender\s*[!=]=\s*tx\s*\.\s*origin\b/g, " ");
+  if (/(?:==|!=)\s*tx\s*\.\s*origin\b|\btx\s*\.\s*origin\s*(?:==|!=)/.test(auth)) {
     findings.push("SOL-01: tx.origin authentication is vulnerable to phishing");
   }
-  if (/\bdelegatecall\s*\(/.test(src) && !/\bonlyOwner\b/.test(src)) {
-    findings.push("SOL-02: unguarded delegatecall without access control");
-  }
-  const extIdx = src.search(/\.\s*(call|send|transfer)\s*[{(]/);
-  if (extIdx >= 0) {
-    const after = src.slice(extIdx);
-    if (SOL_ASSIGNMENT_RE.test(after) || SOL_DELETE_RE.test(after)) {
-      findings.push("SOL-03: CEI reentrancy violation — state mutation occurs after external call");
+  for (const f of solidityFunctions(src)) {
+    if (/\.\s*delegatecall\s*[({]/.test(f.body) && !ACCESS_RE.test(`${f.head}${f.body}`)) {
+      findings.push(`SOL-02: unguarded delegatecall without access control in ${f.name}`);
+    }
+    if (writesAfterCall(f)) {
+      findings.push(
+        `SOL-03: CEI reentrancy violation — state mutation occurs after external call in ${f.name}`,
+      );
     }
   }
   return findings;
 }
 
+/** The clocked blocks: `begin` to its `end`, or the one statement. */
+function clockedBlocks(src: string): Piece[] {
+  const starts = /\balways(?:_ff)?\s*@\s*\(\s*(?:posedge|negedge)\b/g;
+  return [...src.matchAll(starts)].map((m) => {
+    const open = src.indexOf("(", m.index);
+    const from = closing(src, open, "(", ")");
+    let depth = 0;
+    let to = src.length;
+    for (const t of src.slice(from).matchAll(/\b(?:begin|end|case[xz]?|endcase)\b|;/g)) {
+      if (t[0] === "begin" || /^case/.test(t[0])) depth++;
+      else if (t[0] !== ";") depth--;
+      if (depth <= 0) {
+        to = from + t.index + t[0].length;
+        if (!/^\s*else\b/.test(src.slice(to))) break;
+      }
+    }
+    return { name: m[0], head: src.slice(m.index, from), body: src.slice(from, to) };
+  });
+}
+
 function auditVerilog(raw: string): string[] {
   const src = stripComments(raw);
   const findings: string[] = [];
-  const seqIdx = src.search(/\balways(?:_ff)?\s*@\s*\(\s*(?:posedge|negedge)\b/);
-  if (seqIdx >= 0) {
-    const body = src.slice(seqIdx);
-    if (/\b[a-zA-Z_]\w*(?:\[[^\]]+\])?\s*=(?!=)\s*[^=]/.test(body)) {
-      findings.push("RTL-01: blocking assignment (=) inside sequential block risks race condition");
+  for (const { body } of clockedBlocks(src)) {
+    // A loop counts with `=`, and a local of the block is no register.
+    const code = body
+      .replace(/\bfor\s*\([^)]*\)/g, " ")
+      .replace(/\b(?:automatic|int|integer|localparam)\b[^;]*;/g, " ");
+    const m = /(?:^|[;)\s])([a-zA-Z_]\w*)(?:\s*\[[^\]]*\])*\s*=(?!=)/.exec(code);
+    if (m) {
+      findings.push(
+        `RTL-01: blocking assignment (=) to ${m[1]} inside sequential block risks race condition`,
+      );
     }
-  }
-  if (/\balways_ff\b/.test(src) && !/\b(rst|reset|rst_n|arst)\b/i.test(src)) {
-    findings.push("RTL-02: sequential always_ff block missing explicit reset state");
   }
   return findings;
 }
 
 function auditRustNoStd(raw: string): string[] {
   const findings: string[] = [];
-  const unsafeBlocks = [...raw.matchAll(/\bunsafe\s+(?:fn\b|\{)/g)];
-  for (const m of unsafeBlocks) {
-    const before = raw.slice(Math.max(0, (m.index ?? 0) - 120), m.index ?? 0);
-    if (!/\/\/\s*SAFETY:/.test(before)) {
+  // Tests run on the host, where a panic is how they fail.
+  const source = raw.split(/#\[cfg\(test\)\]/)[0] ?? "";
+  const clean = stripComments(source);
+  for (const m of clean.matchAll(/\bunsafe\s+(?:fn\b|\{)/g)) {
+    const before = source.slice(0, m.index).split("\n").slice(-6).join("\n");
+    if (!/\/\/\s*SAFETY:|#\s*Safety\b/.test(before)) {
       findings.push(
         "FW-01: unsafe block/fn in no_std firmware missing preceding // SAFETY: invariant",
       );
-      break;
     }
   }
-  const clean = stripComments(raw);
-  if (/\.(unwrap|expect|unwrap_unchecked)\s*\(|\bpanic!\s*\(/.test(clean)) {
+  for (const _ of clean.matchAll(/\.(unwrap|expect|unwrap_unchecked)\s*\(|\bpanic!\s*\(/g)) {
     findings.push("FW-02: panicking call (.unwrap/.expect/panic!) forbidden in no_std firmware");
   }
   return findings;

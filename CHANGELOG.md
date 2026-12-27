@@ -14,7 +14,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
 
+- Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
+- A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
+
 ### Changed
+- The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).

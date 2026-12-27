@@ -8,9 +8,9 @@ import { Aside } from "@astrojs/starlight/components";
 v20 makes the pipeline and the daemon more reliable. v19 adds twenty experimental engines behind one command, `shipwright moonshots`.
 
 <Aside type="caution" title="Before you rely on the v19 engines">
-- No pipeline stage uses them. You run them yourself.
+- Runs use five of them. The other fifteen are only a demo or a command that you run yourself.
 - `moonshots demo` checks built-in sample data. A pass says that the engine works on its sample, not that your project is safe.
-- `moonshots verify` runs three of the twenty on a file of yours. The rest have no command for your own data yet.
+- `moonshots verify` runs three of the twenty on a file of yours. Five others judge your own changes [in a run](#in-a-run).
 </Aside>
 
 ## v20: more reliable runs
@@ -43,6 +43,42 @@ shipwright moonshots demo --wave 2   # one group
 | **4. Industry checks** | Smart contracts and hardware code, financial ledgers, AI applications, air-gapped installs, and a public trust feed |
 
 The demo of the attestation and witness engines uses test signatures, not ones from real hardware or real witnesses.
+
+### In a run
+
+The next release checks each change with these, in the `compound_quality` stage. A fault goes back to the build, like a failed test.
+
+**Contracts, hardware and firmware** need no setting. When a change touches Solidity, Verilog or `no_std` Rust, only faults that it adds count: for example, state that is written after a call to another contract, or a blocking assignment in a clocked block. This looks at the text of the code and is no audit.
+
+**Four more judge a record that your project makes.** Set them in your [pipeline template](/shipwright/reference/templates/):
+
+```json
+{
+  "id": "compound_quality",
+  "enabled": true,
+  "gate": "auto",
+  "config": {
+    "evidence_cmd": "npm run --silent evidence",
+    "ledger": { "dual_control_cents": 1000000 },
+    "locks": {}
+  }
+}
+```
+
+`evidence_cmd` runs like your tests. It prints one line of JSON with a record for each check that is on:
+
+```json
+{"ledger":[{"txId":"t1","idempotencyKey":"k1","preparerId":"ann","legs":[{"account":"cash","side":"debit","amountCents":100},{"account":"sales","side":"credit","amountCents":100}]}],"locks":[{"name":"checkout","workers":[{"workerId":"w1","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]},{"workerId":"w2","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]}]}]}
+```
+
+| Setting | What stops a change | Its limits |
+| --- | --- | --- |
+| `ledger` | Debits and credits that differ, one key used for two payments, a large payment that nobody else approved | `dual_control_cents` |
+| `ai_app` | Attacks that get through, a lower eval score, personal data sent to an outside model, cost and latency | `min_resistance`, `max_eval_drop`, `max_cost_per_1k_usd`, `max_p95_ms` |
+| `shadow` | Replayed requests that get another status or body, slower answers, a query that lost its index | `min_samples`, `max_latency_pct` |
+| `locks` | An order of steps in which workers block each other or enter one section together | `max_states` (default 20000) |
+
+The fields of the `ai_app` and `shadow` records are in the [ADR](https://github.com/sethdford/shipwright/blob/main/docs/adr/0088-engines-judge-records-that-a-project-makes.md#the-records). A missing, empty or wrong record stops the change too. The limits come only from the template, and a run with a missing limit does not start.
 
 ### Check a file of your own
 

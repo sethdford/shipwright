@@ -31,8 +31,10 @@ about a change (arXiv:2610.13668), and about 40% of plausible wrong patches are 
 - **Measured with Opus 5.6, it made no difference.** `bun run planted:review` reviews changes with and without a
   planted bug, with and without the map. Without it the reviewers already found 20 of 20 bugs, with it 19 of 19 (one
   case did not run, at the $10 limit), and neither side refused a right change. These cases are too easy to show a gain.
+- **With a small model (Haiku 5.5) it made no difference either.** In 240 reviews it found 59 of 60 bugs without the
+  map and 58 of 60 with it, and refused 3 and 5 of 60 right changes. Both gaps are within chance.
 - A review with the map cost 14% more on small changes ($0.170 against $0.150) and 2% more on large ones.
-- It stays because the study found a gain on harder changes, it costs little, and it did no harm here. Whether it
+- It stays because the study found a gain on harder changes, it costs little, and no harm was measured. Whether it
   finds more in real changes is not known. Take it out if the merge record shows no gain.
 - The planted map says that all went well, because nobody noticed the bug. A real one also holds what failed on the
   way, which these cases do not test.
