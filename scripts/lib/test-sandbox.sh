@@ -227,6 +227,13 @@ _test_sandbox_profile() {
     printf '%s\n' ')'
 }
 
+# _test_sandbox_java_tmp DIR — Java never reads TMPDIR and would write to /tmp, which is read-only in the
+# jail: a Quarkus test class does not even load then. Only where Java is, because each JVM prints a line about it.
+_test_sandbox_java_tmp() {
+    command -v java >/dev/null 2>&1 || [[ -n "${JAVA_HOME:-}" ]] || return 0
+    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djava.io.tmpdir=$1"
+}
+
 # test_sandbox_jail DIR CMD... — run CMD (in the current directory) under the OS write jail for the
 # sandbox DIR. In mode jail, a machine without a jail refuses (126); otherwise CMD runs unjailed.
 test_sandbox_jail() {
@@ -242,12 +249,14 @@ test_sandbox_jail() {
         sandbox-exec)
             local args=(-D "SW_WORK=$work") i=0
             for p in ${writable[@]+"${writable[@]}"}; do args+=(-D "SW_W$i=$p"); i=$((i + 1)); done
-            TMPDIR="$work/tmp/" sandbox-exec "${args[@]}" -p "$(_test_sandbox_profile "$i")" "$@"
+            (_test_sandbox_java_tmp "$work/tmp" \
+                && TMPDIR="$work/tmp/" exec sandbox-exec "${args[@]}" -p "$(_test_sandbox_profile "$i")" "$@")
             ;;
         bwrap)
             local args=(--ro-bind / / --dev /dev --unshare-pid --proc /proc --bind "$work" "$work")
             for p in ${writable[@]+"${writable[@]}"}; do args+=(--bind "$p" "$p"); done
-            TMPDIR="$work/tmp" bwrap "${args[@]}" --die-with-parent --chdir "$PWD" -- "$@"
+            (_test_sandbox_java_tmp "$work/tmp" \
+                && TMPDIR="$work/tmp" exec bwrap "${args[@]}" --die-with-parent --chdir "$PWD" -- "$@")
             ;;
         *)
             if [[ "$(test_sandbox_mode)" == "jail" ]]; then

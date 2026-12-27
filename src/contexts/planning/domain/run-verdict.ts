@@ -62,6 +62,8 @@ const FAILURE_RULES: readonly Rule[] = [
         /JavaScript heap out of memory/im,
         /Killed\s*$/im,
         /failed to initialize build cache/im,
+        // JUnit could not load the test class, so it ran nothing of it.
+        /ClassSelector \[[^\n]*resolution failed/im,
       ],
       "im",
     ),

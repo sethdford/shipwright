@@ -141,6 +141,10 @@ if [[ "$KIND" != "none" ]]; then
     expect_fail "jailed ($KIND): writing into the checkout fails" test -e "$T/trusted/escaped.txt"
     rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" gate_run 'echo x > inside.txt && echo y > "$TMPDIR/t.txt"') || rc=$?
     assert_eq "jailed ($KIND): writing in the sandbox and TMPDIR works" "0" "$rc"
+    # Java ignores TMPDIR, so it is told where to write; what the project set stays.
+    rc=0; (cd "$SB" && JAVA_HOME=/x JAVA_TOOL_OPTIONS=-Xmx1g SW_TEST_JAIL="$SB" \
+        gate_run '[[ "$JAVA_TOOL_OPTIONS" == "-Xmx1g -Djava.io.tmpdir=${TMPDIR%/}" ]]') || rc=$?
+    assert_eq "jailed ($KIND): Java writes its temporary files in the sandbox" "0" "$rc"
     # A fresh account: no ~/.cache yet, and Go stops when it cannot make its build cache there.
     mkdir -p "$T/fresh-home"
     rc=0; (cd "$SB" && export HOME="$T/fresh-home" && SW_TEST_JAIL="$SB" gate_run 'case "$(uname -s)" in Darwin) exit 0 ;; esac; mkdir "$HOME/.cache/go-build"') || rc=$?

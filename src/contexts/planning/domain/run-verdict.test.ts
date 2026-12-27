@@ -79,6 +79,11 @@ describe("redVerdict: rejects the wrong reasons", () => {
       "not_this_test",
     ],
     ["no build cache", run(1, "failed to initialize build cache at /h/.cache"), "environment"],
+    [
+      "a test class that JUnit could not load",
+      run(1, "[ERROR] ClassSelector [className = 'a.XTest', classLoader = null] resolution failed"),
+      "environment",
+    ],
     ["unexplained", run(1, "something went wrong"), "unexplained"],
   ])("%s", (_name, r, reason) => {
     expect(redVerdict(r, P, AC)).toMatchObject({ ok: false, reason });
