@@ -102,6 +102,8 @@ describe("a Gradle test whose coverage report cannot be made", () => {
   test("passed, before and after the change", () => {
     const output = `> Task :a:test\n\n  18 passing (38.4s)\n\n${report}`;
     expect(green(output)).toBe(true);
+    // Gradle keeps only results that passed, and takes one again when nothing it depends on changed.
+    expect(green(output.replace(":a:test", ":a:test FROM-CACHE"))).toBe(true);
     expect(redVerdict(run(output), "a/src/test/java/ATest.java", []).reason).toBe("passed");
   });
 

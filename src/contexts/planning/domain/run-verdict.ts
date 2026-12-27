@@ -136,7 +136,7 @@ const COLOURS = /\x1b\[[0-9;]*m/g;
 
 /**
  * Many Gradle projects write a coverage report after every test run, and the build fails when that cannot be
- * made, though each test passed. True when a test task ran and the reports of its own module are all that failed.
+ * made, though each test passed. True when a test task passed, now or with the same inputs before, and the reports of its own module are all that failed.
  */
 function onlyCoverageReportFailed(output: string): boolean {
   const lines = output.replace(COLOURS, "").split(/\r?\n/);
@@ -148,7 +148,10 @@ function onlyCoverageReportFailed(output: string): boolean {
   );
   const tested = (module: string | undefined): boolean =>
     module !== undefined &&
-    lines.some((l) => l.startsWith(`> Task ${module}`) && /[:\w][tT]est$/.test(l));
+    lines.some(
+      (l) =>
+        l.startsWith(`> Task ${module}`) && /[:\w][tT]est(?: FROM-CACHE| UP-TO-DATE)?$/.test(l),
+    );
   return modules.length > 0 && modules.every(tested);
 }
 
