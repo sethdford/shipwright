@@ -576,7 +576,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 <!-- AUTO:core-scripts -->
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw` | 475 | CLI router |
+| `scripts/sw` | 399 | CLI router |
 | `scripts/sw-fleet-discover.sh` | 551 | Auto-Discovery from GitHub Orgs |
 | `scripts/sw-test-all.sh` | 261 | Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | Set pane border color by agent role |
@@ -688,6 +688,11 @@ One setting under `intelligence` in `.claude/daemon-config.json` does something:
 <!-- AUTO:feature-flags -->
 | Flag | Default | Purpose |
 | --- | --- | --- |
+| `intelligence.self_optimize` | `true` | Configured via policy/daemon config |
+| `intelligence.max_parallel` | `1` | Configured via policy/daemon config |
+| `intelligence.poll_interval` | `60` | Configured via policy/daemon config |
+| `intelligence.pipeline_template` | `autonomous` | Configured via policy/daemon config |
+| `intelligence.auto_template` | `false` | Configured via policy/daemon config |
 <!-- /AUTO:feature-flags -->
 
 ### Modules
