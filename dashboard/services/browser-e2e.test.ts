@@ -167,15 +167,15 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("dialog#palette[open]"), null, { timeout: 3000 });
 
-    // Safety -> verify Frontier Control Plane Studio (v9.0 ADR-0034 + v8.0 + SVG Pareto + live A2A console)
+    // Safety -> verify Frontier Control Plane Studio (v13 to v15 cards, SVG Pareto and live A2A console)
     await page.click('[role="tab"][data-dest="safety"]');
     await page.waitForSelector('[data-frontier-studio="1"] svg.pareto-svg', { timeout: 5000 });
     await page.waitForFunction(
-      () => (document.getElementById("v9-verdict-badge")?.textContent || "").includes("6 commands"),
+      () => (document.getElementById("v14-verdict-badge")?.textContent || "").includes("5 commands"),
       null,
       { timeout: 5000 },
     );
-    expect(await page.locator("#v9-engines-grid > div").count()).toBe(6);
+    expect(await page.locator("#v14-engines-grid > div").count()).toBe(5);
     expect((await page.locator('[data-frontier-studio="1"]').textContent()) || "").toContain("SLSA Trust");
     await page.selectOption("#a2a-skill-select", "model-roi");
     await page.click("#a2a-send-btn");

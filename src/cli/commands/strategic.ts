@@ -12,12 +12,12 @@ const MAX_TITLES = 200;
 
 /** Wires `strategic run` to Claude, the intake gate and the fenced GitHub writer. */
 function strategicPorts(ctx: CommandContext): StrategicPorts {
-  const triage = ctx.triage();
+  const backlog = ctx.backlog();
   return {
-    agent: triage.agent,
+    agent: backlog.agent,
     filed: () => ctx.split().labelled(STRATEGIC_LABEL),
     openTitles: async () => {
-      const open = await triage.listOpenIssues(MAX_TITLES);
+      const open = await backlog.listOpenIssues(MAX_TITLES);
       return open.ok ? ok(open.value.map((issue) => issue.title)) : open;
     },
     refusedByIntake: async (title) => {
@@ -29,7 +29,7 @@ function strategicPorts(ctx: CommandContext): StrategicPorts {
       return ok(allowed ? null : `${openAuto} strategic issues are open already`);
     },
     createIssue: (title, body) => ctx.split().createIssue(title, body, [STRATEGIC_LABEL]),
-    record: (type, data) => triage.recordEvent(type, data),
+    record: (type, data) => backlog.recordEvent(type, data),
   };
 }
 

@@ -1,13 +1,7 @@
 export type * from "./acceptance-ports";
 export type { EarlyStopReport } from "./application/adaptive";
-export { type AssessResult, assessHistoryFile } from "./application/assess";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
-export * from "./application/autopilot-cli";
-export * from "./application/campaign";
-export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
-export { type ContextIO, runContextEngine } from "./application/context-engine";
-export * from "./application/dro-cli";
 export * from "./application/eval-probes-cli";
 export type { JudgeResult } from "./application/judging";
 export * from "./application/live-gate-mutator";
@@ -17,13 +11,10 @@ export {
   type LoopCopyPorts,
   runLoopInCopy,
 } from "./application/loop-copy";
-export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { meteredAgent } from "./application/metered-agent";
-export * from "./application/migrate-cli";
 export { answerRun } from "./application/person-answers";
 export { sendPersonNote } from "./application/person-notes";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
-export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
 export { NO_RESTARTS, optionsWithoutEffect, runInPlace } from "./application/pipeline-place";
 export {
   BUILDER_TOOLS,
@@ -31,8 +22,6 @@ export {
   JUDGE_INSTRUCTIONS,
   RUBRIC_INSTRUCTIONS,
 } from "./application/prompts";
-export * from "./application/semantic-crdt-cli";
-export * from "./application/shadow-replay";
 export {
   type InspectRequest,
   inspectPull,
@@ -42,34 +31,26 @@ export {
   rerunJobs,
   type StewardReport,
 } from "./application/steward";
-export { type PushRequest, pushFix } from "./application/steward-push";
-export { type ScanReport, scanChange } from "./application/steward-scan";
 export {
   runTournament,
   type ScoredCandidate,
   type TournamentReport,
 } from "./application/tournament";
 export { runTrust } from "./application/trust";
-export { runTwin, type TwinIO } from "./application/twin";
 export {
   runWorktreeAction,
   type WorktreeOutput,
 } from "./application/worktree";
 export type * from "./base-merge-port";
-export type { ContextEnginePort } from "./context-ports";
-export * from "./domain/autopilot";
 export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
-export * from "./domain/campaign";
 export * from "./domain/cegar-feedback";
 export * from "./domain/claim-dag";
-export * from "./domain/context-engine";
 export * from "./domain/context-folding";
 export * from "./domain/critic-rubric";
 export { renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export * from "./domain/debruijn-ast";
 export * from "./domain/decision-diff";
-export * from "./domain/dro-tailcvar";
 export {
   type AdaptiveMode,
   EARLY_STOP_RULE,
@@ -79,7 +60,6 @@ export {
 } from "./domain/early-stop";
 export * from "./domain/explorer-packet";
 export * from "./domain/invariant-probes";
-export * from "./domain/kill-first-boed";
 export {
   type LoopEffort,
   type LoopOptions,
@@ -101,9 +81,6 @@ export {
   type TestGateDiffVerdict,
 } from "./domain/loop-state";
 export * from "./domain/mem-trace";
-export * from "./domain/merge-train";
-export * from "./domain/migration-compiler";
-export * from "./domain/migration-verifier";
 export {
   type HunkRange,
   integrateWorkerPatches,
@@ -119,15 +96,6 @@ export {
   renderPipelineHelp,
   validateModelFlags,
 } from "./domain/pipeline-args";
-export {
-  type ComposedPipeline,
-  type ComposedStage,
-  composePipeline,
-  downgradeModels,
-  estimateIterations,
-  insertStage,
-  validatePipeline,
-} from "./domain/pipeline-composer";
 export {
   classifyQualityFindings,
   compactGoal,
@@ -181,14 +149,10 @@ export {
   type ReviewVerdict,
   renderPrBodyWithProof,
 } from "./domain/proof-receipt";
-export * from "./domain/release-train";
 export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
-export * from "./domain/scope-blast-radius";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
 export * from "./domain/selective-verifier";
-export * from "./domain/semantic-crdt";
 export * from "./domain/semantic-merge";
-export * from "./domain/shadow-replay";
 export * from "./domain/shared-blackboard";
 export { unusedSettings } from "./domain/stage-settings";
 export {
@@ -206,7 +170,6 @@ export {
   type StewardHistory,
   type StewardLimits,
 } from "./domain/steward-policy";
-export { offeredComments, parseHistory } from "./domain/steward-records";
 export {
   type ActionableComment,
   DEFAULT_REVIEW_BOTS,
@@ -233,7 +196,7 @@ export {
   type WorkTier,
 } from "./domain/team-planner";
 export { objectionOf } from "./domain/test-objection";
-export * from "./domain/twin-env";
+export * from "./domain/transcript-tree";
 export {
   defaultWorktreeBranch,
   formatAheadBehind,
@@ -272,5 +235,4 @@ export type {
   SigstoreVerifyResult,
   TrustPort,
 } from "./trust-ports";
-export type { TwinReplayExecution, TwinRuntimePort } from "./twin-ports";
 export type { AgentWorktreePort } from "./worktree-ports";

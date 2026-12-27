@@ -26,7 +26,6 @@ flowchart LR
     adapters_proof["adapters/proof"]
     adapters_quality["adapters/quality"]
     adapters_state["adapters/state"]
-    adapters_teams["adapters/teams"]
   end
   subgraph ctx_delivery["delivery"]
     delivery["delivery"]
@@ -101,7 +100,6 @@ flowchart LR
   adapters --> adapters_proof
   adapters --> adapters_quality
   adapters --> adapters_state
-  adapters --> adapters_teams
   adapters --> kernel
   adapters --> observability
   adapters --> orchestration
@@ -154,7 +152,6 @@ flowchart LR
   adapters_git --> kernel
   adapters_git --> planning
   adapters_git --> quality
-  adapters_github --> adapters_agent
   adapters_github --> adapters_delivery
   adapters_github --> adapters_durability
   adapters_github --> adapters_git
@@ -174,11 +171,8 @@ flowchart LR
   adapters_integrations --> kernel
   adapters_learning --> adapters
   adapters_learning --> adapters_state
-  adapters_learning --> delivery
-  adapters_learning --> governance
   adapters_learning --> kernel
   adapters_learning --> learning
-  adapters_learning --> quality
   adapters_observability --> adapters
   adapters_observability --> adapters_orchestration
   adapters_observability --> adapters_process
@@ -216,7 +210,6 @@ flowchart LR
   adapters_proof --> kernel
   adapters_proof --> quality
   adapters_quality --> adapters
-  adapters_quality --> adapters_delivery
   adapters_quality --> adapters_github
   adapters_quality --> adapters_platform
   adapters_quality --> adapters_process
@@ -237,11 +230,6 @@ flowchart LR
   adapters_state --> orchestration
   adapters_state --> planning
   adapters_state --> quality
-  adapters_teams --> adapters
-  adapters_teams --> adapters_process
-  adapters_teams --> adapters_state
-  adapters_teams --> kernel
-  adapters_teams --> teams
   cli --> adapters_agent
   cli --> adapters_delivery
   cli --> adapters_process
@@ -339,7 +327,6 @@ flowchart LR
   planning --> kernel
   planning --> planning_application
   planning --> planning_domain
-  planning_application --> intelligence
   planning_application --> kernel
   planning_application --> planning
   planning_application --> planning_domain
@@ -348,17 +335,11 @@ flowchart LR
   platform --> platform_application
   platform --> platform_domain
   platform_application --> delivery
-  platform_application --> governance
-  platform_application --> integrations
   platform_application --> intelligence
   platform_application --> kernel
   platform_application --> learning
-  platform_application --> observability
-  platform_application --> orchestration
-  platform_application --> planning
   platform_application --> platform
   platform_application --> platform_domain
-  platform_application --> quality
   platform_domain --> kernel
   quality --> kernel
   quality --> quality_application
@@ -368,9 +349,6 @@ flowchart LR
   quality_application --> quality_domain
   quality_domain --> kernel
   teams --> teams_application
-  teams --> teams_domain
   teams_application --> kernel
-  teams_application --> teams
   teams_application --> teams_domain
-  teams_domain --> kernel
 ```

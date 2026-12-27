@@ -9,24 +9,18 @@ import { HttpA2APort } from "./a2a/http-a2a-port";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
 import { commandAgent } from "./delivery/command-agent";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
-import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
-import { LocalTwinRuntime } from "./delivery/local-twin-runtime";
 import { buildPipelinePlace } from "./delivery/pipeline-place";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
 import { GitRepoDocs } from "./git/git-repo-docs";
-import { buildStewardPorts } from "./github/build-steward-ports";
-import { GhChecksPort } from "./github/gh-checks-port";
+import { GhBacklogPort } from "./github/gh-backlog-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhSplitPort } from "./github/gh-split-port";
-import { GhTriagePort } from "./github/gh-triage-port";
 import { NodeGithubApp } from "./github/node-github-app";
-import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
 import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
-import { buildGroundedSelfPlayEvaluator } from "./learning/grounded-self-play-evaluator";
 import { ArchiveRunLedger } from "./observability/archive-run-ledger";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
@@ -42,17 +36,12 @@ import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
-import { DurabilityQualityOpsPort } from "./quality/durability-quality-ops";
 import { FetchBrowserHttpProbe } from "./quality/fetch-http-probe";
-import { FsArchitecturePort } from "./quality/fs-architecture-port";
-import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
 import { FsRedteamPort } from "./quality/fs-redteam-port";
 import { FsRegressionPort } from "./quality/fs-regression-port";
 import { GhReviewRerunPort } from "./quality/gh-review-rerun-port";
-import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
-import { ProcessFuzzPort } from "./quality/process-fuzz-port";
-import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
+import { buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
 import { DurabilityMemoryCliStore } from "./state/durability-memory-cli-store";
@@ -60,7 +49,6 @@ import { FsWorkspaceStore } from "./state/fs-workspace-store";
 import { NodeArtifactStore } from "./state/node-artifact-store";
 import { NodeFileReader } from "./state/node-file-reader";
 import { RunHistoryReader } from "./state/run-history-reader";
-import { buildReaperPort } from "./teams/tmux-reaper-port";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const TEST_GATE_SCRIPT = join(REPO_ROOT, "scripts", "lib", "test-gate-exec.sh");
@@ -101,13 +89,13 @@ function buildMemoryPort(
   );
 }
 
-function buildTriagePort(
+function buildBacklogPort(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
-): GhTriagePort {
+): GhBacklogPort {
   const runner = new BunProcessRunner();
   const dur = durability();
-  return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects, env), dur, env);
+  return new GhBacklogPort(runner, dur, env);
 }
 
 function buildSplitPort(
@@ -124,17 +112,6 @@ function buildSplitPort(
     events: () => RunHistoryReader.fromEnv(env).events(),
     botLogin: env.SHIPWRIGHT_BOT_LOGIN,
   });
-}
-
-function buildChecksPort(
-  env: Readonly<Record<string, string | undefined>>,
-  durability: () => Durability,
-): GhChecksPort {
-  const runner = new BunProcessRunner();
-  const dur = durability();
-  return new GhChecksPort(runner, new GhGithubWriter(runner, dur.sideEffects, env), dur, env, () =>
-    process.cwd(),
-  );
 }
 
 export function buildEnvPorts(
@@ -154,7 +131,6 @@ function buildWaveBPorts(
     supervisor: once(() =>
       buildSupervisorPort(env, durability(), new BunProcessRunner(), REPO_ROOT),
     ),
-    reaper: once(() => buildReaperPort(env, durability())),
     connect: once(() => buildConnectPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
     remote: once(() => buildRemotePort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
     fix: once(() => buildFixPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
@@ -163,7 +139,6 @@ function buildWaveBPorts(
     ),
     doctor: once(() => new FsDoctorPort(env, durability())),
     mutation: once(() => new FsMutationPort(() => process.cwd(), durability())),
-    diffVerify: once(() => new GitDiffVerifyPort(() => process.cwd(), durability())),
   };
 }
 
@@ -179,24 +154,17 @@ function buildWaveCPorts(
     regression: once(
       () => new FsRegressionPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
-    architecture: once(
-      () => new FsArchitecturePort(new BunProcessRunner(), durability(), env, () => process.cwd()),
-    ),
     trust: once(
       () => new CryptoTrustPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
     githubApp: once(() => new NodeGithubApp()),
-    fuzz: once(() => new ProcessFuzzPort(new BunProcessRunner(), env, () => process.cwd())),
     redteam: once(
       () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
     retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
     optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
     hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
-    testgen: once(() => new DurabilityQualityOpsPort(durability(), env, new BunProcessRunner())),
-    oversight: once(() => new DurabilityQualityOpsPort(durability(), env, new BunProcessRunner())),
     a2a: once(() => new HttpA2APort({ token: env.SHIPWRIGHT_A2A_TOKEN })),
-    twin: once(() => new LocalTwinRuntime(env)),
     browserProbe: once(() => new FetchBrowserHttpProbe()),
     ledger: buildLedgerFactory(env),
   };
@@ -252,7 +220,6 @@ export function buildSharedPorts(
 ) {
   const workspace = once(() => new FsWorkspaceStore(new BunProcessRunner(), env, process.cwd()));
   const waveC = buildWaveCPorts(env, durability);
-  const twin = waveC.twin;
   return {
     files,
     repoDocs,
@@ -260,8 +227,6 @@ export function buildSharedPorts(
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),
     cost: once(() => buildCostStore(env, durability())),
-    steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
-    repoModel: once(() => buildRepoModelPorts(env)),
     environments: once(() => buildEnvPorts(env, durability)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
@@ -272,16 +237,10 @@ export function buildSharedPorts(
     ...pipelineRunPorts(env, durability),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
     memory: once(() => buildMemoryPort(env, durability)),
-    triage: once(() => buildTriagePort(env, durability)),
-    checks: once(() => buildChecksPort(env, durability)),
+    backlog: once(() => buildBacklogPort(env, durability)),
     pr: once(() => buildPrLifecyclePort(env, durability(), () => process.cwd())),
-    contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
-    evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
-    ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability, safety),
     ...waveC,
-    durability,
     workspace,
-    selfPlayEvaluator: once(() => buildGroundedSelfPlayEvaluator({ workspace, twin })),
   };
 }

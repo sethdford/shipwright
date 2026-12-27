@@ -1,5 +1,4 @@
 import type { RunEvent } from "../../shared/kernel/run-history";
-import type { ActivityEvent } from "./domain/activity";
 import type { DoraEvent } from "./domain/dora";
 import type { PsPane } from "./domain/ps";
 import type {
@@ -16,14 +15,7 @@ import type {
 } from "./domain/status-types";
 import type { BudgetConfigRecord } from "./domain/vitals";
 
-/** Ports for the `observability` bounded context (`activity`, `dora`, `logs`, `ps`, `status`, `vitals`). */
-
-export interface ActivityStore {
-  hasEventsSource(): Promise<boolean>;
-  readEvents(): Promise<readonly ActivityEvent[]>;
-  watchEvents(onEvent: (event: ActivityEvent) => void): Promise<void>;
-  now(): Date;
-}
+/** Ports for the `observability` bounded context (`dora`, `logs`, `ps`, `status`, `vitals`). */
 
 export interface DoraStore {
   hasEventsSource(): Promise<boolean>;
@@ -104,16 +96,10 @@ export interface VitalsStore {
   now(): Date;
 }
 
-import type { OtelStore } from "./application/otel";
-import type { TraceStore } from "./application/trace";
-
 export interface ObservabilityPorts {
-  readonly activity: ActivityStore;
   readonly dora: DoraStore;
   readonly logs: LogsStore;
   readonly ps: PsStore;
   readonly status: StatusReader;
   readonly vitals: VitalsStore;
-  readonly trace?: TraceStore;
-  readonly otel?: OtelStore;
 }

@@ -8,7 +8,7 @@ const ROOT = resolve(import.meta.dir, "../..");
 const REQUIRED = [
   "src/cli.ts",
   "src/main.ts",
-  "src/cli/commands/hello.ts",
+  "src/cli/commands/pipeline.ts",
   "package.json",
   "scripts/sw",
 ];

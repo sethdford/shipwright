@@ -1,7 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { FileReader, ProcessResult, WorkspaceStore } from "../../../shared/kernel/ports";
-import { ok } from "../../../shared/kernel/result";
-import { runGuard } from "../../governance";
 import { type ProofReceipt, renderPrBodyWithProof } from "../domain/proof-receipt";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
 
@@ -105,52 +102,5 @@ describe("Pipeline v6.0 live governance & formal proof wiring", () => {
     });
     expect(md).toContain("**RefineAct Action Guard:** CLEAN");
     expect(md).toContain("**Dim-Factory Autonomy Tier:** `AUTO_MERGE` (risk=12/100)");
-  });
-
-  test("runGuard persists check audit telemetry to ~/.shipwright/guard-audit.jsonl", async () => {
-    const store = new Map<string, string>();
-    const ws: WorkspaceStore = {
-      home: "/tmp/guard-audit-home",
-      cwd: "/tmp/guard-audit-home",
-      env: {},
-      runEvents: async () => [],
-      appendText: async () => {},
-      readText: async (p) => store.get(p) ?? null,
-      writeText: async (p, c) => {
-        store.set(p, c);
-      },
-      exists: async (p) => store.has(p),
-      listDir: async () => [],
-      remove: async () => {},
-      run: async (): Promise<ProcessResult> => ({
-        exitCode: 0,
-        stdout: "",
-        stderr: "",
-        timedOut: false,
-      }),
-    };
-    const files: FileReader = { readText: async () => ok("[]") };
-    const code1 = await runGuard(
-      ["check", "--kind", "write", "--target", ".github/workflows/ci.yml", "--json"],
-      files,
-      { out: () => {}, err: () => {} },
-      ws,
-    );
-    const code2 = await runGuard(
-      ["check", "--kind", "write", "--target", "src/ok.ts", "--lines", "10", "--json"],
-      files,
-      { out: () => {}, err: () => {} },
-      ws,
-    );
-    expect(code1).toBe(2);
-    expect(code2).toBe(0);
-    const lines = (store.get("/tmp/guard-audit-home/.shipwright/guard-audit.jsonl") ?? "")
-      .trim()
-      .split("\n")
-      .map((l) => JSON.parse(l) as { decision: string; ruleId: string });
-    expect(lines).toHaveLength(2);
-    expect(lines[0]?.decision).toBe("deny");
-    expect(lines[0]?.ruleId).toBe("protected-path-write");
-    expect(lines[1]?.decision).toBe("allow");
   });
 });

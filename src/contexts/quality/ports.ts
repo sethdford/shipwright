@@ -9,7 +9,6 @@ import type {
   RunStatus,
 } from "./domain/bench";
 import type { FileChange } from "./domain/change-features";
-import type { SurvivalInput } from "./domain/code-survival";
 import type { ScoreRecord } from "./domain/score-log";
 import type { PullCommit, PullRecord } from "./domain/scorecard";
 import type { VerifierModel } from "./domain/verifier-model";
@@ -168,19 +167,6 @@ export interface VerifierStore {
 }
 
 /**
- * What a merged change added, and the same files `horizonMs` after the merge, from local git
- * history (read-only). `null` when the commits are not in the local clone or the horizon commit
- * does not contain the merge: the PR then keeps its merge label.
- */
-export interface SurvivalSource {
-  read(
-    mergeSha: string,
-    mergedAtMs: number,
-    horizonMs: number,
-  ): Promise<Result<SurvivalInput | null, AdapterError>>;
-}
-
-/**
  * The verifier's own score log: one record per `verify score`, keyed by branch, so training can
  * join the critic's and the run's signals to each PR's later outcome (W2-08).
  */
@@ -197,6 +183,5 @@ export interface VerifierPorts {
   readonly change: LocalChange;
   readonly store: VerifierStore;
   readonly agent: AgentRunner;
-  readonly survival: SurvivalSource;
   readonly scores: ScoreLog;
 }

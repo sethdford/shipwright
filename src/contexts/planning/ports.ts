@@ -1,6 +1,5 @@
 import type { AdapterError, AgentRunner, ProcessResult } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
-import type { TriageIssue } from "./domain/triage";
 
 /**
  * The repository the acceptance tests live in. Paths are repository-relative; the adapter
@@ -63,38 +62,17 @@ export interface DecomposePort {
   recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
 }
 
-/** Port for `shipwright triage` issue lookup, fenced labeling, optional recruit interop, and events. */
-export interface TriagePort {
+/** An open issue on GitHub. */
+export interface BacklogIssue {
+  readonly number: string;
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+}
+
+/** The open issues that `shipwright strategic` reads before it proposes the next ones. */
+export interface BacklogPort {
   readonly agent: Pick<AgentRunner, "decide">;
-  /** Why no model may read this issue. Null when it may. */
-  refusal(issue: TriageIssue): string | null;
-  /** Returns null when GitHub CLI access is enabled and available, or an explanation string otherwise. */
-  unavailableReason(): string | null;
-  viewIssue(issue: string): Promise<
-    Result<
-      {
-        readonly number: string;
-        readonly title: string;
-        readonly body: string;
-        readonly labels: readonly string[];
-      },
-      AdapterError
-    >
-  >;
-  listOpenIssues(
-    limit: number,
-    unlabeledOnly?: boolean,
-  ): Promise<
-    Result<
-      readonly {
-        readonly number: string;
-        readonly title: string;
-        readonly body: string;
-        readonly labels: readonly string[];
-      }[],
-      AdapterError
-    >
-  >;
-  addLabels(issue: string, labels: readonly string[]): Promise<Result<void, AdapterError>>;
+  listOpenIssues(limit: number): Promise<Result<readonly BacklogIssue[], AdapterError>>;
   recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
 }

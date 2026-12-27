@@ -17,19 +17,9 @@ export {
   lockTests,
   verifyGreen,
 } from "./application/gate";
-export { type LeadIO, runLead } from "./application/lead";
-export { type PmIO, runPm } from "./application/pm";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
-export * from "./application/spec-compile";
-export * from "./application/spec-probe-cli";
-export * from "./application/spec-repair-cli";
-export * from "./application/spec-vir";
 export { runStrategic, type StrategicIO } from "./application/strategic";
-export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
-export * from "./domain/ai-lead";
-export * from "./domain/autospec-fix";
-export * from "./domain/claim-gate-b1-b8";
 export {
   analyzeCriticalPath,
   type CriticalPathResult,
@@ -50,13 +40,6 @@ export { checkIntegrity, type FileChange, parseDiff, type Violation } from "./do
 export { type AcceptanceLock, parseLock } from "./domain/lock";
 export { type AcceptanceManifest, MANIFEST_LIMITS, parseManifest } from "./domain/manifest";
 export {
-  type PmIssueAnalysis,
-  type PmStagePlan,
-  type PmTeamPlan,
-  parseStrategicProposals,
-  type StrategicParsedIssue,
-} from "./domain/pm-planner";
-export {
   chooseTemplate,
   deriveTemplate,
   type RunTemplate,
@@ -66,11 +49,6 @@ export {
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
 export * from "./domain/sgvr-clarity";
-export * from "./domain/spec-compiler";
-export * from "./domain/spec-compiler-relational";
-export * from "./domain/spec-diff";
-export * from "./domain/spec-faithfulness";
-export * from "./domain/spec-first";
 export * from "./domain/spec-properties";
 export * from "./domain/spec-satisficing";
 export {
@@ -90,34 +68,16 @@ export {
   SPLIT_LABELS,
   type SplitIssue,
 } from "./domain/split";
-export * from "./domain/statement-probe";
 export { MAX_OPEN_STRATEGIC, STRATEGIC_LABEL } from "./domain/strategic";
+export { parseStrategicProposals, type StrategicParsedIssue } from "./domain/strategic-proposals";
 export { testPathProblem } from "./domain/test-path";
-export type {
-  PrioritizedIssue,
-  TriageAnalysis,
-  TriageCommandRequest,
-  TriageComplexity,
-  TriageEffort,
-  TriageIssue,
-  TriageReportSummary,
-  TriageRisk,
-  TriageTeamRecommendation,
-  TriageType,
-} from "./domain/triage";
-export {
-  parseTriageArgs,
-  renderPrioritizeOutput,
-  renderTriageHelp,
-  renderTriageReport,
-} from "./domain/triage-render";
-export * from "./domain/verification-ir";
 export type {
   AcceptanceWorkspace,
   ArtifactStore,
+  BacklogIssue,
+  BacklogPort,
   DecomposePort,
   TestExecutor,
-  TriagePort,
 } from "./ports";
 export type { SplitPort } from "./split-ports";
 export type * from "./strategic-ports";

@@ -29,14 +29,6 @@ export const SIZE_SCALE: Readonly<Record<Tier, SizeScale>> = {
   xl: { effort: "xl", word: "epic", points: 9 },
 };
 
-/** The tier of a complexity from 1 to 10. */
-export function tierFromPoints(points: number): Tier {
-  if (points >= 9) return "xl";
-  if (points >= 7) return "large";
-  if (points >= 4) return "medium";
-  return points >= 2 ? "small" : "trivial";
-}
-
 export interface IssueAssessment extends SizeScale {
   readonly tier: Tier;
   readonly kind: IssueKind;

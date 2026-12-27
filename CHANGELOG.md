@@ -19,6 +19,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
 - When a fault in Shipwright that stopped a run is fixed, the stopped issue runs again by itself, once for each fix. The run retro looks every three hours, and files nothing for a cause that is already fixed or that you closed as not planned (ADR-0091).
 
+### Removed
+- 72 commands that no run, workflow or dashboard page used, with the code only they needed: 71 stay. A removed command exits with 1 and says what to use instead. What a run checks does not change. The [full list](https://sethdford.github.io/shipwright/guides/removed-commands/) says why each one went (ADR-0090).
+- 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
+
 ### Changed
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in five parts with three beside each other (`bun run factory --at-once 3`), and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.

@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { verifyFinancialLedgerBatch } from "../contexts/governance";
-import { buildTrustFeedSnapshot, verifyTrustFeedSnapshot } from "../contexts/observability";
-import { verifySneakernetBundle, verifySovereignM4Config } from "../contexts/platform";
 import { verifyAiAppRollout, verifyHwOrContractArtifact } from "../contexts/quality";
-import { sha256Hex } from "../shared/kernel/sha256";
 import { solverAnswer } from "../shared/kernel/solver";
 
 function runZ3(smt2: string): "sat" | "unsat" | "unknown" {
@@ -132,74 +129,5 @@ describe("Wave 4 Moonshots 16-20: Universal Control Plane & Verticals E2E", () =
     );
     expect(leak.passed).toBe(false);
     expect(leak.violations.length).toBeGreaterThanOrEqual(4);
-  });
-
-  test("M19 M4 Sovereign Air-Gap Mode: verifies offline mirrors & sneakernet bundle; blocks external egress URLs", () => {
-    const digest = sha256Hex("bun-1.2.14-offline-tarball");
-    const ok = verifySovereignM4Config(
-      {
-        deploymentMode: "M4-sovereign",
-        inferenceEndpoint: "http://127.0.0.1:8000/v1",
-        configuredEgressUrls: ["http://10.0.0.5:5432"],
-        offlineMirrors: [{ artifact: "bun", expectedSha256: digest, observedSha256: digest }],
-        hsmKeyId: "hsm-slot-01",
-        networkEgressDisabled: true,
-      },
-      [sha256Hex("receipt-1")],
-      "2026-12-26T16:00:00Z",
-    );
-    expect(ok.compliant).toBe(true);
-    expect(ok.bundle).not.toBeNull();
-    expect(ok.bundle && verifySneakernetBundle(ok.bundle)).toBe(true);
-    // Hostile: tampered sneakernet bundle fails
-    expect(ok.bundle && verifySneakernetBundle({ ...ok.bundle, hsmKeyId: "evil-hsm" })).toBe(false);
-
-    // Hostile: public internet endpoint rejected
-    const leak = verifySovereignM4Config(
-      {
-        deploymentMode: "M4-sovereign",
-        inferenceEndpoint: "https://api.openai.com/v1",
-        configuredEgressUrls: [],
-        offlineMirrors: [{ artifact: "bun", expectedSha256: digest, observedSha256: digest }],
-        hsmKeyId: "hsm-slot-01",
-        networkEgressDisabled: true,
-      },
-      [],
-      "2026-12-26T16:00:00Z",
-    );
-    expect(leak.compliant).toBe(false);
-  });
-
-  test("M20 Live Cryptographic Trust Feed: valid snapshot verifies & tampered control/grade fails closed", () => {
-    const snap = buildTrustFeedSnapshot({
-      org: "sethdford",
-      repo: "shipwright",
-      version: "19.0.0",
-      generatedAtIso: "2026-12-26T16:00:00Z",
-      c2spCheckpointRoot: sha256Hex("c2sp-root"),
-      witnessQuorumMet: true,
-      starkTraceRoot: sha256Hex("stark-root"),
-      doraGrade: "Elite",
-      defectEscapeRatePct: 0.4,
-      controls: [
-        {
-          framework: "SOC2",
-          controlId: "CC6.1",
-          status: "pass",
-          evidenceDigest: sha256Hex("ev-1"),
-        },
-        {
-          framework: "FedRAMP",
-          controlId: "SI-7",
-          status: "pass",
-          evidenceDigest: sha256Hex("ev-2"),
-        },
-      ],
-    });
-    expect(snap.postureVerified).toBe(true);
-    expect(verifyTrustFeedSnapshot(snap).verified).toBe(true);
-
-    const tampered = { ...snap, defectEscapeRatePct: 0.0 };
-    expect(verifyTrustFeedSnapshot(tampered).verified).toBe(false);
   });
 });

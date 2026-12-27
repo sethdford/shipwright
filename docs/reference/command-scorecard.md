@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**142 of 142 commands and 35 of 36 shared areas meet the bar.**
+**71 of 71 commands and 34 of 35 shared areas meet the bar.**
 
 ## Commands
 
@@ -20,146 +20,75 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | --- | --- | --- | --- | --- |
 | `a2a` | yes | 85.7% | 0 | yes |
 | `acceptance` | yes | 97.3% | 0 | |
-| `activity` | yes | 81% | 0 | |
 | `agent-card` | yes | 100% | 0 | |
-| `architecture` | yes | 81.5% | 0 | |
 | `auth` | yes | 100% | 0 | |
-| `autopilot` | yes | 83.6% | 0 | |
 | `bench` | yes | 91.8% | 0 | |
-| `boundary` | yes | 86.6% | 0 | |
 | `breaker` | yes | 96.3% | 0 | |
 | `budget` | yes | 100% | 0 | yes |
-| `campaign` | yes | 80% | 0 | |
-| `canary` | yes | 95.1% | 0 | |
 | `capabilities` | yes | 87.3% | 0 | |
-| `changelog` | yes | 99.3% | 0 | |
-| `chaos` | yes | 95.6% | 0 | |
 | `checkpoint` | yes | 89.4% | 0 | |
-| `checks` | yes | 83.2% | 0 | |
-| `ci` | yes | 85.2% | 0 | |
 | `cleanup` | yes | 80.3% | 0 | |
-| `comply` | yes | 83.1% | 0 | |
-| `compose` | yes | 92% | 0 | |
 | `connect` | yes | 90.6% | 0 | |
-| `context` | yes | 96% | 0 | |
-| `contract` | yes | 89.2% | 0 | |
 | `cost` | yes | 92.2% | 0 | |
 | `daemon` | yes | 96% | 0 | yes |
 | `dashboard` | yes | 84.6% | 0 | |
-| `data` | yes | 94.6% | 0 | |
 | `db` | yes | 86.2% | 0 | |
-| `decide` | yes | 99.2% | 0 | |
 | `decompose` | yes | 97.8% | 0 | |
 | `demo` | yes | 96.4% | 0 | |
-| `deploy` | yes | 97% | 0 | |
-| `diff-verify` | yes | 91.2% | 0 | |
-| `discovery` | yes | 93.8% | 0 | |
 | `docs` | yes | 100% | 0 | |
 | `doctor` | yes | 84.8% | 0 | |
 | `dora` | yes | 97.4% | 0 | |
-| `enclave` | yes | 91.2% | 0 | |
 | `env` | yes | 94.3% | 0 | |
-| `escalate` | yes | 95.2% | 0 | |
 | `eval` | yes | 92.2% | 0 | yes |
-| `evidence` | yes | 93.3% | 0 | |
-| `evolve-harness` | yes | 92.1% | 0 | |
-| `exception` | yes | 93.6% | 0 | |
 | `failure` | yes | 96% | 0 | |
-| `feedback` | yes | 87.1% | 0 | |
 | `fix` | yes | 94.5% | 0 | |
 | `fleet` | yes | 88.9% | 0 | |
-| `fuzz` | yes | 90.3% | 0 | |
 | `gates` | yes | 98.6% | 0 | yes |
-| `github` | yes | 97.4% | 0 | |
 | `github-app` | yes | 100% | 0 | |
 | `governance` | yes | 99.1% | 0 | |
-| `guard` | yes | 84% | 0 | yes |
-| `harness` | yes | 89.6% | 0 | |
 | `heartbeat` | yes | 93.2% | 0 | |
-| `hello` | yes | 100% | 0 | |
 | `hygiene` | yes | 100% | 0 | |
-| `iac` | yes | 83.5% | 0 | |
-| `immune` | yes | 82.2% | 0 | |
 | `init` | yes | 93.4% | 0 | |
-| `instrument` | yes | 92.2% | 0 | |
 | `intake` | yes | 100% | 0 | |
-| `intelligence` | yes | 92.3% | 0 | |
 | `launchd` | yes | 85.3% | 0 | |
-| `lead` | yes | 93.6% | 0 | |
 | `ledger` | yes | 83.1% | 0 | |
 | `logs` | yes | 93.1% | 0 | |
 | `loop` | yes | 94.5% | 0 | yes |
 | `mcp-server` | yes | 95.4% | 0 | yes |
 | `memory` | yes | 87.2% | 0 | |
-| `merge-train` | yes | 86.1% | 0 | |
-| `mesh` | yes | 95.2% | 0 | |
-| `migrate` | yes | 93.6% | 0 | |
-| `mission-control` | yes | 99.2% | 0 | |
 | `model-route` | yes | 94% | 0 | |
 | `mutate` | yes | 94% | 0 | |
-| `ops` | yes | 91.8% | 0 | |
 | `optimize` | yes | 87.5% | 0 | |
-| `otel` | yes | 89.9% | 0 | |
-| `otel-compile` | yes | 93.4% | 0 | |
-| `oversight` | yes | 94.5% | 0 | |
 | `pause` | yes | 100% | 0 | |
 | `paused` | yes | 100% | 0 | |
-| `pcc` | yes | 90.7% | 0 | yes |
 | `pipeline` | yes | 96.3% | 0 | yes |
-| `pipeline-composer` | yes | 97.4% | 0 | |
-| `pm` | yes | 93.4% | 0 | |
 | `pr` | yes | 88.8% | 0 | |
 | `predict` | yes | 89.5% | 0 | |
 | `prep` | yes | 86.8% | 0 | |
-| `progress` | yes | 97% | 0 | |
 | `proof` | yes | 93.4% | 0 | |
-| `protocol` | yes | 86.2% | 0 | |
 | `prove` | yes | 82.1% | 0 | |
 | `ps` | yes | 99.4% | 0 | |
-| `public-dashboard` | yes | 99.7% | 0 | |
-| `reaper` | yes | 100% | 0 | |
-| `recruit` | yes | 97.2% | 0 | |
 | `redteam` | yes | 91.6% | 0 | |
 | `regression` | yes | 99.6% | 0 | |
 | `release` | yes | 87.1% | 0 | |
 | `remote` | yes | 100% | 0 | |
 | `replay` | yes | 91.3% | 0 | |
-| `repomodel` | yes | 97.6% | 0 | |
 | `resume` | yes | 100% | 0 | |
 | `retro` | yes | 95% | 0 | |
 | `review-rerun` | yes | 100% | 0 | |
-| `roi` | yes | 98.2% | 0 | |
 | `route` | yes | 86.4% | 0 | |
-| `rules` | yes | 88.3% | 0 | |
-| `runtime` | yes | 81.9% | 0 | |
-| `satisfix` | yes | 89.3% | 0 | |
 | `scorecard` | yes | 100% | 0 | |
-| `self-play` | yes | 95.3% | 0 | |
 | `session` | yes | 100% | 0 | |
 | `setup` | yes | 94.7% | 0 | |
-| `shadow` | yes | 91.2% | 0 | |
-| `spec` | yes | 93.2% | 0 | |
 | `spec-check` | yes | 96.9% | 0 | |
-| `sre` | yes | 84.1% | 0 | |
-| `stall-detector` | yes | 86% | 0 | |
 | `status` | yes | 94.2% | 0 | |
-| `steward` | yes | 99% | 0 | |
 | `strategic` | yes | 91.3% | 0 | |
-| `stream` | yes | 99% | 0 | |
-| `supply-chain` | yes | 92.5% | 0 | |
-| `testgen` | yes | 88.5% | 0 | |
 | `tournament` | yes | 97.3% | 0 | |
-| `trace` | yes | 82.1% | 0 | |
-| `tracker` | yes | 93.3% | 0 | |
-| `triage` | yes | 94.9% | 0 | |
 | `trust` | yes | 99.6% | 0 | yes |
-| `twin` | yes | 92.8% | 0 | |
 | `upgrade` | yes | 100% | 0 | |
-| `verify` | yes | 95.6% | 0 | |
 | `vitals` | yes | 93.7% | 0 | |
 | `webhook` | yes | 94.1% | 0 | |
 | `worktree` | yes | 87.8% | 0 | |
-| `zk` | yes | 83.2% | 0 | |
 
 ## Code that no single command owns
 
@@ -183,7 +112,6 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/proof` | yes | 87% | 0 |
 | `src/adapters/quality` | yes | 89.2% | 0 |
 | `src/adapters/state` | yes | 82.4% | 0 |
-| `src/adapters/teams` | yes | 92.7% | 0 |
 | `src/cli` | yes | 100% | 0 |
 | `src/cli.ts` | no | 77.7% | 0 |
 | `src/cli/commands` | yes | 100% | 0 |

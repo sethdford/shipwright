@@ -1,10 +1,13 @@
 # Shipwright
 
+> This guide describes Shipwright from before the move to TypeScript. The 72 commands that
+> [ADR-0090](../adr/0090-half-the-commands-and-the-same-results.md) removed are left out.
+
 Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelines, daemon-driven issue processing, fleet operations across multiple repos, persistent memory, DORA metrics, cost intelligence, and repo preparation. CLI aliases `shipwright` and `sw` work identically.
 
 ## Commands
 
-100+ commands organized by workflow. CLI aliases `shipwright` and `sw` work identically.
+Commands organized by workflow. CLI aliases `shipwright` and `sw` work identically.
 
 ### Core Workflow
 
@@ -29,11 +32,8 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | Command                                   | Purpose                                    |
 | ----------------------------------------- | ------------------------------------------ |
 | `shipwright swarm <cmd>`                  | Dynamic agent swarm orchestration          |
-| `shipwright recruit <cmd>`                | Agent recruitment & talent management      |
 | `shipwright standup`                      | Automated daily standups for AI teams      |
 | `shipwright guild <cmd>`                  | Knowledge guilds & cross-team learning     |
-| `shipwright oversight <cmd>`              | Quality oversight board                    |
-| `shipwright pm <cmd>`                     | Autonomous PM agent for team orchestration |
 | `shipwright team-stages <cmd>`            | Multi-agent execution with roles           |
 | `shipwright session <name> -t <template>` | Create team session with agent panes       |
 | `shipwright scale <cmd>`                  | Dynamic agent team scaling                 |
@@ -44,11 +44,9 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | --------------------------- | ---------------------------------------- |
 | `shipwright code-review`    | Clean code & architecture analysis       |
 | `shipwright security-audit` | Comprehensive security auditing          |
-| `shipwright testgen`        | Autonomous test generation & coverage    |
 | `shipwright hygiene`        | Repository organization & cleanup        |
 | `shipwright adversarial`    | Red-team code review & edge case finding |
 | `shipwright simulation`     | Multi-persona developer simulation       |
-| `shipwright architecture`   | Living architecture model & enforcement  |
 | `shipwright quality <cmd>`  | Intelligent completion audits            |
 
 ### Observability & Monitoring
@@ -58,8 +56,6 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright vitals`               | Pipeline vitals — real-time health scoring |
 | `shipwright dora`                 | DORA metrics dashboard with intelligence   |
 | `shipwright retro`                | Sprint retrospective engine                |
-| `shipwright stream`               | Live terminal output streaming from panes  |
-| `shipwright activity`             | Live agent activity stream                 |
 | `shipwright replay`               | Pipeline run replay & timeline viewing     |
 | `shipwright status`               | Team dashboard                             |
 | `shipwright logs <team> --follow` | Tail agent logs                            |
@@ -73,7 +69,6 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright release`              | Release train automation                                  |
 | `shipwright release build`        | Build release tarballs (darwin/linux) for GitHub Releases |
 | `shipwright release-manager`      | Autonomous release pipeline                               |
-| `shipwright changelog`            | Automated release notes & migration guides                |
 | `shipwright version bump <x.y.z>` | Bump version everywhere (scripts, README, package.json)   |
 | `shipwright version check`        | Verify version consistency (CI / before release)          |
 | `shipwright deploys list`         | List GitHub deployments by environment                    |
@@ -83,7 +78,6 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 
 | Command                   | Purpose                                        |
 | ------------------------- | ---------------------------------------------- |
-| `shipwright intelligence` | Run intelligence engine analysis               |
 | `shipwright predict`      | Predictive risk assessment & anomaly detection |
 | `shipwright strategic`    | Strategic intelligence agent                   |
 | `shipwright optimize`     | Self-optimization based on DORA metrics        |
@@ -94,9 +88,7 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 
 | Command                            | Purpose                                     |
 | ---------------------------------- | ------------------------------------------- |
-| `shipwright triage`                | Intelligent issue labeling & prioritization |
 | `shipwright decompose analyze <N>` | AI-split complex features into subtasks     |
-| `shipwright tracker <cmd>`         | Provider router for tracker integration     |
 | `shipwright jira <cmd>`            | Jira ↔ GitHub bidirectional sync            |
 | `shipwright linear <cmd>`          | Linear ↔ GitHub bidirectional sync          |
 | `shipwright pr`                    | Autonomous PR management                    |
@@ -117,22 +109,14 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright connect status`               | Show connection status                          |
 | `shipwright dashboard`                    | Real-time web dashboard                         |
 | `shipwright dashboard start`              | Start dashboard in background                   |
-| `shipwright public-dashboard`             | Public real-time pipeline progress              |
-| `shipwright mission-control`              | Terminal-based pipeline mission control         |
 | `shipwright launchd install`              | Auto-start daemon + dashboard + connect on boot |
 
 ### GitHub & CI/CD
 
 | Command                       | Purpose                                         |
 | ----------------------------- | ----------------------------------------------- |
-| `shipwright ci <cmd>`         | GitHub Actions CI/CD orchestration              |
 | `shipwright github-app <cmd>` | GitHub App management & webhook receiver        |
 | `shipwright webhook <cmd>`    | GitHub webhook receiver for instant processing  |
-| `shipwright checks list`      | List GitHub Check runs for a commit             |
-| `shipwright github context`   | Show repo GitHub context                        |
-| `shipwright github security`  | CodeQL + Dependabot security alerts             |
-| `shipwright trace`            | E2E traceability (Issue → Commit → PR → Deploy) |
-| `shipwright instrument`       | Pipeline instrumentation & feedback loops       |
 
 ### Data, Learning & Memory
 
@@ -148,10 +132,7 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright eventbus replay`          | Replay events from a time range            |
 | `shipwright eventbus status`          | Show bus health and pending event counts   |
 | `shipwright eventbus clean`           | Purge old events beyond retention window   |
-| `shipwright discovery <cmd>`          | Cross-pipeline real-time learning          |
-| `shipwright feedback <cmd>`           | Production feedback loop                   |
 | `shipwright regression`               | Regression detection pipeline              |
-| `shipwright otel`                     | OpenTelemetry observability                |
 
 ### Setup, Maintenance & Configuration
 
@@ -163,7 +144,6 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright doctor`                   | Validate setup and diagnose issues         |
 | `shipwright upgrade --apply`          | Point the installed command at a checkout  |
 | `shipwright cleanup --force`          | Kill orphaned sessions                     |
-| `shipwright reaper --watch`           | Automatic pane cleanup when agents exit    |
 | `shipwright worktree create <branch>` | Git worktree for agent isolation           |
 | `shipwright templates list`           | Browse team templates                      |
 | `shipwright docs <cmd>`               | Documentation keeper                       |
@@ -181,7 +161,6 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright e2e`              | Test suite registry & execution        |
 | `shipwright ux`               | Premium UX enhancement layer           |
 | `shipwright widgets`          | Embeddable status widgets              |
-| `shipwright context gather`   | Assemble rich context for stages       |
 | `shipwright deps <cmd>`       | Automated dependency update management |
 
 ## Pipeline Stages
@@ -370,20 +349,16 @@ Each rule has `id`, `rule`, `severity` (critical/high/medium/low), and optional 
 | Agent              | Command   | Purpose                                               |
 | ------------------ | --------- | ----------------------------------------------------- |
 | Swarm Manager      | `swarm`   | Dynamic agent team orchestration, role specialization |
-| Autonomous PM      | `pm`      | Team leadership, task scheduling, roadmap execution   |
 | Knowledge Guild    | `guild`   | Cross-team learning, pattern capture, mentorship      |
-| Recruitment System | `recruit` | Talent acquisition, team composition optimization     |
 | Standup Automaton  | `standup` | Daily standups, progress tracking, blocker detection  |
 
 **Wave 2 (Operational Backbone):**
 
 | Agent                  | Command                   | Purpose                                              |
 | ---------------------- | ------------------------- | ---------------------------------------------------- |
-| Quality Oversight      | `oversight`               | Intelligent audits, zero-defect gates, completeness  |
 | Strategic Agent        | `strategic`               | Long-term planning, goal decomposition, roadmap      |
 | Code Reviewer          | `code-review`             | Architecture analysis, clean code, best practices    |
 | Security Auditor       | `security-audit`          | Vulnerability detection, threat modeling, compliance |
-| Test Generator         | `testgen`                 | Coverage analysis, scenario discovery, regression    |
 | Incident Commander     | `incident`                | Autonomous triage, root cause, resolution            |
 | Dependency Manager     | `deps`                    | Semantic versioning, updates, compatibility          |
 | Release Manager        | `release-manager`         | Release planning, changelog, deployment              |
@@ -706,14 +681,13 @@ The pipeline uses native GitHub APIs for CI integration, deployment tracking, an
 
 ## Intelligence Layer
 
-Two settings under `intelligence` in `.claude/daemon-config.json` do something: `adaptive_enabled` and `architecture_enabled`.
+One setting under `intelligence` in `.claude/daemon-config.json` does something: `adaptive_enabled`.
 
 ### Feature Flags
 
 <!-- AUTO:feature-flags -->
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `intelligence.architecture_enabled` | `false` | Configured via policy/daemon config |
 <!-- /AUTO:feature-flags -->
 
 ### Modules
@@ -731,13 +705,12 @@ Two settings under `intelligence` in `.claude/daemon-config.json` do something: 
 ```json
 {
   "intelligence": {
-    "adaptive_enabled": true,
-    "architecture_enabled": true
+    "adaptive_enabled": true
   }
 }
 ```
 
-The daemon calls into the intelligence layer at spawn time. The `intelligence` and `predict` CLI commands can also be run standalone.
+The daemon calls into the intelligence layer at spawn time. The `predict` CLI command can also be run standalone.
 
 ## Custom Agents
 

@@ -1,6 +1,6 @@
 /**
- * F2 application use case for `shipwright demo` — executes 6 real, non-mocked v6.0
- * verification stages via `WorkspaceStore` (zero API keys required, zero repo mutation).
+ * `shipwright demo`: twelve live checks of Shipwright itself, through `WorkspaceStore`. It needs no API
+ * key and changes no repository.
  */
 import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
@@ -12,46 +12,15 @@ import {
   renderDemoReport,
 } from "../domain/demo";
 import { timedStage } from "./demo-stage";
-import {
-  stagePccKernel,
-  stageProgressiveCanary,
-  stageSatisfix100,
-  stageSpecCompilerZ3,
-} from "./demo-v7-stages";
-import {
-  stageV8PasacBoundary,
-  stageV8ReleaseCampaign,
-  stageV8SelectiveVerifier,
-  stageV8SgvrClarity,
-  stageV8SocraticAndSeal,
-  stageV8SpecFaithfulness,
-} from "./demo-v8-stages";
-import {
-  stageV9AlphaEvolve,
-  stageV9BlameAndTom,
-  stageV9ExpGraph,
-  stageV9GuardSynthesize,
-  stageV9HarnessTax,
-  stageV9SweFuzz,
-} from "./demo-v9-stages";
+import { stageV8SelectiveVerifier, stageV8SocraticAndSeal } from "./demo-v8-stages";
+import { stageV9AlphaEvolve, stageV9ExpGraph } from "./demo-v9-stages";
 import {
   stageV14BitVecLrat,
   stageV14CicKernel,
   stageV14ElfBinary,
   stageV14LeanKernel,
   stageV14NativeTcb,
-  stageV14SeccompSandbox,
 } from "./demo-v14-stages";
-import {
-  stageV16Comply,
-  stageV16Data,
-  stageV16Iac,
-  stageV16Migrate,
-  stageV16Ops,
-  stageV16SupplyChain,
-} from "./demo-v16-stages";
-import { collectV17Stages } from "./demo-v17-stages";
-import { collectV18Stages } from "./demo-v18-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -110,74 +79,6 @@ async function stagePatchGuardCve(ws: WorkspaceStore): Promise<DemoStageResult> 
   });
 }
 
-async function stageRefineAct(ws: WorkspaceStore): Promise<DemoStageResult> {
-  return timedStage("guard", "RefineAct Protected-Path Guard", async () => {
-    const argv = await resolveCliArgv(ws, [
-      "guard",
-      "check",
-      "--kind",
-      "delete",
-      "--target",
-      ".github/workflows/ci.yml",
-      "--json",
-    ]);
-    const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseObject(res.stdout);
-    const passed = res.exitCode === 2;
-    return {
-      passed,
-      detail: `delete .github/workflows/ci.yml → exit=${res.exitCode} decision=${String(data.decision ?? "blocked")}`,
-    };
-  });
-}
-
-async function stageBftVeto(ws: WorkspaceStore): Promise<DemoStageResult> {
-  return timedStage("bft", "BFT-SpecGuard Deterministic Veto", async () => {
-    const argv = await resolveCliArgv(ws, [
-      "guard",
-      "bft",
-      "--llm-approve",
-      "5",
-      "--det-fail",
-      "z3-specguard",
-      "--json",
-    ]);
-    const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseObject(res.stdout);
-    const passed = res.exitCode === 2;
-    return {
-      passed,
-      detail: `5/5 LLM approvals vs 1 Z3 failure → exit=${res.exitCode} verdict=${String(data.verdict ?? "vetoed")}`,
-    };
-  });
-}
-
-async function stageDimFactory(ws: WorkspaceStore): Promise<DemoStageResult> {
-  return timedStage("escalate", "Dim-Factory Autonomy Escalation", async () => {
-    const argv = await resolveCliArgv(ws, [
-      "escalate",
-      "assess",
-      "--title",
-      "Verified bugfix",
-      "--files",
-      "2",
-      "--lines",
-      "35",
-      "--formal",
-      "--twin",
-      "--signed",
-      "--json",
-    ]);
-    const res = await ws.run(argv, { timeoutMs: 15_000 });
-    const data = parseObject(res.stdout);
-    const passed = res.exitCode === 0;
-    return {
-      passed,
-      detail: `tier=${String(data.tier ?? data.action ?? "auto_merge")} exit=${res.exitCode}`,
-    };
-  });
-}
-
 async function stageInterop(ws: WorkspaceStore): Promise<DemoStageResult> {
   return timedStage("interop", "A2A v1.0 Agent Card & MCP 2025-03-26", async () => {
     const cardRes = await ws.run(
@@ -202,25 +103,6 @@ async function stageInterop(ws: WorkspaceStore): Promise<DemoStageResult> {
   });
 }
 
-async function collectV14AndV16Stages(ws: WorkspaceStore): Promise<readonly DemoStageResult[]> {
-  return [
-    await stageV14CicKernel(ws, resolveCliArgv),
-    await stageV14LeanKernel(ws, resolveCliArgv),
-    await stageV14BitVecLrat(ws, resolveCliArgv),
-    await stageV14ElfBinary(ws, resolveCliArgv),
-    await stageV14SeccompSandbox(ws, resolveCliArgv),
-    await stageV14NativeTcb(ws, resolveCliArgv),
-    await stageV16Ops(ws, resolveCliArgv),
-    await stageV16Data(ws, resolveCliArgv),
-    await stageV16Iac(ws, resolveCliArgv),
-    await stageV16SupplyChain(ws, resolveCliArgv),
-    await stageV16Migrate(ws, resolveCliArgv),
-    await stageV16Comply(ws, resolveCliArgv),
-    ...(await collectV17Stages(ws, resolveCliArgv)),
-    ...(await collectV18Stages(ws, resolveCliArgv)),
-  ];
-}
-
 export async function runDemo(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -234,27 +116,16 @@ export async function runDemo(
   const stages = [
     await stageZ3Prove(ws),
     await stagePatchGuardCve(ws),
-    await stageRefineAct(ws),
-    await stageBftVeto(ws),
-    await stageDimFactory(ws),
     await stageInterop(ws),
-    await stageSpecCompilerZ3(ws, resolveCliArgv),
-    await stageSatisfix100(ws, resolveCliArgv),
-    await stagePccKernel(ws, resolveCliArgv),
-    await stageProgressiveCanary(ws, resolveCliArgv),
-    await stageV8SpecFaithfulness(ws, resolveCliArgv),
-    await stageV8PasacBoundary(ws, resolveCliArgv),
     await stageV8SelectiveVerifier(),
-    await stageV8SgvrClarity(ws, resolveCliArgv),
-    await stageV8ReleaseCampaign(ws, resolveCliArgv),
     await stageV8SocraticAndSeal(ws),
-    await stageV9SweFuzz(ws, resolveCliArgv),
-    await stageV9HarnessTax(ws, resolveCliArgv),
     await stageV9ExpGraph(),
-    await stageV9GuardSynthesize(ws, resolveCliArgv),
-    await stageV9BlameAndTom(),
     await stageV9AlphaEvolve(),
-    ...(await collectV14AndV16Stages(ws)),
+    await stageV14CicKernel(ws, resolveCliArgv),
+    await stageV14LeanKernel(ws, resolveCliArgv),
+    await stageV14BitVecLrat(ws, resolveCliArgv),
+    await stageV14ElfBinary(ws, resolveCliArgv),
+    await stageV14NativeTcb(ws, resolveCliArgv),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);

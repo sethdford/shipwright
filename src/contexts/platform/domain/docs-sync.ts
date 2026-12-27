@@ -96,7 +96,6 @@ export function renderFeatureFlagsTable(policyJson: string | null): string {
   if (rows.length === 0) {
     rows.push(
       "| `intelligence.adaptive_enabled` | `false` | Parallel jobs follow how the last runs went |",
-      "| `intelligence.architecture_enabled` | `false` | Turns on `shipwright architecture` |",
     );
   }
   return ["| Flag | Default | Purpose |", "| --- | --- | --- |", ...rows].join("\n");

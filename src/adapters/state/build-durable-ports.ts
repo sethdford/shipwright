@@ -4,10 +4,8 @@ import type { VerifierPorts } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import { commandAgent } from "../delivery/command-agent";
 import { type ClosableDurability, openDurability } from "../durability/open-durability";
-import { GitHistorySource } from "../git/git-history-source";
 import { GitLocalChange } from "../git/git-local-change";
 import { GitRepoSource } from "../git/git-repo-source";
-import { GitSurvivalSource } from "../git/git-survival-source";
 import { GhClosedPulls } from "../github/gh-closed-pulls";
 import { GhPullFiles } from "../github/gh-pull-files";
 import { resolvePaths } from "../paths";
@@ -38,7 +36,6 @@ export function buildRepoModelPorts(
     source: new GitRepoSource(new BunProcessRunner()),
     store: new SqliteModelStore(join(stateDir, "repo-model.db")),
     now: () => new Date().toISOString(),
-    history: new GitHistorySource(new BunProcessRunner(), join(stateDir, "repo-model")),
   };
 }
 
@@ -67,7 +64,6 @@ export function buildVerifierPorts(
     change: new GitLocalChange(runner, cwd),
     store: new DurabilityVerifierStore(durability),
     agent: commandAgent(env, runner, durability, "verify"),
-    survival: new GitSurvivalSource(runner, cwd),
     scores: new DurabilityScoreLog(durability),
   };
 }

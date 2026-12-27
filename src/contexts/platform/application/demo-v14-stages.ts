@@ -82,24 +82,6 @@ export async function stageV14ElfBinary(
   });
 }
 
-export async function stageV14SeccompSandbox(
-  ws: WorkspaceStore,
-  resolve: ResolveArgv,
-): Promise<DemoStageResult> {
-  return timedStage("v14-sandbox", "v14.0 Linux seccomp-bpf + Z3 QF_BV Proof", async () => {
-    const res = await ws.run(await resolve(ws, ["guard", "sandbox", "--json"]), {
-      timeoutMs: 25_000,
-    });
-    const d = parseObject(res.stdout);
-    const bpf = (d.z3BpfProof ?? {}) as Record<string, unknown>;
-    const ok = res.exitCode === 0 && d.passed === true && bpf.proved === true;
-    return {
-      passed: ok,
-      detail: `bpf=${String(bpf.verdict ?? "ERR")} insns=${String(bpf.instructions ?? 0)}`,
-    };
-  });
-}
-
 export async function stageV14NativeTcb(
   ws: WorkspaceStore,
   resolve: ResolveArgv,

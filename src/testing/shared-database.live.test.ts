@@ -38,13 +38,13 @@ describe.skipIf(!url)("two machines on one shared database", () => {
 
   test("a daily budget and the money spent count for both", async () => {
     // Before anything is written the tables are not there yet, and that is no error.
-    expect((await b.run("activity", "snapshot")).code).toBe(0);
+    expect((await b.run("cost", "show")).code).toBe(0);
     expect((await a.run("cost", "budget", "set", "1")).code).toBe(0);
     expect((await b.run("cost", "budget", "show")).out).toContain("$1.00");
     expect((await b.run("cost", "check-budget", "0.1")).code).toBe(0);
     expect((await a.run("cost", "record", "100000", "100000", "opus", "build", "7")).code).toBe(0);
     expect((await b.run("cost", "check-budget", "0.1")).code).toBe(2);
-    expect((await b.run("activity", "snapshot")).out).toContain("cost.record");
+    expect((await b.run("cost", "show")).out).toContain("$2.40");
     for (const world of worlds)
       expect(existsSync(join(world.stateDir, "durability.db"))).toBe(false);
   });

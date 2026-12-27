@@ -3,7 +3,6 @@ import type {
   PullRecord,
   ScoreRecord,
   StoredVerifier,
-  SurvivalInput,
   VerifierPorts,
 } from "../contexts/quality";
 import type { AgentRunner, DecideRequest } from "../shared/kernel/ports";
@@ -36,8 +35,6 @@ export interface FakeVerifierOptions {
   readonly local?: { readonly files: readonly FileChange[]; readonly patch: string };
   readonly stored?: StoredVerifier | null;
   readonly agent?: AgentRunner;
-  /** Survival inputs by merge sha; a sha not listed reads as "not in local history". */
-  readonly survival?: Readonly<Record<string, SurvivalInput>>;
   readonly scores?: readonly ScoreRecord[];
   readonly branch?: string;
 }
@@ -77,7 +74,6 @@ export function fakeVerifierPorts(o: FakeVerifierOptions = {}): VerifierPorts & 
       },
     },
     agent: o.agent ?? fakeCritic(null),
-    survival: { read: async (sha) => ok(o.survival?.[sha] ?? null) },
     scores: memoryScoreLog(logged),
   };
 }

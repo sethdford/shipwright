@@ -1,6 +1,6 @@
 # Shipwright v20.0.1: self-hosted autonomous software factory
 
-> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 143 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
+> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 71 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent-card.json (JSON-RPC endpoint: POST /a2a)
@@ -22,7 +22,7 @@
 - [v7.0 Zero-Human-Code-Review & PCC Kernel](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/): Proof-Carrying autonomous software delivery with Z3 spec compilation, SatisFix 100% traceability, Review-by-Exception, Shadow Twin replay, <250-LOC PCC merge kernel, and progressive canary auto-invariants.
 - [v8.0 Beyond-Late-2026-Frontier & Hybrid PQ](https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/): Six beyond-frontier autonomous engineering engines: 4-Bucket Spec Faithfulness, PASAC 5-Layer Boundary Assurance, SWE-Verifier Selective Step Gate, SGVR Clarity, SWE-EVO Multi-PR Campaigns, Socratic Rules & Sealed Receipts.
 - [v9.0 Post-Late-2026-Frontier](https://sethdford.github.io/shipwright/guides/v9-post-frontier/): Six post-frontier autonomous engineering engines: SWE-Fuzz, HarnessTax Auto-Pruner, Anti-Inflation ExpGraph, Z3 Synthesized Runtime Guards, Counterfactual Credit + ToM-SWE, and AlphaEvolve Equivalence.
-- [Verification Frontier (DST, Mutation & Spec Proving)](https://sethdford.github.io/shipwright/guides/verification-frontier/): Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
+- [Verification Frontier (DST, Mutation & Spec Proving)](https://sethdford.github.io/shipwright/guides/verification-frontier/): Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and live Z3 proofs.
 
 ## Guides
 
@@ -33,13 +33,14 @@
 - [Bulk Fix](https://sethdford.github.io/shipwright/guides/fix/): Apply the same fix across multiple repositories in parallel — dependency bumps, security patches, API migrations, and more.
 - [Fleet Management](https://sethdford.github.io/shipwright/guides/fleet/): Orchestrate daemons across multiple repositories from a single command — aggregate metrics, shared events, and fleet-wide dashboards.
 - [Lessons and Governance](https://sethdford.github.io/shipwright/guides/governance/): Give agents the repository's ADRs, policies and approved lessons from the base commit, give reviewers a checklist, and let a self-improvement loop draft and trial new lessons behind a human gate.
-- [Intelligence Layer](https://sethdford.github.io/shipwright/guides/intelligence/): AI-powered decision making across the entire pipeline — from semantic issue analysis to self-improving delivery optimization.
+- [Intelligence Layer](https://sethdford.github.io/shipwright/guides/intelligence/): AI-powered decision making across the entire pipeline — from the size of an issue to learning from finished runs.
 - [Continuous Loop](https://sethdford.github.io/shipwright/guides/loop/): Run Claude Code autonomously in a loop until a goal is achieved, with self-audit, audit agents, and quality gates.
 - [Persistent Memory](https://sethdford.github.io/shipwright/guides/memory/): A learning system that captures patterns, failures, and decisions from every pipeline — then injects that context into future runs.
 - [Delivery Pipeline](https://sethdford.github.io/shipwright/guides/pipeline/): Chain the full SDLC into a single command — from issue intake to PR creation with self-healing builds and GitHub integration.
 - [Repo Preparation](https://sethdford.github.io/shipwright/guides/prep/): Prepare any repository for Claude Code agent teams with auto-generated configs, CLAUDE.md, architecture docs, and hooks.
 - [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/): Measure what Shipwright delivers with the delivery scorecard, decide policy changes with the paired eval ratchet, and compare against bare Claude Code with the head-to-head benchmark.
-- [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): How Shipwright works with GitHub Issues, and what is left of the Linear and Jira integration.
+- [Removed Commands](https://sethdford.github.io/shipwright/guides/removed-commands/): The 72 commands that Shipwright no longer has after version 20, why each one went, and what to use instead.
+- [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): How Shipwright works with GitHub Issues.
 - [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/): How Shipwright keeps agent output, issue text and dashboard users from reaching what they should not, with patch handoff, untrusted-input defenses, locked tests, least-privilege agents and dashboard roles.
 - [How a Change Earns Its PR](https://sethdford.github.io/shipwright/guides/verification/): Spec-first acceptance tests, tournament builds and the merge verifier, the three independent checks a pipeline change passes before a pull request exists.
 

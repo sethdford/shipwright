@@ -2,7 +2,7 @@
  * Port of `scripts/sw-setup.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import type { PlatformIO } from "./changelog";
+import type { PlatformIO } from "./platform-io";
 
 const REQUIRED_TOOLS = ["tmux", "bash", "git", "jq", "gh", "claude"] as const;
 

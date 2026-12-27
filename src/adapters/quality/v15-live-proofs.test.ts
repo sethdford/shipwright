@@ -130,7 +130,7 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
-      const { parseSandboxSelfTestOutput } = await import("../../contexts/governance");
+      const { parseSandboxSelfTestOutput } = await import("../../contexts/quality");
       const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
       const res = await runner.run({
         argv: [sandboxBin, "--hermetic", "--self-test"],

@@ -1,24 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { extractFeatures, TIERS, tierFromWord } from "./features";
-import { assessIssue, SIZE_SCALE, settledTier, tierFromPoints } from "./issue-size";
+import { extractFeatures } from "./features";
+import { assessIssue, settledTier } from "./issue-size";
 
 const issue = (title: string, labels: readonly string[] = [], body = "") =>
   assessIssue({ title, body, labels });
 
 describe("assessIssue", () => {
-  test("every scale means the same tier", () => {
-    for (const tier of TIERS) {
-      const { effort, word, points } = SIZE_SCALE[tier];
-      expect([tierFromWord(effort), tierFromWord(word), tierFromPoints(points)]).toEqual([
-        tier,
-        tier,
-        tier,
-      ]);
-      expect(issue("x", [`complexity:${word}`]).tier).toBe(tier);
-    }
-    expect(tierFromWord("constructor")).toBeUndefined();
-  });
-
   test("an issue that says nothing about its size is medium, and the reasons say so", () => {
     const vague = issue("Do the thing", [], "word ".repeat(40));
     expect(vague).toMatchObject({ tier: "medium", effort: "m", points: 5, word: "moderate" });

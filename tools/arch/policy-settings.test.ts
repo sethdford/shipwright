@@ -4,14 +4,10 @@ import policy from "../../config/policy.json";
 import schema from "../../config/policy.schema.json";
 
 /** Settings that nothing reads yet. A person decides whether to connect or remove them; never add one. */
-const UNREAD = [
-  "mergePolicy.*.requireDocsDriftCheck",
-  "mergePolicy.*.requiredEvidence",
-  "mergePolicy.*.requiredReviewers",
-];
+const UNREAD = ["mergePolicy.*.requireDocsDriftCheck", "mergePolicy.*.requiredReviewers"];
 /** What a JSON file says about itself. */
 const ABOUT = ["$schema", "description", "version"];
-const READERS = /policy\.json|EvidencePolicy|EvidenceCollectorSpec/;
+const READERS = /policy\.json/;
 
 interface Node {
   readonly properties?: Readonly<Record<string, Node>>;
@@ -75,11 +71,4 @@ test("a setting that no code names counts as unread", () => {
   expect(isRead("sweep.stuck_threshold_hours", texts)).toBe(true);
   expect(isRead("sweep.cron_minutes", texts)).toBe(false);
   expect(isRead("daemon.stuck_threshold_hours", texts)).toBe(false);
-});
-
-test("every script that an evidence command starts exists", async () => {
-  const commands = policy.evidence.collectors.flatMap((c) => ("command" in c ? [c.command] : []));
-  const scripts = commands.flatMap((command) => command?.match(/scripts\/\S+/g) ?? []);
-  expect(scripts.length).toBeGreaterThan(0);
-  for (const script of scripts) expect(await Bun.file(script).exists()).toBe(true);
 });

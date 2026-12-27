@@ -1,8 +1,8 @@
 /** `shipwright strategic`: proposes the next issues from the strategy, and tells what became of them. */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { cut } from "../../../shared/kernel/text";
-import { parseStrategicProposals } from "../domain/pm-planner";
 import { isCoolingDown, type Outcome, outcomeOf } from "../domain/strategic";
+import { parseStrategicProposals } from "../domain/strategic-proposals";
 import type { StrategicPorts } from "../strategic-ports";
 import { cyclesIn, lastCycleS, successRate } from "./strategic-facts";
 import { runStrategicCycle } from "./strategic-run";

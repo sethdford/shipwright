@@ -5,7 +5,6 @@ import { statusCommand } from "./status";
 
 function fakeObs(): ObservabilityPorts {
   return {
-    activity: {} as ObservabilityPorts["activity"],
     dora: {} as ObservabilityPorts["dora"],
     logs: {} as ObservabilityPorts["logs"],
     ps: {} as ObservabilityPorts["ps"],

@@ -1,4 +1,3 @@
-export { runChangelog } from "./application/changelog";
 export { runCleanup } from "./application/cleanup";
 export { runDb } from "./application/db";
 export { runDemo } from "./application/demo";
@@ -13,14 +12,8 @@ export { ENV_AUTHOR_TOOLS } from "./application/env-prompts";
 export { pruneCache } from "./application/env-prune";
 export { computeKey, loadRecipe } from "./application/env-run";
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
-export { hello } from "./application/hello";
 export { type HygienePort, runHygiene } from "./application/hygiene";
 export { runInit } from "./application/init";
-export {
-  type MoonshotCheckResult,
-  type MoonshotCliIO,
-  runMoonshotsCommand,
-} from "./application/moonshots-cli";
 export { runPrep } from "./application/prep";
 export { runRelease } from "./application/release";
 export { runSetup } from "./application/setup";
@@ -54,7 +47,6 @@ export {
   renderRecipe,
 } from "./domain/env-recipe";
 export { type RepoFile, surveySources } from "./domain/source-survey";
-export * from "./domain/sovereign-mode";
 export type {
   CacheEntry,
   EnvCache,

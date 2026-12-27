@@ -10,7 +10,7 @@ const empty = (): QualitySummary => ({
   verifier: {
     model: {
       available: false, source: null, trainedAt: null, evidence: null, trusted: false,
-      untrustedReason: "no trained model (run shipwright verify train)",
+      untrustedReason: "no trained model",
     },
     gate: { counts: {}, recent: [] },
   },

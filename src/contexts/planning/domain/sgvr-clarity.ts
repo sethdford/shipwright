@@ -173,7 +173,7 @@ function inferMilestoneCheck(title: string): {
   readonly checkHint: string;
 } {
   if (/\b(?:spec|z3|invariant|contract|smt)\b/i.test(title)) {
-    return { checkKind: "spec", checkHint: "shipwright spec check" };
+    return { checkKind: "spec", checkHint: "shipwright prove" };
   }
   if (/\b(?:type|schema|interface|signature|compile)\b/i.test(title)) {
     return { checkKind: "typecheck", checkHint: "bun run typecheck" };

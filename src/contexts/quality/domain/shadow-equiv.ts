@@ -5,7 +5,6 @@
  * binds p99 & violations into reportDigest, and validates SMT-LIB2 refactor expressions.
  */
 import { sha256Hex } from "../../../shared/kernel/sha256";
-import { isSafeSmtExpr } from "./verified-extract";
 
 export type SqlPlanKind = "index_scan" | "index_only_scan" | "seq_scan" | "nested_loop";
 
@@ -40,8 +39,6 @@ export interface ShadowEquivReport {
   readonly violations: readonly string[];
   readonly reportDigest: string;
 }
-
-const VALID_SMT_IDENT = /^[a-zA-Z_]\w*$/;
 
 function percentile99(values: readonly number[]): number {
   if (values.length === 0) return 0;
@@ -145,29 +142,4 @@ export function evaluateShadowTraffic(
       ]),
     ),
   };
-}
-
-export function compileRefactorEquivalenceSmt2(
-  paramNames: readonly string[],
-  baselineExpr: string,
-  candidateExpr: string,
-  preconditions: readonly string[] = [],
-): string {
-  for (const n of paramNames) {
-    if (!VALID_SMT_IDENT.test(n)) throw new Error(`Invalid SMT parameter name: ${n}`);
-  }
-  if (!isSafeSmtExpr(baselineExpr) || !isSafeSmtExpr(candidateExpr)) {
-    throw new Error("Unsafe SMT-LIB2 expression in refactor equivalence check");
-  }
-  for (const p of preconditions) {
-    if (!isSafeSmtExpr(p)) throw new Error(`Unsafe SMT-LIB2 precondition: ${p}`);
-  }
-  return [
-    "; Moonshot 7: Differential Observational Equivalence Proof (UNSAT => observationally identical)",
-    "(set-logic QF_LIA)",
-    ...paramNames.map((n) => `(declare-const ${n} Int)`),
-    ...preconditions.map((p) => `(assert ${p})`),
-    `(assert (distinct ${baselineExpr} ${candidateExpr}))`,
-    "(check-sat)",
-  ].join("\n");
 }

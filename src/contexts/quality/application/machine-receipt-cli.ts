@@ -118,7 +118,7 @@ async function collectLiveClaims(
   const lean = await runCliJson(ws, ["prove", "lean"]);
   const bridge = await runCliJson(ws, ["prove", "dual-kernel", "--lean4-bridge"]);
   const bitvec = await runCliJson(ws, ["prove", "bitvec"]);
-  const sandbox = await runCliJson(ws, ["guard", "sandbox", "--hermetic"]);
+  const sandbox = await runCliJson(ws, ["prove", "sandbox", "--hermetic"]);
   const tcb = await runCliJson(ws, ["prove", "tcb"]);
   if (!lean.ok || !bridge.ok || !bitvec.ok || !sandbox.ok || !tcb.ok) {
     return {

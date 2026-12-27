@@ -40,11 +40,3 @@ export interface Ownership {
   readonly owners: readonly string[];
   readonly authors: readonly AuthorStat[];
 }
-
-export function ownershipOf(
-  rules: readonly OwnerRule[],
-  authors: Readonly<Record<string, readonly AuthorStat[]>>,
-  path: string,
-): Ownership {
-  return { owners: ownersOf(rules, path), authors: (authors[path] ?? []).slice(0, 3) };
-}

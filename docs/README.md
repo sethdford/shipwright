@@ -24,7 +24,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [architecture.md](architecture.md) | 11 DDD bounded contexts, layers, F1–F12 fitness rules, M1–M3 durability |
 | [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0091) and how they fit together |
 | [reference/switches.md](reference/switches.md) | Every pipeline switch and ablation arm, with defaults and where it is read |
-| [reference/cli.md](reference/cli.md) | Generated help for all 143 TypeScript commands (`bun run docs:gen`) |
+| [reference/cli.md](reference/cli.md) | Generated help for all 71 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
 | [safety-runbook.md](safety-runbook.md) | Operator runbook for the dispatch gates (ADR-0007) |
@@ -35,32 +35,24 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 
 | Feature | Command | Decision | User guide |
 | --- | --- | --- | --- |
-| Experimental engines, and a check of one file (v19, v20) | `moonshots demo\|verify` | [Changelog](../CHANGELOG.md) | [v19 and v20](https://sethdford.github.io/shipwright/guides/v19-v20-frontier-engines/) |
-| Proofs for runs of any length, enclave quotes, service topologies, fault traces, autopilot (v18) | `protocol --inductive`, `zk --circuit`, `enclave`, `compose`, `chaos`, `autopilot` | [ADR-0043](adr/0043-v18-inductive-zk-enclave-autopilot.md) | [v18](https://sethdford.github.io/shipwright/guides/v18-inductive-zk-enclave-autopilot/) |
-| Protocols, selective disclosure, runtime drift, API contracts, proof mesh (v17) | `protocol`, `zk`, `runtime`, `contract`, `mesh` | [ADR-0042](adr/0042-v17-distributed-temporal-zk-runtime-mesh.md) | [v17](https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/) |
-| Checks beyond code: operations, data, infrastructure, releases, migrations, compliance (v16) | `ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply` | [ADR-0041](adr/0041-v16-universal-control-plane-enterprise-packs.md) | [v16](https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/) |
-| Lean-to-Rust proof bridge, CET audit, hermetic sandbox, machine receipts (v15) | `prove dual-kernel --lean4-bridge`, `prove attest`, `guard sandbox --hermetic`, `pcc verify --machine-tcb` | [ADR-0040](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | [v14 and v15](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/) |
-| Lean 4, Rust, bit-vector and ELF64 verifiers, `seccomp-bpf` sandbox (v14) | `prove lean\|dual-kernel\|bitvec\|binary\|tcb`, `guard sandbox` | [ADR-0039](adr/0039-v14-lean4-and-machine-level-tcb.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
-| Spec probe and repair, spec lock, gate mutation, tail-risk bounds (v13) | `spec probe\|repair`, `guard lock`, `eval mutate-gates\|probes`, `canary dro` | [ADR-0038](adr/0038-v13-ai-research-verified-autonomy.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
-| Pre-PR assurance gate, information flow, causal analysis, offline replay (v12) | `spec vir\|challenge`, `guard ifc\|envelope`, `sre causal`, `merge-train crdt`, `route topology`, `replay effect` | [ADR-0037](adr/0037-proof-carrying-causal-singularity-v12.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
-| Verifier audit, workflow crystallizer, skill audit (v11) | `eval audit`, `optimize crystallize`, `rules audit-skills` | [ADR-0036](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
-| Tool-call monitor, rule evolution, semantic merge check (v10) | `mcp-server`, `rules evolve` | [ADR-0035](adr/0035-shipwright-v10-se3-verified-reference-monitor.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
-| Fuzzing, harness overhead, guard synthesis (v9) | `fuzz`, `harness`, `guard synthesize` | [ADR-0034](adr/0034-shipwright-v9-post-frontier-2027.md) | [v9.0 Post-Frontier](https://sethdford.github.io/shipwright/guides/v9-post-frontier/) |
-| Spec faithfulness, boundary checks, release campaigns (v8) | `spec faithfulness\|clarity\|milestones`, `boundary`, `campaign` | [ADR-0033](adr/0033-shipwright-v8-beyond-2026-frontier.md) | [v8.0 Beyond-Frontier](https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/) |
-| v7.0 Zero-Human-Review & `<250`-LOC PCC Kernel | `spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`, `demo` | [ADR-0031](adr/0031-v7-zero-human-code-review-pcc.md) | [v7.0 Zero-Human-Review](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/) |
+| Commands that were removed after v20, and what to use instead | | [ADR-0090](adr/0090-half-the-commands-and-the-same-results.md) | [Removed commands](https://sethdford.github.io/shipwright/guides/removed-commands/) |
+| Lean-to-Rust proof bridge, CET audit, machine receipts (v15) | `prove dual-kernel --lean4-bridge`, `prove attest` | [ADR-0040](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | [v14 and v15](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/) |
+| Lean 4, Rust, bit-vector and ELF64 verifiers (v14) | `prove lean\|dual-kernel\|bitvec\|binary\|tcb` | [ADR-0039](adr/0039-v14-lean4-and-machine-level-tcb.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Gate mutation, checks that a gate can fail (v13) | `eval mutate-gates\|probes` | [ADR-0038](adr/0038-v13-ai-research-verified-autonomy.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Pre-PR assurance gate, team topology, offline replay (v12) | (pipeline), `route topology`, `replay effect` | [ADR-0037](adr/0037-proof-carrying-causal-singularity-v12.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Verifier audit, workflow crystallizer (v11) | `eval audit`, `optimize crystallize` | [ADR-0036](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Tool-call monitor (v10) | `mcp-server` | [ADR-0035](adr/0035-shipwright-v10-se3-verified-reference-monitor.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
 | Delivery scorecard, eval ratchet | `scorecard`, `eval` | ADR-0009 | [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/) |
 | Head-to-head benchmark | `bench` | [ADR-0013](adr/0013-head-to-head-benchmark.md) | [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/#head-to-head-benchmark) |
-| Merge verifier | `verify` | [ADR-0012](adr/0012-learned-merge-verifier.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#3-merge-verifier) |
+| Merge verifier | (pipeline) | [ADR-0012](adr/0012-learned-merge-verifier.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#3-merge-verifier) |
 | Tournament mode | `tournament` | (PR #8744) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#2-tournament-builds) |
 | Spec-first acceptance tests | `acceptance` | [ADR-0015](adr/0015-spec-first-acceptance-tests.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#1-spec-first-acceptance-tests) |
 | Compute router & second reviewer | `route`, `model-route` | [ADR-0014](adr/0014-adaptive-compute-router.md), [ADR-0026](adr/0026-multi-model-mcp-sigstore-microvm.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#adaptive-compute-router) |
-| Repository world model | `repomodel` | [ADR-0016](adr/0016-repository-world-model.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#repository-world-model) |
+| Repository world model | (pipeline) | [ADR-0016](adr/0016-repository-world-model.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#repository-world-model) |
 | Lessons and governance | `governance` | [ADR-0010](adr/0010-repository-lessons-and-governance-pack.md) | [Governance](https://sethdford.github.io/shipwright/guides/governance/) |
 | Patch handoff, untrusted input, dashboard roles | (pipeline, dashboard) | [ADR-0011](adr/0011-patch-handoff-trust-boundary.md) | [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/) |
 | Signed SLSA / Sigstore receipts & trust gate | `trust` | [ADR-0021](adr/0021-signed-proof-attestations-and-trust-gate.md), [ADR-0026](adr/0026-multi-model-mcp-sigstore-microvm.md) | [Trust & Attestations](https://sethdford.github.io/shipwright/guides/trust-and-attestations/) |
 | Z3 `6/6` / Rattle proofs, SpecGuard & PatchGuard 10-CVE | `prove` | [ADR-0027](adr/0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md), [ADR-0028](adr/0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md), [ADR-0031](adr/0031-v7-zero-human-code-review-pcc.md) | [Formal Verification](https://sethdford.github.io/shipwright/guides/formal-verification/) |
-| RefineAct, BFT-SpecGuard, Twins, DecisionDiff, Claim DAG & BOED | `guard`, `twin`, `escalate` | [ADR-0029](adr/0029-v6-beyond-the-frontier.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md) | [v6.0 Safeguards](https://sethdford.github.io/shipwright/guides/v6-safeguards/) |
-| MGM evolution, BH-FDR, slashing & SAGE self-play | `evolve-harness`, `self-play` | [ADR-0025](adr/0025-reflective-pareto-evolution-and-otel-holdouts.md), [ADR-0029](adr/0029-v6-beyond-the-frontier.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md) | [Self-Evolving Factory](https://sethdford.github.io/shipwright/guides/self-evolving-factory/) |
 
 ---
 

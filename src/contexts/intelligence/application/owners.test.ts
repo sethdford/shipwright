@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ownershipOf, ownersOf, parseCodeowners } from "./owners";
+import { ownersOf, parseCodeowners } from "./owners";
 
 const RULES = parseCodeowners(
   [
@@ -18,16 +18,5 @@ describe("CODEOWNERS", () => {
     expect(ownersOf(RULES, "src/adapters/git/x.ts")).toEqual(["@io"]);
     expect(ownersOf(RULES, "website/docs/a.md")).toEqual(["@docs"]);
     expect(ownersOf(RULES, "README.md")).toEqual([]);
-  });
-
-  test("ownership adds the top three recent authors", () => {
-    const authors = {
-      "a.ts": [1, 2, 3, 4].map((n) => ({ name: `A${n}`, commits: 5 - n, last: "2026-11-01" })),
-    };
-    expect(ownershipOf(RULES, authors, "a.ts").authors.map((a) => a.name)).toEqual([
-      "A1",
-      "A2",
-      "A3",
-    ]);
   });
 });

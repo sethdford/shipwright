@@ -224,7 +224,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
     try {
       const runner = new BunProcessRunner();
       const { compileBpfToZ3Smt2, parseBpfDump, parseSandboxSelfTestOutput } = await import(
-        "../../contexts/governance"
+        "../../contexts/quality"
       );
       const bin = await ensureNativeCrateBinary("sandbox-rs");
       const selfRes = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });

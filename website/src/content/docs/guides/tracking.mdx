@@ -1,6 +1,6 @@
 ---
 title: Issue Tracking
-description: How Shipwright works with GitHub Issues, and what is left of the Linear and Jira integration.
+description: How Shipwright works with GitHub Issues.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
@@ -12,22 +12,11 @@ Shipwright runs on **GitHub Issues**. Label an issue and the [daemon](/shipwrigh
 | Tracker | Status |
 | --- | --- |
 | **GitHub Issues** | Built in. Reads the issue, opens the PR, and puts the issue's labels on it. |
-| **Linear** | No sync. You can record it as your provider, and events are logged locally. |
-| **Jira** | No sync. You can record it as your provider, and events are logged locally. |
+| **Linear** | No sync. |
+| **Jira** | No sync. |
 
 <Aside type="caution">
 The Linear and Jira sync was part of the bash scripts and was retired with them. The
 `shipwright linear` and `shipwright jira` commands no longer exist, and nothing in Shipwright calls
-either service.
+either service. The `tracker` command, which only wrote a local note, was removed after v20.
 </Aside>
-
-## The `tracker` command
-
-```bash
-shipwright tracker available            # List known providers
-shipwright tracker init linear          # Save the provider to ~/.shipwright/tracker-config.json
-shipwright tracker status               # Show the saved provider
-shipwright tracker notify stage_complete 42 "build done"   # Append to ~/.shipwright/events.jsonl
-```
-
-`tracker notify` writes a `tracker.notify` event to the local event log. To update Linear or Jira, read those events from your own script. The pipeline does not call `tracker` itself.

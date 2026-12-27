@@ -1,13 +1,10 @@
 /**
- * The scorecards of versions v8 to v18 for GET /api/frontier/vN: what a version ships (the catalog)
+ * The scorecards of versions v13 to v15 for GET /api/frontier/vN: what a version ships (the catalog)
  * and how often its commands left a record in ~/.shipwright/vN-telemetry.json.
  */
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrontierEngine, FrontierVersion } from "./frontier-catalog.js";
-import { EARLY_VERSIONS } from "./frontier-catalog-v8-to-v13.js";
-import { LATE_VERSIONS } from "./frontier-catalog-v14-to-v18.js";
-import { V19_MOONSHOTS_VERSION } from "./frontier-catalog-v19.js";
+import { VERSIONS as CATALOG } from "./frontier-catalog-v13-to-v15.js";
 import { packageVersion, readJsonObject } from "./shipwright-files.js";
 
 type Telemetry = Readonly<Record<string, unknown>>;
@@ -23,16 +20,6 @@ export interface FrontierScorecard {
 
 const count = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
-
-function provedGuards(auditPath: string): number {
-  try {
-    if (!existsSync(auditPath)) return 0;
-    const lines = readFileSync(auditPath, "utf8").split("\n");
-    return lines.filter((line) => line.includes("PROVED_BYPASS_FREE")).length;
-  } catch {
-    return 0;
-  }
-}
 
 const digestOf = (value: unknown): string | null =>
   typeof value === "string" && /^[0-9a-f]{64}$/.test(value) ? value : null;
@@ -53,10 +40,6 @@ function receiptOnDisk(swDir: string): { readonly digest: string | null; readonl
 
 /** What a version records besides its counters. */
 const EXTRAS: Readonly<Record<string, (raw: Telemetry, swDir: string) => Telemetry>> = {
-  v9: (raw, swDir) => ({
-    guardsProvedZ3: Math.max(count(raw.guardsProvedZ3), provedGuards(join(swDir, "guard-audit.jsonl"))),
-    alphaEvolveSpeedupRatio: typeof raw.alphaEvolveSpeedupRatio === "number" ? raw.alphaEvolveSpeedupRatio : null,
-  }),
   v15: (raw, swDir) => {
     const receipt = receiptOnDisk(swDir);
     return {
@@ -77,7 +60,7 @@ function telemetryOf({ version, counters }: FrontierVersion, home: string): Tele
   };
 }
 
-const VERSIONS = new Map([...EARLY_VERSIONS, ...LATE_VERSIONS, V19_MOONSHOTS_VERSION].map((entry) => [entry.version, entry]));
+const VERSIONS = new Map(CATALOG.map((entry) => [entry.version, entry]));
 
 /** The scorecard of a version such as "v13", or null when there is no such card. */
 export function loadFrontierScorecard(

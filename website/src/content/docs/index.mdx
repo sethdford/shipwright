@@ -4,14 +4,14 @@ description: The control plane for autonomous agents. Claude Code agents do the 
 template: splash
 hero:
   title: The control plane for autonomous agents
-  tagline: Claude Code agents do the work in a copy of your repository. Shipwright checks code, infrastructure, migrations, data and production changes, and decides what gets out.
+  tagline: Claude Code agents do the work in a copy of your repository. Shipwright checks it, and decides what gets out.
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: What v19 and v20 added
-      link: /shipwright/guides/v19-v20-frontier-engines/
+    - text: How a change earns its PR
+      link: /shipwright/guides/verification/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -67,7 +67,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## By the Numbers
 
-143 CLI commands, a 16-stage pipeline, 43 checks in the demo, 73 Lean 4 theorems, 6 Rust verifiers with no external crates, and 36 MCP tools.
+71 CLI commands, a 16-stage pipeline, 12 checks in the demo, 73 Lean 4 theorems, 4 Rust verifiers with no external crates, and 8 MCP tools.
 
 ---
 
@@ -75,25 +75,25 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 <CardGrid>
   <Card title="Machine-level verification" icon="approve-check">
-    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v15-verified-autonomy/)
+    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, and audit compiled Linux binaries. [Read guide &rarr;](/shipwright/guides/v10-v15-verified-autonomy/)
   </Card>
-  <Card title="Checks beyond code" icon="setting">
-    Check Terraform, database migrations, API changes, data pipelines and production fixes before anyone applies them. [Read guide &rarr;](/shipwright/guides/v16-universal-control-plane/)
+  <Card title="Checks for more than code" icon="setting">
+    Runs also check smart contracts, hardware code and firmware, and can judge ledgers, AI apps, replayed traffic and locks. [Read guide &rarr;](/shipwright/guides/v19-v20-frontier-engines/#in-a-run)
   </Card>
-  <Card title="Specs that can fail" icon="document">
-    Compile requirements to Z3, find contradictions, and catch specs that are trivial or impossible before anyone builds them. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
+  <Card title="Tests before code" icon="document">
+    Acceptance tests are written from the issue, must fail first, and are locked before anyone builds. [Read guide &rarr;](/shipwright/guides/verification/)
   </Card>
   <Card title="Proofs and CVE checks" icon="star">
-    Six safety theorems and ten CVE patterns checked live with Z3, plus fuzzing and mutation tests. [Read guide &rarr;](/shipwright/guides/formal-verification/)
+    Six safety theorems and ten CVE patterns checked live with Z3, plus mutation tests. [Read guide &rarr;](/shipwright/guides/formal-verification/)
   </Card>
   <Card title="Limits on agents" icon="warning">
-    Actions, data flow and autonomy are checked before an agent acts, and risky silent decisions are escalated. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
+    Agents hold no GitHub token, and their work reaches your repository only as a patch that passed the checks. [Read guide &rarr;](/shipwright/guides/trust-boundary/)
   </Card>
   <Card title="Signed receipts" icon="rocket">
     Sign receipts with Ed25519 or Sigstore, and check them against a three-tier merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
   </Card>
-  <Card title="Measured self-improvement" icon="setting">
-    A changed prompt, rule or policy is kept only if it wins a paired evaluation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
+  <Card title="Lessons that have to work" icon="setting">
+    A run gets the lessons of earlier runs. One that doesn't keep its failure away is retired. [Read guide &rarr;](/shipwright/guides/memory/)
   </Card>
   <Card title="Exploit-gated security scans" icon="error">
     A finding is reported only when a sandboxed exploit confirms it. Skills and MCP servers are pinned by hash. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
@@ -178,7 +178,7 @@ The full template runs all 16 stages. Stages can be disabled per template, and g
   </div>
 </div>
 
-These are the intelligence core, pipeline composer, self-optimization, predictive analytics and architecture enforcement modules. All behind feature flags. All degrade gracefully when disabled.
+The [Intelligence guide](/shipwright/guides/intelligence/) says what each part does, and what happens when its history cannot be read.
 
 ---
 
@@ -244,10 +244,10 @@ shipwright fix "Update lodash to 4.17.21" --repos ~/api,~/web,~/mobile
     baselines — captured after every run and injected into future pipelines.
     Cross-repo global memory shares learnings across projects.
   </Card>
-  <Card title="Architecture Enforcement" icon="document">
-    A living architectural model built from your codebase. Every change is
-    validated against established patterns. Violations are flagged before PR
-    creation. The model evolves when legitimate changes are detected.
+  <Card title="Governance documents" icon="document">
+    Your decisions, policies and standards go to the agents and to the reviewer,
+    read from the base commit, so an agent can't edit the rules that it is
+    judged by.
   </Card>
 </CardGrid>
 
@@ -259,19 +259,17 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 
 <CardGrid>
   <Card title="Single Contract" icon="document">
-    One machine-readable policy file governs risk tiers, merge requirements,
-    docs drift rules, evidence specs, and harness gap SLAs. No ambiguity, no
-    drift between scripts and docs.
+    One machine-readable policy file sets risk tiers, merge requirements and
+    docs drift rules, so scripts and docs can't disagree about them.
   </Card>
   <Card title="SHA Discipline" icon="approve-check">
     All evidence — check runs, reviews, approvals — must correspond to the
     current PR head SHA. Stale evidence from older commits is never trusted. The
     single most important safety invariant.
   </Card>
-  <Card title="Multi-Type Evidence" icon="information">
-    Not just browser screenshots. Machine-verifiable proof for API contracts,
-    database schema, CLI commands, webhooks, and custom checks. Evidence types
-    have freshness enforcement and per-tier merge requirements.
+  <Card title="Evidence From the Running App" icon="information">
+    `shipwright proof run` starts your app, goes through the changed screens,
+    and keeps what it saw with the pull request.
   </Card>
   <Card title="Harness-Gap Loop" icon="warning">
     Every production regression automatically creates a harness gap issue with

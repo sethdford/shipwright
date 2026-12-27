@@ -1,70 +1,12 @@
 import { expect, test } from "bun:test";
 import { fakeCritic, fakeVerifierPorts } from "../../../testing/fake-verifier";
 import type { FileChange } from "../domain/change-features";
-import type { PullRecord } from "../domain/scorecard";
 import { type ScoreRequest, scoreCandidate, scoreChange } from "./verifier-score";
-import { trainVerifier } from "./verifier-train";
 
-const T = Date.UTC(2026, 9, 1);
 const f = (path: string, additions = 20, deletions = 2): FileChange => ({
   path,
   additions,
   deletions,
-});
-
-const pull = (number: number, merged: boolean, title: string, body = ""): PullRecord => ({
-  number,
-  title,
-  body,
-  headRef: `fix/${number}`,
-  labels: [],
-  createdAtMs: T,
-  mergedAtMs: merged ? T + 1 : null,
-  closedAtMs: T + 1,
-  commits: [],
-});
-
-const FACTORY = "via `shipwright pipeline`";
-const pulls = [
-  pull(1, false, "Invalid API key · Fix external API key", FACTORY),
-  pull(2, false, "The implementation is already complete", FACTORY),
-  pull(3, true, "fix(loop): reuse the session", FACTORY),
-  pull(4, true, "feat(cli): add --json"),
-];
-const prFiles = {
-  1: [f(".claude/loop-logs/a.log", 20_000), f("scripts/x.sh")],
-  2: [f("docs/plans/2026-01-01-plan.md", 80)],
-  3: [f("scripts/sw-loop.sh"), f("scripts/sw-loop-test.sh")],
-  4: [f("src/cli/status.ts"), f("src/cli/status.test.ts")],
-};
-
-test("training labels history, fits, measures leave-one-out, and saves", async () => {
-  const ports = fakeVerifierPorts({ pulls, prFiles });
-  const r = await trainVerifier(ports, { days: 365, labels: {}, dryRun: false });
-  if (!r.ok) throw new Error(r.error.message);
-  // The gate is judged on the factory PRs only (#1-#3); #4 is a human PR that only helps the fit.
-  expect(r.value.evidence).toMatchObject({ examples: 3, merged: 1, unmerged: 2 });
-  expect(r.value.model.source).toBe("trained");
-  expect(r.value.examples.map((e) => [e.number, e.agent])).toEqual([
-    [1, true],
-    [2, true],
-    [3, true],
-    [4, false],
-  ]);
-  expect(r.value.loo.n).toBe(4);
-  expect(r.value.priorAgent.n).toBe(3);
-  expect(r.value.looAgent.n).toBe(3);
-  expect(r.value.untrusted).toContain("only 3 labelled PRs");
-  expect(ports.saved).toHaveLength(1);
-});
-
-test("a dry run saves nothing; a failing file read is an error", async () => {
-  const ports = fakeVerifierPorts({ pulls, prFiles });
-  const r = await trainVerifier(ports, { days: 365, labels: {}, dryRun: true });
-  expect(r.ok && r.value.saved).toBe(false);
-  expect(ports.saved).toHaveLength(0);
-  const missing = fakeVerifierPorts({ pulls, prFiles: { 1: [] } });
-  expect((await trainVerifier(missing, { days: 365, labels: {}, dryRun: true })).ok).toBe(false);
 });
 
 const req = (over: Partial<ScoreRequest> = {}): ScoreRequest => ({

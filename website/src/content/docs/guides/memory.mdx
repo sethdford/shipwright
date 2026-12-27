@@ -135,7 +135,7 @@ Memory is kept per repository in the run database, `~/.shipwright/durability.db`
 
 ## What Runs Learn by Themselves
 
-A pipeline that repairs a failed check keeps the failure together with the change that fixed it. A later run in the same repository gets the lessons that fit its task or its failure. A lesson that was shown and did not keep its failure away is retired. `shipwright memory show` lists them, and `shipwright context gather` puts them in its bundle.
+A pipeline that repairs a failed check keeps the failure together with the change that fixed it. A later run in the same repository gets the lessons that fit its task or its failure. A lesson that was shown and did not keep its failure away is retired. `shipwright memory show` lists them.
 
 The daemon also reads the history of its runs before it picks a template.
 
