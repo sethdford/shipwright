@@ -27,7 +27,8 @@ TypeScript (`shipwright steward`, delivery context); the bash stage only drives 
    machine (`domain/steward-policy.ts`): `fix`, `rerun`, `wait`, `done` or `stop`.
 2. **Triage CI.** A failed check is `code` (fix it), `infra` (runner, network, rate limit, missing
    secret, timeout: re-run the job once, never "fix" code for it) or `baseline` (it also fails on
-   the PR's base commit: not this change's fault, and it does not hold up `done`).
+   the PR's base commit, or on one of the 5 newest commits of the base branch, because GitHub checks a PR
+   merged with the base of that moment: not this change's fault, and it does not hold up `done`).
    When a fix round for `code` finds nothing to change, each failed job runs once more on the same
    code, since a check can fail by chance (#357). If it passes, the merge stage waits for a person.
 3. **Triage comments.** Only authors with write access (association OWNER, MEMBER or COLLABORATOR,
