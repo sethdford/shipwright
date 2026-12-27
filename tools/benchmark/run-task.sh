@@ -55,7 +55,9 @@ elif [[ $code -ne 0 ]]; then
     fi
 fi
 
-git add -A -- . ':(exclude).claude'
+# Not `git add` with an exclusion: it fails when the project ignores .claude itself.
+git add -A .
+git reset -q -- .claude
 git diff --cached --binary "$base" -- . ':(exclude).claude' >"$logs/change.patch"
 git reset -q --hard "$base"
 git checkout -q --detach "$base"

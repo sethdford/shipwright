@@ -1,8 +1,9 @@
 /**
  * How to run one acceptance test file. A template is an argv array (never a shell string)
  * with placeholders: {file} (repository path), {dir} ("./" + its directory, for `go test`),
- * {stem} (file name without extension, for `cargo test --test`) and {tests} (a pattern of the
- * test functions in a Go file, because `go test` takes a package and never a file).
+ * {stem} (file name without extension, for `cargo test --test`), {module} (the folder above `src`, for
+ * Maven) and {tests} (a pattern of the test functions in a Go file, because `go test` takes a package and
+ * never a file).
  *
  * Sources, most trusted first: the operator's configured template, a template derived from
  * the project's own test command, then the template the test writer proposed (checked
@@ -12,7 +13,7 @@ export type RunTemplate = readonly string[];
 
 export type TemplateSource = "configured" | "derived" | "proposed";
 
-const PLACEHOLDER = /\{(file|dir|stem|tests)\}/;
+const PLACEHOLDER = /\{(file|dir|stem|module|tests)\}/;
 const SHELL_META = /[|&;<>()$`"'\\*?!{}[\]]/;
 
 const RUNNERS = new Set([
@@ -78,6 +79,7 @@ export function renderRun(template: RunTemplate, path: string, content = ""): re
       .replaceAll("{file}", path)
       .replaceAll("{dir}", dir)
       .replaceAll("{stem}", stem)
+      .replaceAll("{module}", /^(.*?)(?:^|\/)src\//.exec(path)?.[1] || ".")
       .replaceAll("{tests}", () => goTests(content)),
   );
 }
@@ -153,11 +155,13 @@ export function deriveTemplate(testCmd: string): RunTemplate | null {
   if (a === "npm" && (b === "test" || (b === "run" && c === "test"))) {
     return [...words.filter((w) => w !== "--"), "--", "{file}"];
   }
-  // Maven runs every module, so one without this test must not fail. Gradle has no such switch: there the
+  // Only the test's own module and those it needs: another one may not build on this machine. One of them
+  // without this test must not fail. Gradle has no such switch: there the
   // test writer names the module itself (":engine:test").
   if (/^(?:\.\/mvnw|mvn)$/.test(a ?? "") && words.at(-1) === "test") {
     const one = ["-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"];
-    return [...words.slice(0, -1), ...one];
+    const picked = words.some((w) => /^(?:-pl|--projects)/.test(w));
+    return [...words.slice(0, -1), ...(picked ? [] : ["-pl", "{module}", "-am"]), ...one];
   }
   if (a === "env") return deriveWithEnv(words.slice(1));
   if (isFileRunner(words)) return [...withoutPathArgs(words), "{file}"];

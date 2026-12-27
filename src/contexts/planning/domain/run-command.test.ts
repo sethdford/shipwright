@@ -25,7 +25,14 @@ describe("deriveTemplate", () => {
     ["cargo test --no-fail-fast", ["cargo", "test", "--test", "{stem}"]],
     [
       "./mvnw -B test",
-      ["./mvnw", "-B", "-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"],
+      [
+        ...["./mvnw", "-B", "-pl", "{module}", "-am"],
+        ...["-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"],
+      ],
+    ],
+    [
+      "mvn -pl core test",
+      ["mvn", "-pl", "core", "-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"],
     ],
     ["make test", null],
     ["bun run test", null],
@@ -37,6 +44,13 @@ describe("deriveTemplate", () => {
 });
 
 describe("renderRun", () => {
+  test("names the Maven module that holds the test", () => {
+    const at = (path: string) => renderRun(["{module}"], path)[0];
+    expect(at("engine/src/test/java/a/XTest.java")).toBe("engine");
+    expect(at("libs/core/src/test/java/a/XTest.java")).toBe("libs/core");
+    expect(at("src/test/java/a/src/XTest.java")).toBe(".");
+  });
+
   test("runs only the tests of a Go file, not the others of its package", () => {
     const go = ["go", "test", "-run={tests}", "{dir}"];
     const file =
