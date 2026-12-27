@@ -67,23 +67,89 @@ function solidityFunctions(src: string): Piece[] {
 
 const EXTERNAL_CALL_RE =
   /\.\s*(?:call|send|transfer|transferFrom|safeTransfer|safeTransferFrom)\s*[{(]/;
-/** `x =`, `x[i] -=`, `x.y +=` or `x++` as a statement of its own: no comparison and no new local. */
-const SOL_WRITE_RE =
-  /(?:^|[;{})])\s*(?:([a-zA-Z_$][\w$]*)(?:\s*\[[^;{}[\]]*(?:\[[^;{}[\]]*\][^;{}[\]]*)*\]|\s*\.\s*\w+)*\s*(?:(?:[-+*/%|&^]|<<|>>)?=(?!=)|\+\+|--)|(?:delete\s+|\+\+|--)([a-zA-Z_$][\w$]*))/g;
-const SOL_LOCAL_RE =
-  /\b(?:u?int\d*|bool|address(?:\s+payable)?|bytes\d*|string|[A-Z]\w*)(?:\s*\[\w*\])*(?:\s+(?:memory|calldata))?\s+([a-zA-Z_$][\w$]*)\s*(?=[=;,)])/g;
-const GUARDED_RE = /\bnonReentrant\b/;
-const ACCESS_RE =
-  /\b(?:only[A-Z]\w*|auth|requiresAuth)\b|\bmsg\s*\.\s*sender\s*==|==\s*msg\s*\.\s*sender\b|\b_check(?:Owner|Role)\s*\(/;
+/** An assignment, and what is left of it. `==`, `!=`, `<=` and `>=` compare. */
+const ASSIGN_RE = /(?:<<|>>|[^=!<>])=(?!=)/;
+const STEP_RE = /^(?:\+\+|--|delete\s)\s*([a-zA-Z_$][\w$]*)/;
+const WORD_RE = /^[a-zA-Z_$]/;
+const tokensOf = (code: string): string[] => code.match(/[\w$]+|[^\s\w$]/g) ?? [];
+/** Words before a name that do not declare a value of its own. A `storage` name points into the state. */
+const NO_LOCAL = new Set(["storage", "return", "delete", "emit", "new", "else"]);
+const ACCESS: readonly RegExp[] = [
+  /\bonly[A-Z]\w*/,
+  /\b(?:auth|requiresAuth)\b/,
+  /\bmsg\s*\.\s*sender\s*==|==\s*msg\s*\.\s*sender\b/,
+  /\b_check(?:Owner|Role)\s*\(/,
+];
 
-/** The state that a function writes after its first call to another contract. */
+/** The text without what is inside `[...]`. */
+function withoutIndexes(text: string): string {
+  let depth = 0;
+  let out = "";
+  for (const c of text) {
+    if (c === "[") depth++;
+    if (depth === 0) out += c;
+    if (c === "]") depth = Math.max(0, depth - 1);
+  }
+  return out;
+}
+
+/** What a statement does after its `if (...)`, `else` or the end of a loop's head. */
+function withoutHead(statement: string): string {
+  const text = statement.trim();
+  if (/^else\b/.test(text)) return withoutHead(text.slice(4));
+  if (/^(?:if|while)\b/.test(text))
+    return withoutHead(text.slice(closing(text, text.indexOf("("), "(", ")")));
+  return text;
+}
+
+/** The name that a statement writes to, or null. */
+function writtenName(statement: string): string | null {
+  const text = withoutHead(statement);
+  const step = STEP_RE.exec(text)?.[1];
+  if (step) return step;
+  const plain = withoutIndexes(text);
+  const at = ASSIGN_RE.exec(plain);
+  const left = at ? plain.slice(0, at.index + 1) : plain;
+  if (!at && !/(?:\+\+|--)$/.test(plain)) return null;
+  const target = tokensOf(left);
+  while (/^[-+*/%|&^<>]$/.test(target.at(-1) ?? "")) target.pop();
+  // Only `a` or `a.b`: two words, such as `uint left`, declare a local.
+  const isPath = target.every((t, i) => (i % 2 === 0 ? /^[\w$]/.test(t) : t === "."));
+  return isPath && WORD_RE.test(target[0] ?? "") ? (target[0] ?? null) : null;
+}
+
+/** Every `Type name` that is followed by a value or the next name. */
+function localsOf(code: string): Set<string> {
+  const tokens = tokensOf(withoutIndexes(code));
+  return new Set(
+    tokens.filter((name, i) => {
+      const type = tokens[i - 1] ?? "";
+      const declares = WORD_RE.test(type) && !NO_LOCAL.has(type) && WORD_RE.test(name);
+      return declares && ["=", ";", ",", ")"].includes(tokens[i + 1] ?? "");
+    }),
+  );
+}
+
+/** Statements, and the parts of a loop's head: `i++) total = 0` is two of them. */
+function statementsOf(code: string): string[] {
+  return code.split(/[;{}]/).flatMap((part) => {
+    let depth = 0;
+    for (let i = 0; i < part.length; i++) {
+      if (part[i] === "(") depth++;
+      else if (part[i] === ")" && --depth < 0) return [part.slice(0, i), part.slice(i + 1)];
+    }
+    return [part];
+  });
+}
+
+/** Whether a function writes state after its first call to another contract. */
 function writesAfterCall({ head, body }: Piece): boolean {
   const call = EXTERNAL_CALL_RE.exec(body);
-  if (!call || GUARDED_RE.test(head)) return false;
-  const locals = new Set([...`${head}${body}`.matchAll(SOL_LOCAL_RE)].map((m) => m[1]));
+  if (!call || /\bnonReentrant\b/.test(head)) return false;
+  const locals = localsOf(`${head}${body}`);
   const end = body.indexOf(";", call.index);
-  const after = end < 0 ? "" : body.slice(end);
-  return [...after.matchAll(SOL_WRITE_RE)].some((m) => !locals.has(m[1] ?? m[2]));
+  const after = end < 0 ? [] : statementsOf(body.slice(end));
+  return after.map(writtenName).some((name) => name !== null && !locals.has(name));
 }
 
 function auditSolidity(raw: string): string[] {
@@ -95,7 +161,10 @@ function auditSolidity(raw: string): string[] {
     findings.push("SOL-01: tx.origin authentication is vulnerable to phishing");
   }
   for (const f of solidityFunctions(src)) {
-    if (/\.\s*delegatecall\s*[({]/.test(f.body) && !ACCESS_RE.test(`${f.head}${f.body}`)) {
+    if (
+      /\.\s*delegatecall\s*[({]/.test(f.body) &&
+      !ACCESS.some((r) => r.test(`${f.head}${f.body}`))
+    ) {
       findings.push(`SOL-02: unguarded delegatecall without access control in ${f.name}`);
     }
     if (writesAfterCall(f)) {

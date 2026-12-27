@@ -16,6 +16,10 @@ describe("a Solidity state change after an external call", () => {
     "if (x > 0) { total = 0; }",
     "if (x > 0) total = 0;",
     "count++;",
+    "s.paid += 1;",
+    "flags <<= 1;",
+    "for (uint i = 0; i < 3; i++) total = 0;",
+    "if (x > 0) { return; } else total = 0;",
     "++count;",
     "Account storage a = accounts[x]; a.paid = true;",
   ])("%s is found", (code) => {
