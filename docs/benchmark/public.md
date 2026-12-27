@@ -43,7 +43,8 @@ The same for both:
 - The same machines, in the same job, taking turns at who goes first.
 
 One difference is needed: Shipwright's container is allowed to start a sandbox, because its agents refuse to work
-without one. That sandbox only takes rights away.
+without one. That sandbox only takes rights away. On Ubuntu, run
+`scripts/ci/agent-sandbox-setup.sh` on the machine first: Ubuntu keeps the sandbox from starting, in containers too.
 
 ## What counts
 

@@ -62,6 +62,13 @@ jobs:
           "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.31.0
           echo "$RUNNER_TEMP/harbor/bin" >>"$GITHUB_PATH"
 
+      # Ubuntu keeps bwrap from working, in containers too. Without it Shipwright's agents refuse to start.
+      - name: Let the sandbox start, and try it in a container
+        run: |
+          scripts/ci/agent-sandbox-setup.sh
+          docker compose -f tools/benchmark/sandbox.compose.yaml -f tools/benchmark/sandbox-check.compose.yaml \
+            run --rm main
+
       # Tools of the runner that no task uses: a compiled project can take 20 GB.
       - name: Make room on the disk
         run: |
