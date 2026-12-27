@@ -6,6 +6,7 @@ import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseFlag, readExpireHours } from "../domain/checkpoint-args";
 import { readSaveArgs } from "../domain/checkpoint-save-args";
+import { unsafeStageArg } from "../domain/stage-arg";
 
 export interface CheckpointIO {
   out(line: string): void;
@@ -279,6 +280,11 @@ export async function runCheckpoint(
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {
     io.out(HELP_TEXT);
     return 0;
+  }
+  const unsafe = unsafeStageArg(cmd, rest);
+  if (unsafe !== undefined) {
+    io.err(`Invalid --stage name: "${unsafe}" (use letters, digits, - and _)`);
+    return 1;
   }
   if (cmd === "save") return handleSave(rest, ws, io, new Date(nowMs).toISOString());
   if (cmd === "restore") return handleRestore(rest, ws, io);
