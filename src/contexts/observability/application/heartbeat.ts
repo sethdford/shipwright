@@ -40,48 +40,40 @@ const HELP_TEXT = [
   "  --timeout <secs>     Staleness threshold (default: 120)",
 ].join("\n");
 
-const wholeNumber = (text: string, least: number): number | null => {
+const NUMBER_OPTS = new Map<string, "pid" | "issue" | "iteration">([
+  ["--pid", "pid"],
+  ["--issue", "issue"],
+  ["--iteration", "iteration"],
+]);
+
+/** Digits only: `Number` alone reads `""` and `" "` as 0, and takes `1e3` and `0x10`. */
+const wholeNumber = (text: string): number | null => {
   const n = Number(text);
-  return Number.isInteger(n) && n >= least ? n : null;
+  return /^\d+$/.test(text) && Number.isSafeInteger(n) ? n : null;
 };
 
 type HeartbeatDraft = { -readonly [K in keyof Heartbeat]: Heartbeat[K] };
-
-/** Sets one option. Returns what is wrong with its value, or `undefined` for an unknown flag. */
-function setWriteOpt(draft: HeartbeatDraft, flag: string, value: string): string | undefined {
-  switch (flag) {
-    case "--pid": {
-      const pid = wholeNumber(value, 0);
-      draft.pid = pid ?? 0;
-      return pid === null ? "--pid needs a whole number" : "";
-    }
-    case "--issue":
-      draft.issue = wholeNumber(value, 1);
-      return draft.issue === null ? "--issue needs a positive issue number" : "";
-    case "--iteration":
-      draft.iteration = wholeNumber(value, 0);
-      return draft.iteration === null ? "--iteration needs a whole number" : "";
-    case "--stage":
-      draft.stage = value;
-      return "";
-    case "--activity":
-      draft.activity = value;
-      return "";
-    default:
-      return undefined;
-  }
-}
 
 function parseWriteOpts(
   args: readonly string[],
 ): { ok: true; value: Heartbeat } | { ok: false; error: string } {
   const draft: HeartbeatDraft = { pid: 0, issue: null, stage: null, iteration: null, activity: "" };
   for (let i = 0; i < args.length; i++) {
+    const flag = args[i] ?? "";
     const value = args[i + 1];
-    if (!value) continue;
-    const problem = setWriteOpt(draft, args[i] ?? "", value);
-    if (problem) return { ok: false, error: problem };
-    if (problem === "") i++;
+    const field = NUMBER_OPTS.get(flag);
+    if (field) {
+      const n = wholeNumber(value ?? "");
+      if (n === null) {
+        const got = value === undefined ? "no value" : JSON.stringify(value);
+        return { ok: false, error: `${flag} needs a whole number of 0 or more, got ${got}` };
+      }
+      draft[field] = n;
+      i++;
+    } else if (value && (flag === "--stage" || flag === "--activity")) {
+      draft[flag === "--stage" ? "stage" : "activity"] = value;
+      i++;
+    }
   }
   return { ok: true, value: draft };
 }
