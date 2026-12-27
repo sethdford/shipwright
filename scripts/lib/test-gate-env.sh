@@ -151,6 +151,16 @@ _sw_scrub_github_creds() {
     export GIT_CONFIG_COUNT=$n
 }
 
+# _sw_offline_scripts — lets a monorepo's test script start where there is no network.
+_sw_offline_scripts() {
+    # pnpm 11 installs again before a script when the checkout is newer than its packages, as in every
+    # fresh copy. The jail has no network and a closed package store, so the script would never start.
+    export pnpm_config_verify_deps_before_run=false
+    # Turbo hides most variables from the scripts it starts: the line above, and where corepack keeps pnpm, which
+    # it would then download. The credentials are gone from this environment already.
+    export TURBO_ENV_MODE=loose
+}
+
 # sw_test_gate_scrub — drop credentials from the current shell and lock the gate down. Only inside
 # a subshell: it refuses (returns 1) in the top-level shell, whose credentials the pipeline still
 # needs. BASH_SUBSHELL guards against mistakes, not misuse (it can be assigned).
@@ -160,9 +170,7 @@ sw_test_gate_scrub() {
         return 1
     fi
     export SHIPWRIGHT_IN_TEST_GATE=1
-    # pnpm 11 installs again before a script when the checkout is newer than its packages, as in every
-    # fresh copy. The jail has no network and a closed package store, so the script would never start.
-    export pnpm_config_verify_deps_before_run=false
+    _sw_offline_scripts
     export CURL_HOME=/nonexistent/sw-no-curl-home \
         NETRC=/nonexistent/sw-no-netrc \
         SSH_AUTH_SOCK=""

@@ -70,6 +70,7 @@ assert_eq "the replacement gh config dir is empty" "0" "$(find "$child_gh_dir" -
 print_test_section "marker and passthrough"
 assert_eq "SHIPWRIGHT_IN_TEST_GATE is set" "1" "$(sed -n 's/^SHIPWRIGHT_IN_TEST_GATE=//p' <<<"$child_env")"
 assert_eq "pnpm runs a script without installing first" "false" "$(sed -n 's/^pnpm_config_verify_deps_before_run=//p' <<<"$child_env")"
+assert_eq "Turbo passes the environment on to its scripts" "loose" "$(sed -n 's/^TURBO_ENV_MODE=//p' <<<"$child_env")"
 assert_eq "unrelated variables pass through" "still-here" "$(sed -n 's/^KEEP_ME=//p' <<<"$child_env")"
 assert_eq "the caller's own environment is unchanged" "gh-secret" "$GH_TOKEN"
 

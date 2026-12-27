@@ -9,23 +9,21 @@ import { runOrFail } from "../process/run-or-fail";
 const TIMEOUT_MS = 60_000;
 /** Untracked files larger than this are listed as added without their content. */
 const UNTRACKED_BYTES = 200_000;
-const IGNORED_EXCLUDES = [
-  ":(exclude)node_modules",
-  ":(exclude)*/node_modules",
-  ":(exclude).venv",
-  ":(exclude)*/.venv",
-  ":(exclude)venv",
-  ":(exclude)*/venv",
-  ":(exclude)target",
-  ":(exclude)dist",
-  ":(exclude)build",
-  ":(exclude).cache",
-  ":(exclude)coverage",
-  ":(exclude)__pycache__",
-  ":(exclude)*/__pycache__",
-  ":(exclude).pytest_cache",
-  ":(exclude)*/.pytest_cache",
+/** What tools make or install, at any depth. A tool run rewrites it, and none of it reaches the branch. */
+const MADE_BY_TOOLS = [
+  "node_modules",
+  ".venv",
+  "venv",
+  "target",
+  "dist",
+  "build",
+  ".cache",
+  "coverage",
+  "__pycache__",
+  ".pytest_cache",
 ];
+/** `*` crosses folders here, but `x/node_modules` alone would not cover the files in it. */
+const IGNORED_EXCLUDES = MADE_BY_TOOLS.flatMap((d) => [`:(exclude)${d}`, `:(exclude)*/${d}/*`]);
 
 /** The acceptance tests' repository, through git and the filesystem. Every path stays under `root`. */
 export class GitAcceptanceWorkspace implements AcceptanceWorkspace {
