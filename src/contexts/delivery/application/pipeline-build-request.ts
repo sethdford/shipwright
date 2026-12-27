@@ -8,17 +8,29 @@ import { loopCostCap } from "./pipeline-run-budget";
 import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 
+/** An agent that did not know these had its whole patch refused for one line in a record (#9396). */
+async function protectedNote(ctx: StageContext): Promise<string> {
+  const paths = (await ctx.ports.handoff.protectedPaths?.()) ?? [];
+  if (paths.length === 0) return "";
+  return [
+    "## Files that only a person changes",
+    "A patch that changes one of these is refused, whatever else it holds, and whatever the repository's own guide asks for. Leave them as they are, and name in your last message the change that a person should make there:",
+    ...paths.map((p) => `- ${p}`),
+  ].join("\n");
+}
+
 async function composeBuildGoal(
   state: PipelineState,
   ctx: StageContext,
   acceptanceBrief: string,
 ): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [planRes, designRes, grounding, diff] = await Promise.all([
+  const [planRes, designRes, grounding, diff, untouchable] = await Promise.all([
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/design.md`),
     loadGroundingContext(state, ctx),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
+    protectedNote(ctx),
   ]);
   const cegar = await loadCegarRepairDirective(artDir, diff, (p) => ctx.ports.artifacts.read(p));
   const base = compactGoal(
@@ -33,6 +45,7 @@ async function composeBuildGoal(
   if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);
   if (cegar) parts.push(cegar);
   if (acceptanceBrief) parts.push(acceptanceBrief);
+  if (untouchable) parts.push(untouchable);
   return parts.join("\n\n");
 }
 

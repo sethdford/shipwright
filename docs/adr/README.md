@@ -106,6 +106,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0090](0090-half-the-commands-and-the-same-results.md)     | Commands that no run uses are removed                                                                                                                                    | accepted | Platform          |
 | [0091](0091-a-fixed-fault-restarts-what-it-stopped.md) | A fault in Shipwright that stopped a run and is fixed starts that run again, once for each fix, and the retro looks every three hours | accepted | Learning, Platform |
 | [0093](0093-a-public-benchmark-with-its-rules-written-first.md) | Shipwright and plain Claude Code play one month of SWE-rebench by rules written before the first run, and the result is published either way | accepted | Quality |
+| [0094](0094-a-run-that-did-its-work-is-not-thrown-away.md) | A patch lands without the decision record it also changed, "already done" is an answer, and a retry that a gate refused is asked for again | accepted | Delivery, Platform |
 
 ## How the records fit together
 

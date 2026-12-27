@@ -365,6 +365,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0090 Commands that no run uses are removed](adr/0090-half-the-commands-and-the-same-results.md)
 - [0091 A fixed fault restarts what it stopped](adr/0091-a-fixed-fault-restarts-what-it-stopped.md)
 - [0093 A public benchmark with its rules written first](adr/0093-a-public-benchmark-with-its-rules-written-first.md)
+- [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

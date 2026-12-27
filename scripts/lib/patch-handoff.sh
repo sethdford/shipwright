@@ -65,6 +65,11 @@ HANDOFF_PROTECTED="${HANDOFF_PROTECTED:-$HANDOFF_PROTECTED_DEFAULT}"
 # for humans to change. Dropped, not delivered. (A plain name fails `git add` where it is ignored.)
 HANDOFF_EXCLUDE_PATHSPEC=(':(exclude,top).claud[e]' ':(exclude,top).claud[e]/*')
 
+# Decision records are documentation: a patch that also changes one may go on without that file
+# (ADR-0094). The caller sets HANDOFF_LEAVE_OUT_RECORDS after the judge refused it, and says so.
+HANDOFF_RECORDS="docs/adr"
+[[ "${HANDOFF_LEAVE_OUT_RECORDS:-}" != "true" ]] || HANDOFF_EXCLUDE_PATHSPEC+=(":(exclude,top,literal)$HANDOFF_RECORDS")
+
 _handoff_err() { printf 'patch-handoff: %s\n' "$*" >&2; }
 
 # _handoff_git ARGS... — git with nothing from the environment, system, user or repo that could run

@@ -209,6 +209,8 @@ async function applyWinner(
   const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, b.baseSha, dir, msg);
   if (!applied.ok) return applied;
   ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
+  for (const path of applied.value.leftOut ?? [])
+    ctx.emit(`  ⚠ Left out ${path}: only a person changes decision records`);
   if (applied.value.applied) await keepBuildEvidence(state, winner.output, ctx);
   const updates = applied.value.applied
     ? await describeRepair(state, ctx, b.baseSha, winner.output)
