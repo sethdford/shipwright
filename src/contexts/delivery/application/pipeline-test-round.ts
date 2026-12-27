@@ -58,7 +58,8 @@ async function wantsRound(
   return (await readArtifact(ctx, marker))?.runId !== state.runId;
 }
 
-async function sizeOf(state: PipelineState, ctx: StageContext): Promise<ChangeSize | null> {
+/** The size of the whole change, or null when git cannot say. */
+export async function sizeOf(state: PipelineState, ctx: StageContext): Promise<ChangeSize | null> {
   const { git } = ctx.ports;
   const files = await git.changedFiles?.(ctx.repoRoot, state.baseBranch);
   const lines = await git.changedLines?.(ctx.repoRoot, state.baseBranch);

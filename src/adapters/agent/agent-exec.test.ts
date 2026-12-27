@@ -46,7 +46,7 @@ describe("agent-exec permission policy (#8614, #8581)", () => {
     const r = run(["claude", "-p", "hi"]);
     expect(r.code).toBe(0);
     // W2-07: the policy goes right after the claude word; the default alias (resolved) follows it.
-    expect(r.argv.slice(8, 10)).toEqual(["--model", "claude-sonnet-5-5"]);
+    expect(r.argv.slice(8, 10)).toEqual(["--model", "claude-sonnet-5-6"]);
     expect(r.argv.slice(0, 8)).toEqual([
       "--settings",
       POLICY,
@@ -80,7 +80,7 @@ describe("agent-exec permission policy (#8614, #8581)", () => {
     expect(r.argv).toContain("--permission-mode");
     expect(r.argv).not.toContain("--permission-prompts");
     // W2-07: the alias resolves through config/models.json before claude runs.
-    expect(r.argv.slice(-2)).toEqual(["--model", "claude-sonnet-5-5"]);
+    expect(r.argv.slice(-2)).toEqual(["--model", "claude-sonnet-5-6"]);
   });
 
   test("the command gate: a claude word later in argv does not pass (#8673)", () => {

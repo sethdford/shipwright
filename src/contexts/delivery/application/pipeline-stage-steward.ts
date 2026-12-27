@@ -74,6 +74,8 @@ interface Loop {
   logWaits: number;
   /** Checks that are run again because an agent found nothing to change. */
   chance: readonly string[];
+  /** People whose review comments a fix round answered. */
+  askedBy: readonly string[];
 }
 
 /** GitHub serves a job's log some time after the job ended (#357): polls to wait before going on without it. */
@@ -127,6 +129,12 @@ async function rerunUnchanged(
   return rerun(ctx, ports, report.pr, { ids, names }, loop);
 }
 
+/** A person who asked for a change looks at the answer; a review bot does not have to. */
+const peopleWhoAsked = (report: StewardReport): string[] =>
+  report.decision.fixComments
+    .map((c) => c.author)
+    .filter((a) => !DEFAULT_REVIEW_BOTS.includes(a.toLowerCase()));
+
 /** One round that may change the PR; a finished Result ends the stage, null means poll again. */
 async function changeRound(
   state: PipelineState,
@@ -147,6 +155,7 @@ async function changeRound(
   } else {
     loop.spent = addUsage(loop.spent, fixed.value);
     loop.chance = [];
+    loop.askedBy = [...loop.askedBy, ...peopleWhoAsked(report)];
   }
   loop.history = afterFix(loop.history, report);
   loop.restartedAt = ctx.ports.now();
@@ -178,6 +187,9 @@ async function act(
 const doneUpdates = (loop: Loop): Partial<PipelineState> => ({
   stewardDone: true,
   ...(loop.chance.length > 0 ? { passedOnRerun: loop.chance.join(", ") } : {}),
+  ...(loop.askedBy.length > 0
+    ? { notRechecked: `it answers a review comment of ${[...new Set(loop.askedBy)].join(", ")}` }
+    : {}),
 });
 
 /** Rounds of inspect -> act until the PR is green (done), stopped, or out of time. */
@@ -219,6 +231,9 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
   if (!ports) return fail("steward: GitHub steward ports unavailable; not merging unchecked");
   const pr = prNumberFromUrl(state.prUrl);
   if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
-  const loop: Loop = { history: EMPTY_HISTORY, spent: {}, errors: 0, logWaits: 0, chance: [] };
+  const loop: Loop = {
+    ...{ history: EMPTY_HISTORY, spent: {}, errors: 0 },
+    ...{ logWaits: 0, chance: [], askedBy: [] },
+  };
   return alsoSpent(await watchPr(state, ctx, ports, pr, loop), loop.spent);
 }

@@ -24,7 +24,7 @@ const arm = (over: Partial<BenchArm>): BenchArm => ({
   id: "a",
   label: "a",
   kind: "claude-code",
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   attempts: 1,
   timeoutMin: 2,
   estimateUsd: 1,
@@ -70,7 +70,7 @@ test("bare Claude Code: same model, the shared permission policy, prompt on stdi
     "stream-json",
     "--verbose",
     "--model",
-    "claude-opus-5-5",
+    "claude-opus-5-6",
     "--settings",
     "/sw/config/agent-permissions.json",
   ]);

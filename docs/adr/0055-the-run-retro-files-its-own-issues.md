@@ -32,7 +32,7 @@ fix, could flood the queue or loop.
 6. **Shipwright never loosens itself unattended.** A change to a shell script, anything under `.github/`,
    `scripts/ci/`, `lean/` or `src/shared/kernel/` (the proved core), or a file whose name speaks of gates, intake,
    the breaker, merge, the steward, proofs, receipts, trust or the retro counts as high-risk, so its PR always
-   waits for a person. So do PRs over 150 lines or 6 files and PRs the steward had to fix, as before.
+   waits for a person. So do PRs over 150 lines or 6 files and PRs the steward had to fix, as before (until ADR-0087).
 
 ## Consequences
 

@@ -16,7 +16,7 @@ const allowlist = JSON.parse(readFileSync(join(ROOT, "tools/models/allowlist.jso
   files: string[];
   lines: { file: string; contains: string }[];
 };
-// Full IDs (claude-opus-5-5) and old-format IDs (claude-3-5-sonnet-20241022, claude-2.1, claude-instant-1.2).
+// Full IDs (claude-opus-5-6) and old-format IDs (claude-3-5-sonnet-20241022, claude-2.1, claude-instant-1.2).
 const ID = /claude-(?:opus|sonnet|haiku|instant|\d)[a-z0-9.-]*/g;
 
 /** `*` matches within a path segment; `**` matches any depth. Dots are literal. */
@@ -82,10 +82,10 @@ describe("model IDs", () => {
     expect(violationsIn("x.sh", 'a="claude" + "-haiku-4"')).toEqual(["x.sh: claude-haiku-4"]);
   });
 
-  test("the aliases name the Claude 5.5 family and the default is an alias", () => {
+  test("the aliases name the Claude 5.6 family (Haiku stays at 5.5, its newest) and the default is an alias", () => {
     expect(config.aliases).toEqual({
-      opus: "claude-opus-5-5",
-      sonnet: "claude-sonnet-5-5",
+      opus: "claude-opus-5-6",
+      sonnet: "claude-sonnet-5-6",
       haiku: "claude-haiku-5-5",
     });
     expect(Object.keys(config.aliases)).toContain(

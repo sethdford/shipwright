@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { type GhFault, startFakeGithub } from "./fake-github";
+import { type Ci, type GhFault, startFakeGithub } from "./fake-github";
 import { FakeGitRemote } from "./git-remote";
 import { type ModelCall, type ModelTurn, startModel } from "./model-server";
 import type { StageOrder } from "./replay";
@@ -48,6 +48,8 @@ export interface WorldOptions {
   /** Answers for the model; without it the agents talk to the real one, with the host's sign-in. */
   readonly respond?: (call: ModelCall) => ModelTurn;
   readonly githubFault?: GhFault;
+  /** Decides the checks of each pull request; without it they pass. */
+  readonly ci?: Ci;
   /** The files of another project than the usual small calculator. */
   readonly project?: Readonly<Record<string, string>>;
   /** Writes the project into its folder instead, for one that is too big or odd for a record. */
@@ -183,6 +185,7 @@ export function createWorld(opts: WorldOptions) {
     git,
     opts.githubFault,
     Object.fromEntries(others),
+    opts.ci,
   );
   const env = worldEnv(root, respond ? model.url : null, opts.env);
   opts.prepare?.(work, env);

@@ -25,7 +25,7 @@ describe("cost CLI command", () => {
     const ioCalc = captureIO();
     const ctxCalc = commandContext(ioCalc, undefined, {}, undefined, { cost: store });
     expect(await costCommand.run(["calculate", "50000", "10000", "opus"], ctxCalc)).toBe(0);
-    expect(ioCalc.outLines.join("\n")).toContain("0.5000");
+    expect(ioCalc.outLines.join("\n")).toContain("0.4000");
 
     const ioSet = captureIO();
     expect(

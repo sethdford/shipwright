@@ -41,11 +41,11 @@ Costs are calculated using per-model rates (USD per 1M tokens):
 
 | Model      | Input  | Output |
 | ---------- | ------ | ------ |
-| **Opus**   | $5.00  | $25.00 |
-| **Sonnet** | $3.00  | $15.00 |
-| **Haiku**  | $1.00  | $5.00  |
+| **Opus**   | $4.00  | $20.00 |
+| **Sonnet** | $2.00  | $10.00 |
+| **Haiku**  | $0.10  | $0.50  |
 
-These are the built-in defaults. Override them per machine with `~/.shipwright/model-pricing.json`.
+These are the built-in defaults: the list prices of the Claude 5.6 models and Haiku 5.5 on December 26, 2026. They are only used for an agent call that ends without saying what it cost, and there Haiku counts five times as much for a prompt of more than 100,000 tokens. Override them per machine with `~/.shipwright/model-pricing.json`.
 
 ## Commands
 
@@ -123,7 +123,7 @@ The dashboard compares spending in the first and second halves of the period to 
 
 ## Cost Optimization Tips
 
-- **Use Sonnet for most stages** — At the default rates, Opus costs about 1.7x Sonnet per token ($5 vs $3 input, $25 vs $15 output).
+- **Use Sonnet for most stages** — At the default rates, Opus costs twice as much as Sonnet per token ($4 vs $2 input, $20 vs $10 output).
 - **Reserve Opus for the stages that need it** — The cost-aware template routes plan and build to Sonnet and reserves Opus for review.
 - **Use Haiku where the task is simple** — The cost-aware template uses Haiku for intake, test, audit, and PR stages. Keep review on a stronger model.
 - **Set budgets early** — A daily budget prevents surprises during autonomous daemon operation.

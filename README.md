@@ -135,7 +135,7 @@ Run `shipwright --help` for the short list, `shipwright capabilities` for a cata
 | Release | Highlights |
 | --- | --- |
 | **v20** | Fixes for every run: a worker that lost its job stops, a stuck issue no longer holds up the daemon's queue, cancelling a run stops its agent, and `../` can't get around the protected-path guard. `moonshots verify` checks a file of yours. v20.0.1 is the first release of this line |
-| **v19** | `moonshots demo`: twenty experimental engines on sample data, from smart contracts to air-gapped installs. No pipeline stage uses them yet |
+| **v19** | `moonshots demo`: twenty experimental engines on sample data, from smart contracts to air-gapped installs. Runs now use five of them (not released yet) |
 | **v18** | v18.1 lets the pipeline finish more work by itself. It merges when the proved rule allows it, resolves conflicts with the base branch, waits when a run's budget is spent, splits big issues, closes test gaps before the review and rolls back a broken deploy. One daemon can serve a whole organization. Also `protocol --inductive`, `zk --circuit`, `enclave`, `compose`, `chaos` and `autopilot` |
 | **v17** | `protocol`, `zk`, `runtime`, `contract` and `mesh`. `iac`, `ops` and `supply-chain` read real Terraform plans, alerts and lockfiles |
 | **v16** | Six packs that check changes outside your code: `ops`, `data`, `iac`, `supply-chain`, `migrate` and `comply` |
@@ -202,7 +202,7 @@ bun run pack:verify      # clean-room package install, dashboard and Z3 proofs
 ## Documentation
 
 - **Website and guides:** [sethdford.github.io/shipwright](https://sethdford.github.io/shipwright/) · [`llms.txt`](https://sethdford.github.io/shipwright/llms.txt)
-- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0085)
+- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0088)
 - **CLI and environment switches:** [`docs/reference/cli.md`](docs/reference/cli.md) · [`docs/reference/switches.md`](docs/reference/switches.md)
 - **Operations and security:** [`docs/safety-runbook.md`](docs/safety-runbook.md) · [`docs/dashboard-exposure.md`](docs/dashboard-exposure.md) · [`SECURITY.md`](SECURITY.md)
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md)

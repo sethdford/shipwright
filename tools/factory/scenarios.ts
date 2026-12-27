@@ -4,10 +4,12 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  forgetfulEngineer,
   gapNamingReviewer,
   gappyEngineer,
   objectingEngineer,
   slippingEngineer,
+  wantsHeader,
 } from "./bad-engineers";
 import { caresForItself, handedBackAndShipped, oneFeatureFails } from "./daemon-care";
 import {
@@ -25,6 +27,14 @@ import type { ModelCall, ModelTurn } from "./model-server";
 import { bothMerged, startTwoAtOnce } from "./own-checkouts";
 import { buildInParallel, shippedInOne, workerEngineer } from "./parallel-build";
 import { hasWhatWasAsked, listeningEngineer, writeToRun } from "./person-writes";
+import {
+  bookingProject,
+  contractEngineer,
+  feeSlipper,
+  ledgerRefused,
+  SAFE_VAULT,
+  vaultIsSafe,
+} from "./project-checks";
 import {
   askedForMoreBudget,
   deliveredWork,
@@ -220,6 +230,40 @@ export const SCENARIOS: readonly Scenario[] = [
       "a gap that the review names in the locked tests is closed beside them, and the change merges",
     world: { respond: gapNamingReviewer, daemon: { max_retries: 0 } },
     issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "red-check",
+    shows: "a pull request that the steward had to fix is checked again, and merges by itself",
+    world: { respond: forgetfulEngineer, ci: wantsHeader, daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "wrong-ledger",
+    shows: "a wrong booking that every test misses is found in the project's own record, and fixed",
+    world: { respond: feeSlipper, files: bookingProject(), daemon: { max_retries: 0 } },
+    issues: reaches,
+    hidden: reaches.map((f) => ({ ...f, cases: [["100, 200", 0]] })),
+    beside: ledgerRefused,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "unsafe-contract",
+    shows: "a smart contract that pays before it books is sent back, and merges once it is safe",
+    world: {
+      respond: contractEngineer,
+      files: { "contracts/Vault.sol": SAFE_VAULT },
+      daemon: { max_retries: 0 },
+    },
+    issues: reaches,
+    beside: vaultIsSafe,
     expect: shipped,
     over: allSettled,
     deadlineS: 300,

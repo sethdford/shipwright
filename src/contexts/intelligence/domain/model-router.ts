@@ -38,7 +38,7 @@ export interface CrossFamilyReviewPlan {
   readonly rationale: string;
 }
 
-/** The models beside Claude and their list prices as of 2026-12-24. */
+/** The models beside Claude and their list prices as of 2026-12-26. */
 export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
   {
     id: "haiku",
@@ -46,7 +46,7 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     tier: "fast",
     inputUsdPerM: DEFAULT_MODEL_PRICING.haiku.inputPerM,
     outputUsdPerM: DEFAULT_MODEL_PRICING.haiku.outputPerM,
-    contextTokens: 200_000,
+    contextTokens: 1_000_000,
     strengths: ["triage", "test"],
   },
   {
@@ -55,7 +55,7 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     tier: "balanced",
     inputUsdPerM: DEFAULT_MODEL_PRICING.sonnet.inputPerM,
     outputUsdPerM: DEFAULT_MODEL_PRICING.sonnet.outputPerM,
-    contextTokens: 200_000,
+    contextTokens: 1_000_000,
     strengths: ["plan", "build", "test", "review"],
   },
   {
@@ -64,7 +64,7 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     tier: "frontier",
     inputUsdPerM: DEFAULT_MODEL_PRICING.opus.inputPerM,
     outputUsdPerM: DEFAULT_MODEL_PRICING.opus.outputPerM,
-    contextTokens: 200_000,
+    contextTokens: 1_000_000,
     strengths: ["plan", "build", "review", "redteam"],
   },
   {
@@ -205,7 +205,7 @@ export function selectModelForStage(
     tier: "balanced" as const,
     inputUsdPerM: 3.0,
     outputUsdPerM: 15.0,
-    contextTokens: 200_000,
+    contextTokens: 1_000_000,
     strengths: ["build" as const],
   };
   const chosen = ranked[0] ?? fallbackModel;

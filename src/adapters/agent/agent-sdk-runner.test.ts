@@ -188,7 +188,7 @@ describe("runTask", () => {
   const spec = {
     prompt: "Implement the plan",
     cwd: "/wt/issue-1",
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     effort: "xhigh" as const,
     allowedTools: ["Read", "Edit", "Bash(bun test *)"],
     maxTurns: 40,
@@ -401,6 +401,13 @@ describe("typed failure classification", () => {
     expect(!r.ok && r.error.kind).toBe("truncated");
   });
 
+  test("an answer that broke its schema is a schema failure, also when the call says success", async () => {
+    const stop = { subtype: "success", stop_reason: "schema_enforcement_failed" };
+    const { fn } = fakeQuery([result({ ...stop, structured_output: {} })]);
+    const r = await runner(fn).decide(decideReq);
+    expect(!r.ok && r.error.kind).toBe("schema");
+  });
+
   test("error_max_structured_output_retries maps to schema", async () => {
     const { fn } = fakeQuery([
       result({ subtype: "error_max_structured_output_retries", is_error: true }),
@@ -480,7 +487,7 @@ describe("abort and timeout", () => {
   test("timeout is timeout", async () => {
     const timers = new ManualTimers();
     const usage = { input_tokens: 10_000, output_tokens: 1000 };
-    const said = { id: "m1", model: "claude-opus-5-5", content: [], usage };
+    const said = { id: "m1", model: "claude-opus-5-6", content: [], usage };
     const { fn, state } = fakeQuery([{ type: "assistant", message: said }], { hang: true });
     const p = manualRunner(fn, timers).runTask({ ...spec, timeoutMs: 20 });
     await untilHanging(state);
@@ -488,7 +495,7 @@ describe("abort and timeout", () => {
     const r = await p;
     expect(!r.ok && r.error.kind).toBe("timeout");
     // What it used until then is paid for.
-    expect(!r.ok && r.error.usage).toMatchObject({ inputTokens: 10_000, costUsd: 0.075 });
+    expect(!r.ok && r.error.usage).toMatchObject({ inputTokens: 10_000, costUsd: 0.06 });
   });
 });
 

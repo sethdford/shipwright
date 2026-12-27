@@ -16,7 +16,19 @@
   "lines": [
     {
       "file": ".github/workflows/review-remediation.yml",
-      "contains": "REMEDIATION_MODEL=\"claude-sonnet-5-5\""
+      "contains": "REMEDIATION_MODEL=\"claude-sonnet-5-6\""
+    },
+    {
+      "file": "docs/UPGRADING.md",
+      "contains": "ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5"
+    },
+    {
+      "file": "website/src/content/docs/upgrading.mdx",
+      "contains": "ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5"
+    },
+    {
+      "file": "website/public/llms-full.txt",
+      "contains": "ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5"
     }
   ]
 }

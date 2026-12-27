@@ -147,7 +147,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code@2.1.301
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
 
       - name: Install agent sandbox (Linux; macOS has one built in)
         run: scripts/ci/agent-sandbox-setup.sh
@@ -176,7 +176,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code@2.1.301
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
 
       - name: Install agent sandbox
         run: scripts/ci/agent-sandbox-setup.sh
@@ -246,7 +246,7 @@ jobs:
 
       - name: Install Claude Code CLI
         if: env.SKIP_CLAUDE != 'true'
-        run: npm install -g @anthropic-ai/claude-code@2.1.301
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
 
       - name: Snapshot the agent permission policy (#8614)
         if: env.SKIP_CLAUDE != 'true'

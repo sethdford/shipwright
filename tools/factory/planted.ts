@@ -39,7 +39,8 @@ function stateFor(c: PlantedCase) {
   return { opts, state };
 }
 
-export async function tryCase(root: string, c: PlantedCase, version: Version): Promise<Tried> {
+/** A checkout that holds the change, and the pipeline's real ports on it. */
+export function openCase(root: string, c: PlantedCase, version: Version) {
   // The agent sees this path, so it says nothing about the version.
   const dir = mkdtempSync(join(root, "p-"));
   const [home, repo] = [join(dir, "home"), join(dir, "tools")];
@@ -58,6 +59,11 @@ export async function tryCase(root: string, c: PlantedCase, version: Version): P
       notes.push(line.trim());
     },
   };
+  return { dir, repo, ports, ctx, state, notes };
+}
+
+export async function tryCase(root: string, c: PlantedCase, version: Version): Promise<Tried> {
+  const { dir, repo, ports, ctx, state, notes } = openCase(root, c, version);
   const diff = (await ports.git.diffText?.(repo, "main")) ?? "";
   const res = await runAdversarialRound(state, diff, ctx);
   const kept = await ports.artifacts.read(
@@ -78,14 +84,15 @@ function print({ name, version, outcome, costUsd, notes }: Tried): void {
   for (const n of notes) console.log(`    ${n.replaceAll("\n", "\n    ")}`);
 }
 
-async function tryAll(root: string, cases: readonly PlantedCase[]): Promise<readonly Tried[]> {
-  const queue = cases.flatMap((c) => (["wrong", "right"] as const).map((v) => ({ c, v })));
-  const done: Tried[] = [];
+/** Does the jobs, a few at once, until they are done or have cost {@link STOP_USD}. */
+export async function tryAll<T extends Tried>(jobs: readonly (() => Promise<T>)[]): Promise<T[]> {
+  const queue = [...jobs];
+  const done: T[] = [];
   const spent = () => done.reduce((sum, t) => sum + t.costUsd, 0);
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       if (spent() >= STOP_USD) return;
-      const tried = await tryCase(root, job.c, job.v);
+      const tried = await job();
       done.push(tried);
       print(tried);
     }
@@ -94,6 +101,11 @@ async function tryAll(root: string, cases: readonly PlantedCase[]): Promise<read
   return done;
 }
 
+export const bothVersions = <T>(
+  cases: readonly PlantedCase[],
+  run: (c: PlantedCase, version: Version) => Promise<T>,
+) => cases.flatMap((c) => (["wrong", "right"] as const).map((v) => () => run(c, v)));
+
 if (import.meta.main) {
   if (!hasModelSignIn()) {
     console.error("This needs the real model: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.");
@@ -101,7 +113,7 @@ if (import.meta.main) {
   }
   const cases = process.argv[2] === "large" ? LARGE_CASES : CASES;
   const root = mkdtempSync(join(tmpdir(), "sw-round-"));
-  const done = await tryAll(root, cases);
+  const done = await tryAll(bothVersions(cases, (c, v) => tryCase(root, c, v)));
   console.log(`\n${summary(done)}\nKept in ${root}`);
   // The numbers are the result. Only a run that did not measure enough fails.
   const silent = done.filter((t) => t.outcome === "no answer").length;

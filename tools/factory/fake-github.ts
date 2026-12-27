@@ -15,6 +15,9 @@ export interface GhCall {
 /** Answers a call in GitHub's place, or null to let it through. */
 export type GhFault = (argv: readonly string[]) => ProcessResult | null;
 
+/** Whether the project's CI passes on a branch. */
+export type Ci = (git: FakeGitRemote, branch: string) => boolean;
+
 const shim = (url: string) => `#!${process.execPath}
 const stdin = process.stdin.isTTY ? "" : await Bun.stdin.text();
 const git = Bun.spawnSync(["git", "config", "--get", "remote.origin.url"], { stderr: "ignore" });
@@ -26,8 +29,8 @@ process.stderr.write(res.stderr);
 process.exitCode = res.exitCode;
 `;
 
-/** One repository of the GitHub. Checks on a pull request pass as soon as it is opened or pushed to. */
-function hostRepo(repo: string, git: FakeGitRemote, fault: GhFault) {
+/** One repository of the GitHub. Checks on a pull request end as soon as it is opened or pushed to. */
+function hostRepo(repo: string, git: FakeGitRemote, fault: GhFault, ci: Ci) {
   const twin = new GithubTwin({ repo, now: () => Date.now() });
   const checked = new Set<string>();
 
@@ -38,7 +41,8 @@ function hostRepo(repo: string, git: FakeGitRemote, fault: GhFault) {
       if (headSha !== pull.headSha) twin.store.setPullHead(pull.number, headSha);
       if (checked.has(headSha)) continue;
       checked.add(headSha);
-      const run = { name: "test", headSha, status: "completed", conclusion: "success" } as const;
+      const conclusion = ci(git, pull.headRef) ? "success" : "failure";
+      const run = { name: "test", headSha, status: "completed", conclusion } as const;
       twin.store.addCheckRun({ ...run, app: "github-actions" });
     }
   };
@@ -97,9 +101,10 @@ export function startFakeGithub(
   git: FakeGitRemote,
   fault: GhFault = () => null,
   others: Readonly<Record<string, FakeGitRemote>> = {},
+  ci: Ci = () => true,
 ) {
-  const main = hostRepo("acme/calc", git, fault);
-  const more = Object.entries(others).map(([repo, remote]) => hostRepo(repo, remote, fault));
+  const main = hostRepo("acme/calc", git, fault, ci);
+  const more = Object.entries(others).map(([repo, remote]) => hostRepo(repo, remote, fault, ci));
   const hosts = [main, ...more];
   const calls: GhCall[] = [];
 

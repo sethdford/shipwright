@@ -99,6 +99,9 @@ what agents are told, so do it in its own reviewed PR.
 | [0083](0083-the-second-reader-reports-tests-that-are-too-strict.md) | The second reader also sends back acceptance tests that reject a correct change, and must name that change | accepted | Verification |
 | [0084](0084-a-strategic-cycle-proposes-and-a-person-picks.md) | `strategic run` has Claude propose issues from the strategy; a person picks what is built | accepted | Learning |
 | [0085](0085-gaps-that-the-review-names-are-closed-beside-the-locked-tests.md) | A gap that the review names in the locked tests gives a test writer one round to add a test beside them; a wrong locked test still waits for a person | accepted | Delivery |
+| [0086](0086-reviewers-get-a-map-of-what-the-run-recorded.md) | Reviewers get a map from each requirement to its tests, their results, what failed on the way and what the builder claims, next to the diff | accepted | Delivery |
+| [0087](0087-a-pull-request-that-the-steward-changed-is-checked-again.md) | After a fix round the tests, review and audit run again on the new commit, so a new receipt can satisfy the unchanged merge rule | accepted | Delivery |
+| [0088](0088-engines-judge-records-that-a-project-makes.md) | Contract, hardware and firmware code is checked in every run, four checks judge a record that the project prints, and the other v19 engines stay out for a stated reason | accepted | Quality, Delivery |
 
 ## How the records fit together
 

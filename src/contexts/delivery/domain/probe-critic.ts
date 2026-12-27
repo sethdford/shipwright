@@ -6,6 +6,7 @@
  * working tree with full read/write/execute access plus visibility into the initial state (S0)
  * via `baseRef`. On rejection, concrete execution evidence is fed back to resume the builder.
  */
+import { oneLine } from "../../../shared/kernel/text";
 
 export type ProbeDefectSeverity = "blocker" | "major" | "minor";
 
@@ -176,6 +177,18 @@ export function parseProbeCriticVerdict(rawOutput: string): ProbeCriticVerdict {
     checksRun: asStringList(obj.checksRun),
     challengerFindings: asStringList(obj.challengerFindings),
   };
+}
+
+const DETAIL_CHARS = 300;
+
+/** What the critic ran and found, one indented line each: the log shows it, and the reviewers get it. */
+export function criticDetails(v: ProbeCriticVerdict): readonly string[] {
+  const line = (label: string, text: string) => `    ${label}: ${oneLine(text, DETAIL_CHARS)}`;
+  return [
+    ...v.defects.slice(0, 5).map((d) => line(d.severity, `${d.location}: ${d.evidence}`)),
+    ...v.checksRun.slice(0, 5).map((c) => line("checked", c)),
+    ...v.challengerFindings.slice(0, 5).map((c) => line("doubts", c)),
+  ];
 }
 
 /** Formats actionable execution defects into resume feedback for the builder session. */

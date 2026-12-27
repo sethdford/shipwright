@@ -74,6 +74,7 @@ function classifyKind(out: ParsedOutput | null, proc: ProcessResult): AgentFailu
   if (proc.timedOut) return "timeout";
   if (out?.stop_reason === "refusal") return "refusal";
   if (out?.stop_reason === "max_tokens") return "truncated";
+  if (out?.stop_reason === "schema_enforcement_failed") return "schema";
   if (out?.subtype === "error_max_budget_usd") return "budget";
   if (out?.subtype === "error_max_turns") return "max_turns";
   if (out?.subtype === "error_max_structured_output_retries") return "schema";
@@ -103,6 +104,7 @@ const isSuccess = (out: ParsedOutput | null, proc: ProcessResult): out is Parsed
   out.is_error !== true &&
   out.stop_reason !== "refusal" &&
   out.stop_reason !== "max_tokens" &&
+  out.stop_reason !== "schema_enforcement_failed" &&
   (out.subtype === undefined || out.subtype === "success");
 
 function buildDecideArgv<T>(claude: string, req: DecideRequest<T>, schemaJson: string): string[] {

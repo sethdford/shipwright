@@ -677,11 +677,11 @@ Costs are calculated using per-model rates (USD per 1M tokens):
 
 | Model      | Input  | Output |
 | ---------- | ------ | ------ |
-| **Opus**   | $5.00  | $25.00 |
-| **Sonnet** | $3.00  | $15.00 |
-| **Haiku**  | $1.00  | $5.00  |
+| **Opus**   | $4.00  | $20.00 |
+| **Sonnet** | $2.00  | $10.00 |
+| **Haiku**  | $0.10  | $0.50  |
 
-These are the built-in defaults. Override them per machine with `~/.shipwright/model-pricing.json`.
+These are the built-in defaults: the list prices of the Claude 5.6 models and Haiku 5.5 on December 26, 2026. They are only used for an agent call that ends without saying what it cost, and there Haiku counts five times as much for a prompt of more than 100,000 tokens. Override them per machine with `~/.shipwright/model-pricing.json`.
 
 ## Commands
 
@@ -759,7 +759,7 @@ The dashboard compares spending in the first and second halves of the period to 
 
 ## Cost Optimization Tips
 
-- **Use Sonnet for most stages** — At the default rates, Opus costs about 1.7x Sonnet per token ($5 vs $3 input, $25 vs $15 output).
+- **Use Sonnet for most stages** — At the default rates, Opus costs twice as much as Sonnet per token ($4 vs $2 input, $20 vs $10 output).
 - **Reserve Opus for the stages that need it** — The cost-aware template routes plan and build to Sonnet and reserves Opus for review.
 - **Use Haiku where the task is simple** — The cost-aware template uses Haiku for intake, test, audit, and PR stages. Keep review on a stronger model.
 - **Set budgets early** — A daily budget prevents surprises during autonomous daemon operation.
@@ -2630,7 +2630,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
 | **build**             | Writes and locks acceptance tests, then runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
 | **test**              | Check and run the locked acceptance tests, then the full test suite                                                                                                                                               |
-| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. No clear verdict fails the stage                                                                                                                                     |
+| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. Next to the diff it gets a map of what the run recorded: which test covers each requirement, what failed on the way, and what the builder claims. No clear verdict fails the stage                                                                                                                                     |
 | **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
 | **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
@@ -2826,7 +2826,9 @@ shipwright pipeline reject --issue 119 "We no longer need this"
 
 The daemon acts on the answer by itself. It also goes on when you merge the pull request on GitHub, and then finishes the issue. When no daemon is running, run `shipwright pipeline resume` in the checkout where the run started.
 
-`--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+`--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests in which an agent resolved a conflict or answered a person's review comment. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+
+When the steward fixes a red check, the pull request has a new commit that nobody has checked. Its tests, review and audit then run again, and a new receipt is sealed for that commit. If they pass, the change can still merge by itself under the same rule. If not, it waits for you, and the comment says what they found. To leave every such change to a person, set `recheck` to `false` in the [template's steward stage](/shipwright/reference/templates/). See [ADR-0087](https://github.com/sethdford/shipwright/blob/main/docs/adr/0087-a-pull-request-that-the-steward-changed-is-checked-again.md).
 
 ## Issues too big for one pull request
 
@@ -3877,9 +3879,9 @@ import { Aside } from "@astrojs/starlight/components";
 v20 makes the pipeline and the daemon more reliable. v19 adds twenty experimental engines behind one command, `shipwright moonshots`.
 
 <Aside type="caution" title="Before you rely on the v19 engines">
-- No pipeline stage uses them. You run them yourself.
+- Runs use five of them. The other fifteen are only a demo or a command that you run yourself.
 - `moonshots demo` checks built-in sample data. A pass says that the engine works on its sample, not that your project is safe.
-- `moonshots verify` runs three of the twenty on a file of yours. The rest have no command for your own data yet.
+- `moonshots verify` runs three of the twenty on a file of yours. Five others judge your own changes [in a run](#in-a-run).
 </Aside>
 
 ## v20: more reliable runs
@@ -3912,6 +3914,42 @@ shipwright moonshots demo --wave 2   # one group
 | **4. Industry checks** | Smart contracts and hardware code, financial ledgers, AI applications, air-gapped installs, and a public trust feed |
 
 The demo of the attestation and witness engines uses test signatures, not ones from real hardware or real witnesses.
+
+### In a run
+
+The next release checks each change with these, in the `compound_quality` stage. A fault goes back to the build, like a failed test.
+
+**Contracts, hardware and firmware** need no setting. When a change touches Solidity, Verilog or `no_std` Rust, only faults that it adds count: for example, state that is written after a call to another contract, or a blocking assignment in a clocked block. This looks at the text of the code and is no audit.
+
+**Four more judge a record that your project makes.** Set them in your [pipeline template](/shipwright/reference/templates/):
+
+```json
+{
+  "id": "compound_quality",
+  "enabled": true,
+  "gate": "auto",
+  "config": {
+    "evidence_cmd": "npm run --silent evidence",
+    "ledger": { "dual_control_cents": 1000000 },
+    "locks": {}
+  }
+}
+```
+
+`evidence_cmd` runs like your tests. It prints one line of JSON with a record for each check that is on:
+
+```json
+{"ledger":[{"txId":"t1","idempotencyKey":"k1","preparerId":"ann","legs":[{"account":"cash","side":"debit","amountCents":100},{"account":"sales","side":"credit","amountCents":100}]}],"locks":[{"name":"checkout","workers":[{"workerId":"w1","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]},{"workerId":"w2","steps":[{"op":"acquire","lock":"a"},{"op":"critical","section":"orders"},{"op":"release","lock":"a"}]}]}]}
+```
+
+| Setting | What stops a change | Its limits |
+| --- | --- | --- |
+| `ledger` | Debits and credits that differ, one key used for two payments, a large payment that nobody else approved | `dual_control_cents` |
+| `ai_app` | Attacks that get through, a lower eval score, personal data sent to an outside model, cost and latency | `min_resistance`, `max_eval_drop`, `max_cost_per_1k_usd`, `max_p95_ms` |
+| `shadow` | Replayed requests that get another status or body, slower answers, a query that lost its index | `min_samples`, `max_latency_pct` |
+| `locks` | An order of steps in which workers block each other or enter one section together | `max_states` (default 20000) |
+
+The fields of the `ai_app` and `shadow` records are in the [ADR](https://github.com/sethdford/shipwright/blob/main/docs/adr/0088-engines-judge-records-that-a-project-makes.md#the-records). A missing, empty or wrong record stops the change too. The limits come only from the template, and a run with a missing limit does not start.
 
 ### Check a file of your own
 
@@ -7110,9 +7148,11 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+| `recheck` | steward | `false` leaves every pull request that the steward changed to a person. Without it, the tests, review and audit run again on the new commit, and the change can still merge by itself |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 | `close_gaps` | test | `false` skips the rounds that add tests. Without it, a run that may merge by itself tries small wrong versions of the change. When the tests catch fewer than 80%, an agent gets one round to add tests, for half of what is left of the budget and at most $2. Only added test lines that catch more wrong versions are kept, and the round never fails a run. A gap in the locked tests that the review names gets one such round too |
 | `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
+| `evidence_cmd`, `ledger`, `ai_app`, `shadow`, `locks` | compound_quality | A command of your project that prints a record, and the checks that judge it with your limits. See [how to set them](/shipwright/guides/v19-v20-frontier-engines/#in-a-run) |
 | `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
 | `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
 | `health_url`, `log_cmd`, `log_pattern` | monitor | What to watch after a deploy, every 30 seconds: an address that must answer with a 2xx, and a command that prints the logs. A log line that is new since the first check and matches `log_pattern` (default `ERROR\|FATAL\|PANIC`) is an error, and so is a `log_cmd` that fails |
@@ -7292,6 +7332,13 @@ git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 ---
 # Upgrading Shipwright
 URL: https://sethdford.github.io/shipwright/upgrading/
+
+## 20.0 to the next release
+
+- **Claude Opus 5.6 and Sonnet 5.6.** `opus` and `sonnet` now mean the 5.6 models; `haiku` stays Haiku 5.5. Update Claude Code to 2.1.354 or later (`claude update`), because older versions don't know the new models.
+- **Organizations with zero data retention:** Opus 5.6 requires [30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention) unless your organization is eligible to use it without. To stay on Opus 5.5, set `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5` where Shipwright runs.
+- **Cost figures are lower.** The [built-in prices](/shipwright/guides/cost/) were out of date and too high. If you changed them with `shipwright cost update-pricing`, your own prices stay.
+- **More pull requests can merge by themselves.** One that the steward fixed is now [checked again](/shipwright/guides/pipeline/#when-a-merge-waits-for-you) and no longer always waits for you. To keep the old behaviour, set `recheck` to `false` in the template's steward stage.
 
 ## 15.x to 20.0
 
@@ -7791,7 +7838,7 @@ PIPELINE INTEGRATION
 EFFICIENCY & PRICING
   efficiency [--json]                         Show cost/success efficiency metrics
   update-pricing [model] [in] [out]           Show or update model pricing
-  Current: opus $5/$25, sonnet $3/$15, haiku $1/$5
+  Current: opus $4/$20, sonnet $2/$10, haiku $0.1/$0.5
 ```
 
 ## `daemon`

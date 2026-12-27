@@ -45,6 +45,10 @@ async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
   };
   const ports = {
     steward: { reader, writer, change: {}, queue: createInMemoryDurability(() => 0).queue },
+    artifacts: {
+      read: async (p: string) => err({ kind: "not_found", message: p }),
+      write: async () => ok(undefined),
+    },
     now: () => clock,
     sleep: async (ms: number) => {
       clock += ms;
@@ -64,7 +68,7 @@ async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
     loopRunner: {
       runBuildLoop: async ({ goal }: { goal: string }) => {
         seen.goals.push(goal);
-        return ok({ costUsd: 1 });
+        return ok({ output: "", costUsd: 1 });
       },
     },
   };

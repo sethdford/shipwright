@@ -1,8 +1,11 @@
 /** Reads what the pipeline template sets for one stage. A flag on the command line comes first. */
 import type { PipelineState, PipelineTemplate, StageId } from "./pipeline-types";
 
-const configOf = (state: PipelineState, stage: StageId): Readonly<Record<string, unknown>> =>
-  state.stages.find((s) => s.id === stage)?.config ?? {};
+/** Everything that the template sets for a stage. */
+export const stageConfig = (
+  state: PipelineState,
+  stage: StageId,
+): Readonly<Record<string, unknown>> => state.stages.find((s) => s.id === stage)?.config ?? {};
 
 /** A whole number above zero, or `fallback` when the template has no usable value. */
 export function stageCount(
@@ -11,7 +14,7 @@ export function stageCount(
   key: string,
   fallback: number,
 ): number {
-  const n = configOf(state, stage)[key];
+  const n = stageConfig(state, stage)[key];
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
@@ -22,7 +25,7 @@ export function stageModel(
   flag: string,
   roleModel: string | undefined,
 ): string {
-  const raw = configOf(state, stage).model;
+  const raw = stageConfig(state, stage).model;
   const fromTemplate = typeof raw === "string" ? raw.trim() : "";
   const routed = state.route !== undefined && !state.route.sizeOnly;
   const chosen = routed ? roleModel || fromTemplate : fromTemplate || roleModel;
@@ -31,15 +34,15 @@ export function stageModel(
 
 /** True only when the template says exactly `true`. */
 export const stageFlag = (state: PipelineState, stage: StageId, key: string): boolean =>
-  configOf(state, stage)[key] === true;
+  stageConfig(state, stage)[key] === true;
 
 /** True only when the template says exactly `false`. */
 export const stageOff = (state: PipelineState, stage: StageId, key: string): boolean =>
-  configOf(state, stage)[key] === false;
+  stageConfig(state, stage)[key] === false;
 
 /** A text setting. Empty, or a placeholder such as `__HEALTH_URL__` that nobody filled in, is "". */
 export function stageText(state: PipelineState, stage: StageId, key: string): string {
-  const raw = configOf(state, stage)[key];
+  const raw = stageConfig(state, stage)[key];
   const text = typeof raw === "string" ? raw.trim() : "";
   return /^__[A-Z_]+__$/.test(text) ? "" : text;
 }
@@ -52,8 +55,24 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   build: ["model", "max_iterations", "max_minutes", "audit_agent"],
   test: ["coverage_min", "close_gaps"],
   review: ["model"],
-  compound_quality: ["adversarial", "max_cycles", "model"],
-  steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],
+  compound_quality: [
+    "adversarial",
+    "max_cycles",
+    "model",
+    "evidence_cmd",
+    "ledger",
+    "ai_app",
+    "shadow",
+    "locks",
+  ],
+  steward: [
+    "model",
+    "max_rounds",
+    "max_iterations",
+    "wait_timeout_s",
+    "poll_interval_s",
+    "recheck",
+  ],
   merge: ["auto_merge"],
   validate: ["smoke_cmd", "health_url"],
   monitor: [

@@ -8,6 +8,7 @@ import {
   roleOf,
   testFile,
 } from "./engineer";
+import type { Ci } from "./fake-github";
 import type { ModelCall, ModelTurn } from "./model-server";
 
 const tokens = { input: 4000, output: 400 };
@@ -23,6 +24,23 @@ const builder =
     const next = steps(feature)[call.results.length];
     return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
   };
+
+const HEADER = "// Tests of this feature.";
+const headerBuilder = builder((f) => [
+  `{ echo '${HEADER}'; cat ${f.name}.test.ts; } > t && mv t ${f.name}.test.ts`,
+  "bun test 2>&1 | tail -5",
+  `git commit -q -a -m "test: say what the tests of ${f.name} are for"`,
+]);
+
+/** Forgets a rule that only the project's CI checks, and follows it once a red check says so. */
+export const forgetfulEngineer = (call: ModelCall): ModelTurn =>
+  call.prompt.includes("failing CI check")
+    ? headerBuilder({ ...call, prompt: `${call.prompt}\nAdd reaches` })
+    : goodEngineer(call);
+
+/** The rule that {@link forgetfulEngineer} forgets. */
+export const wantsHeader: Ci = (git, branch) =>
+  git.read(branch, "reaches.test.ts")?.startsWith(HEADER) ?? true;
 
 /** Commits code that does not work, and claims to be done. */
 export const brokenEngineer = builder((f) => [

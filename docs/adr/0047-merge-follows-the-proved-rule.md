@@ -31,7 +31,8 @@ code. Asking the rule without measuring one would have stopped every code change
 
 - These now wait for a person: more than 150 lines or 6 files, high-risk paths, changes to shell or other
   files without mutation support, projects whose tests don't run in a fresh clone, and PRs that the steward
-  had to fix, because their receipt is about an earlier commit.
+  had to fix, because their receipt is about an earlier commit. (Since [ADR-0087](0087-a-pull-request-that-the-steward-changed-is-checked-again.md)
+  such a PR is checked again and gets a new receipt.)
 - A small code change takes longer to merge: up to 21 more runs of the test command.
 - An approval covers the PR as it is when the run resumes, not the commit named in the comment.
 - The clone shares the installed `node_modules`. Tests already run with those packages in the checkout.

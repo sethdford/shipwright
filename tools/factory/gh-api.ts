@@ -78,6 +78,9 @@ function graphql({ git, argv }: ApiCall): ProcessResult {
   return json({ data: { repository: { defaultBranchRef: { target: { history } } } } });
 }
 
+/** What a failed check prints. */
+export const CI_LOG = "error: a test file has to start with a comment that says what it tests";
+
 const none = () => json([]);
 const REPO = "^repos/[^/]+/[^/]+/";
 const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | null])[] = [
@@ -91,6 +94,7 @@ const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | nul
   ],
   [new RegExp(`${REPO}(?:code-scanning|dependabot)/alerts$`), none],
   [new RegExp(`${REPO}deployments$`), none],
+  [new RegExp(`${REPO}actions/jobs/\\d+/logs$`), () => okProc(`${CI_LOG}\n`)],
   [new RegExp(`${REPO}actions/workflows/ci.yml/runs$`), () => json({ workflow_runs: [] })],
   [/^user$/, () => json({ login: "tour", name: "Tour" })],
   [/^search\/issues$/, searchIssues],

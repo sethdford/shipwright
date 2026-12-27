@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { calculateTokenCost } from "../../contexts/intelligence";
+import {
+  CACHE_READ_SHARE,
+  CACHE_WRITE_SHARE,
+  calculateTokenCost,
+  longPromptFactor,
+  resolveModelTier,
+} from "../../contexts/intelligence";
 import type { AgentUsage } from "../../shared/kernel/ports";
 import { ZERO_USAGE } from "./agent-failure";
 
@@ -20,9 +26,6 @@ const AssistantMessage = z.object({
 });
 type Message = z.infer<typeof AssistantMessage>["message"];
 
-/** What a cached token costs, next to one that was not cached. */
-const CACHE_WRITE = 1.25;
-const CACHE_READ = 0.1;
 const CHARS_PER_TOKEN = 4;
 
 interface Seen extends Omit<Message, "content"> {
@@ -75,10 +78,12 @@ export class SpendMeter {
       const { input_tokens: fresh } = usage;
       const [written, read] = [usage.cache_creation_input_tokens, usage.cache_read_input_tokens];
       const output = Math.max(usage.output_tokens, Math.ceil(chars / CHARS_PER_TOKEN));
-      const billed = fresh + written * CACHE_WRITE + read * CACHE_READ;
+      const tier = resolveModelTier(model);
+      const billed = fresh + written * CACHE_WRITE_SHARE + read * CACHE_READ_SHARE[tier];
+      const factor = longPromptFactor(tier, fresh + written + read);
       total = {
         ...total,
-        costUsd: total.costUsd + calculateTokenCost(billed, output, model),
+        costUsd: total.costUsd + calculateTokenCost(billed, output, model) * factor,
         inputTokens: total.inputTokens + fresh + written + read,
         outputTokens: total.outputTokens + output,
       };

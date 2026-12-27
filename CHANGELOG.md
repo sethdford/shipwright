@@ -9,13 +9,25 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
+- Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
+- `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
+
+- Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
+- A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
+
+### Changed
+- The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
+- `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
+- An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
+- A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+
 ### Fixed
 - The `curl` installer works again. It stopped with "CYAN: unbound variable" before it downloaded anything, and left out most of the release. It now checks the download, tries the new version before it replaces the old one, and leaves no old files behind ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 - Homebrew gets new releases again. The tap had stayed on 2.2.1 because its update job was not allowed to push ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 - Pipelines and agents run from a `curl` or Homebrew install. The bundled command-line tool looked for its scripts in the wrong folder and had no Claude binary ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
-
-### Changed
-- A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- The built-in model prices were out of date: Opus $5/$25 is now $4/$20, Sonnet $3/$15 is now $2/$10, and Haiku $1/$5 is now $0.10/$0.50, or five times that for prompts of more than 100,000 tokens.
 
 ---
 

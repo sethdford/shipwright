@@ -33,6 +33,7 @@ export {
   type ModelTier,
   parseCostArgs,
   type RawBudgetState,
+  resolveModelTier,
 } from "./domain/cost";
 export { renderCostHelp } from "./domain/cost-render";
 export { decideRoute } from "./domain/decide";
@@ -62,6 +63,7 @@ export {
   MODEL_SCHEMA,
   type RepoModel,
 } from "./domain/model";
+export { CACHE_READ_SHARE, CACHE_WRITE_SHARE, longPromptFactor } from "./domain/model-pricing";
 export {
   type ComplexityTier,
   configuredProviders,

@@ -5,7 +5,7 @@ import { SandboxAgentRunner } from "./sandbox-agent-runner";
 import { meterStream, SpendMeter } from "./spend-meter";
 
 /** One content block, as Claude Code 2.1.357 prints it: the output count is the one from the start. */
-const block = (id: string, content: object, model = "claude-opus-5-5") => ({
+const block = (id: string, content: object, model = "claude-opus-5-6") => ({
   type: "assistant",
   message: {
     ...{ id, model, role: "assistant", content: [content] },
@@ -41,13 +41,13 @@ describe("what a stopped call has used", () => {
     const spent = meterStream(printed).spent();
     expect(spent.inputTokens).toBe(242_000);
     expect(spent.outputTokens).toBe(1000 + 6 + 100);
-    // Opus: (1000 + 25,000 + 10,000) input tokens at $5 per million, twice, and 1,106 at $25.
-    expect(spent.costUsd).toBeCloseTo(0.36 + 0.0277, 3);
+    // Opus: (1000 + 25,000 + 5,000) input tokens at $4 per million, twice, and 1,106 at $20.
+    expect(spent.costUsd).toBeCloseTo(0.248 + 0.0221, 3);
   });
 
   test("the fullest answer says how full the context got, once the size of the window is known", () => {
     const meter = meterStream(printed);
-    const window = { "claude-opus-5-5": { contextWindow: 200_000 } };
+    const window = { "claude-opus-5-6": { contextWindow: 200_000 } };
     expect(meter.context(window)).toEqual({ cachedTokens: 200_000, contextPct: 60.5 });
     expect(meter.context()).toEqual({ cachedTokens: 200_000 });
   });
@@ -58,8 +58,24 @@ describe("what a stopped call has used", () => {
       meter.add(block("m1", text(400), model));
       return meter.spent().costUsd;
     };
-    expect(cost("claude-haiku-5-5")).toBeLessThan(cost("claude-sonnet-5-5"));
-    expect(cost("claude-sonnet-5-5")).toBeLessThan(cost("claude-opus-5-5"));
+    expect(cost("claude-haiku-5-5")).toBeLessThan(cost("claude-sonnet-5-6"));
+    expect(cost("claude-sonnet-5-6")).toBeLessThan(cost("claude-opus-5-6"));
+  });
+
+  test("a long prompt costs Haiku five times as much, and no other model more", () => {
+    const cost = (model: string, cached: number) => {
+      const meter = new SpendMeter();
+      const usage = { input_tokens: 0, output_tokens: 1_000_000, cache_creation_input_tokens: 0 };
+      const message = { id: "m1", model, content: [], usage };
+      meter.add({
+        type: "assistant",
+        message: { ...message, usage: { ...usage, cache_read_input_tokens: cached } },
+      });
+      return meter.spent().costUsd;
+    };
+    expect(cost("claude-haiku-5-5", 100_000)).toBeCloseTo(0.501, 4);
+    expect(cost("claude-haiku-5-5", 200_000)).toBeCloseTo(2.51, 4);
+    expect(cost("claude-opus-5-6", 200_000)).toBeCloseTo(20.04, 4);
   });
 
   test("nothing said is nothing spent", () => {
@@ -74,7 +90,7 @@ describe("a claude call without a last message", () => {
     expect(!res.ok && res.error).toMatchObject({
       ...{ kind: "timeout", usage: { inputTokens: 242_000, outputTokens: 1106 } },
     });
-    expect(!res.ok && res.error.usage.costUsd).toBeGreaterThan(0.38);
+    expect(!res.ok && res.error.usage.costUsd).toBeGreaterThan(0.26);
   });
 
   test("that ended early is a failure with its cost, never an answer", async () => {

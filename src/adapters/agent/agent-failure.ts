@@ -95,6 +95,9 @@ export function failure(
   if (aborted) return fail("aborted", "agent call aborted");
   if (c.result?.stop_reason === "refusal") return fail("refusal", "model refused");
   if (c.result?.stop_reason === "max_tokens") return fail("truncated", "output hit max tokens");
+  // Models after Claude 5.5 can end an answer whose form does not match the schema that was asked for.
+  if (c.result?.stop_reason === "schema_enforcement_failed")
+    return fail("schema", "the answer did not match its schema");
   switch (c.result?.subtype) {
     case "error_max_turns":
       return fail("max_turns", "reached max turns");

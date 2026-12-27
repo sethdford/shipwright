@@ -9,8 +9,8 @@ import type { Tier } from "./features";
  *   iterations) is the compute-optimal use of budget on easy items (Snell et al. 2024).
  * - Hard work gets parallel attempts with selection: parallel sampling pays on harder items, and
  *   only when a selector can pick the winner (CodeMonkeys 2025). Tournament mode is that selector.
- * - Every route names a model alias (config/models.json) and an explicit effort, because Opus 5.5
- *   defaults to medium (W2-11).
+ * - Every route names a model alias (config/models.json) and an explicit effort, because Opus and Sonnet 5.6
+ *   default to medium (W2-11).
  * - Only templates with plan and review stages are routed to (#241, #8742).
  * Budgets are per-run placeholders until the ledger has enough runs for p90 caps (W2-12).
  */

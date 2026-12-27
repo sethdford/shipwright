@@ -23,6 +23,7 @@ const FACT_KEYS = [
   "lockedTestConcern",
   "lockedTestsReplaced",
   "passedOnRerun",
+  "notRechecked",
 ] as const;
 
 export type ResumeFacts = Partial<Pick<PipelineState, (typeof FACT_KEYS)[number]>>;

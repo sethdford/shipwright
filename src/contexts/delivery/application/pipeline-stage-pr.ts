@@ -196,6 +196,16 @@ async function buildReceiptAndPrBody(
   return blockReason ? { body: fullBody, blockReason } : { body: fullBody };
 }
 
+/** Writes and seals a receipt for the commit as it is now. Returns why the change is blocked, if it is. */
+export async function writeReceipt(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<string | undefined> {
+  const cur = await ctx.ports.git.currentBranch(ctx.repoRoot);
+  const branch = state.branch || (cur.ok ? cur.value : "main");
+  return (await buildReceiptAndPrBody(state, branch, ctx)).blockReason;
+}
+
 /** Keyed by commit: a resumed run whose branch moved on since the first push has to push again. */
 async function pushRunBranch(runId: string, branch: string, ctx: StageContext) {
   const head = await ctx.ports.git.headSha(ctx.repoRoot);
@@ -239,5 +249,7 @@ export async function runPr(
     `${ctx.repoRoot}/.claude/pipeline-artifacts/pr-url.txt`,
     `${created.value.url}\n`,
   );
-  return ok({ updates: { prUrl: created.value.url, appProofStatus: curr.appProofStatus } });
+  // The receipt is new, so what held an earlier commit no longer counts.
+  const { appProofStatus } = curr;
+  return ok({ updates: { prUrl: created.value.url, appProofStatus, notRechecked: "" } });
 }
