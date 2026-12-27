@@ -81,6 +81,14 @@ function graphql({ git, argv }: ApiCall): ProcessResult {
 /** What a failed check prints. */
 export const CI_LOG = "error: a test file has to start with a comment that says what it tests";
 
+/** A log has colours, and gh prints those only when it is asked to: without the flag a steward is blind. */
+function jobLog({ argv }: ApiCall): ProcessResult {
+  const flag = "--allow-escape-sequences";
+  return argv.includes(flag)
+    ? okProc(`\u001b[31m${CI_LOG}\u001b[0m\n`)
+    : failProc(`the response contains terminal escape sequences; pass ${flag} to output it anyway`);
+}
+
 const none = () => json([]);
 const REPO = "^repos/[^/]+/[^/]+/";
 const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | null])[] = [
@@ -94,7 +102,7 @@ const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | nul
   ],
   [new RegExp(`${REPO}(?:code-scanning|dependabot)/alerts$`), none],
   [new RegExp(`${REPO}deployments$`), none],
-  [new RegExp(`${REPO}actions/jobs/\\d+/logs$`), () => okProc(`${CI_LOG}\n`)],
+  [new RegExp(`${REPO}actions/jobs/\\d+/logs$`), jobLog],
   [new RegExp(`${REPO}actions/workflows/ci.yml/runs$`), () => json({ workflow_runs: [] })],
   [/^user$/, () => json({ login: "tour", name: "Tour" })],
   [/^search\/issues$/, searchIssues],

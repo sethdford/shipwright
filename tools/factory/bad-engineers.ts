@@ -9,6 +9,7 @@ import {
   testFile,
 } from "./engineer";
 import type { Ci } from "./fake-github";
+import { CI_LOG } from "./gh-api";
 import type { ModelCall, ModelTurn } from "./model-server";
 
 const tokens = { input: 4000, output: 400 };
@@ -34,7 +35,7 @@ const headerBuilder = builder((f) => [
 
 /** Forgets a rule that only the project's CI checks, and follows it once a red check says so. */
 export const forgetfulEngineer = (call: ModelCall): ModelTurn =>
-  call.prompt.includes("failing CI check")
+  call.prompt.includes(CI_LOG)
     ? headerBuilder({ ...call, prompt: `${call.prompt}\nAdd reaches` })
     : goodEngineer(call);
 
