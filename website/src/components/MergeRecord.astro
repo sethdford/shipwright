@@ -1,6 +1,6 @@
 ---
 /** The merge record as numbers, reasons and one row per issue. Built from public data, ADR-0056. */
-import { OUTCOME_WORDS } from "../../../tools/record/summary";
+import { FRESH_WORDS, OUTCOME_WORDS } from "../../../tools/record/summary";
 import { mergeRecord as record } from "../record";
 
 const day = (iso: string) =>
@@ -19,6 +19,8 @@ const periods = record
       ["Last 30 days", record.last30Days],
       ["Last 7 days", record.last7Days],
       ...(record.harder.tried ? [["Harder issues, counted apart", record.harder]] : []),
+      // A file from before the fresh set has no such field.
+      ...(record.fresh?.tried ? [[FRESH_WORDS, record.fresh]] : []),
     ] as [string, typeof record.all][])
   : [];
 ---
@@ -100,6 +102,7 @@ const periods = record
                 <td class="issue">
                   <a href={`${repo}/issues/${r.issue}`}>#{r.issue}</a> {r.title}
                   {r.group === "harder" && " (harder)"}
+                  {r.fresh && " (fresh set)"}
                   {r.pieces && (
                     <span class="why">
                       Split into small issues:
