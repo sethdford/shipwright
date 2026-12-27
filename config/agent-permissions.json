@@ -116,16 +116,21 @@
         "~/.asdf",
         "~/.bun/bin",
         "~/.bun/install",
+        "~/.cache/go-build",
         "~/.cargo/bin",
         "~/.cargo/git",
         "~/.cargo/registry",
         "~/.deno/bin",
         "~/.fnm",
+        "~/.gradle/caches",
+        "~/.gradle/wrapper",
         "~/.local/bin",
         "~/.local/share/fnm",
         "~/.local/share/mise",
         "~/.local/share/pnpm",
         "~/.local/share/uv",
+        "~/.m2/repository",
+        "~/.m2/wrapper",
         "~/.npm-global",
         "~/.nvm",
         "~/.pyenv",
@@ -136,7 +141,21 @@
         "~/go/bin",
         "~/go/pkg",
         "~/Library/Application Support/fnm",
+        "~/Library/Caches/go-build",
         "~/Library/pnpm"
+      ],
+      "allowWrite": [
+        "~/.cache/go-build",
+        "~/.gradle/.tmp",
+        "~/.gradle/build-scan-data",
+        "~/.gradle/caches",
+        "~/.gradle/daemon",
+        "~/.gradle/native",
+        "~/.gradle/notifications",
+        "~/.gradle/workers",
+        "~/.gradle/wrapper/dists",
+        "~/.m2/repository",
+        "~/Library/Caches/go-build"
       ]
     }
   }

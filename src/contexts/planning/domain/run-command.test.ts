@@ -19,8 +19,13 @@ describe("deriveTemplate", () => {
     ["pytest -q", ["pytest", "-q", "{file}"]],
     ["python -m pytest", ["python", "-m", "pytest", "{file}"]],
     ["npm test", ["npm", "test", "--", "{file}"]],
-    ["go test ./...", ["go", "test", "-count=1", "{dir}"]],
+    ["go test ./...", ["go", "test", "-count=1", "-run={tests}", "{dir}"]],
     ["cargo test", ["cargo", "test", "--test", "{stem}"]],
+    ["cargo test --no-fail-fast", ["cargo", "test", "--test", "{stem}"]],
+    [
+      "./mvnw -B test",
+      ["./mvnw", "-B", "-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"],
+    ],
     ["make test", null],
     ["bun run test", null],
     ["npm test && rm -rf /", null],
@@ -31,6 +36,14 @@ describe("deriveTemplate", () => {
 });
 
 describe("renderRun", () => {
+  test("runs only the tests of a Go file, not the others of its package", () => {
+    const go = ["go", "test", "-run={tests}", "{dir}"];
+    const file =
+      "package a\n\nfunc TestAC1(t *testing.T) {\n}\n\nfunc help() {}\nfunc TestAC2_more(t *testing.T) {}\n";
+    expect(renderRun(go, "a/x_test.go", file)[2]).toBe("-run=^(TestAC1|TestAC2_more)$");
+    expect(renderRun(go, "a/x_test.go", "package a\n")[2]).toBe("-run=.");
+  });
+
   test("fills file, dir and stem", () => {
     expect(renderRun(["x", "{file}", "{dir}", "{stem}"], "pkg/auth/token_test.go")).toEqual([
       "x",

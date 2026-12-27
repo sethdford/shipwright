@@ -66,7 +66,7 @@ GitHub issue
 
 ### Prerequisites
 
-- **[Bun](https://bun.sh) 1.2.19+**, `git` and `jq`
+- **[Bun](https://bun.sh) 1.2.19+**, `git` 2.40+ and `jq`
 - **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** (`claude`) and the **[GitHub CLI](https://cli.github.com)** (`gh`, authenticated)
 - **Optional:** `z3` (live proofs), `tmux` (watch agents in panes), PostgreSQL 16 (multi-machine mode), Rust and Lean 4 (the machine-level verifiers)
 
@@ -202,7 +202,7 @@ bun run pack:verify      # clean-room package install, dashboard and Z3 proofs
 ## Documentation
 
 - **Website and guides:** [sethdford.github.io/shipwright](https://sethdford.github.io/shipwright/) · [`llms.txt`](https://sethdford.github.io/shipwright/llms.txt)
-- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0089)
+- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0090)
 - **CLI and environment switches:** [`docs/reference/cli.md`](docs/reference/cli.md) · [`docs/reference/switches.md`](docs/reference/switches.md)
 - **Operations and security:** [`docs/safety-runbook.md`](docs/safety-runbook.md) · [`docs/dashboard-exposure.md`](docs/dashboard-exposure.md) · [`SECURITY.md`](SECURITY.md)
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md)

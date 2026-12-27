@@ -48,6 +48,8 @@ const NO_TESTS = anyOf(
 
 /** Checked in order; the first match decides. */
 const FAILURE_RULES: readonly Rule[] = [
+  // Go says this only after everything compiled. What the program under test logged proves nothing.
+  [/^\s*--- FAIL: /m, "assertion"],
   [
     anyOf(
       [
@@ -129,6 +131,30 @@ function matchLine(re: RegExp, output: string): string | undefined {
   return line.trim().slice(0, 300);
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: removes terminal colours
+const COLOURS = /\x1b\[[0-9;]*m/g;
+
+/**
+ * Many Gradle projects write a coverage report after every test run, and the build fails when that cannot be
+ * made, though each test passed. True when a test task ran and the reports of its own module are all that failed.
+ */
+function onlyCoverageReportFailed(output: string): boolean {
+  const lines = output.replace(COLOURS, "").split(/\r?\n/);
+  const problems = lines.flatMap((l, i) =>
+    l === "* What went wrong:" ? [lines[i + 1] ?? ""] : [],
+  );
+  const modules = problems.map(
+    (p) => /^Execution failed for task '(\S*:)jacoco\w*Report'\.$/.exec(p)?.[1],
+  );
+  const tested = (module: string | undefined): boolean =>
+    module !== undefined &&
+    lines.some((l) => l.startsWith(`> Task ${module}`) && /[:\w][tT]est$/.test(l));
+  return modules.length > 0 && modules.every(tested);
+}
+
+const failed = (run: RunOutcome): boolean =>
+  run.exitCode !== 0 && !onlyCoverageReportFailed(run.output);
+
 /** True when the run names this test: its file name or one of its criterion ids. */
 export function mentionsTest(output: string, path: string, criteria: readonly string[]): boolean {
   const base = path.slice(path.lastIndexOf("/") + 1);
@@ -142,7 +168,7 @@ export function redVerdict(run: RunOutcome, path: string, criteria: readonly str
   if (run.timedOut) return { ok: false, reason: "timeout" };
   const noTests = matchLine(NO_TESTS, run.output);
   if (noTests !== undefined) return { ok: false, reason: "no_tests", evidence: noTests };
-  if (run.exitCode === 0) return { ok: false, reason: "passed" };
+  if (!failed(run)) return { ok: false, reason: "passed" };
   for (const [re, reason] of FAILURE_RULES) {
     const evidence = matchLine(re, run.output);
     if (evidence === undefined) continue;
@@ -167,7 +193,7 @@ export function greenVerdict(run: RunOutcome): RunVerdict {
   if (run.timedOut) return { ok: false, reason: "timeout" };
   const noTests = matchLine(NO_TESTS, run.output);
   if (noTests !== undefined) return { ok: false, reason: "no_tests", evidence: noTests };
-  if (run.exitCode !== 0) {
+  if (failed(run)) {
     const first = FAILURE_RULES.map(([re]) => matchLine(re, run.output)).find(
       (l) => l !== undefined,
     );

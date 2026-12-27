@@ -157,7 +157,7 @@ async function runLocked(
 ): Promise<TestRun[]> {
   const runs: TestRun[] = [];
   for (const t of lock.tests) {
-    const run = await runOne(t.path, lock.template, timeoutMs, ports.exec);
+    const run = await runOne(t.path, lock.template, timeoutMs, ports);
     runs.push({
       path: run.path,
       argv: run.argv,

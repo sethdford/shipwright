@@ -35,8 +35,9 @@ DESCRIPTION
 
 OPTIONS
   --test-cmd CMD   The project's test command; a per-file command is derived from it when its shape is
-                   known (bun test, vitest, jest, pytest, go test, cargo test, npm test, ...).
-  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem}).
+                   known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
+  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
+                   {tests} for a pattern of the file's Go tests).
   --integrity      enforce (default): a blocking finding fails the gate. warn: report only.
   --timeout SEC    Per test file (default 300).
 

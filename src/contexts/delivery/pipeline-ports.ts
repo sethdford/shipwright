@@ -8,6 +8,7 @@ import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { StageFailure, StageUsage } from "./domain/stage-usage";
 import type { WorkTier } from "./domain/team-planner";
+import type { PipelineFormatPort } from "./format-port";
 import type { LessonRunRef, RunLessonsPort } from "./lesson-ports";
 import type { AgentCostRecorder, BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { PatchHandoffPort } from "./patch-handoff-port";
@@ -17,6 +18,7 @@ import type { SecondReviewer } from "./review-ports";
 import type { RunPulsePort } from "./run-pulse-port";
 
 export type * from "./deploy-ports";
+export type * from "./format-port";
 export type * from "./patch-handoff-port";
 export type * from "./proof-ports";
 export type * from "./review-ports";
@@ -89,7 +91,7 @@ export interface DeliveryGithubWriter {
   ): Promise<Result<WriteOutcome, AdapterError>>;
 }
 
-export interface PipelineGitPort {
+export interface PipelineGitPort extends PipelineFormatPort {
   isGitRepo(cwd: string): Promise<boolean>;
   repoRoot(cwd: string): Promise<Result<string, AdapterError>>;
   currentBranch(cwd: string): Promise<Result<string, AdapterError>>;
@@ -99,9 +101,6 @@ export interface PipelineGitPort {
   branchExists?(cwd: string, branch: string): Promise<boolean>;
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
-  /** The repo's own formatter (`format`) and test-file rules (`arch:tests <file...>`), or "". */
-  detectFormatCmd?(cwd: string): Promise<string>;
-  detectTestRulesCmd?(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
   /** What the base branch resolves to here; null when it does not exist, so nothing can be compared. */
   resolveBase?(cwd: string, baseBranch: string): Promise<string | null>;

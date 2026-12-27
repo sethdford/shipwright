@@ -38,6 +38,18 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     expect(out.some((l) => l.includes("Formatted the change with `bun run format`"))).toBe(true);
   });
 
+  test("files that the change does not touch are put back", async () => {
+    const { env, ran } = withFormatter("npm run format", true);
+    const putBack: string[] = [];
+    env.ports.git.filesUnlike = async () =>
+      ran.length === 0 ? ["src/a.ts"] : ["README.md", "src/a.ts", "src/b.ts"];
+    env.ports.git.putBack = async (_cwd, files) => {
+      putBack.push(...files);
+    };
+    await runPipelineCommand(startArgs(), env.ports, () => {});
+    expect(putBack).toEqual(["README.md", "src/b.ts"]);
+  });
+
   test("a formatter that fails is reported and the change goes on", async () => {
     const { env, ran } = withFormatter("bun run format", false);
     const out: string[] = [];

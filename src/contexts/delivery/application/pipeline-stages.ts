@@ -17,6 +17,7 @@ import { buildWithObjection } from "./pipeline-build-objection";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { keepBuildEvidence } from "./pipeline-evidence";
+import { formatCandidate } from "./pipeline-format";
 import { buildSubtasksFirst } from "./pipeline-frontier-build";
 import { passesHiddenTests } from "./pipeline-hidden-tests";
 import { describeRepair } from "./pipeline-lessons";
@@ -39,9 +40,6 @@ export type { StageContext, StageOutcome };
 
 const AGENT_TIMEOUT_MS = 600_000;
 const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
-const FORMAT_TIMEOUT_MS = 300_000;
-/** Lines of a failed formatter's output kept in the log, so a retro can see why it failed. */
-const FORMAT_TAIL_LINES = 12;
 
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
   const sections = [`Goal: ${state.goal}`];
@@ -145,7 +143,7 @@ async function runSingleCandidate(
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
   }
-  await formatCandidate(ctx, cloneRes.value);
+  await formatCandidate(ctx, cloneRes.value, b.baseSha);
   let passed = true;
   if (verifyInsideClone && b.testCmd.trim()) {
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
@@ -161,21 +159,6 @@ async function runSingleCandidate(
     usage: addUsage(built.value, {}),
     output: built.value.output,
   });
-}
-
-/**
- * Runs the repository's own formatter on the candidate before its patch is judged. Agents left
- * unsorted imports twice in a row (#9205, #9222); CI's lint failed, the steward had to fix it, and a
- * PR the steward fixed always waits for a person. A formatter that fails changes nothing here.
- */
-async function formatCandidate(ctx: StageContext, dir: string): Promise<void> {
-  const cmd = (await ctx.ports.git.detectFormatCmd?.(dir)) ?? "";
-  if (!cmd) return;
-  const r = await ctx.ports.commands.run(cmd, dir, FORMAT_TIMEOUT_MS);
-  if (r.ok && r.value.passed) return ctx.emit(`  Formatted the change with \`${cmd}\``);
-  ctx.emit(`  ⚠ \`${cmd}\` failed; the change goes on as it is`);
-  const why = r.ok ? r.value.tail : r.error.message;
-  for (const line of why.trim().split("\n").slice(-FORMAT_TAIL_LINES)) ctx.emit(`    ${line}`);
 }
 
 async function runTournamentCandidates(

@@ -7,7 +7,7 @@ import type { ModelCall, ModelTurn } from "../model-server";
 import type { ForeignCase } from "./cases";
 import { goldPatch } from "./project";
 
-interface Acceptance {
+export interface Acceptance {
   readonly path: string;
   readonly test: string;
   /** What an engineer types to run it in the agent's sandbox. */
@@ -112,11 +112,16 @@ func TestAC1SuggestInSubcommands(t *testing.T) {
 
 const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``;
 
-function acceptance(c: ForeignCase): string {
-  const known = ACCEPTANCE[c.name];
-  if (!known) throw new Error(`${c.name} has no acceptance test to rehearse with`);
+/** Everything that the engineer knows about a fix before it starts. */
+export interface KnownFix {
+  readonly title: string;
+  readonly patch: string;
+  readonly acceptance: Acceptance;
+}
+
+function acceptance({ title, acceptance: known }: KnownFix): string {
   const manifest = {
-    criteria: [{ id: "AC-1", text: c.title }],
+    criteria: [{ id: "AC-1", text: title }],
     tests: [{ path: known.path, criteria: ["AC-1"] }],
     ...(known.runOne ? { run: known.runOne } : {}),
   };
@@ -127,12 +132,12 @@ function acceptance(c: ForeignCase): string {
 }
 
 /** What it types in the build: the fix, a run of the tests, a commit of the files the fix names. */
-export function buildSteps(c: ForeignCase, patch = goldPatch(c)): readonly string[] {
+export function buildSteps({ title, patch, acceptance: { run } }: KnownFix): readonly string[] {
   const files = [...patch.matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map((m) => `'${m[1]}'`);
   return [
-    `git apply --whitespace=nowarn <<'GOLD_PATCH'\n${patch.trimEnd()}\nGOLD_PATCH`,
-    `${ACCEPTANCE[c.name]?.run} > .git/tried.log 2>&1; echo "tests ended with $?"; tail -15 .git/tried.log`,
-    `git add ${files.join(" ")} && git commit -q -m "fix: ${c.title.replaceAll(/["$`]/g, "")}"`,
+    `git apply --whitespace=nowarn <<'GOLD_PATCH'\n${patch.replace(/\n+$/, "")}\nGOLD_PATCH`,
+    `${run} > .git/tried.log 2>&1; echo "tests ended with $?"; tail -15 .git/tried.log`,
+    `git add ${files.join(" ")} && git commit -q -m "fix: ${title.replaceAll(/["$`]/g, "")}"`,
   ];
 }
 
@@ -146,14 +151,20 @@ const PLAN = `# Plan
 `;
 
 export function rehearse(c: ForeignCase): (call: ModelCall) => ModelTurn {
-  const steps = buildSteps(c);
+  const known = ACCEPTANCE[c.name];
+  if (!known) throw new Error(`${c.name} has no acceptance test to rehearse with`);
+  return knowsTheFix({ title: c.title, patch: goldPatch(c), acceptance: known });
+}
+
+export function knowsTheFix(fix: KnownFix): (call: ModelCall) => ModelTurn {
+  const steps = buildSteps(fix);
   const tokens = { input: 4000, output: 400 };
   const say = (text: string): ModelTurn => ({ text, tokens });
   const verdict = { approved: true, summary: "read it", checksRun: ["tests"], defects: [] };
   return (call) => {
     switch (roleOf(call.prompt)) {
       case "acceptance":
-        return say(acceptance(c));
+        return say(acceptance(fix));
       case "plan":
       case "design":
         return say(PLAN);

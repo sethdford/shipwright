@@ -145,6 +145,15 @@ if [[ "$KIND" != "none" ]]; then
     mkdir -p "$T/fresh-home"
     rc=0; (cd "$SB" && export HOME="$T/fresh-home" && SW_TEST_JAIL="$SB" gate_run 'case "$(uname -s)" in Darwin) exit 0 ;; esac; mkdir "$HOME/.cache/go-build"') || rc=$?
     assert_eq "jailed ($KIND): a build cache can be made in a fresh home" "0" "$rc"
+    # Container images put the caches elsewhere and say so in these variables.
+    rc=0; (cd "$SB" && export GOCACHE="$T/moved/go-build" && SW_TEST_JAIL="$SB" gate_run 'echo x > "$GOCACHE/x"') || rc=$?
+    assert_eq "jailed ($KIND): a build cache that GOCACHE names can be written" "0" "$rc"
+    # Gradle locks its wrapper and writes its daemon's log on every start; its init.d stays closed.
+    mkdir -p "$T/moved/gradle/init.d"
+    rc=0; (cd "$SB" && export GRADLE_USER_HOME="$T/moved/gradle" && SW_TEST_JAIL="$SB" gate_run 'cd "$GRADLE_USER_HOME" && touch wrapper/dists/x.lck daemon/log caches/x') || rc=$?
+    assert_eq "jailed ($KIND): Gradle's own folders can be written" "0" "$rc"
+    (cd "$SB" && export GRADLE_USER_HOME="$T/moved/gradle" && SW_TEST_JAIL="$SB" gate_run 'touch "$GRADLE_USER_HOME/init.d/x"') 2>/dev/null || true
+    expect_fail "jailed ($KIND): Gradle's init scripts cannot be written" test -e "$T/moved/gradle/init.d/x"
     # The executable form used by `shipwright acceptance` is jailed the same way.
     (cd "$SB" && SW_TEST_JAIL="$SB" bash "$SCRIPT_DIR/lib/test-gate-exec.sh" bash -c 'echo x > "$1"' _ "$T/trusted/escaped2.txt") 2>/dev/null || true
     expect_fail "jailed ($KIND): test-gate-exec.sh cannot write into the checkout" test -e "$T/trusted/escaped2.txt"

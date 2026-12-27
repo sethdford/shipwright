@@ -180,6 +180,16 @@ export class ShellPipelinePreflight implements PipelinePreflightPort {
         return err({ kind: "failed", message: `Required tool not found on PATH: ${bin}` });
       }
     }
-    return ok(undefined);
+    return this.gitIsNewEnough();
+  }
+
+  /** An older git fails only in the middle of a run, and then as "the acceptance test writer failed". */
+  private async gitIsNewEnough(): Promise<Result<void, AdapterError>> {
+    const argv = ["git", "--version"];
+    const { stdout } = await runOrFail(this.runner, { argv, env: this.env, timeoutMs: 10_000 });
+    const [, major, minor] = /(\d+)\.(\d+)/.exec(stdout) ?? [];
+    if (!major || Number(major) > 2 || (major === "2" && Number(minor) >= 40)) return ok(undefined);
+    const message = `git 2.40 or newer is needed, and this is ${major}.${minor}. Debian 12 ships 2.39.`;
+    return err({ kind: "failed", message });
   }
 }

@@ -107,7 +107,7 @@ export async function verifyRed(opts: RunOptions, ports: AcceptancePorts): Promi
     }
     for (const c of untracedCriteria(t, content.value))
       problems.push(`${t.path}: never mentions ${c}`);
-    const run = await runOne(t.path, chosen.template, opts.timeoutMs, ports.exec);
+    const run = await runOne(t.path, chosen.template, opts.timeoutMs, ports);
     runs.push({ ...run, verdict: redVerdict(run.outcome, t.path, t.criteria) });
   }
   const ok = problems.length === 0 && runs.every((r) => r.verdict.ok);
@@ -118,15 +118,16 @@ export async function runOne(
   path: string,
   template: RunTemplate,
   timeoutMs: number,
-  exec: TestExecutor,
+  ports: Pick<AcceptancePorts, "exec" | "ws">,
 ): Promise<{
   path: string;
   argv: readonly string[];
   tail: string;
   outcome: { exitCode: number; timedOut: boolean; output: string };
 }> {
-  const argv = renderRun(template, path);
-  const r = await exec.run(argv, timeoutMs);
+  const content = await ports.ws.readText(path);
+  const argv = renderRun(template, path, content.ok ? content.value : "");
+  const r = await ports.exec.run(argv, timeoutMs);
   const output = `${r.stdout}\n${r.stderr}`;
   return {
     path,

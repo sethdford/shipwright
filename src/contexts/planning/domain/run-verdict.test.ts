@@ -92,3 +92,27 @@ describe("greenVerdict", () => {
     expect(greenVerdict(run(0, "", true))).toMatchObject({ reason: "timeout" });
   });
 });
+
+describe("a Gradle test whose coverage report cannot be made", () => {
+  const report =
+    "* What went wrong:\nExecution failed for task ':a:jacocoTestReport'.\n> No cached version of org.jacoco.ant";
+  const run = (output: string) => ({ exitCode: 1, timedOut: false, output });
+  const green = (output: string) => greenVerdict(run(output)).ok;
+
+  test("passed, before and after the change", () => {
+    const output = `> Task :a:test\n\n  18 passing (38.4s)\n\n${report}`;
+    expect(green(output)).toBe(true);
+    expect(redVerdict(run(output), "a/src/test/java/ATest.java", []).reason).toBe("passed");
+  });
+
+  test("did not pass when it failed, did not run, or something else failed too", () => {
+    const failing =
+      "* What went wrong:\nExecution failed for task ':a:test'.\n> There were failing tests.";
+    expect(green(`> Task :a:test FAILED\n${failing}\n${report}`)).toBe(false);
+    expect(green(`> Task :a:test\n${failing}\n${report}`)).toBe(false);
+    expect(green(report)).toBe(false);
+    expect(green(`> Task :b:test\n${report}`)).toBe(false);
+    expect(green(`> Task :a:test SKIPPED\n${report}`)).toBe(false);
+    expect(green("> Task :a:test\nBUILD FAILED")).toBe(false);
+  });
+});
