@@ -45,3 +45,23 @@ test("a gh failure is returned, classified", async () => {
   const r = await new GhOpenIssues(runner).open();
   expect(!r.ok && r.error.kind).toBe("transient");
 });
+
+test("lists what the CI bot filed under a label, and nothing that a person wrote", async () => {
+  const row = { body: "b", createdAt: "2026-12-23T10:00:00Z", closedAt: null, stateReason: "" };
+  const bot = { login: "app/github-actions" };
+  const rows = [
+    { ...row, author: bot },
+    { ...row, author: bot, closedAt: "2026-12-24T10:00:00Z", stateReason: "NOT_PLANNED" },
+    { ...row, author: { login: "seth" } },
+  ];
+  const runner = listing(JSON.stringify(rows));
+  const { createdAt } = row;
+  expect(await new GhOpenIssues(runner).filed("retro")).toEqual({
+    ok: true,
+    value: [
+      { body: "b", createdAt, closedAt: null, declined: false },
+      { body: "b", createdAt, closedAt: "2026-12-24T10:00:00Z", declined: true },
+    ],
+  });
+  expect(runner.calls[0]?.argv).toContain("retro");
+});

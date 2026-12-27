@@ -97,6 +97,7 @@ function sandbox(env: TestEnv, fx: Fixture): Sandbox {
   const open = { number: 42, state: "OPEN", labels: [] };
   writeFileSync(join(work, "issue.json"), JSON.stringify({ ...open, ...fx.issue }));
   symlinkSync(join(REPO, "scripts/lib"), join(work, "scripts/lib"));
+  symlinkSync(join(REPO, "scripts/ci/kept-run.sh"), join(work, "scripts/ci/kept-run.sh"));
   writeExec(join(work, "scripts/ci/pipeline-active.sh"), "#!/usr/bin/env bash\necho false\n");
   const calls = join(work, "calls.txt");
   writeFileSync(calls, "");

@@ -103,6 +103,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0087](0087-a-pull-request-that-the-steward-changed-is-checked-again.md) | After a fix round the tests, review and audit run again on the new commit, so a new receipt can satisfy the unchanged merge rule | accepted | Delivery |
 | [0088](0088-engines-judge-records-that-a-project-makes.md) | Contract, hardware and firmware code is checked in every run, four checks judge a record that the project prints, and the other v19 engines stay out for a stated reason | accepted | Quality, Delivery |
 | [0089](0089-a-retry-goes-on-where-the-run-stopped.md) | A retry after the pull request goes on with that run, on a new machine and with the Shipwright of today; auto-retry names the cause that the pipeline gave | accepted | Delivery, Platform |
+| [0091](0091-a-fixed-fault-restarts-what-it-stopped.md) | A fault in Shipwright that stopped a run and is fixed starts that run again, once for each fix, and the retro looks every three hours | accepted | Learning, Platform |
 
 ## How the records fit together
 

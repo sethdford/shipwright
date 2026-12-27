@@ -16,6 +16,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
 - A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
+- When a fault in Shipwright that stopped a run is fixed, the stopped issue runs again by itself, once for each fix. The run retro looks every three hours, and files nothing for a cause that is already fixed or that you closed as not planned (ADR-0091).
 
 ### Changed
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.

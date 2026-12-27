@@ -361,6 +361,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0087 A pull request that the steward changed is checked again](adr/0087-a-pull-request-that-the-steward-changed-is-checked-again.md)
 - [0088 The engines that can judge a real change run in `compound_quality`](adr/0088-engines-judge-records-that-a-project-makes.md)
 - [0089 A retry goes on where the run stopped](adr/0089-a-retry-goes-on-where-the-run-stopped.md)
+- [0091 A fixed fault restarts what it stopped](adr/0091-a-fixed-fault-restarts-what-it-stopped.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

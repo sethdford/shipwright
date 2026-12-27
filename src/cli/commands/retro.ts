@@ -10,6 +10,7 @@ const RETRO_LABEL = "retro";
 function retroFiler(ctx: CommandContext): RetroFilePorts {
   const daemon = ctx.daemon();
   return {
+    earlier: () => daemon.safety.issues.filed(RETRO_LABEL),
     queue: daemon.durability.queue,
     intake: (title) => checkIntake(daemon.safety, title, RETRO_LABEL, MAX_OPEN_RETRO),
     createIssue: (fence, key, input) => daemon.githubWriter.createPatrolIssue(fence, key, input),
