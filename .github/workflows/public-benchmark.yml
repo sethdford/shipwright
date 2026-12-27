@@ -54,6 +54,12 @@ jobs:
           npm install -g @anthropic-ai/claude-code@2.1.358
           pipx install harbor==0.31.0
 
+      # Tools of the runner that no task uses: a compiled project can take 20 GB.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+
       - name: Get this part's tasks
         id: tasks
         env:

@@ -5,7 +5,7 @@
  *
  * It can be started again with the same jobs folder: a try that has a valid result is not repeated.
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { CONTESTANTS, type ContestantName, runTry } from "./harbor";
@@ -37,11 +37,16 @@ export interface RunPorts {
   play(slot: Slot): Promise<Trial | null>;
   done(slot: Slot): Trial | null;
   now(): number;
+  freeGb(): number;
   say(line: string): void;
 }
 
 /** A try that something else broke is made again, but not for ever: a task may break every time. */
 const ATTEMPTS = 3;
+/** A compiled project can take 20 GB, and a contestant must not fail because the disk was full before it began. */
+const ROOM_GB = 25;
+/** A try whose cost nobody knows still counts against the budget. */
+const UNKNOWN_COST_USD = 5;
 /** What Harbor calls it, for both contestants. */
 const REFUSED = "ApiUsageLimitError";
 
@@ -64,8 +69,9 @@ export async function playAll(
     for (let attempt = 1; attempt <= ATTEMPTS && outcome === "invalid"; attempt++) {
       if (spent >= limits.budgetUsd) return `the budget of $${limits.budgetUsd} is spent`;
       if (ports.now() >= limits.deadlineMs) return "the time is up";
+      if (ports.freeGb() < ROOM_GB) return `the disk has less than ${ROOM_GB} GB left`;
       const trial = await ports.play(slot);
-      spent += trial?.costUsd ?? 0;
+      spent += trial?.costUsd ?? UNKNOWN_COST_USD;
       ports.say(lineFor(slot, trial));
       if (trial?.ended === REFUSED) return "the model account refused more work";
       outcome = trial?.outcome ?? "invalid";
@@ -96,6 +102,10 @@ async function main(): Promise<number> {
     },
     done: (s) => trialsIn(join(jobs, nameOf(s)))[0] ?? null,
     now: Date.now,
+    freeGb: () => {
+      const disk = statfsSync(folder);
+      return (disk.bavail * disk.bsize) / 1e9;
+    },
     say: console.log,
   });
   console.log(stopped ? `Stopped early: ${stopped}. Start it again to go on.` : "All tries done.");

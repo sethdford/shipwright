@@ -17,13 +17,24 @@ function playing(answers: readonly (Trial | null)[], done: (s: Slot) => Trial | 
       played.push(`${s.task} ${s.contestant} ${s.n}`);
       return answers[Math.min(played.length, answers.length) - 1] ?? null;
     },
-    ...{ done, now: () => 0, say: () => {} },
+    ...{ done, now: () => 0, freeGb: () => 100, say: () => {} },
   };
   return { played, ports };
 }
 const LIMITS = { budgetUsd: 100, deadlineMs: 1 };
 
 describe("playAll", () => {
+  test("starts nothing on a full disk, and counts a try of unknown cost", async () => {
+    const full = playing([trial()]);
+    const stopped = await playAll(slotsFor(["a"], 1), LIMITS, { ...full.ports, freeGb: () => 3 });
+    expect(stopped).toContain("disk");
+    expect(full.played).toEqual([]);
+    const unknown = playing([trial({ costUsd: null })]);
+    const limits = { ...LIMITS, budgetUsd: 4 };
+    expect(await playAll(slotsFor(["a"], 1), limits, unknown.ports)).toContain("budget");
+    expect(unknown.played).toHaveLength(1);
+  });
+
   test("gives both contestants every task, and lets them take turns at going first", async () => {
     const { played, ports } = playing([trial()]);
     expect(await playAll(slotsFor(["a", "b"], 1), LIMITS, ports)).toBeNull();
