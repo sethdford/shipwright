@@ -105,7 +105,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0089](0089-a-retry-goes-on-where-the-run-stopped.md) | A retry after the pull request goes on with that run, on a new machine and with the Shipwright of today; auto-retry names the cause that the pipeline gave | accepted | Delivery, Platform |
 | [0090](0090-half-the-commands-and-the-same-results.md)     | Commands that no run uses are removed                                                                                                                                    | accepted | Platform          |
 | [0091](0091-a-fixed-fault-restarts-what-it-stopped.md) | A fault in Shipwright that stopped a run and is fixed starts that run again, once for each fix, and the retro looks every three hours | accepted | Learning, Platform |
-| [0092](0092-a-public-benchmark-with-its-rules-written-first.md) | Shipwright and plain Claude Code play one month of SWE-rebench by rules written before the first run, and the result is published either way | accepted | Quality |
+| [0093](0093-a-public-benchmark-with-its-rules-written-first.md) | Shipwright and plain Claude Code play one month of SWE-rebench by rules written before the first run, and the result is published either way | accepted | Quality |
 
 ## How the records fit together
 

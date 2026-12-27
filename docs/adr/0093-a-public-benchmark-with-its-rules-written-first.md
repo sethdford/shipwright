@@ -1,4 +1,4 @@
-# 0092. A public benchmark with its rules written first
+# 0093. A public benchmark with its rules written first
 
 Status: accepted
 Date: 2026-12-27

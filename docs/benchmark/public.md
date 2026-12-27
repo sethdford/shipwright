@@ -2,7 +2,7 @@
 
 Does Shipwright solve more real issues than Claude Code by itself, and what does a solved issue cost? This page holds
 the rules. They were written before any run with a real model, and every result is published by them, also when
-Shipwright loses. Why it is done this way: [ADR-0092](../adr/0092-a-public-benchmark-with-its-rules-written-first.md).
+Shipwright loses. Why it is done this way: [ADR-0093](../adr/0093-a-public-benchmark-with-its-rules-written-first.md).
 
 **Status: no measured run yet.** Results will stand at the end of this page.
 
