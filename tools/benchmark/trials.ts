@@ -51,6 +51,8 @@ function outcomeOf(r: Result): Outcome {
   // run-task.sh always says how the run ended. When it did not, the script itself broke.
   if (broke && r.agent_info.name === "shipwright" && !r.agent_result?.metadata?.ended)
     return "invalid";
+  // Harbor sees by itself that plain Claude Code could not reach the model. Here run-task.sh says it.
+  if (r.agent_result?.metadata?.ended === "model_unreachable") return "invalid";
   const reward = r.verifier_result?.rewards?.reward;
   if (reward === undefined) return "invalid";
   if (reward === 1) return "solved";

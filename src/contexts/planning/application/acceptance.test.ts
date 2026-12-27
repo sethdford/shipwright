@@ -137,6 +137,19 @@ describe("acceptance workflow", () => {
     expect(exec.calls.map((argv) => argv[2])).toEqual([PATH, "tests/more.test.ts"]);
   });
 
+  test("a monorepo's own test script cannot run one file, so the writer's command does", async () => {
+    const { ws, artifacts, exec, ports } = setup();
+    ws.files.set("package.json", '{"scripts":{"test":"turbo test"}}');
+    const run = ["pnpm", "exec", "vitest", "run", "--root", "packages/core", "{file}"];
+    const tests = [{ path: PATH, criteria: ["AC-1"] }];
+    const manifest = { criteria: [{ id: "AC-1", text: "rejects" }], tests, run };
+    artifacts.files.set("/a/m.json", JSON.stringify(manifest));
+    ws.files.set(PATH, TEST_SRC);
+    const opts = { manifestPath: "/a/m.json", testCmd: "pnpm test", timeoutMs: 1000 };
+    await verifyRed(opts, ports);
+    expect(exec.calls[0]).toEqual([...run.slice(0, -1), PATH]);
+  });
+
   test("materialize refuses to overwrite an existing file and writes nothing", async () => {
     const { ws, ports } = setup();
     ws.files.set(PATH, "old");

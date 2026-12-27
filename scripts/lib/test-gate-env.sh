@@ -160,6 +160,9 @@ sw_test_gate_scrub() {
         return 1
     fi
     export SHIPWRIGHT_IN_TEST_GATE=1
+    # pnpm 11 installs again before a script when the checkout is newer than its packages, as in every
+    # fresh copy. The jail has no network and a closed package store, so the script would never start.
+    export pnpm_config_verify_deps_before_run=false
     export CURL_HOME=/nonexistent/sw-no-curl-home \
         NETRC=/nonexistent/sw-no-netrc \
         SSH_AUTH_SOCK=""

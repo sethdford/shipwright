@@ -129,6 +129,7 @@ function gradleProblems(lines: readonly string[]): readonly string[] {
 const UNNAMED = "(no test named)";
 /** A file that could not run on the base either had no test there that this change could break. */
 const UNRUN = "(could not run)";
+export const couldNotRun = (name: string): boolean => name.endsWith(` > ${UNRUN}`);
 
 function goNames(lines: readonly string[]): readonly string[] {
   const names: string[] = [];

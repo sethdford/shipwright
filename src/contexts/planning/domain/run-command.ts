@@ -199,6 +199,27 @@ function isFileRunner(words: readonly string[]): boolean {
   return a === "deno" && b === "test";
 }
 
+const PACKAGE_SCRIPT = /^(?:npm|pnpm|yarn)(?: run)? test\b/;
+const WORKSPACE_TOOLS = [
+  /\b(?:turbo|nx|lerna|rush|wireit|concurrently|npm-run-all)\b/,
+  /\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\s(?:-r|-ws|-C|--recursive|--filter|--parallel)\b/,
+  /\b(?:npm|pnpm|yarn|bun)\b[^&|;]*\s(?:--cwd|--prefix|--workspaces?|workspaces?)\b/,
+];
+
+/**
+ * Whether `testCmd` starts a package.json script that passes the work on to the packages of a monorepo.
+ * Such a script takes the name of a file for one of its own tasks, so nothing can be derived from it.
+ */
+export function testsManyPackages(testCmd: string, packageJson: string): boolean {
+  if (!PACKAGE_SCRIPT.test(testCmd.trim())) return false;
+  try {
+    const script = JSON.parse(packageJson)?.scripts?.test;
+    return typeof script === "string" && WORKSPACE_TOOLS.some((tool) => tool.test(script));
+  } catch {
+    return false;
+  }
+}
+
 export type ChosenTemplate =
   | { readonly ok: true; readonly template: RunTemplate; readonly source: TemplateSource }
   | { readonly ok: false; readonly problem: string };

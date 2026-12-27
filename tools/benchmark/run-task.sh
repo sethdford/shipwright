@@ -44,6 +44,8 @@ elif [[ $code -ne 0 ]]; then
     ended=stopped
     if grep -qE 'The model refused this account|hit your [[:alnum:]_ -]{0,30}limit' "$logs/pipeline.log"; then
         ended=account_refused
+    elif grep -q '^Run outcome: blocked by the model account or the network' "$logs/pipeline.log"; then
+        ended=model_unreachable
     fi
 fi
 

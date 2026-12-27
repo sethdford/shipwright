@@ -46,6 +46,7 @@ describe("trialOf", () => {
     expect(outcome({ reward: 0, broke: "ApiUsageLimitError", ended: "account_refused" })).toBe(
       "invalid",
     );
+    expect(outcome({ reward: 0, ended: "model_unreachable" })).toBe("invalid");
     expect(outcome({ ended: "finished" })).toBe("invalid");
     expect(outcome({ reward: 0, broke: "NonZeroAgentExitCodeError" })).toBe("invalid");
   });

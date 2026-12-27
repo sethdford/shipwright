@@ -5,6 +5,7 @@ import {
   renderRun,
   templateHelperPaths,
   templateProblem,
+  testsManyPackages,
 } from "./run-command";
 
 describe("deriveTemplate", () => {
@@ -92,5 +93,24 @@ describe("templateProblem and chooseTemplate", () => {
       source: "proposed",
     });
     expect(chooseTemplate({ testCmd: "make test" }).ok).toBe(false);
+  });
+});
+
+describe("testsManyPackages", () => {
+  const says = (cmd: string, script: string) =>
+    testsManyPackages(cmd, JSON.stringify({ scripts: { test: script } }));
+
+  test("sees a script that hands on to the packages of a monorepo", () => {
+    expect(says("pnpm test", "turbo test --continue --filter=./packages/*")).toBe(true);
+    expect(says("npm test", "nx run-many -t test")).toBe(true);
+    expect(says("yarn test", "yarn workspaces foreach run test")).toBe(true);
+    expect(says("pnpm run test", "pnpm -r test")).toBe(true);
+  });
+
+  test("leaves every other script and command alone", () => {
+    expect(says("npm test", "tsc && vitest run")).toBe(false);
+    expect(says("npm test", "pnpm lint && vitest run")).toBe(false);
+    expect(says("bun test", "turbo test")).toBe(false);
+    expect(testsManyPackages("npm test", "{")).toBe(false);
   });
 });

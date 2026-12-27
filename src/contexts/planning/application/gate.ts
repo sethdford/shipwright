@@ -1,6 +1,6 @@
 import { blocks, checkIntegrity, parseDiff, type Violation } from "../domain/integrity";
 import { type AcceptanceLock, type LockedHelper, parseLock } from "../domain/lock";
-import { chooseTemplate, templateHelperPaths } from "../domain/run-command";
+import { templateHelperPaths } from "../domain/run-command";
 import { greenVerdict } from "../domain/run-verdict";
 import {
   type AcceptancePorts,
@@ -8,6 +8,7 @@ import {
   type RunOptions,
   runOne,
   type TestRun,
+  templateFor,
 } from "./acceptance";
 
 export type LockResult =
@@ -27,11 +28,7 @@ export async function lockTests(
   const m = loaded.manifest;
   if (m.kind !== "tests")
     return { ok: false, problems: ["the manifest says not_testable; there is nothing to lock"] };
-  const chosen = chooseTemplate({
-    configured: opts.configured,
-    testCmd: opts.testCmd,
-    proposed: m.run,
-  });
+  const chosen = await templateFor(opts, m.run, ports);
   if (!chosen.ok) return { ok: false, problems: [chosen.problem] };
   const head = await ports.ws.headCommit();
   if (!head.ok) return { ok: false, problems: [head.error.message] };

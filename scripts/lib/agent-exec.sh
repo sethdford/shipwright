@@ -152,7 +152,7 @@ while [[ "$_sw_agent_i" -lt "${GIT_CONFIG_COUNT:-0}" ]]; do
     _sw_agent_i=$((_sw_agent_i + 1))
 done
 _sw_agent_pairs+=("GIT_CONFIG_COUNT=${GIT_CONFIG_COUNT:-0}")
-_sw_agent_pairs+=("CLAUDE_AGENT_SDK_CLIENT_APP=shipwright" "SHIPWRIGHT_IN_TEST_GATE=1")
+_sw_agent_pairs+=("CLAUDE_AGENT_SDK_CLIENT_APP=shipwright" "SHIPWRIGHT_IN_TEST_GATE=1" "pnpm_config_verify_deps_before_run=false")
 
 # ─── Permission policy (#8614, #8581) ───────────────────────────────────────
 # Where the policy comes from. In CI the workflow snapshots config/agent-permissions.json to $RUNNER_TEMP

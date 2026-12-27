@@ -1,6 +1,12 @@
 import { parseAnswer } from "../domain/agent-output";
 import { type AcceptanceManifest, parseManifest, untracedCriteria } from "../domain/manifest";
-import { chooseTemplate, type RunTemplate, renderRun } from "../domain/run-command";
+import {
+  type ChosenTemplate,
+  chooseTemplate,
+  type RunTemplate,
+  renderRun,
+  testsManyPackages,
+} from "../domain/run-command";
 import { type RunVerdict, redVerdict } from "../domain/run-verdict";
 import type { AcceptanceWorkspace, ArtifactStore, TestExecutor } from "../ports";
 
@@ -82,6 +88,18 @@ export async function loadManifest(
   return parseManifest(text.value);
 }
 
+/** How to run one of the manifest's test files in this repository. */
+export async function templateFor(
+  opts: Pick<RunOptions, "configured" | "testCmd">,
+  proposed: RunTemplate | undefined,
+  ports: Pick<AcceptancePorts, "ws">,
+): Promise<ChosenTemplate> {
+  const { configured, testCmd } = opts;
+  const manifest = await ports.ws.readText("package.json");
+  const many = manifest.ok && testCmd && testsManyPackages(testCmd, manifest.value);
+  return chooseTemplate({ configured, proposed, testCmd: many && proposed ? undefined : testCmd });
+}
+
 /**
  * Proves each acceptance test red before any implementation exists: run alone, it must fail on
  * an assertion or on the missing feature, and name itself in the output.
@@ -91,11 +109,7 @@ export async function verifyRed(opts: RunOptions, ports: AcceptancePorts): Promi
   if (!loaded.ok) return { ok: false, kind: "tests", problems: loaded.problems, runs: [] };
   const m = loaded.manifest;
   if (m.kind === "not_testable") return { ok: true, kind: "not_testable", reason: m.reason };
-  const chosen = chooseTemplate({
-    configured: opts.configured,
-    testCmd: opts.testCmd,
-    proposed: m.run,
-  });
+  const chosen = await templateFor(opts, m.run, ports);
   if (!chosen.ok) return { ok: false, kind: "tests", problems: [chosen.problem], runs: [] };
   const problems: string[] = [];
   const runs: TestRun[] = [];

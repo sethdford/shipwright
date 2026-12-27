@@ -97,6 +97,8 @@ export function agentEnv(source: Record<string, string | undefined>): AgentEnv {
     if (value !== undefined) env[key] = value;
   }
   env.CLAUDE_AGENT_SDK_CLIENT_APP = "shipwright";
+  // As in scripts/lib/test-gate-env.sh: an agent's `pnpm test` cannot install packages first.
+  env.pnpm_config_verify_deps_before_run = "false";
   return env;
 }
 
