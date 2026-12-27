@@ -45,7 +45,8 @@ Most AI coding tools stop at a diff and leave the checking to you. Shipwright ta
 GitHub issue
    │
    ▼
-[1. Plan]      read the issue, refuse hidden instructions, write a spec, a plan and a design
+[1. Plan]      read the issue, refuse hidden instructions, write a spec, a plan and,
+               unless the issue is small, a design
    ▼
 [2. Build]     write and lock the tests, then build in a throwaway copy until they pass
    ▼

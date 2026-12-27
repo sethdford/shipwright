@@ -165,8 +165,9 @@ jobs:
       fail-fast: false
       matrix:
         # Every pipeline run waits for this job. In 3 parts, one scenario after the other, it took
-        # 14 minutes; a scenario mostly waits, so three share a machine.
-        part: [1, 2, 3, 4, 5]
+        # 14 minutes; a scenario mostly waits, so three share a machine. The run that moves to
+        # another machine takes over two minutes, so it has one of its own.
+        part: [1, 2, 3, 4, 5, 6, carry]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -184,12 +185,13 @@ jobs:
         run: scripts/ci/agent-sandbox-setup.sh
 
       - name: Run the factory
+        if: matrix.part != 'carry'
         env:
           PART: ${{ matrix.part }}
-        run: bun run factory --part "$PART/5" --at-once 3
+        run: bun run factory --part "$PART/6" --at-once 3
 
       - name: Finish a waiting run on another machine (ADR-0057)
-        if: matrix.part == 1
+        if: matrix.part == 'carry'
         run: bun run factory:carry
 
   # Every command, typed for real on a computer where four runs already happened: what it answers,

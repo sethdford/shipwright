@@ -17,7 +17,7 @@ const usage = `USAGE
   shipwright acceptance materialize  --answer FILE --manifest FILE [--root DIR]
   shipwright acceptance verify-red   --manifest FILE [--test-cmd CMD] [--command JSON] [--timeout SEC] [--root DIR] [--json]
   shipwright acceptance lock         --manifest FILE --lock FILE [--test-cmd CMD] [--command JSON] [--root DIR]
-  shipwright acceptance verify-green --lock FILE [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
+  shipwright acceptance verify-green --lock FILE [--also JSON] [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
 
 DESCRIPTION
   Spec-first acceptance tests (ADR-0015). Before any implementation, each issue becomes numbered
@@ -38,6 +38,8 @@ OPTIONS
                    known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
   --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
                    {tests} for a pattern of the file's Go tests).
+  --also JSON      More test files that must pass, e.g. '["src/a.test.ts"]'. Only those of the same kind as
+                   a locked test are run.
   --integrity      enforce (default): a blocking finding fails the gate. warn: report only.
   --timeout SEC    Per test file (default 300).
 
@@ -50,7 +52,7 @@ const ALLOWED: Readonly<Record<Sub, readonly string[]>> = {
   materialize: ["--answer", "--manifest", "--root"],
   "verify-red": ["--manifest", "--test-cmd", "--command", "--timeout", "--root", "--json"],
   lock: ["--manifest", "--lock", "--test-cmd", "--command", "--root"],
-  "verify-green": ["--lock", "--integrity", "--timeout", "--root", "--json"],
+  "verify-green": ["--lock", "--also", "--integrity", "--timeout", "--root", "--json"],
 };
 const REQUIRED: Readonly<Record<Sub, readonly string[]>> = {
   materialize: ["--answer", "--manifest"],
@@ -80,6 +82,13 @@ export function parseFlags(sub: Sub, args: readonly string[]): Flags | string {
 }
 
 export function parseTemplate(json: string | undefined): RunTemplate | undefined | string {
+  return parseWords("--command", json);
+}
+
+function parseWords(
+  option: string,
+  json: string | undefined,
+): readonly string[] | undefined | string {
   if (json === undefined) return undefined;
   try {
     const v: unknown = JSON.parse(json);
@@ -87,7 +96,7 @@ export function parseTemplate(json: string | undefined): RunTemplate | undefined
   } catch {
     // fall through
   }
-  return "--command must be a JSON array of strings";
+  return `${option} must be a JSON array of strings`;
 }
 
 function timeoutMs(flags: Flags): number | string {
@@ -111,8 +120,11 @@ async function runMaterialize(flags: Flags, ctx: CommandContext): Promise<number
 async function runGreen(flags: Flags, ms: number, ctx: CommandContext): Promise<number | string> {
   const integrity = flags["--integrity"] ?? "enforce";
   if (integrity !== "enforce" && integrity !== "warn") return "--integrity must be enforce or warn";
+  const also = parseWords("--also", flags["--also"]) ?? [];
+  if (typeof also === "string") return also;
+  const lockPath = flags["--lock"] ?? "";
   const r = await verifyGreen(
-    { lockPath: flags["--lock"] ?? "", timeoutMs: ms, integrity: integrity as IntegrityMode },
+    { lockPath, timeoutMs: ms, integrity: integrity as IntegrityMode, also },
     ctx.acceptance(flags["--root"]),
   );
   flags["--json"] ? ctx.io.out(JSON.stringify(r)) : renderGreen(ctx.io, r);

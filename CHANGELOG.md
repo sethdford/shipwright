@@ -24,13 +24,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
-- A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in five parts with three beside each other (`bun run factory --at-once 3`), and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
+- A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in six parts with three beside each other (`bun run factory --at-once 3`), the longest first,, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
+- A small issue is done sooner: it gets no design, and the agent that looks for faults starts beside the reviewer instead of after it. The merge stage no longer repeats the mutation tests of the same commit, and a pull request that a run opened does not wait for a second review that posted nothing (ADR-0092).
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).
 - A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
 - A run that finds the work already done says so on the issue instead of calling it invalid, and closes it when the run retro filed it (ADR-0094).
 - A retry that a closed safety gate refused is asked for again, for up to a day (ADR-0094).

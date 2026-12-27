@@ -2325,12 +2325,12 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here. If the branch cannot be checked out, intake fails (`intake.checkout_failed`) |
 | **spec_generation**   | Save the goal and issue text as the spec that later stages read |
 | **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files                                                                                                                     |
-| **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
+| **design**            | Design interfaces, data models, and API contracts. An issue that the router sizes as small skips it, unless you approve designs yourself |
 | **build**             | Writes and locks acceptance tests, then runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
 | **test**              | Check and run the locked acceptance tests, then the full test suite                                                                                                                                               |
 | **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. Next to the diff it gets a map of what the run recorded: which test covers each requirement, what failed on the way, and what the builder claims. No clear verdict fails the stage                                                                                                                                     |
 | **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
-| **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
+| **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate. In templates that set `adversarial`, an agent also tries to break the change. It starts reading beside the review |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
 | **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
 | **steward**           | Watch the PR, fix failing CI checks, answer review comments, and [resolve conflicts with the base branch](#when-the-base-branch-moves) (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
@@ -6709,7 +6709,7 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `recheck` | steward | `false` leaves every pull request that the steward changed to a person. Without it, the tests, review and audit run again on the new commit, and the change can still merge by itself |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 | `close_gaps` | test | `false` skips the rounds that add tests. Without it, a run that may merge by itself tries small wrong versions of the change. When the tests catch fewer than 80%, an agent gets one round to add tests, for half of what is left of the budget and at most $2. Only added test lines that catch more wrong versions are kept, and the round never fails a run. A gap in the locked tests that the review names gets one such round too |
-| `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
+| `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. It reads the change beside the reviewers, so the run does not wait for both. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
 | `evidence_cmd`, `ledger`, `ai_app`, `shadow`, `locks` | compound_quality | A command of your project that prints a record, and the checks that judge it with your limits. See [how to set them](/shipwright/guides/v19-v20-frontier-engines/#in-a-run) |
 | `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
 | `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
@@ -7038,7 +7038,7 @@ USAGE
   shipwright acceptance materialize  --answer FILE --manifest FILE [--root DIR]
   shipwright acceptance verify-red   --manifest FILE [--test-cmd CMD] [--command JSON] [--timeout SEC] [--root DIR] [--json]
   shipwright acceptance lock         --manifest FILE --lock FILE [--test-cmd CMD] [--command JSON] [--root DIR]
-  shipwright acceptance verify-green --lock FILE [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
+  shipwright acceptance verify-green --lock FILE [--also JSON] [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
 
 DESCRIPTION
   Spec-first acceptance tests (ADR-0015). Before any implementation, each issue becomes numbered
@@ -7059,6 +7059,8 @@ OPTIONS
                    known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
   --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
                    {tests} for a pattern of the file's Go tests).
+  --also JSON      More test files that must pass, e.g. '["src/a.test.ts"]'. Only those of the same kind as
+                   a locked test are run.
   --integrity      enforce (default): a blocking finding fails the gate. warn: report only.
   --timeout SEC    Per test file (default 300).
 

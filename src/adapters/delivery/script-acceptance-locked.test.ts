@@ -38,6 +38,22 @@ describe("ScriptAcceptance.runLocked: the locked tests in another checkout", () 
     expect(seen[0]?.cwd).toBe("/clone");
   });
 
+  test("names the other tests as JSON, only when there are any", async () => {
+    const { r, seen } = runner({ exitCode: 0 });
+    await port(r).runLocked("/clone", "/repo/lock.json", 60_000, ["src/a b.test.ts"]);
+    expect(seen[0]?.argv.slice(-2)).toEqual(["--also", '["src/a b.test.ts"]']);
+  });
+
+  test("two versions are the same program when only types or comments differ", () => {
+    const same = (file: string, one: string, other: string) =>
+      port(runner({}).r).sameProgram(file, one, other);
+    const typed = (ok: string) => `type R =\n  { ok: ${ok} };\nexport const r: R = { ok: true };\n`;
+    expect(same("a.ts", typed("true"), typed("false"))).toBe(true);
+    expect(same("a.ts", "export const a = 1 < 2;", "export const a = 1 <= 2;")).toBe(false);
+    expect(same("a.ts", "export const a = 1;", "export const = 1;")).toBe(false);
+    expect(same("a.py", "# one", "# two")).toBe(false);
+  });
+
   test("exit 1 means a locked test failed; a timeout or anything else is no answer", async () => {
     expect(
       await port(runner({ exitCode: 1, stdout: "AC-1 failed" }).r).runLocked("/c", "/l", 1000),

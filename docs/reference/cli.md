@@ -21,7 +21,7 @@ USAGE
   shipwright acceptance materialize  --answer FILE --manifest FILE [--root DIR]
   shipwright acceptance verify-red   --manifest FILE [--test-cmd CMD] [--command JSON] [--timeout SEC] [--root DIR] [--json]
   shipwright acceptance lock         --manifest FILE --lock FILE [--test-cmd CMD] [--command JSON] [--root DIR]
-  shipwright acceptance verify-green --lock FILE [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
+  shipwright acceptance verify-green --lock FILE [--also JSON] [--integrity enforce|warn] [--timeout SEC] [--root DIR] [--json]
 
 DESCRIPTION
   Spec-first acceptance tests (ADR-0015). Before any implementation, each issue becomes numbered
@@ -42,6 +42,8 @@ OPTIONS
                    known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
   --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
                    {tests} for a pattern of the file's Go tests).
+  --also JSON      More test files that must pass, e.g. '["src/a.test.ts"]'. Only those of the same kind as
+                   a locked test are run.
   --integrity      enforce (default): a blocking finding fails the gate. warn: report only.
   --timeout SEC    Per test file (default 300).
 
