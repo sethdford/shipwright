@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Every run is told how long a change may be to merge without a person (150 lines in 6 files, tests included), and acceptance tests over 75 lines go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.

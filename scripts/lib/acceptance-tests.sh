@@ -158,7 +158,7 @@ Steps:
    rejected, even when the abort comes from the very bug the issue describes.
 5. Test behavior through public interfaces with concrete expected values. No mocks of the unit
    under test, no snapshot tests, no sleeps, no tests that would pass with a stub returning a
-   constant for every input (use at least two distinct inputs per criterion where it applies).$(acceptance_open_note)
+   constant for every input (use at least two distinct inputs per criterion where it applies).$(acceptance_open_note)$(acceptance_size_note)
 
 Answer with exactly one fenced block labelled acceptance.json and one fenced block per test file,
 labelled with its repository-relative path. Do not create, edit or commit files yourself:
@@ -274,7 +274,7 @@ _acceptance_judge() {
 # acceptance_generate TEST_CMD [FEEDBACK] — write, prove red, commit and lock the acceptance tests.
 # Returns 0 when locked or not_testable, 1 when no proven-red tests could be written.
 acceptance_generate() {
-    local test_cmd="$1" manifest attempts attempt feedback="${2:-}" requirements cmd_json
+    local test_cmd="$1" manifest attempts attempt feedback="${2:-}" requirements cmd_json size_asked=""
     manifest=$(acceptance_manifest_file)
     if acceptance_lock_current; then
         info "Acceptance tests already locked for this branch: reusing them"

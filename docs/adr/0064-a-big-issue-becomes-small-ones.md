@@ -17,8 +17,10 @@ every worker starts from the same base and has to pass all the acceptance tests.
    through the whole pipeline: its own tests first, review, proof, pull request and merge rule. Nothing about
    the merge rule or its limits changes. The plan and each piece name those limits (150 lines in 6 files,
    tests included): the first real piece was not told them and came to 307 lines, two thirds of them tests.
-   The acceptance tests of a piece go back to their writer when they pass 75 lines. After the last attempt
-   they are kept as they are, and the merge rule decides as usual.
+   The acceptance tests go back to their writer once when they pass 75 lines. After that they are kept as
+   they are, and the merge rule decides as usual. Since 2026-12-27 this holds for every issue, and the
+   writer and the engineer are told the limits before they start: in 20 changes that the pipeline made two thirds
+   of the lines were tests, and #9250 waited for a person because of 6 lines.
 2. **One at a time.** `decompose advance` hands a piece to the pipeline when the one before it was closed as
    completed, so each is built on the merged work before it. When all are done it closes the big issue.
    `shipwright-dispatch.yml` calls it every 15 minutes.
