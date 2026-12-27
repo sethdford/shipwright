@@ -21,6 +21,10 @@ on:
       continue_run:
         description: "The number of an earlier run of this workflow to go on with; empty to start anew"
         default: ""
+      shipwright_again:
+        description: "Pilot only: play Shipwright's earlier tries again, after a fix"
+        type: boolean
+        default: false
 
 concurrency:
   group: public-benchmark
@@ -93,6 +97,11 @@ jobs:
           path: ${{ runner.temp }}/jobs
           run-id: ${{ inputs.continue_run }}
           github-token: ${{ github.token }}
+
+      # Never for the measured tasks: there every valid try counts, whatever it shows.
+      - name: Forget Shipwright's earlier tries
+        if: inputs.shipwright_again && inputs.set == 'pilot' && steps.tasks.outputs.share != '0'
+        run: rm -rf "$RUNNER_TEMP"/jobs/*--shipwright--*
 
       - name: Play both contestants
         if: steps.tasks.outputs.share != '0'
