@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T07:24:38.578Z",
+  "generatedAt": "2026-12-27T08:25:49.667Z",
   "running": 0,
   "all": {
-    "tried": 33,
-    "mergedAlone": 4,
+    "tried": 34,
+    "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 1,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 12,
+    "ratePercent": 15,
     "intervalPercent": [
-      5,
-      27
+      6,
+      30
     ]
   },
   "last30Days": {
-    "tried": 32,
-    "mergedAlone": 4,
+    "tried": 33,
+    "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 1,
     "declined": 0,
     "stopped": 12,
-    "ratePercent": 13,
+    "ratePercent": 15,
     "intervalPercent": [
-      5,
-      28
+      7,
+      31
     ]
   },
   "last7Days": {
-    "tried": 24,
-    "mergedAlone": 3,
+    "tried": 25,
+    "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 14,
     "prOpen": 1,
     "declined": 0,
     "stopped": 6,
-    "ratePercent": 13,
+    "ratePercent": 16,
     "intervalPercent": [
-      4,
-      31
+      6,
+      35
     ]
   },
   "harder": {
@@ -61,15 +61,18 @@
     ]
   },
   "fresh": {
-    "tried": 0,
-    "mergedAlone": 0,
+    "tried": 1,
+    "mergedAlone": 1,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
     "prOpen": 0,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": null,
-    "intervalPercent": null
+    "ratePercent": 100,
+    "intervalPercent": [
+      21,
+      100
+    ]
   },
   "reasons": [
     {
@@ -169,6 +172,22 @@
   ],
   "issues": [
     {
+      "issue": 9398,
+      "title": "checkpoint save: --tests-passing false saves the tests as passing",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9419,
+      "firstRunAt": "2026-12-27T07:36:39Z",
+      "runIds": [
+        52076010730
+      ],
+      "handRestarts": 0,
+      "runMinutes": 20,
+      "costUsd": 2.37
+    },
+    {
       "issue": 9396,
       "title": "retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open",
       "group": "main",
@@ -178,11 +197,12 @@
       "pr": null,
       "firstRunAt": "2026-12-27T06:50:29Z",
       "runIds": [
-        52071228825
+        52071228825,
+        52080569376
       ],
       "handRestarts": 0,
-      "runMinutes": 13,
-      "costUsd": 4.38
+      "runMinutes": 17,
+      "costUsd": 6.11
     },
     {
       "issue": 9397,
