@@ -12,7 +12,11 @@ import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipe
 async function protectedNote(ctx: StageContext): Promise<string> {
   const paths = (await ctx.ports.handoff.protectedPaths?.()) ?? [];
   if (paths.length === 0) return "";
-  return `## Files that only a person changes\nA patch that changes one of these is refused, whatever else it holds, and whatever the repository's own guide asks for. Leave them as they are, and name in your last message the change that a person should make there:\n${paths.map((p) => `- ${p}`).join("\n")}`;
+  return [
+    "## Files that only a person changes",
+    "A patch that changes one of these is refused, whatever else it holds, and whatever the repository's own guide asks for. Leave them as they are, and name in your last message the change that a person should make there:",
+    ...paths.map((p) => `- ${p}`),
+  ].join("\n");
 }
 
 async function composeBuildGoal(
