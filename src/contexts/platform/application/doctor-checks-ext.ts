@@ -39,7 +39,7 @@ export function checkTrackerAndHeartbeats(port: DoctorPort, rep: DoctorReporter)
   if (tracker && tracker.provider !== "none" && tracker.provider !== "") {
     rep.pass(`Tracker provider: ${tracker.provider}`);
   } else {
-    rep.info("  No tracker configured (optional — run shipwright tracker init)");
+    rep.info("  No tracker configured (optional)");
   }
 
   rep.section("HEARTBEATS & CHECKPOINTS");

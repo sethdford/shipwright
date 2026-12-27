@@ -14,12 +14,11 @@ switches in [`reference/switches.md`](reference/switches.md).
 | `riskTierRules`   | File patterns for each risk tier; the highest tier that matches wins                | `risk-policy-gate.yml`                                            |
 | `mergePolicy`     | `requiredChecks` per tier, shown in the gate's summary                              | `risk-policy-gate.yml`                                            |
 | `docsDriftRules`  | Docs that should change with a source file, and whether a miss warns or fails       | `risk-policy-gate.yml`                                            |
-| `evidence`        | Collectors for `shipwright evidence`, and how old a result may be                   | `src/contexts/quality`                                            |
 | `codeReviewAgent` | Marker and time limit of a review rerun, and which review threads close by themselves | `src/adapters/quality/gh-review-rerun-port.ts`, `auto-resolve-threads.yml` |
 | `sweep`           | Hours after which the sweep calls a run stuck                                       | `shipwright-sweep.yml`                                            |
 
-`mergePolicy` also has `requiredReviewers`, `requiredEvidence` and `requireDocsDriftCheck`. Nothing reads these
-three, so they do not hold back a merge. GitHub's branch protection decides how many reviews a merge needs.
+`mergePolicy` also has `requiredReviewers` and `requireDocsDriftCheck`. Nothing reads these
+two, so they do not hold back a merge. GitHub's branch protection decides how many reviews a merge needs.
 
 ## Adding or removing a setting
 

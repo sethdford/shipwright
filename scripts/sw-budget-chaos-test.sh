@@ -165,8 +165,8 @@ test_corrupted_events() {
     echo "NOT JSONL" > "$MOCK_SW/events.jsonl"
     echo '{"ts":"2026-02-16","type":"test"}' >> "$MOCK_SW/events.jsonl"
     # Should not crash, should skip bad lines
-    "$SCRIPT_DIR/sw" activity history 2>/dev/null || true
-    assert_pass "Activity handles corrupted events file"
+    "$SCRIPT_DIR/sw" logs 2>/dev/null || true
+    assert_pass "Logs handles corrupted events file"
 }
 test_corrupted_events
 

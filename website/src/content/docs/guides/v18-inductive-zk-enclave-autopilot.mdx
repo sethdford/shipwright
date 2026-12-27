@@ -3,6 +3,12 @@ title: v18.0 Unbounded k-Induction, Rust ZK Circuits, Enclave & Autopilot
 description: Shipwright v18.0 (ADR-0043) — unbounded Z3 k-induction + Lean 4 export, zero-crate Rust 255-bit Pedersen/CDS ZK prover, RFC 6962 transparency logs, Assume-Guarantee multi-service verification, ddmin chaos synthesis, and closed-loop Proof-Carrying Autopilot.
 ---
 
+import { Aside } from "@astrojs/starlight/components";
+
+<Aside type="note" title="This page is about an earlier release">
+The commands of the six pillars, and their MCP tools, were removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
+</Aside>
+
 Shipwright **v18.0 (`ADR-0043`)** pushes formal verification and autonomous operations past bounded checks into **unbounded inductive proofs**, **true arithmetic zero-knowledge circuits in zero-crate Rust**, **hardware-bound RFC 6962 transparency logs**, **multi-service assume-guarantee composition**, **automatic chaos-to-invariant synthesis**, and a **live closed-loop Proof-Carrying Autopilot**.
 
 ## The 6 Deep-Frontier Pillars

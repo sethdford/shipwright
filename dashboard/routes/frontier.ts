@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import { type A2AEnv, createA2AStreamResponse, dispatchA2ARpc, wantsStream } from "../services/a2a-tasks.js";
 import { buildV1AgentCard } from "../services/a2a-v1.js";
-import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { eventLogPath, readEventLog } from "../services/event-log.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
@@ -18,7 +17,6 @@ import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js"
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
-import { loadV7ZeroReviewScorecard } from "../services/v7-zero-review.js";
 import type { DaemonEvent } from "../types/index.js";
 
 export interface FrontierEnv {
@@ -108,9 +106,6 @@ export async function handleFrontierRoute(
   if (p === "/.well-known/agent-card.json") return jsonResponse(buildV1AgentCard(url.origin, env.version), 200, true);
   if (p === "/api/roi") return jsonResponse(loadModelRoiSummary(eventsOf(env), parseWindowDays(url.searchParams.get("days"))));
   if (p === "/api/frontier/summary") return jsonResponse(loadFrontierControlSummary(env.home, eventsOf(env), url.origin, env.version));
-  if (p === "/api/frontier/autonomy-v5") return jsonResponse(loadAutonomyV5Scorecard(env.home));
-  if (p === "/api/frontier/v6") return jsonResponse(loadBeyondFrontierV6Scorecard(env.home, eventsOf(env)));
-  if (p === "/api/frontier/v7") return jsonResponse(loadV7ZeroReviewScorecard(env.home, env.version));
   if (p.startsWith("/api/frontier/v")) {
     const card = loadFrontierScorecard(p.slice("/api/frontier/".length), env.home, env.version);
     return card ? jsonResponse(card) : null;

@@ -205,7 +205,7 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
       `expected durability backend=${expectedMode}, got: ${JSON.stringify(backend)}`,
     );
 
-    // 7. Live v5 SRE trigger + Autonomy v5 Scorecard check
+    // 7. Live SRE trigger: the incident shows in the list
     const sreRes = await fetch(`${baseUrl}/api/sre/trigger`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -217,48 +217,14 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
       }),
     });
     assert(sreRes.ok, `SRE trigger HTTP ${sreRes.status}`);
-    const v5Res = await fetch(`${baseUrl}/api/frontier/autonomy-v5`);
-    assert(v5Res.ok, `autonomy-v5 HTTP ${v5Res.status}`);
-    const v5 = (await v5Res.json()) as {
-      activePillars?: number;
-      sreIncidentsTotal?: number;
-      pillars?: unknown[];
+    const sre = (await (await fetch(`${baseUrl}/api/sre/incidents`)).json()) as {
+      incidents?: unknown[];
     };
-    assert(
-      v5.activePillars === 1 && (v5.sreIncidentsTotal ?? 0) >= 1 && (v5.pillars?.length ?? 0) === 5,
-      `unexpected autonomy-v5: ${JSON.stringify(v5)}`,
-    );
+    assert((sre.incidents?.length ?? 0) >= 1, `SRE incident missing: ${JSON.stringify(sre)}`);
 
-    // 8. Live v6.0 Beyond-the-Frontier scorecard (grounded in real telemetry) & live browser proof
-    const v6Res = await fetch(`${baseUrl}/api/frontier/v6`);
-    assert(v6Res.ok, `frontier/v6 HTTP ${v6Res.status}`);
-    const v6 = (await v6Res.json()) as {
-      version?: string;
-      activePillars?: number;
-      scorePct?: number;
-      telemetry?: {
-        mgmGeneration?: number;
-        guardChecksTotal?: number;
-        guardBlockedTotal?: number;
-        bftVetoesTotal?: number;
-        patchGuardCvesProved?: number;
-        selfPlayRounds?: number;
-      };
-      pillars?: unknown[];
-    };
-    assert(
-      v6.version === "6.0" &&
-        (v6.pillars?.length ?? 0) === 5 &&
-        v6.activePillars === 5 &&
-        v6.scorePct === 100 &&
-        (v6.telemetry?.mgmGeneration ?? 0) >= 2 &&
-        (v6.telemetry?.guardChecksTotal ?? 0) >= 3 &&
-        (v6.telemetry?.guardBlockedTotal ?? 0) >= 2 &&
-        (v6.telemetry?.bftVetoesTotal ?? 0) >= 1 &&
-        (v6.telemetry?.patchGuardCvesProved ?? 0) >= 2 &&
-        (v6.telemetry?.selfPlayRounds ?? 0) >= 8,
-      `bad grounded v6 telemetry: ${JSON.stringify(v6)}`,
-    );
+    // 8. Live proof card & live browser proof
+    const card14 = await fetch(`${baseUrl}/api/frontier/v14`);
+    assert(card14.ok, `frontier/v14 HTTP ${card14.status}`);
     const bp = await runSw(
       ["proof", "browser", "--url", `${baseUrl}/api/health`, "--expect", "ok", "--json"],
       env,
@@ -271,7 +237,7 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
     );
 
     console.log(
-      `✓ Live Dashboard + A2A + OTLP Canary Rollback + HITL + SSE + SRE + v5/v6 Scorecard + Browser Proof passed (${baseUrl})`,
+      `✓ Live Dashboard + A2A + OTLP Canary Rollback + HITL + SSE + SRE + Proof Card + Browser Proof passed (${baseUrl})`,
     );
   } finally {
     server.kill();
@@ -456,7 +422,7 @@ async function proveLiveMultiModelHttpFailover() {
   }
 }
 
-async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, string | undefined>) {
+async function proveLiveFormalBackends(tmpDir: string, env: Record<string, string | undefined>) {
   // E1: Neuro-Symbolic Z3 Formal Proofs (if z3 is installed)
   const z3Check = Bun.spawnSync(["which", "z3"]);
   if (z3Check.exitCode === 0) {
@@ -519,108 +485,10 @@ async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, stri
   console.log(
     `✓ Live Rattle/AnTT backend (${rCert.totalFunctions?.length} #[total] fns, ${rCert.contractCount} contracts, cheat-audit exit=2)`,
   );
-
-  // E2: Autonomous SRE CLI
-  const sre = await runSw(
-    ["sre", "heal", "--service", "checkout-api", "--error-pct", "18.5", "--slo-pct", "5", "--json"],
-    env,
-  );
-  assert(sre.code === 0, `shipwright sre failed: ${sre.err}`);
-  const sreJson = JSON.parse(sre.out) as { mitigation?: { action?: string } };
-  assert(sreJson.mitigation?.action === "rollback_canary", `unexpected sre plan: ${sre.out}`);
-
-  // E3: AI Lead DAG + Spec-Sync Drift Gate
-  const specFile = join(tmpDir, "spec-dag.json");
-  const plan = await runSw(
-    ["lead", "plan", "--goal", "Harden trust receipt crypto", "--out", specFile, "--json"],
-    env,
-  );
-  assert(plan.code === 0, `lead plan failed: ${plan.err}`);
-  const approve = await runSw(
-    ["lead", "approve", "--spec", specFile, "--actor", "e2e", "--json"],
-    env,
-  );
-  assert(approve.code === 0, `lead approve failed: ${approve.err}`);
-  const driftFail = await runSw(
-    ["spec-sync", "drift", "--spec", specFile, "--paths", "scripts/sw-daemon.sh", "--json"],
-    env,
-  );
-  assert(driftFail.code === 2, `expected exit 2 on unapproved drift, got ${driftFail.code}`);
-
-  // E4: Architectural Immune System
-  const immune = await runSw(["immune", "scan", "--file", "AGENTS.md", "--json"], env);
-  assert(immune.code === 0, `immune scan failed: ${immune.err}`);
-  const immJson = JSON.parse(immune.out) as { rules?: unknown[] };
-  assert((immJson.rules?.length ?? 0) >= 3, `expected >=3 mined ast-grep rules: ${immune.out}`);
-
-  // E5: Speculative Merge Train + Merkle Transcript Provenance
-  const train = await runSw(["merge-train", "plan", "--demo", "--json"], env);
-  assert(train.code === 0, `merge-train plan failed: ${train.err}`);
-  const merkle = await runSw(["merge-train", "verify-merkle", "--demo", "--json"], env);
-  assert(merkle.code === 0, `merge-train verify-merkle failed: ${merkle.err}`);
-  const mkJson = JSON.parse(merkle.out) as { valid?: boolean; root?: string };
-  assert(mkJson.valid === true && (mkJson.root?.length ?? 0) === 64, `bad merkle: ${merkle.out}`);
-  console.log(
-    "✓ Live Waves E2–E5 (SRE, Lead/Spec-Sync drift=2, Immune ast-grep, Merge-Train & Merkle) passed",
-  );
 }
 
-async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, string | undefined>) {
-  const homeDir = env.HOME ?? join(tmpDir, "home");
-
-  // Pillar 1: MGM Cross-Lineage Scaffold Evolution (single-family fails closed -> multi-family promotes + advances gen)
-  const singleEvents = join(tmpDir, "mgm-single.json");
-  writeFileSync(
-    singleEvents,
-    JSON.stringify([
-      { runId: "s1", variant: "v1", model: "sonnet", passed: true },
-      { runId: "s2", variant: "v1", model: "sonnet", passed: false, failureClass: "spec_drift" },
-    ]),
-  );
-  const mgmSingle = await runSw(
-    ["evolve-harness", "--mode", "mgm", "--events", singleEvents, "--require-promotion", "--json"],
-    env,
-  );
-  assert(
-    mgmSingle.code === 2 && JSON.parse(mgmSingle.out).promotedGenomeId === null,
-    `expected single-family MGM fail-closed exit 2, got ${mgmSingle.code}: ${mgmSingle.out}`,
-  );
-  const arch1 = JSON.parse(
-    readFileSync(join(homeDir, ".shipwright", "mgm-archive.json"), "utf8"),
-  ) as { generation?: number };
-
-  const multiEvents = join(tmpDir, "mgm-multi.json");
-  writeFileSync(
-    multiEvents,
-    JSON.stringify([
-      { runId: "m1", variant: "v1", model: "sonnet", passed: true },
-      { runId: "m2", variant: "v1", model: "sonnet", passed: true },
-      { runId: "m3", variant: "v2", model: "gemini-2.5-pro", passed: true },
-      { runId: "m4", variant: "v2", model: "gemini-2.5-pro", passed: true },
-    ]),
-  );
-  const mgmMulti = await runSw(
-    ["evolve-harness", "--mode", "mgm", "--events", multiEvents, "--require-promotion", "--json"],
-    env,
-  );
-  assert(mgmMulti.code === 0, `multi-family MGM failed: ${mgmMulti.err} ${mgmMulti.out}`);
-  const mgmJson = JSON.parse(mgmMulti.out) as {
-    mode?: string;
-    promotedGenomeId?: string | null;
-    transferGate?: { transferred?: boolean };
-  };
-  const arch2 = JSON.parse(
-    readFileSync(join(homeDir, ".shipwright", "mgm-archive.json"), "utf8"),
-  ) as { generation?: number };
-  assert(
-    mgmJson.mode === "mgm" &&
-      mgmJson.transferGate?.transferred === true &&
-      Boolean(mgmJson.promotedGenomeId) &&
-      (arch2.generation ?? 0) > (arch1.generation ?? 0),
-    `bad mgm promotion/archive: ${mgmMulti.out}`,
-  );
-
-  // Pillar 2: Automated Neuro-Symbolic Spec Synthesis — real TS AST + live Z3 proofs AND real bug catching
+async function proveLiveSpecSynthesis(tmpDir: string, env: Record<string, string | undefined>) {
+  // Real TS AST + live Z3 proofs AND real bug catching
   const soundFile = join(tmpDir, "sound-math.ts");
   writeFileSync(
     soundFile,
@@ -657,110 +525,7 @@ async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, str
     `expected real Z3 counterexamples + guards, got: ${synthBug.out}`,
   );
 
-  // Pillar 3: Ephemeral Production-Twin Sandbox + Live Chaos Replay
-  const twin = await runSw(["twin", "chaos", "--demo", "--chaos-rate", "1.0", "--json"], env);
-  assert(twin.code === 0, `twin chaos failed: ${twin.err}`);
-  const twinJson = JSON.parse(twin.out) as { sloPassed?: boolean; chaosFaultsInjected?: number };
-  assert(
-    twinJson.sloPassed === true && (twinJson.chaosFaultsInjected ?? 0) >= 1,
-    `bad twin: ${twin.out}`,
-  );
-
-  // Pillar 4: RefineAct Runtime Action Verifier + real guard-audit.jsonl persistence
-  const denyGuard = await runSw(
-    ["guard", "check", "--kind", "write", "--target", ".github/workflows/ci.yml", "--json"],
-    env,
-  );
-  assert(denyGuard.code === 2, `expected exit 2 for protected-path write, got ${denyGuard.code}`);
-  const allowGuard = await runSw(
-    ["guard", "check", "--kind", "write", "--target", "src/ok.ts", "--lines", "15", "--json"],
-    env,
-  );
-  assert(allowGuard.code === 0, `expected exit 0 for clean write, got ${allowGuard.code}`);
-  const auditLines = readFileSync(join(homeDir, ".shipwright", "guard-audit.jsonl"), "utf8")
-    .trim()
-    .split("\n");
-  assert(auditLines.length >= 2, `expected >=2 guard-audit lines, got ${auditLines.length}`);
-
-  // Pillar 5: Dim-Factory Escalation & Grounded SAGE Self-Play (RefineAct + live Z3 + live HTTP twin)
-  const autoMerge = await runSw(
-    [
-      "escalate",
-      "assess",
-      "--title",
-      "Safe fix",
-      "--files",
-      "2",
-      "--lines",
-      "20",
-      "--formal",
-      "--twin",
-      "--signed",
-      "--json",
-    ],
-    env,
-  );
-  assert(
-    autoMerge.code === 0 && JSON.parse(autoMerge.out).tier === "auto_merge",
-    `bad escalate auto: ${autoMerge.out}`,
-  );
-  const brief = await runSw(
-    [
-      "escalate",
-      "assess",
-      "--title",
-      "Ambiguous billing",
-      "--files",
-      "2",
-      "--lines",
-      "40",
-      "--ambiguity",
-      "Refund or credit?",
-      "--json",
-    ],
-    env,
-  );
-  assert(
-    brief.code === 2 && Boolean(JSON.parse(brief.out).humanBrief),
-    `bad escalate brief: ${brief.out}`,
-  );
-  const sageGov = await runSw(
-    ["self-play", "run", "--domain", "governance", "--rounds", "3", "--json"],
-    env,
-  );
-  const sageQual = await runSw(
-    ["self-play", "run", "--domain", "quality", "--rounds", "3", "--json"],
-    env,
-  );
-  const sageDel = await runSw(
-    ["self-play", "run", "--domain", "delivery", "--rounds", "2", "--json"],
-    env,
-  );
-  assert(
-    sageGov.code === 0 &&
-      JSON.parse(sageGov.out).rounds.every(
-        (r: { evidenceKind: string }) => r.evidenceKind === "refineact",
-      ),
-    `bad governance SAGE: ${sageGov.out}`,
-  );
-  assert(
-    sageQual.code === 0 &&
-      JSON.parse(sageQual.out).rounds.every(
-        (r: { evidenceKind: string }) => r.evidenceKind === "z3-spec-synth",
-      ),
-    `bad quality Z3 SAGE: ${sageQual.out}`,
-  );
-  assert(
-    sageDel.code === 0 &&
-      JSON.parse(sageDel.out).rounds.every(
-        (r: { evidenceKind: string }) => r.evidenceKind === "live-http-twin",
-      ),
-    `bad delivery HTTP-twin SAGE: ${sageDel.out}`,
-  );
-
-  console.log(
-    "✓ Live Grounded v6.0 Pillars 1–5 (MGM fail-closed/promote, Z3 bug-catch+guards, HTTP Twin, RefineAct audit, Dim-Factory & Live SAGE) passed",
-  );
+  console.log("✓ Live spec synthesis: Z3 proves the sound file and catches the bugs in the other");
 }
 
 async function proveLiveAiResearchTracks(tmpDir: string, env: Record<string, string | undefined>) {
@@ -837,38 +602,8 @@ async function proveLiveAiResearchTracks(tmpDir: string, env: Record<string, str
     `patchguard-audit.json missing provedSafe: ${JSON.stringify(pgAudit)}`,
   );
 
-  // 4. BFT-SpecGuard asymmetric 1-honest-deterministic-verifier veto overrides 90% LLM approval
-  const bftVeto = await runSw(
-    [
-      "guard",
-      "bft",
-      "--llm-approve",
-      "9",
-      "--llm-reject",
-      "1",
-      "--rho",
-      "0.7",
-      "--det-fail",
-      "z3-vacuity",
-      "--json",
-    ],
-    env,
-  );
-  const bftJson = JSON.parse(bftVeto.out) as {
-    verdict?: string;
-    effectiveIndependentJudges?: number;
-    deterministicVetoedBy?: string[];
-  };
-  assert(
-    bftVeto.code === 2 &&
-      bftJson.verdict === "vetoed" &&
-      (bftJson.effectiveIndependentJudges ?? 99) < 2 &&
-      bftJson.deterministicVetoedBy?.includes("z3-vacuity"),
-    `expected BFT deterministic veto exit 2, got ${bftVeto.code}: ${bftVeto.out}`,
-  );
-
   console.log(
-    "✓ Live ai-research Tracks (SpecGuard Anti-Vacuity, SpecLock, PatchGuard 10-CVE Z3, BFT-SpecGuard deterministic veto) passed",
+    "✓ Live ai-research Tracks (SpecGuard Anti-Vacuity, SpecLock, PatchGuard 10-CVE Z3) passed",
   );
 }
 
@@ -879,14 +614,14 @@ try {
     HOME: join(tmp, "home"),
     SHIPWRIGHT_STATE_DIR: join(tmp, "state"),
   };
-  await proveLiveV6BeyondFrontier(tmp, env);
+  await proveLiveSpecSynthesis(tmp, env);
   await proveLiveAiResearchTracks(tmp, env);
   await proveLiveDashboardAndA2AAndOtlp(env);
   await proveLiveMcpStdio(env);
   await proveLiveTrustAndSigstore(tmp, env);
   await proveLiveMultiModelHttpFailover();
-  await proveLiveV5AutonomyWaves(tmp, env);
-  console.log("=== ALL LIVE NON-MOCKED FRONTIER, v5.0 & v6.0 E2E PROOFS PASSED ===");
+  await proveLiveFormalBackends(tmp, env);
+  console.log("=== ALL LIVE NON-MOCKED E2E PROOFS PASSED ===");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

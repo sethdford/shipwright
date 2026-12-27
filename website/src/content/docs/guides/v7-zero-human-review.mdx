@@ -3,6 +3,12 @@ title: "v7.0 Zero-Human-Code-Review & PCC Kernel"
 description: "Proof-Carrying autonomous software delivery with Z3 spec compilation, SatisFix 100% traceability, Review-by-Exception, Shadow Twin replay, <250-LOC PCC merge kernel, and progressive canary auto-invariants."
 ---
 
+import { Aside } from "@astrojs/starlight/components";
+
+<Aside type="note" title="This page is about an earlier release">
+`prove` and `demo` are still there. `spec`, `satisfix`, `exception`, `shadow`, `pcc` and `canary` were removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
+</Aside>
+
 Shipwright v7.0 shifts human engineering effort from reviewing generated diffs to authoring formal specifications, auditing a `< 250`-LOC Proof-Carrying Change (PCC) merge kernel, and approving irreversible side-effect boundaries ([ADR-0031](https://github.com/sethdford/shipwright/blob/main/docs/adr/0031-v7-zero-human-code-review-pcc.md)).
 
 ## The 6 Pillars of Zero-Human-Code-Review

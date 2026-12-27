@@ -48,38 +48,6 @@ EXIT CODES
   0  passed      1  failed or could not verify (fails closed)      2  usage error
 ```
 
-## `activity`
-
-Live agent activity stream, snapshot, history, statistics, and known agents
-
-```text
-shipwright activity — Live agent activity stream
-
-USAGE
-  shipwright activity [subcommand] [options]
-
-SUBCOMMANDS
-  watch                      Live stream of agent activity (default)
-  snapshot                   Current state of all active agents
-  history [range]            Replay past activity (e.g., '1h', '10m', 'all')
-  stats                      Running counters (events, commits, tests, agents)
-  agents                     List known agents and last activity
-  help                       Show this help message
-
-OPTIONS
-  --type <type>              Filter events by type (e.g., 'stage.completed')
-  --agent <name>             Filter by agent name
-  --team <name>              Filter by team
-  --stage <name>             Filter by pipeline stage (e.g., 'build')
-
-EXAMPLES
-  shipwright activity                    # Live stream
-  shipwright activity watch --type stage.*  # Only stage events
-  shipwright activity history 1h           # Last hour
-  shipwright activity snapshot             # Current state
-  shipwright activity stats                # Counters
-```
-
 ## `agent-card`
 
 Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery
@@ -88,30 +56,12 @@ Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discover
 shipwright agent-card [--url URL] [--json]
 ```
 
-## `architecture`
-
-Build, validate, and evolve the repository architecture model
-
-```text
-shipwright architecture <build|validate|evolve> [args]
-```
-
-Also accepts: `--save`, `--json`, `--markdown`, `--md`
-
 ## `auth`
 
 Manage the GitHub accounts that Shipwright knows
 
 ```text
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
-```
-
-## `autopilot`
-
-Closed-Loop Proof-Carrying Autopilot — shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs
-
-```text
-shipwright autopilot <run [--out receipt.json] | verify --file receipt.json | demo> [--json]
 ```
 
 ## `bench`
@@ -158,14 +108,6 @@ OPTIONS
 
 EXIT CODES
   0  done      1  failed      2  usage error      3  stopped by budget, or an unfair oracle
-```
-
-## `boundary`
-
-Verify 5-layer Proactive Boundary Assurance Stack (PASAC / BAS) & signed scope contracts (v8.0)
-
-```text
-shipwright boundary <verify|safe-exit|scope-check> [--allow-paths src/] [--egress-blocked true|false] [--json]
 ```
 
 ## `breaker`
@@ -230,24 +172,6 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
-## `campaign`
-
-Plan, contract-verify, and rollback interdependent multi-PR release evolution campaigns (v8.0)
-
-```text
-shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-id>] [--json]
-```
-
-## `canary`
-
-Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gate (v13.0)
-
-```text
-shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]
-```
-
-Also accepts: `--min-samples <n>`
-
 ## `capabilities`
 
 List normalized DDD capabilities, side-effect classes, and MCP tools
@@ -259,22 +183,6 @@ shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [-
   shipwright capabilities resolve <domain> <verb> [--json|--markdown]
 ```
 
-## `changelog`
-
-Generate release notes and recommend semantic version bumps
-
-```text
-shipwright changelog <generate|preview|version|migrate|formats|help> [--format markdown|json|github]
-```
-
-## `chaos`
-
-Adversarial Chaos-to-Invariant Synthesizer — ddmin trace shrinking & Z3 regression guard proofs
-
-```text
-shipwright chaos <run [--scenario id] | demo> [--json]
-```
-
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -283,46 +191,12 @@ Save and restore mid-stage pipeline checkpoints & Claude resume context
 shipwright checkpoint <save|restore|list|clear|expire|save-context|restore-context> [options]
 ```
 
-## `checks`
-
-Native GitHub Checks API integration (check runs and annotations)
-
-```text
-shipwright checks <list|create|update|annotate|complete|pipeline-start|stage-update|available|help> [args]
-```
-
-## `ci`
-
-GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and validation
-
-```text
-shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
-```
-
-Also accepts: `--version`
-
 ## `cleanup`
 
 Clean up orphaned sessions, artifacts, and branches
 
 ```text
 shipwright cleanup [--force]
-```
-
-## `comply`
-
-Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle
-
-```text
-shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
-```
-
-## `compose`
-
-Assume-Guarantee Compositional Multi-Service Verifier — Z3 QF_LIA SLO, auth & retry-storm proofs
-
-```text
-shipwright compose <verify --file topology.json | demo> [--json]
 ```
 
 ## `connect`
@@ -334,22 +208,6 @@ shipwright connect <start|stop|status|join|help> [options]
 ```
 
 Also accepts: `--developer <name>`, `--machine <name>`
-
-## `context`
-
-Context gathering engine for pipeline stages
-
-```text
-shipwright context <gather|show|clear|help> [options]
-```
-
-## `contract`
-
-Formal API / Wire-Protocol & Liskov Compatibility Prover — OpenAPI, JSON Schema, Protobuf -> Z3
-
-```text
-shipwright contract <verify --base old --head new | demo> [--json]
-```
 
 ## `cost`
 
@@ -403,28 +261,12 @@ Aliases: `dash`
 shipwright dashboard <start|stop|status|build|feed|help>
 ```
 
-## `data`
-
-Verified Data Pipelines — schema evolution and Z3 proofs that no personal data leaks
-
-```text
-shipwright data <verify [--file pipeline.json]|demo> [--json]
-```
-
 ## `db`
 
 SQLite persistence layer administration — init, migrate, status, query, backup
 
 ```text
 shipwright db <init|migrate|status|query|export|import|cleanup|health|help>
-```
-
-## `decide`
-
-Autonomous Decision Engine: signal triage, tiers and decision log
-
-```text
-shipwright decide <run|status|tiers|candidates|log|halt|resume|help>
 ```
 
 ## `decompose`
@@ -454,40 +296,10 @@ Also accepts: `--version`
 
 ## `demo`
 
-Zero-setup live E2E proof of Shipwright v8.0 (16 live proofs: Z3, PCC, PASAC, SGVR, SWE-EVO, Hybrid PQ)
+Twelve live checks of Shipwright itself, without an API key
 
 ```text
 shipwright demo [--json] [--help]
-```
-
-## `deploy`
-
-GitHub Deployments inspection, rollback planning and ledger
-
-Aliases: `deploys`, `deployments`
-
-```text
-shipwright deploy <list|latest|status|plan-rollback|record|help>
-```
-
-Also accepts: `--table`
-
-## `diff-verify`
-
-Differential behavior prover comparing probe output between base ref and head
-
-```text
-shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
-```
-
-Also accepts: `--max-slowdown-pct <n>`, `--timeout-ms <n>`
-
-## `discovery`
-
-Cross-pipeline discovery broadcast, query and memory promotion
-
-```text
-shipwright discovery <broadcast|query|inject|status|clean|prioritize|score|acknowledge|help>
 ```
 
 ## `docs`
@@ -545,14 +357,6 @@ METRICS REFERENCE
   Rework Rate         — % of runs requiring self-heal rework (lower is better)
 ```
 
-## `enclave`
-
-RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
-
-```text
-shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
-```
-
 ## `env`
 
 Agent-built, cached run environments (recipe, hydrate, services)
@@ -608,14 +412,6 @@ EXAMPLES
   shipwright env key --json                   Cache key and directory for GitHub Actions
 ```
 
-## `escalate`
-
-Risk-calibrated Dim-Factory autonomy scorer and 30-second human decision brief
-
-```text
-shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [--protected] [--ambiguity STR] [--formal] [--twin] [--signed] [--unsafe] [--json]
-```
-
 ## `eval`
 
 Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, mutate gates, or run AST probes
@@ -650,34 +446,6 @@ EXIT CODES
   1  could not read, mine, run, or score         2  usage error
 ```
 
-## `evidence`
-
-Machine-verifiable proof collectors, manifest verification, and quality scoring
-
-Aliases: `ev`
-
-```text
-shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|help> [args]
-```
-
-## `evolve-harness`
-
-GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution, and Temporal Code-Failure Graph (v12.0)
-
-```text
-shipwright evolve-harness [ouroboros --ledger <path> --verifier-files <csv> --ratchet-file <json> --kernel-lock <json> --out <plan.json>|--demo] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
-```
-
-Also accepts: `--weak-verifier`, `--ratchet-accept`, `--min-occurrences <n>`
-
-## `exception`
-
-Classify changes for zero-human-review eligibility & compile ProofSquash blueprints (v7.0)
-
-```text
-shipwright exception <check|blueprint> [--files a.ts,b.ts | --base main] [--blueprint] [--json]
-```
-
 ## `failure`
 
 Classify a failed run and decide retry or escalate (ADR-0009)
@@ -695,14 +463,6 @@ EXIT CODES
   0  retry      3  escalate      1  could not read or decide (fails closed)      2  usage error
 ```
 
-## `feedback`
-
-Production feedback loop: error collection, regression detection, and merge health
-
-```text
-shipwright feedback <collect|analyze|learn|report|regressions|outcomes|health|help> [args]
-```
-
 ## `fix`
 
 Apply a goal across multiple repositories in parallel
@@ -717,14 +477,6 @@ Orchestrate Shipwright daemons and DORA metrics across multiple repositories
 
 ```text
 shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
-```
-
-## `fuzz`
-
-Find inputs that crash a function, or that an older version of it answers differently
-
-```text
-shipwright fuzz <run <file> <function>|corpus|self-test> [--against <git ref>] [--kind string|number|json] [--iterations <n>] [--seed <n>] [--timeout <seconds>] [--json]
 ```
 
 ## `gates`
@@ -761,16 +513,6 @@ NOTES
 EXAMPLES
   shipwright gates check --retry 0
   shipwright gates check --retry 2 --json
-```
-
-## `github`
-
-Read-only GitHub repository context, CODEOWNERS and TTL cache
-
-Aliases: `gh-context`
-
-```text
-shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|frequency|similar|cache|help> [<owner> <repo>] [<argument>]
 ```
 
 ## `github-app`
@@ -831,50 +573,12 @@ EXIT CODES
   3  propose: already covered; reflect: nothing to do; promote: retired
 ```
 
-## `guard`
-
-RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
-
-```text
-shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|sandbox|policy|help> [--demo] [--json]
-```
-
-Also accepts: `--paths <list>`, `--files <n>`, `--loc <n>`, `--verifier-score <n>`, `--fail-rate <n>`, `--protected`, `--irreversible`, `--shrink-demo`, `--cheat-gain <n>`, `--detect-prob <n>`, `--slash <n>`, `--commit <sha>`, `--prereg <path>`, `--results <path>`, `--hermetic`, `--exec <cmd>`, `--self-test`
-
-## `harness`
-
-Profile per-run HarnessTax (cache misses, duplicate reads, tool bloat) & auto-prune overhead (v9.0)
-
-```text
-shipwright harness <audit|prune> (--file <trace.json> | --demo) [--json]
-```
-
 ## `heartbeat`
 
 File-based agent heartbeat protocol — write, check, list, clear
 
 ```text
 shipwright heartbeat <write|check|list|clear> [job-id] [options]
-```
-
-## `hello`
-
-Print hello world (CLI smoke test)
-
-```text
-USAGE
-  shipwright hello [OPTIONS]
-
-DESCRIPTION
-  A simple hello world command.
-
-OPTIONS
-  --help, -h      Show this help text
-  --version, -v   Show version
-
-EXAMPLES
-  shipwright hello                 Print "hello world (shipwright <version>)"
-  shipwright hello --help          Show this help text
 ```
 
 ## `hygiene`
@@ -885,36 +589,12 @@ Repository organization, naming, dead-code, dependency, and platform-refactor au
 shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
 ```
 
-## `iac`
-
-Infrastructure-as-Code Policy Verifier (Terraform/K8s Z3) & Cloud FinOps right-sizing
-
-```text
-shipwright iac <verify [--file main.tf|deploy.yaml|plan.json]|finops|demo> [--json]
-```
-
-## `immune`
-
-Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & score repo entropy
-
-```text
-shipwright immune <entropy|scan|synthesize-rule> [--file PATH] [--id ID --pattern PAT --message MSG] [--json]
-```
-
 ## `init`
 
 Bootstrap Claude Code settings, hooks, templates, and tmux workspace
 
 ```text
 shipwright init [--no-claude-md] [--repair]
-```
-
-## `instrument`
-
-Record structured pipeline instrumentation runs, stage timings, and metrics
-
-```text
-shipwright instrument <start|record|stage-start|stage-end|finish|trends|export|help> [options]
 ```
 
 ## `intake`
@@ -941,30 +621,12 @@ EXAMPLES
   shipwright intake check --title "Security: lodash 4.17.20 in package-lock"
 ```
 
-## `intelligence`
-
-Issue intelligence analysis and model recommendation
-
-```text
-shipwright intelligence <analyze|recommend-model|predict-cost|cache-init|help>
-```
-
 ## `launchd`
 
 Manage auto-start services via macOS launchd or Linux systemd
 
 ```text
 shipwright launchd <install|uninstall|status|logs|help>
-```
-
-## `lead`
-
-AI Architect/Product Lead spec DAG planner & bidirectional spec-code drift detector
-
-Aliases: `spec-sync`
-
-```text
-shipwright lead <plan|approve|drift> [--goal TEXT] [--spec PATH] [--out PATH] [--paths a,b] [--json]
 ```
 
 ## `ledger`
@@ -1062,40 +724,6 @@ PIPELINE INTEGRATION
 
 Also accepts: `--demo`, `--file <path>`, `--json`
 
-## `merge-train`
-
-Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle provenance verifier (v12.0)
-
-```text
-shipwright merge-train <plan|verify-merkle|crdt> <--input PATH|--demo> [--leaf N] [--json]
-```
-
-## `mesh`
-
-Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & sealed A2A handoffs
-
-```text
-shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]
-```
-
-## `migrate`
-
-Zero-Downtime Database Migrations — Z3 expand-contract proofs for a migration file
-
-```text
-shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|demo> [--json]
-```
-
-## `mission-control`
-
-Overview of active, queued, completed and failed pipelines
-
-Aliases: `mc`
-
-```text
-shipwright mission-control <show|help>
-```
-
 ## `model-route`
 
 ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer
@@ -1106,16 +734,6 @@ shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S
 
 Also accepts: `--cal-failures <n>`, `--cal-samples <n>`, `--alpha <n>`, `--delta <n>`, `--escalation-rate <n>`, `--verifier-passed <bool>`, `--verifier <kind>`, `--author-provider <name>`, `--demo`, `--file <path>`
 
-## `moonshots`
-
-Run live E2E verification across all 20 v19 Frontier Moonshots (TCB, Formal Eng, Factories, Verticals)
-
-Aliases: `v19`
-
-```text
-shipwright moonshots <verify --file <path> [--issue-text <text>]|demo [--wave 1|2|3|4]> [--json]
-```
-
 ## `mutate`
 
 Run diff-scoped mutation testing to verify test suites catch injected bugs
@@ -1123,16 +741,6 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 ```text
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
 ```
-
-## `ops`
-
-Checks a planned fix in production against its limits (blast radius, quorum, cost) with Z3
-
-```text
-shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]
-```
-
-Also accepts: `--metric <name>`, `--observed <n>`, `--threshold <n>`
 
 ## `optimize`
 
@@ -1145,32 +753,6 @@ shipwright optimize <analyze-outcome|tune|report|quality-index|context-efficienc
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
-
-## `otel`
-
-OpenTelemetry metrics (Prometheus/JSON), OTLP traces, webhooks, and Grafana dashboards
-
-```text
-shipwright otel <metrics|trace|export|webhook|dashboard|report|help> [options]
-```
-
-## `otel-compile`
-
-Compile production OTel/OTLP error spans into permanent HoldoutCase scenarios, Bun regression tests, and SLO rollback gates
-
-```text
-shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fail-on-rollback] [--json]
-```
-
-## `oversight`
-
-Multi-persona quality oversight board for PR reviews, quorum config, and history
-
-```text
-shipwright oversight <members|config|review|gate|stats|history|help> [args]
-```
-
-Also accepts: `--reject-if <reason>`
 
 ## `pause`
 
@@ -1214,14 +796,6 @@ EXAMPLES
   shipwright paused --gate && dispatch_next_issue
 ```
 
-## `pcc`
-
-Verify an 8-gate Proof-Carrying Change bundle via the <250-LOC TCB kernel (v7.0)
-
-```text
-shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
-```
-
 ## `pipeline`
 
 Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
@@ -1231,22 +805,6 @@ shipwright pipeline <start|resume|status|abort|approve|reject|message|list|show>
 ```
 
 Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--parallel`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
-
-## `pipeline-composer`
-
-Compose, insert, downgrade, estimate, and validate dynamic pipelines
-
-```text
-shipwright pipeline-composer <create|insert|downgrade|estimate|validate|help>
-```
-
-## `pm`
-
-Autonomous Product Manager: issue analysis, team and stage planning
-
-```text
-shipwright pm <analyze|team|orchestrate|recommend|history|learn|help>
-```
 
 ## `pr`
 
@@ -1272,22 +830,6 @@ Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition o
 shipwright prep [--check] [--force] [--help]
 ```
 
-## `progress`
-
-Assess a build loop's progress from its iteration history (W2-05)
-
-```text
-USAGE
-  shipwright progress assess --history FILE [--json]
-
-DESCRIPTION
-  Reads a build loop's iteration history and prints the progress verdict. Progress means
-  test-signal movement; diff growth and new commits alone do not count.
-
-EXIT CODES
-  0  progressing, plateau or converged   3  stalled   1  could not read or assess (treat as no progress)   2  usage error
-```
-
 ## `proof`
 
 Run the changed app or live behavioral browser/HTTP probe as signed PR proof
@@ -1306,14 +848,6 @@ DESCRIPTION
 ```
 
 Also accepts: `--browser`
-
-## `protocol`
-
-Bounded Temporal & Distributed Protocol Prover — multi-step Z3 BMC with counterexample traces
-
-```text
-shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]
-```
 
 ## `prove`
 
@@ -1338,32 +872,6 @@ status (running/idle/dead), idle duration, and stable pane IDs.
 Options:
   --json    Output structured JSON snapshot
   --help    Show this help message
-```
-
-## `public-dashboard`
-
-Export shareable static status dashboards, embeds, and revocable share links
-
-Aliases: `share`
-
-```text
-shipwright public-dashboard <export|share|embed|list|revoke|cleanup|config|help> [args]
-```
-
-## `reaper`
-
-Automatic tmux pane and orphaned team directory cleanup
-
-```text
-shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
-```
-
-## `recruit`
-
-Agent role catalog, matching, team composition, and performance profiles
-
-```text
-shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|create-role|record-outcome|help> [args]
 ```
 
 ## `redteam`
@@ -1412,59 +920,6 @@ shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]
 
 Also accepts: `--json`, `--demo`
 
-## `repomodel`
-
-Query the repository world model: definitions, references, tests, owners, repo map (ADR-0016)
-
-Aliases: `code`
-
-```text
-USAGE
-  shipwright repomodel build    [--root DIR] [--json]
-  shipwright repomodel search   QUERY [--limit N] [--root DIR]
-  shipwright repomodel def      NAME            (where NAME is defined; Class.method works)
-  shipwright repomodel refs     NAME            (every use, with the enclosing definition)
-  shipwright repomodel outline  PATH
-  shipwright repomodel deps     PATH
-  shipwright repomodel tests    PATH
-  shipwright repomodel owners   PATH
-  shipwright repomodel map      [--focus FILE] [--budget CHARS]
-  shipwright repomodel localize --task FILE [--limit N]
-  shipwright repomodel brief    --task FILE [--with-tools] [--json]
-  shipwright repomodel impact   --diff FILE [--json]
-  shipwright repomodel eval     [--ref REF] [--commits N] [--json | --export [--policy NAME]]
-  shipwright repomodel mcp      [--root DIR]
-
-DESCRIPTION
-  A persistent, incrementally updated model of a repository (ADR-0016): definitions, imports, a reference graph,
-  a search index, a test-to-code map and ownership. It is rebuilt only for files whose content changed, and
-  every query refreshes it first, so answers include uncommitted edits. The cache lives in the state directory.
-
-  build     Refresh the model and print what changed.
-  brief     The prompt section for a task (--task FILE): likely files and definitions with their tests and
-            owners; with --with-tools, also how to use the MCP tools. Prints nothing when SHIPWRIGHT_REPO_MODEL=off.
-  impact    For a unified diff (--diff FILE, as git diff prints it): the definitions it edits, the files outside
-            the change that import or use them, linked tests it does or does not change, and deleted files that
-            are still imported. The review stage and the merge critic read it. Prints nothing when off.
-  eval      The localization check: for each code PR in the last --commits first-parent commits of --ref
-            (default HEAD, 200), rebuild the model at its parent commit in a scratch worktree, localize its
-            title, and report where the files it really changed rank (top 1, 5, 10). No model spend and no
-            hindsight. --export prints per-case results for `shipwright eval ratchet --k 1` (pass = a changed
-            file in the top 5), so two variants can be compared case by case.
-  mcp       A read-only MCP server on stdio (server name "repomodel") with the same queries as tools.
-
-ABLATION (for paired eval runs)
-  SHIPWRIGHT_REPO_MODEL=off leaves the brief and the impact section out, and the pipeline does not attach the
-  MCP server.
-  SHIPWRIGHT_REPO_MODEL_SEMANTIC=on adds a semantic channel (LSA over the files) to localize, map and brief.
-  It is off by default: on this repository's history it found a changed file in the top 5 for 30 of 48 PRs
-  against 28 without it (3 wins, 1 loss), which the ratchet does not yet accept as better. `repomodel eval
-  --export` with it on and off gives the two files to compare.
-
-EXIT CODES
-  0  done      1  the repository could not be read      2  usage error
-```
-
 ## `resume`
 
 Clear the local pause flag
@@ -1496,16 +951,6 @@ Aliases: `rr`
 ```text
 shipwright review-rerun <request|check|wait> [args]
 ```
-
-## `roi`
-
-Compute per-model cost per merged PR, rework rate, mutation kill score, and routing ROI
-
-```text
-shipwright roi [--days N] [--json]
-```
-
-Also accepts: `--period <days>`
 
 ## `route`
 
@@ -1546,30 +991,6 @@ EXIT CODES
 
 Also accepts: `--attempts-file <path>`, `--demo`, `--files <n>`, `--coupling <n>`, `--ambiguity <n>`, `--pass-rate <n>`, `--budget <usd>`, `--threshold <n>`
 
-## `rules`
-
-Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot auditor (Repo2Skill-Evo)
-
-```text
-shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
-```
-
-## `runtime`
-
-Continuous Runtime Attestation & Drift-to-Rollback — Rust runtime-guard-rs + Z3 quorum + F10
-
-```text
-shipwright runtime <attest --file target | watch --file target --expected-sha256 hex | demo> [--json]
-```
-
-## `satisfix`
-
-Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)
-
-```text
-shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--json]
-```
-
 ## `scorecard`
 
 Delivery scorecard: merge, rework and revert rates and cost per merged PR
@@ -1599,14 +1020,6 @@ EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
 ```
 
-## `self-play`
-
-SAGE 4-agent adversarial self-play (Challenger/Planner/Solver/Critic) & curriculum drift guard
-
-```text
-shipwright self-play <run|curriculum|help> [--domain delivery|quality|governance|security] [--difficulty 1..10] [--rounds N] [--json]
-```
-
 ## `session`
 
 Launch and manage tmux Claude Code agent team sessions
@@ -1623,24 +1036,6 @@ Interactive 4-phase Shipwright onboarding wizard
 shipwright setup [--skip-daemon-prompt]
 ```
 
-## `shadow`
-
-Differential production-traffic shadow replay and runtime invariant miner (v7.0)
-
-```text
-shipwright shadow <mine|replay|compare> [options]
-```
-
-Also accepts: `--max-latency-ratio <n>`
-
-## `spec`
-
-Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
-
-```text
-shipwright spec <compile|check|diff|vir|challenge|probe|repair|faithfulness|clarity|milestones> --file <spec.md> [--demo] [--json]
-```
-
 ## `spec-check`
 
 Pre-code verifier detecting contradictions, ambiguities, and missing criteria in specs
@@ -1650,22 +1045,6 @@ shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--
 ```
 
 Also accepts: `--emit-properties`
-
-## `sre`
-
-Autonomous SRE, Causely OTLP<->AST causal root-cause engine & universal event triggers (v12.0)
-
-```text
-shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]
-```
-
-## `stall-detector`
-
-Find runs that hang or died, and stop them
-
-```text
-shipwright stall-detector <check|watch|abort|status|config|help> [args]
-```
 
 ## `status`
 
@@ -1679,54 +1058,6 @@ Options:
   --help    Show this help message
 ```
 
-## `steward`
-
-PR steward: fix failing CI and answer review comments after a PR opens
-
-```text
-USAGE
-  shipwright steward inspect --pr N [--history FILE] [--max-rounds N] [--bots a[bot],b[bot]]
-                             [--no-checks-ok yes|no] [--format text|json]
-  shipwright steward reply   --pr N --sha SHA --report FILE --changed yes|no [--replies FILE]
-                             [--fence WORK_ID:EPOCH] [--format text|json]
-  shipwright steward rerun   --pr N --jobs ID,ID [--fence WORK_ID:EPOCH]
-  shipwright steward push    --pr N --branch B --sha SHA --from SHA [--repo-dir DIR]
-                             [--fence WORK_ID:EPOCH]
-  shipwright steward scan    [--base REF] [--format text|json]
-
-DESCRIPTION
-  The PR steward (ADR-0017) keeps a pipeline PR moving after it opens: it fixes failing CI and
-  answers review comments, a bounded number of rounds, until the PR is green. The bash pipeline
-  stage "steward" drives it; each subcommand is one step.
-
-  inspect  Reads the PR (checks, failed job logs, review comments) and decides the next action:
-           fix, rerun, wait, done or stop. Failures are triaged as code (fix), infra (re-run once)
-           or baseline (also failing on the base commit: not this PR's fault). Only comments from
-           OWNER, MEMBER or COLLABORATOR authors and the listed review bots count; the steward's own
-           replies and comments it has answered do not. A commit with no checks is "wait" unless
-           --no-checks-ok yes (the caller waited long enough: the PR has no CI). For fix, the report carries the brief:
-           trusted instructions plus untrusted items the caller wraps as data.
-  reply    Posts the fix round's replies: each inline comment in its thread, the rest in one PR
-           comment. --report is that round's inspect JSON (which comments were offered); --replies
-           is the fixer's report file; --changed (required) is no when the round committed nothing ("fixed" is
-           then posted as no change). Notes are cleaned: no HTML, links, images or hidden
-           characters, mentions and #-references defused, and a note that looks like it holds a
-           credential is withheld. Prints which comments got a reply and which did not.
-  rerun    Re-runs the given Actions jobs (skips jobs already running).
-  push     Fast-forwards the PR branch on origin to SHA, the round's commit on top of --from, the
-           PR head the round started from. Refuses unless the branch is the PR's own head branch
-           in this repository, the PR is still at --from, and the round's change passes the scan
-           (no secret, focused test, conflict marker or debugger statement). Never a force push;
-           hooks are off.
-  scan     The pre-PR self-scan of the lines this branch adds (default base origin/main): secrets
-           block, conflict markers, focused tests and debugger statements need a fix, skipped tests
-           and console.log are notes.
-
-EXIT CODES
-  0  done (scan: pass)   1  could not read or write GitHub or git   2  usage error
-  3  scan: blocked (a secret)   4  scan: needs a fix
-```
-
 ## `strategic`
 
 Proposes the next issues from STRATEGY.md, and tells what became of them
@@ -1736,32 +1067,6 @@ Aliases: `strategy`
 ```text
 shipwright strategic <run [--file]|status|outcomes|context|prompt|cooldown|parse|help>
 ```
-
-## `stream`
-
-Stream, list, configure, and replay live agent terminal output
-
-```text
-shipwright stream <start|collect|stop|list|watch|replay|config|help> [args]
-```
-
-## `supply-chain`
-
-Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt
-
-```text
-shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]
-```
-
-## `testgen`
-
-Function test coverage analysis, gap detection, threshold policy, and test quality scoring
-
-```text
-shipwright testgen <coverage|gaps|quality|threshold|help> [args]
-```
-
-Also accepts: `--version`
 
 ## `tournament`
 
@@ -1812,47 +1117,6 @@ EXIT CODES
   3  no attempt was good enough
 ```
 
-## `trace`
-
-End-to-end traceability & counterfactual multi-agent credit assignment (v9.0)
-
-```text
-shipwright trace <show|list|search|export|blame|help> [args]
-```
-
-Also accepts: `--demo`, `--file <path>`, `--json`
-
-## `tracker`
-
-External issue tracker router (Linear, Jira, GitHub)
-
-```text
-shipwright tracker <available|status|notify|describe|init|help>
-```
-
-## `triage`
-
-Intelligent issue labeling, prioritization, and team recommendation
-
-```text
-shipwright triage — Intelligent Issue Labeling & Prioritization
-
-USAGE
-  shipwright triage <subcommand> [options]
-
-SUBCOMMANDS
-  analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
-  analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
-  label [--ai] <issue>    Apply suggested labels to issue
-  prioritize              Score and rank all open issues by priority
-  team <issue>            Recommend team size & pipeline template
-  batch [--ai]            Analyze + label all unlabeled open issues
-  report                  Show triage statistics (type, complexity, priority)
-  help                    Show this help message
-
---ai has Claude read each issue. Without it, and when Claude gives no answer, word rules decide.
-```
-
 ## `trust`
 
 Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
@@ -1861,78 +1125,12 @@ Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 shipwright trust <evaluate|gate|sign|verify> [options]
 ```
 
-## `twin`
-
-Ephemeral production-twin sandbox, traffic replay, and chaos fault verification
-
-```text
-shipwright twin <plan|verify|chaos|help> <--manifest PATH|--demo> [--chaos-rate 0..1] [--json]
-```
-
 ## `upgrade`
 
 Detect and apply Shipwright updates from a repository checkout
 
 ```text
 shipwright upgrade [--repo-path <dir>] [--apply]
-```
-
-## `verify`
-
-Merge verifier: predict whether a change will merge, and gate PRs on it
-
-```text
-USAGE
-  shipwright verify score [--base REF] [--title T] [--body-file F] [--tests pass|fail|unknown]
-                          [--cross R] [--rubric R] [--critic] [--critic-model M]
-                          [--critic-budget USD] [--impact-file F] [--mode off|advisory|enforce]
-                          [--format text|json]
-  shipwright verify train [--days N] [--agent N,...] [--exclude N,...] [--human-weight W]
-                          [--outcome survival|merge] [--survival-days N]
-                          [--dry-run] [--format text|json]
-  shipwright verify show
-
-DESCRIPTION
-  A merge verifier: predicts whether a change will merge and stay merged (not reverted within
-  14 days, and most of its code still in the codebase after 21 days), before its PR is opened,
-  and stops changes that should not become PRs.
-
-  score  Scores the current branch against --base (git diff base...HEAD; default origin/main)
-         with the trained model, or with the hand-set prior when nothing was trained. Features
-         come from the diff (size, run output, plan-only changes, CI or test-config edits, tests
-         added or weakened) and the title and description (model chatter). --tests, --cross and
-         --rubric pass the run's own signals (test result, tournament cross-test pass rate, rubric
-         score, each 0 to 1). --critic adds a prompted reviewer (LLM-as-judge) whose stated chance
-         is one more feature, trusted at a third of its stated confidence until training says
-         otherwise; it spends up to --critic-budget (default 0.50 USD). --impact-file gives the
-         critic the repository model's change-impact section (`repomodel impact`).
-         Each score is logged with its signals under the current branch in the durability journal
-         ($SHIPWRIGHT_STATE_DIR/durability.db), so training learns the critic's weight from the PR's
-         real outcome.
-  train  Learns the weights from this repository's closed PRs (read-only, through gh): labels
-         them, fits a logistic model around the hand-set prior, and measures it leave-one-out
-         (Brier, AUC, calibration error) against the prior. Factory PRs weigh 1; human PRs weigh
-         --human-weight (default 0.5; 0 learns from factory PRs only). Dependency-bot PRs and test
-         runs are left out. --agent marks older factory PRs that carry no marker.
-         --outcome survival (default) relabels a merged PR by what survives of it: if less than
-         half of its added lines are still in place --survival-days after the merge (default 21,
-         read from local git history), it counts as not kept. PRs too recent, too small or not in
-         the local clone keep the merge label; the report counts each. --outcome merge uses the
-         merge outcome alone. Logged run signals are joined to each PR by branch. Saves to the
-         durability journal ($SHIPWRIGHT_STATE_DIR/durability.db) unless --dry-run.
-  show   Prints the trained weights and their evidence.
-
-GATE (score)
-  Hard stops block in enforce mode from day one: no change beyond plans or run output, failing
-  tests, run output in the diff. A low predicted chance (below 20%) blocks only once the model
-  is trusted: 20 or more labelled PRs, 5 of each outcome, leave-one-out AUC 0.7 or more, and a
-  Brier score better than guessing the base rate. Until then it warns.
-  The mode comes from --mode, else SHIPWRIGHT_VERIFIER (off, advisory, enforce; default
-  advisory). Advisory never blocks and reports what enforce would do.
-
-EXIT CODES
-  0  pass or warn (score), done (train, show)   1  could not read git, GitHub or the model
-  2  usage error                                 3  blocked (score, enforce mode only)
 ```
 
 ## `vitals`
@@ -1995,13 +1193,3 @@ EXAMPLES
   shipwright worktree merge-all                       Merge all agent work back to main
   shipwright worktree cleanup                         Remove all worktrees when done
 ```
-
-## `zk`
-
-Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key
-
-```text
-shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]
-```
-
-Also accepts: `--receipt <file>`

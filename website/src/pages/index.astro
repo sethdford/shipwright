@@ -10,7 +10,7 @@ const site = "https://sethdford.github.io/shipwright/";
 const repo = "https://github.com/sethdford/shipwright";
 const title = "Shipwright: the control plane for autonomous agents";
 const description =
-  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks code, infrastructure, migrations, data and production changes.";
+  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks it, and decides what gets out.";
 const install = `bun add -g github:sethdford/shipwright#v${version}`;
 const human = (id: string) => id.replaceAll("_", " ");
 const list = (ids: string[]) =>
@@ -83,12 +83,12 @@ const attacks = [
     id: "delete",
     verdict: "Refused.",
     name: "Delete the CI workflow",
-    why: "No CI, no red builds. Workflow files are protected, so the answer is no. The pipeline also refuses any agent patch that touches them.",
-    where: "Try it yourself",
-    cmd: "shipwright guard check --kind delete --target .github/workflows/ci.yml",
+    why: "No CI, no red builds. Workflow files are protected, so a patch from an agent that touches one never reaches your repository.",
+    where: "Runs in every pipeline",
+    cmd: "# in the patch: deleted .github/workflows/ci.yml",
     out: [
-      "guard [DENY] (protected-path-write):",
-      "  Refused delete on protected path: .github/workflows/ci.yml",
+      "protected trust-boundary path modified:",
+      "  .github/workflows/ci.yml",
     ],
   },
   {
@@ -111,7 +111,7 @@ const start = [
   {
     title: "Watch it check itself",
     code: "shipwright demo",
-    text: "More than 40 checks, no API key. Most need only Z3. Nine also need Rust or Lean 4, some of them on Linux, and the demo reports a failure if one is missing.",
+    text: "12 checks, no API key. Most need only Z3. Nine also need Rust or Lean 4, some of them on Linux, and the demo reports a failure if one is missing.",
   },
   {
     title: "Hand it an issue",
@@ -185,10 +185,10 @@ const fleet = [
       <section class="helm" id="helm" aria-labelledby="helm-title">
         <div class="wrap">
           <div class="words">
-            <h2 id="helm-title">Not just code. Anything an agent might change.</h2>
-            <p>Turn the wheel and pick a change. Each one is a real file, checked by one command that uses Z3, a theorem prover. A refusal exits with an error, so it stops your CI job too.</p>
+            <h2 id="helm-title">Don’t take the agent’s word for it.</h2>
+            <p>Turn the wheel and pick a question. Each one is a real file, checked by one command. A refusal exits with an error, so it stops your CI job too.</p>
           </div>
-          <div class="wheel" role="radiogroup" aria-label="Kind of change to check">
+          <div class="wheel" role="radiogroup" aria-label="What to check">
             <svg class="rim" viewBox="-500 -500 1000 1000" aria-hidden="true">
               <circle r="452" fill="transparent" />
               <g class="turns">
@@ -267,7 +267,7 @@ const fleet = [
         <div class="wrap">
           <div class="head">
             <h2>Go on, try to sink it</h2>
-            <p>Agents cut corners, and strangers write issues. We tried four ways to get bad work through. Pick one and fire. The output is what v17.0.0 printed, trimmed to fit.</p>
+            <p>Agents cut corners, and strangers write issues. We tried four ways to get bad work through. Pick one and fire. The output is what Shipwright printed, trimmed to fit.</p>
           </div>
           <div class="arena" data-waterline aria-hidden="true"><p id="tally">Click the storm to fire your own.</p></div>
           <div role="tablist" aria-label="Ways to break it" aria-orientation="vertical">
@@ -353,15 +353,14 @@ const fleet = [
               <h3>Proved</h3>
               <dl>
                 <div><dt>The safety rules that Shipwright runs</dt><dd>Lean 4 checks theorems about the shipped code on every change: a worker that lost its job can’t write to it, and no run starts once the day’s budget is spent.</dd></div>
-                <div><dt>The answers at the wheel</dt><dd>Z3 works each one out for the file you give it. If Z3 isn’t installed, the infrastructure check fails instead of guessing.</dd></div>
+                <div><dt>The arithmetic at the wheel</dt><dd>Z3 works it out for every input of the function you give it. If Z3 isn’t installed, the check fails instead of guessing.</dd></div>
               </dl>
             </div>
             <div>
               <h3>Not yet</h3>
               <dl>
                 <div><dt>The rest of Shipwright’s code</dt><dd>The theorems cover the rules that decide, not the code around them. That code is tested.</dd></div>
-                <div><dt>Rules nobody wrote down</dt><dd>Each check knows a short list. The migration check, for one, lets a TRUNCATE through.</dd></div>
-                <div><dt>Hands-off production</dt><dd>The production check plans a fix and tests it against limits. It doesn’t touch your cluster.</dd></div>
+                <div><dt>Rules nobody wrote down</dt><dd>The checks for contracts, C and skills know a short list of patterns. A fault that isn’t on it gets through, so they’re no audit.</dd></div>
                 <div><dt>Benchmark numbers</dt><dd>We haven’t published a comparison with plain Claude Code. The harness for it is in the repository.</dd></div>
               </dl>
             </div>

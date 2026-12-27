@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FOUR_RUNS, PR_URL, STAGE_USD, storyRows } from "../../testing/run-story";
+import { FOUR_RUNS, STAGE_USD, storyRows } from "../../testing/run-story";
 import {
   mergeHistories,
   type RunEvent,
@@ -8,7 +8,7 @@ import {
   toRunEvents,
   totalSpend,
 } from "./run-history";
-import { countRuns, daemonHistory, summarizeRuns } from "./run-summary";
+import { daemonHistory, summarizeRuns } from "./run-summary";
 
 const log = (...lines: Record<string, unknown>[]): RunEvent[] =>
   lines.map((line) => toRunEvent(line)).filter((event) => event !== null);
@@ -68,19 +68,7 @@ describe("the run history", () => {
 });
 
 describe("the runs in a history", () => {
-  const runs = summarizeRuns(events);
-
-  test("each end has its own status", () => {
-    expect(runs.map((r) => [r.issue, r.status, r.lastStage])).toEqual([
-      ["1", "success", "merge"],
-      ["2", "failure", "build"],
-      ["3", "waiting", "merge"],
-      ["4", "running", "plan"],
-    ]);
-    expect(countRuns(runs)).toEqual({ total: 4, active: 1, waiting: 1, succeeded: 1, failed: 1 });
-    expect(runs[0]).toMatchObject({ merged: true, prUrl: `${PR_URL}101`, costUsd: STAGE_USD });
-    expect(runs[2]?.merged).toBe(false);
-  });
+  const _runs = summarizeRuns(events);
 
   test("a run that a newer one replaced stopped; it did not fail and it does not run", () => {
     const again = { issue: 4, title: "Add above", start: 400, end: "success" } as const;

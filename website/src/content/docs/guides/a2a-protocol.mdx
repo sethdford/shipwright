@@ -100,10 +100,10 @@ On your own machine without sign-in, every local program may call. On a dashboar
 
 You can also test `POST /a2a` interactively inside the Dashboard under **Safety → Frontier Control Plane → A2A v1.0 Live Task Console**.
 
-## Per-Model ROI Attribution (`shipwright roi` & `GET /api/roi`)
+## Per-Model ROI Attribution (`GET /api/roi`)
 
-Tracks every model tier by **Cost per Merged PR**, **First-Pass Merge Rate**, **Rework Rate**, **Average Mutation Kill %**, and **Risk Grade (`A`–`F`)** — emitting automatic routing recommendations when a lower-cost tier matches quality (`src/contexts/observability/domain/model-roi.ts`).
+Tracks every model tier by **Cost per Merged PR**, **First-Pass Merge Rate**, **Rework Rate**, **Average Mutation Kill %**, and **Risk Grade (`A`–`F`)** — emitting automatic routing recommendations when a lower-cost tier matches quality (`dashboard/services/frontier.ts`).
 
 ```bash
-shipwright roi --days 30 --json
+curl -s 'http://127.0.0.1:8767/api/roi?days=30'   # with the dashboard running
 ```

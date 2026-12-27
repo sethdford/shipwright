@@ -112,7 +112,7 @@ async function loadRepoBriefImpl(
 ): Promise<string> {
   if (env.SHIPWRIGHT_REPO_MODEL?.trim().toLowerCase() === "off") return "";
   const session = new RepoSession(buildRepoModelPorts(env), repoRoot);
-  const res = await buildBrief(session, query, false);
+  const res = await buildBrief(session, query);
   return res.ok ? res.value.text : "";
 }
 
@@ -169,7 +169,7 @@ function paceHooks(
 }
 
 /**
- * Production adapter wiring ADR-0010 (`governance`), ADR-0014 (`route`), ADR-0016 (`repomodel`),
+ * Production adapter wiring ADR-0010 (`governance`), ADR-0014 (`route`), ADR-0016 (repository model),
  * ADR-0012/0018 (`verify`), SHA-256 digests, and TS untrusted prompt-injection gating.
  */
 export function buildPipelineIntelligenceAdapter(

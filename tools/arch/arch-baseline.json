@@ -6,7 +6,7 @@
   "scriptFiles": {
     "scripts/lib/acceptance-tests.sh": 386,
     "scripts/lib/agent-exec.sh": 420,
-    "scripts/sw": 474,
+    "scripts/sw": 398,
     "scripts/sw-fleet-discover.sh": 550
   },
   "scriptFunctions": {
@@ -14,8 +14,8 @@
     "scripts/lib/acceptance-tests.sh#acceptance_prompt": 61,
     "scripts/lib/helpers.sh#emit_event": 64,
     "scripts/lib/test-isolate.sh#sw_test_isolate": 62,
-    "scripts/sw#main": 181,
-    "scripts/sw#show_help": 53,
+    "scripts/sw#main": 124,
+    "scripts/sw#show_help": 44,
     "scripts/sw-fleet-discover.sh#discover_repos": 242,
     "scripts/sw-fleet-discover.sh#main": 135,
     "scripts/sw-fleet-discover.sh#merge_into_config": 65,

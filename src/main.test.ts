@@ -18,8 +18,8 @@ function io() {
 test("dispatches to a command by name", async () => {
   const pkg = (await import("../package.json")).default as { version: string };
   const c = io();
-  expect(await main(["hello"], c.io)).toBe(0);
-  expect(c.out).toEqual([`hello world (shipwright ${pkg.version})`]);
+  expect(await main(["agent-card"], c.io)).toBe(0);
+  expect(JSON.parse(c.out.join("")).version).toBe(pkg.version);
 });
 
 test("unknown command exits 2 with a message", async () => {
@@ -66,7 +66,7 @@ test.each([[[]], [["--help"]], [["-h"]]])(
     expect(await main(argv, c.io)).toBe(0);
     const text = c.out.join("\n");
     expect(text.startsWith("USAGE\n  shipwright <command> [args]\n\nCOMMANDS")).toBe(true);
-    expect(text).toContain("hello");
+    expect(text).toContain("  pipeline ");
   },
 );
 
@@ -94,13 +94,12 @@ test("help lists aliases when present", async () => {
 });
 
 test("args are forwarded to the command", async () => {
-  const pkg = (await import("../package.json")).default as { version: string };
   const c = io();
-  expect(await main(["hello", "--version"], c.io)).toBe(0);
-  expect(c.out).toEqual([pkg.version]);
+  expect(await main(["agent-card", "--help"], c.io)).toBe(0);
+  expect(c.out.join("")).toContain("shipwright agent-card");
 });
 
-test("a command gets the injected safety factory; hello never calls it", async () => {
+test("a command gets the injected safety factory; agent-card never calls it", async () => {
   const c = io();
   let built = 0;
   const probe: Command = {
@@ -118,7 +117,7 @@ test("a command gets the injected safety factory; hello never calls it", async (
     built++;
     return ports;
   };
-  expect(await main(["hello"], c.io, [...commands, probe], safety)).toBe(0);
+  expect(await main(["agent-card"], c.io, [...commands, probe], safety)).toBe(0);
   expect(built).toBe(0);
   expect(await main(["probe"], c.io, [probe], safety)).toBe(0);
   expect(built).toBe(1);
@@ -176,23 +175,13 @@ test("route persists decisions in durability.db without creating decisions.jsonl
 });
 
 const RETIRED_BASH_COMMANDS = [
-  "changelog",
-  "mission-control",
-  "instrument",
-  "public-dashboard",
-  "stall-detector",
   "upgrade",
   "auth",
   "github-app",
-  "trace",
-  "otel",
-  "testgen",
   "dora",
-  "stream",
   "replay",
   "webhook",
   "remote",
-  "ci",
   "pr",
   "logs",
   "worktree",
@@ -207,16 +196,10 @@ const RETIRED_BASH_COMMANDS = [
   "prep",
   "doctor",
   "ps",
-  "reaper",
   "retro",
-  "activity",
-  "oversight",
   "heartbeat",
   "regression",
   "hygiene",
-  "hello",
-  "pm",
-  "evidence",
   "cleanup",
 ] as const;
 

@@ -2,6 +2,8 @@
 
 ## 20.0 to the next release
 
+- **72 commands are gone.** Look for them in your scripts before you upgrade: [Removed Commands](https://sethdford.github.io/shipwright/guides/removed-commands/) lists each one and what to use instead. A removed command exits with 1 and says so. What a run checks stays the same.
+- **The MCP server offers 8 tools** and `shipwright demo` runs 12 checks, because the others belonged to removed commands. The Rust tools `runtime-guard-rs` and `zk-prover-rs` are gone too.
 - **Claude Opus 5.6 and Sonnet 5.6.** `opus` and `sonnet` now mean the 5.6 models; `haiku` stays Haiku 5.5. Update Claude Code to 2.1.354 or later (`claude update`), because older versions don't know the new models.
 - **Organizations with zero data retention:** Opus 5.6 requires [30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention) unless your organization is eligible to use it without. To stay on Opus 5.5, set `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5` where Shipwright runs.
 - **Cost figures are lower.** The [built-in prices](https://sethdford.github.io/shipwright/guides/cost/) were out of date and too high. If you changed them with `shipwright cost update-pricing`, your own prices stay.
@@ -9,12 +11,12 @@
 
 ## 15.x to 20.0
 
-v16 to v20 add commands. They don't remove any. What needs your attention came with v18.1:
+v16 to v20 add commands. They don't remove any, but most of what they add [was removed after v20](https://sethdford.github.io/shipwright/guides/removed-commands/). What needs your attention came with v18.1:
 
 1. **The pipeline can merge by itself.** The `merge` stage merges a small, low-risk change when the proved rule allows it, and otherwise waits for you ([ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md)). The `standard` template still asks before it merges, and `fast` stops at the pull request. `autonomous` does not ask.
 2. **A run can stop at its budget.** When it has spent what was planned, it waits. Continue it with `shipwright pipeline approve <stage>`.
 3. **Old receipts no longer verify.** `prove attest --verify` and the other `verify` commands accept only receipts sealed by a key you trust: this machine's own, or a public key in `~/.shipwright/trusted-keys/`.
-4. **Commands without input refuse to pass.** `ops verify`, `iac verify` and the like exit with 2 when you give them nothing to check. Use `demo` for the sample data. Update scripts that relied on the old behavior.
+4. **Commands without input refuse to pass.** A `verify` command exits with 2 when you give it nothing to check. Update scripts that relied on the old behavior.
 
 ---
 
@@ -38,15 +40,15 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 
 | Commands | Needs |
 | --- | --- |
-| `prove bitvec`, `spec probe`, `canary dro` | `z3` |
+| `prove bitvec` | `z3` |
 | `prove dual-kernel` | Rust |
-| `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux |
+| `prove binary`, `prove tcb` | Rust and Linux |
 | `prove lean` | Lean 4 |
 | `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
 
-`shipwright demo` runs 43 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+`shipwright demo` runs 12 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
-After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
+After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options fail.
 
 ---
 
@@ -63,6 +65,8 @@ shipwright demo
 ```
 
 ### 2. New v7.0 Commands & Telemetry
+
+These commands were [removed after v20](https://sethdford.github.io/shipwright/guides/removed-commands/).
 
 - `shipwright spec compile | check --file <spec.md>` — compiles Markdown specs into `REQ-NNN` atoms + Z3 `:produce-unsat-cores true` satisfiability proofs.
 - `shipwright satisfix verify --spec <spec.json> --evidence <ev.json>` — enforces 100% `REQ-NNN` proof binding and scans diffs for satisficing shortcuts.
@@ -101,6 +105,8 @@ shipwright prove --preset all
 
 ### 3. New v6.0 Commands & Telemetry
 
+These commands were [removed after v20](https://sethdford.github.io/shipwright/guides/removed-commands/).
+
 - `shipwright guard check | simulate | bft` — RefineAct pre-execution safety automaton + BFT-SpecGuard asymmetric deterministic veto (`~/.shipwright/guard-audit.jsonl`).
 - `shipwright twin plan | verify | chaos` — ephemeral loopback HTTP production-twin sandboxes.
 - `shipwright escalate assess | brief` — Dim-Factory risk-calibrated 30-second Human Decision Briefs.
@@ -112,7 +118,7 @@ shipwright prove --preset all
 ## 4.x to 5.0
 
 - **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository (ADR-0005, ADR-0067).
-- **v5.0 Level 5 Autonomy commands:** `shipwright prove` (Z3 + optional Anthropic Rattle/AnTT backend), `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
+- **v5.0 Level 5 Autonomy commands:** `shipwright prove` (Z3 + optional Anthropic Rattle/AnTT backend), `shipwright mcp-server`, `shipwright a2a`. The other v5.0 commands were [removed after v20](https://sethdford.github.io/shipwright/guides/removed-commands/).
 - **Anti-gaming worktrees:** agent worktrees automatically scrub git history (`SHIPWRIGHT_ANTIGAMING_SCRUB`).
 
 ---

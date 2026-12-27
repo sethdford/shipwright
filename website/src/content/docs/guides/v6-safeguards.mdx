@@ -3,6 +3,12 @@ title: v6.0 Safeguards, Production Twins & BOED
 description: RefineAct runtime action guards, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, and Dim-Factory escalation.
 ---
 
+import { Aside } from "@astrojs/starlight/components";
+
+<Aside type="note" title="This page is about an earlier release">
+`prove` is still there. `guard`, `twin`, `escalate`, `self-play` and `sre` were removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
+</Aside>
+
 Shipwright v6.0 pairs formal proofs with runtime, architectural, and statistical safeguards (ADR-0029 & ADR-0030) so autonomous agents fail closed on subtle behavioral regressions, correlated reviewer blind spots, and wasted verification spend.
 
 ## 1. RefineAct Runtime Action Guard (`shipwright guard`)

@@ -1,6 +1,6 @@
 # Contributing to Shipwright
 
-Thanks for contributing! Shipwright is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts** (143 CLI commands), enforced by executable fitness functions (`bun run arch`).
+Thanks for contributing! Shipwright is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts** (71 CLI commands), enforced by executable fitness functions (`bun run arch`).
 
 ## Prerequisites
 
@@ -17,10 +17,10 @@ src/
 ├── contexts/<ctx>/index.ts      # Sole public import boundary for each context (F3)
 ├── shared/kernel/               # Result<T, E>, shared ports, durability contracts (types only)
 ├── adapters/                    # Only layer allowed to touch FS, processes, SQLite/Postgres, HTTP, git, Claude SDK (F5, F6)
-└── cli/                         # Thin CLI subcommands wired in src/main.ts (127 commands)
+└── cli/                         # Thin CLI subcommands wired in src/main.ts (71 commands)
 dashboard/                       # Control Plane Studio frontend (dashboard/src/) + modular server routes (dashboard/routes/)
 tools/arch/                      # Executable fitness rules (F1–F12), ast-grep rules, size ratchet
-docs/                            # Architecture docs, ADRs (ADR-0001 to ADR-0089), switches, generated CLI reference
+docs/                            # Architecture docs, ADRs (ADR-0001 to ADR-0090), switches, generated CLI reference
 website/                         # Astro + Starlight documentation site & llms.txt generator
 ```
 

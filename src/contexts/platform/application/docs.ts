@@ -11,7 +11,7 @@ import {
   replaceAutoSection,
   type ScriptMeta,
 } from "../domain/docs-sync";
-import type { PlatformIO } from "./changelog";
+import type { PlatformIO } from "./platform-io";
 
 const HELP_TEXT = [
   "Shipwright Docs — Automated documentation synchronization",

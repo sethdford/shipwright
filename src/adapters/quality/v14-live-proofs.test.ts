@@ -219,52 +219,19 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
     }
   });
 
-  test("sandbox-rs enforces real Linux seccomp-bpf kernel denies & Z3 QF_BV proves exact BPF bytecode leak-free", async () => {
+  test("sandbox-rs enforces real Linux seccomp-bpf kernel denies", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
-      const { compileBpfToZ3Smt2, parseBpfDump, parseSandboxSelfTestOutput } = await import(
-        "../../contexts/governance"
-      );
       const bin = await ensureNativeCrateBinary("sandbox-rs");
       const selfRes = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
       expect(selfRes.exitCode).toBe(0);
-      const kernel = parseSandboxSelfTestOutput(selfRes.stdout);
-      expect(kernel?.passed).toBe(true);
-      expect(kernel?.seccompActive).toBe(true);
-      expect(kernel?.blockedAfInet).toBe(true);
-      expect(kernel?.blockedPtrace).toBe(true);
-      expect(kernel?.allowedFileWork).toBe(true);
-
-      const dumpRes = await runner.run({ argv: [bin, "--dump-bpf"], timeoutMs: 10_000 });
-      expect(dumpRes.exitCode).toBe(0);
-      const dump = parseBpfDump(dumpRes.stdout);
-      expect(dump).not.toBeNull();
-      const smt = dump ? compileBpfToZ3Smt2(dump) : null;
-      expect(smt).not.toBeNull();
-      const z3Ok = await runner.run({
-        argv: ["z3", "-in", "-smt2"],
-        stdin: smt ?? "",
-        timeoutMs: 10_000,
-      });
-      expect(z3Ok.stdout.trim().startsWith("unsat")).toBe(true);
-
-      // Mutate ptrace (101) BPF jump so jt=0 -> Z3 MUST catch the bypass (sat)!
-      if (dump) {
-        const mutated = {
-          ...dump,
-          instructions: dump.instructions.map((ins) =>
-            ins.code === 0x15 && ins.k === 101 ? { ...ins, jt: 0 } : ins,
-          ),
-        };
-        const badSmt = compileBpfToZ3Smt2(mutated);
-        const z3Bad = await runner.run({
-          argv: ["z3", "-in", "-smt2"],
-          stdin: badSmt ?? "",
-          timeoutMs: 10_000,
-        });
-        expect(z3Bad.stdout.trim().startsWith("sat")).toBe(true);
-      }
+      const kernel = JSON.parse(selfRes.stdout) as Record<string, unknown>;
+      expect(kernel.PASS).toBe(true);
+      expect(kernel.seccompActive).toBe(true);
+      expect(kernel.blockedAfInet).toBe(true);
+      expect(kernel.blockedPtrace).toBe(true);
+      expect(kernel.allowedFileWork).toBe(true);
     } finally {
       env.cleanup();
     }

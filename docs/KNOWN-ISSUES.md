@@ -172,14 +172,13 @@ git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 - `shipwright ps` shows panes as "idle" with increasing idle time
 - `~/.claude/teams/` and `~/.claude/tasks/` directories accumulate
 
-**Fix:** Use the pane reaper:
+**Fix:** Run the cleanup:
 
 ```bash
-shipwright reaper              # One-shot: clean dead panes now
-shipwright reaper --watch      # Background: auto-clean every 5s
-shipwright reaper --dry-run    # Preview what would be reaped
+shipwright cleanup            # Show what would be closed
+shipwright cleanup --force    # Close it
 ```
 
-Or use the tmux keybinding: `prefix + R` for a quick one-shot cleanup.
+The tmux keybinding `prefix + R` shows the same list.
 
-**Status:** ✅ Resolved in v1.6.0 — reaper is the recommended solution.
+**Status:** ✅ Resolved in v1.6.0 — `shipwright cleanup` is the recommended solution.

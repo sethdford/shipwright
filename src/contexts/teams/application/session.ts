@@ -8,7 +8,7 @@ import {
   suggestTemplate,
   type TeamTemplate,
 } from "../domain/session-plan";
-import type { TeamsIO } from "./recruit";
+import type { TeamsIO } from "./teams-io";
 
 const HELP_TEXT = [
   "shipwright session — Start Claude as the lead of an agent team, in a new tmux window",

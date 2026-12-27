@@ -111,7 +111,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
 | **Compute router** | intake | Scores difficulty. An issue that no label sizes gets a smaller or stronger team; the cost cap stays the same | `SHIPWRIGHT_ROUTE_MODE` (`size`; `shadow` only logs; `apply` also uses its attempts and cost cap) |
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
-| **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
+| **Repository model** | plan and build | A brief of likely files | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
 | **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
 | **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |

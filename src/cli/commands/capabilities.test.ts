@@ -6,7 +6,7 @@ describe("capabilities CLI command", () => {
   test("prints Markdown table when --markdown is passed", async () => {
     const io = captureIO();
     const rc = await capabilitiesCommand.run(
-      ["--domain", "governance", "--markdown"],
+      ["--domain", "intelligence", "--markdown"],
       commandContext(io),
     );
     expect(rc).toBe(0);
@@ -15,14 +15,14 @@ describe("capabilities CLI command", () => {
       "| Domain | Verb | CLI Command | MCP Tool | Side Effects | Summary |\n",
     );
     expect(out).toContain(
-      "| governance | guard | `sw guard synthesize` | `shipwright_guard_synthesize` |",
+      "| intelligence | evolve | `sw model-route evolve` | `shipwright_algo_evolve` |",
     );
   });
 
   test("prefers --json when both --json and --markdown are passed", async () => {
     const io = captureIO();
     const rc = await capabilitiesCommand.run(
-      ["--domain", "governance", "--markdown", "--json"],
+      ["--domain", "intelligence", "--markdown", "--json"],
       commandContext(io),
     );
     expect(rc).toBe(0);
@@ -34,12 +34,12 @@ describe("capabilities CLI command", () => {
   test("supports --markdown on resolve subcommand", async () => {
     const io = captureIO();
     const rc = await capabilitiesCommand.run(
-      ["resolve", "governance", "guard", "--markdown"],
+      ["resolve", "intelligence", "evolve", "--markdown"],
       commandContext(io),
     );
     expect(rc).toBe(0);
     const lines = io.outLines.join("").trimEnd().split("\n");
     expect(lines).toHaveLength(3);
-    expect(lines[2]).toContain("| governance | guard | `sw guard synthesize` |");
+    expect(lines[2]).toContain("| intelligence | evolve | `sw model-route evolve` |");
   });
 });

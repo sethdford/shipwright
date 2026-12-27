@@ -5,7 +5,6 @@ export {
   RUN_HISTORY_LIMIT,
 } from "./application/breaker";
 export { checkBudget } from "./application/budget";
-export * from "./application/compose-cli";
 export {
   loadDaemonConfig,
   runDaemonInit,
@@ -42,16 +41,11 @@ export {
 } from "./application/gates";
 export { checkIntake } from "./application/intake";
 export { runLaunchd } from "./application/launchd";
-export * from "./application/ops-cli";
 export { pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
 export { homeScoped, repoScoped } from "./application/repo-scope";
-export * from "./application/runtime-cli";
-export { runSre } from "./application/sre";
 export * from "./application/topology-cli";
 export type * from "./daemon-ports";
-export * from "./domain/alert-webhooks";
-export * from "./domain/assume-guarantee";
 export * from "./domain/breaker";
 export {
   type BudgetVerdict,
@@ -96,7 +90,6 @@ export {
   type SupervisorOs,
   type SupervisorServicePaths,
 } from "./domain/launchd";
-export * from "./domain/ops-remediation";
 export {
   type LocalPause,
   PAUSE_LABEL,
@@ -107,9 +100,6 @@ export {
   isLocalhost,
   type MachineEntry,
 } from "./domain/remote";
-export * from "./domain/runtime-attestation";
-export * from "./domain/sre-incident";
-export * from "./domain/sre-self-heal";
 export * from "./domain/topology-selector";
 export { detectUsageLimit } from "./domain/usage-limit";
 export type { FixPort, RepoPipelineOutcome } from "./fix-ports";

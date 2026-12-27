@@ -43,56 +43,6 @@ describe("verdicts come from the input", () => {
     ghStub = `echo '{"title":"Rewrite auth token storage","body":"database migration"}'`;
     expect(JSON.parse(sw(...risk).out)).toMatchObject({ level: "critical" });
     expect(sw("predict", "risk", "--issue", "x").code).toBe(2);
-    expect(JSON.parse(sw("pm", "recommend", "7", "--json").out).analysis.issue).toBe("7");
-  });
-
-  test("an unreadable merge queue, incident or manifest is an error, not sample data", () => {
-    const broken = file("broken.json", "{");
-    for (const path of [broken, join(cwd, "missing.json")]) {
-      expect(sw("merge-train", "plan", "--input", path)).toMatchObject({ code: 2, out: "" });
-      expect(sw("merge-train", "verify-merkle", "--input", path)).toMatchObject({
-        code: 2,
-        out: "",
-      });
-      expect(sw("sre", "triage", "--input", path)).toMatchObject({ code: 2, out: "" });
-      expect(sw("twin", "verify", "--manifest", path)).toMatchObject({ code: 1, out: "" });
-    }
-    expect(sw("merge-train", "plan", "--demo").code).toBe(0);
-  });
-
-  test("a new proof bundle proves nothing until it is filled in", () => {
-    const bundle = join(cwd, "bundle.json");
-    expect(sw("pcc", "init", "--out", bundle).code).toBe(0);
-    const verified = sw("pcc", "verify", "--bundle", bundle, "--json");
-    expect(verified.code).toBe(2);
-    expect(JSON.parse(verified.out)).toMatchObject({ allowZeroHumanMerge: false });
-  });
-
-  test("the canary budget is not judged without costs", () => {
-    const run = sw("canary", "dro", "--samples", "60,70,80", "--json");
-    expect(JSON.parse(run.out).bats).toEqual({ decision: "NOT_RUN" });
-    const costs = sw("canary", "dro", "--samples", "60,70,80", "--costs", "9,9,9", "--json");
-    expect(JSON.parse(costs.out).bats.decision).toBe("DENY_TAIL_RISK");
-  });
-
-  test("boundary verify checks the target against the scope and says what it did not measure", () => {
-    const flags = ["--egress-blocked", "true", "--zero-progress", "0", "--probes", "0"];
-    const verify = (target: string) =>
-      sw("boundary", "verify", ...flags, "--env-keys", "PATH", "--target", target, "--json");
-    expect(verify("src/a.ts").code).toBe(0);
-    expect(JSON.parse(verify("src/a.ts").out).notMeasured.length).toBeGreaterThan(0);
-    expect(verify("/etc/passwd").code).toBe(2);
-    expect(sw("boundary", "scope-check", "--kind", "exce", "--target", "src/a.ts").code).toBe(1);
-  });
-
-  test("no model votes means no approval", () => {
-    expect(sw("guard", "bft", "--llm-reject", "1").code).toBe(2);
-  });
-
-  test("an envelope needs a change to measure", () => {
-    const rates = ["--verifier-score", "95", "--fail-rate", "0.05"];
-    expect(sw("guard", "envelope", ...rates).code).toBe(2);
-    expect(sw("guard", "envelope", ...rates, "--files", "2", "--loc", "40").code).toBe(0);
   });
 });
 
@@ -100,34 +50,14 @@ describe("no data is not a good score", () => {
   test("empty history gives no score, grade or band", () => {
     expect(sw("optimize", "quality-index")).toMatchObject({ code: 1 });
     expect(sw("vitals", "--score")).toMatchObject({ code: 1, out: "" });
-    expect(sw("immune", "entropy")).toMatchObject({ code: 1, out: "" });
-    expect(sw("immune", "scan")).toMatchObject({ code: 1, out: "" });
     expect(sw("dora", "show").out).not.toMatch(/Elite|High|Medium|Low/);
     expect(sw("retro", "summary").out).toContain("quality=no data");
     expect(sw("retro", "actions").out).not.toContain("Optimize slowest stage");
     expect(sw("strategic", "context").out).toContain("SUCCESS_RATE=unknown");
-    expect(sw("recruit", "promote", "nobody").code).toBe(1);
-  });
-
-  test("a silent GitHub is an error, not an empty list", () => {
-    expect(sw("deploy", "list", "acme", "app")).toMatchObject({ code: 1, out: "" });
-    expect(sw("pm", "analyze", "42")).toMatchObject({ code: 1, out: "" });
-    const text = JSON.parse(sw("pm", "analyze", "leaked auth token").out);
-    expect(text.characteristics.is_security).toBe(true);
   });
 
   test("a scan that git could not run is an error, not a pass", () => {
     expect(sw("redteam", "scan")).toMatchObject({ code: 1, out: "" });
-  });
-
-  test("feedback reads what it is given", () => {
-    expect(sw("feedback", "collect", "missing.log").code).toBe(1);
-    expect(sw("feedback", "regressions", file("empty.json", "{}")).code).toBe(1);
-    const spike = file("spike.json", '{"errors_detected": 9}');
-    expect(JSON.parse(sw("feedback", "regressions", spike).out)).toMatchObject({ severity: "P1" });
-    expect(sw("feedback", "outcomes", "x", "success", "deployed", "false").code).toBe(1);
-    expect(sw("feedback", "outcomes", "7", "success", "deployed", "false").code).toBe(0);
-    expect(sw("feedback", "health").out).toContain("Total: 1");
   });
 });
 
@@ -156,15 +86,6 @@ describe('"done" means done', () => {
   test("a damaged database is not healthy", () => {
     writeFileSync(join(env.home, ".shipwright", "shipwright.db"), "x".repeat(8192));
     expect(sw("db", "health").code).toBe(1);
-  });
-
-  test("discovery clean deletes what is older than the limit", () => {
-    const path = join(env.home, ".shipwright", "discoveries.jsonl");
-    const now = Math.floor(Date.now() / 1000);
-    const row = (id: string, ts_epoch: number) => JSON.stringify({ id, ts_epoch });
-    writeFileSync(path, `${row("old", now - 90_000)}\n${row("new", now)}\n`);
-    expect(sw("discovery", "clean").out).toContain("Cleaned 1 expired discoveries (1 active)");
-    expect(readFileSync(path, "utf8")).toBe(`${row("new", now)}\n`);
   });
 
   test("init leaves a settings file it can't read, and the user's hooks, alone", () => {

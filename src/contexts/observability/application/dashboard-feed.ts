@@ -3,7 +3,7 @@ import type { IssueRef } from "../../../shared/kernel/run-signals";
 import { summarizeRuns } from "../../../shared/kernel/run-summary";
 import { type NamedHistory, nameIssues } from "../domain/issue-refs";
 import type { DaemonJobRecord, DaemonStateSnapshot } from "../domain/status-types";
-import type { MissionControlSources } from "./mission-control";
+import type { DashboardSources } from "./dashboard-sources";
 
 /** Enough for the dashboard's longest chart; the totals below count every event. */
 const NEWEST_EVENTS = 5000;
@@ -78,7 +78,7 @@ function waitingOf(events: readonly RunEvent[], titles: DaemonStateSnapshot["tit
  * All that the web dashboard shows about runs, read as every other view reads it. The dashboard is a
  * program of its own that never imports this code, so it asks for this instead of reading the store.
  */
-export async function dashboardFeed(sources: MissionControlSources, now: Date) {
+export async function dashboardFeed(sources: DashboardSources, now: Date) {
   const [told, daemon] = await Promise.all([sources.runEvents(), sources.readDaemonState()]);
   const history = nameIssues(told, daemon?.queued);
   const { events } = history;

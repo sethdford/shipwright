@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { IssueSummary } from "../../contexts/orchestration";
-import type { TriagePort } from "../../contexts/planning";
+import type { BacklogPort } from "../../contexts/planning";
 import { ok } from "../../shared/kernel/result";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { createFakeDaemonPorts } from "../../testing/fake-daemon-ports";
@@ -14,13 +14,13 @@ const IDEA = { title: "Round totals", strategy: "P1", problem: "Ten digits.", fi
 async function fileWith(open: readonly IssueSummary[]) {
   const split = new FakeSplitPort();
   const recorded: string[] = [];
-  const triage = {
+  const backlog = {
     agent: {
       decide: async () => ok({ value: { proposals: [{ ...IDEA, acceptance: ["0.3"] }] } }),
     },
     listOpenIssues: async () => ok([]),
     recordEvent: async (type: string) => void recorded.push(type),
-  } as unknown as TriagePort;
+  } as unknown as BacklogPort;
   const { ws } = fakeWorkspace({
     files: { "/repo/STRATEGY.md": "P1" },
     answer: () => ({ stdout: "calc.ts" }),
@@ -30,7 +30,7 @@ async function fileWith(open: readonly IssueSummary[]) {
   const io = captureIO();
   const ctx = commandContext(io, undefined, {}, undefined, {
     workspace: ws,
-    triage,
+    backlog,
     split,
     daemon,
   });

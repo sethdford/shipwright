@@ -14,7 +14,7 @@ A pipeline run writes a heartbeat while it works, so the other commands and the 
 1. The run writes its heartbeat when a stage begins, and every 30 seconds during the stage
 2. The heartbeat names the process, the issue and the stage, and says how much memory and CPU the process uses
 3. The heartbeat goes when the run ends, waits for a person, or is stopped with a signal
-4. A run that hangs, or is killed outright, leaves its last heartbeat. After 5 minutes `stall-detector` reports it
+4. A run that hangs, or is killed outright, leaves its last heartbeat. `shipwright status` and `shipwright heartbeat list` show how old it is
 
 The daemon looks at more than this: it warns about a job that prints and changes nothing for 30 minutes (`health.stale_timeout_s`, 1800).
 
@@ -41,9 +41,6 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 shipwright heartbeat list              # Show all active heartbeats
 shipwright heartbeat check <job-id>    # Is this job alive?
 shipwright heartbeat clear <job-id>    # Forget a job
-shipwright stall-detector status       # How many runs work, and which have stalled
-shipwright stall-detector watch        # Tell of each run that stalls, until Ctrl-C
-shipwright stall-detector abort <job-id>  # Stop a run and forget its heartbeat
 ```
 
 ### Integration Points
@@ -163,7 +160,7 @@ The `shipwright doctor` command includes a "REMOTE MACHINES" health check sectio
 
 ## Intelligence Modules
 
-Shipwright includes frontier AI capabilities that run as optional plugins. The two settings under `intelligence` in `.claude/daemon-config.json` are in the [Intelligence guide](/shipwright/guides/intelligence/#settings).
+Shipwright includes frontier AI capabilities that run as optional plugins. The setting under `intelligence` in `.claude/daemon-config.json` is in the [Intelligence guide](/shipwright/guides/intelligence/#settings).
 
 ### Independent Review
 
@@ -171,33 +168,15 @@ The pipeline's `review` stage uses a reviewer that did not write the code, with 
 
 The older adversarial review and developer simulation modules were retired with the bash pipeline.
 
-### Architecture Enforcer
-
-Maintains a living architectural model of your codebase — layers, patterns, conventions, and dependencies. On subsequent pipelines, changes are validated against this model. Violations are flagged before PR creation. After a deliberate change, `shipwright architecture evolve` updates the model.
-
-The model is stored per-repo at `~/.shipwright/memory/<repo-hash>/architecture.json`. Enable with `intelligence.architecture_enabled` in daemon-config.json.
-
-```bash
-# Build the architectural model
-shipwright architecture build
-
-# Validate changes
-shipwright architecture validate "$(git diff main)"
-```
-
 ### Self-Optimization
 
 The daemon learns from the history of its runs in the same repository, without a command: which template ships most often, how well the last 10 runs went, and which failures several issues met. See [Self-Optimization](/shipwright/guides/intelligence/#self-optimization).
 
 ### Predictive Analytics
 
-- **Risk assessment**: `shipwright predict risk`, `triage` and `pm` score how costly a wrong change would be
+- **Risk assessment**: `shipwright predict risk` scores how costly a wrong change would be
 - **Slow stages**: a run says so when a stage took over twice its usual time
 - **Failures that come back**: a run is shown the lessons of earlier runs, and `shipwright predict prevent` lists the failures that several issues met
-
-### Pipeline Composer
-
-`shipwright pipeline-composer` builds a stage list from an analysis of an issue. The pipeline does not use it by itself.
 
 ---
 

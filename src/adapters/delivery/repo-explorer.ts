@@ -15,7 +15,7 @@ export class RepoModelLoopExplorer implements LoopExplorerPort {
     }
     try {
       const session = new RepoSession(buildRepoModelPorts(this.env), repoRoot);
-      const brief = await buildBrief(session, query, false);
+      const brief = await buildBrief(session, query);
       if (!brief.ok) return { candidateFiles: [], relatedTests: [], briefText: "" };
       const testLines = brief.value.text
         .split("\n")

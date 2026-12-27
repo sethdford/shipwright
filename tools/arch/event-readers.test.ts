@@ -9,10 +9,7 @@ const NOT_WRITTEN = [
   "compound.cycle",
   "cost.savings",
   "daemon.retry_exhausted",
-  "file.modified",
   "intelligence.prediction",
-  "test.failed",
-  "test.passed",
   "token.cost",
 ];
 const NAME = "([a-z_]+\\.[a-z0-9_]+)";

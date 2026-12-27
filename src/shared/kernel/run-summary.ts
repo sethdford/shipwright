@@ -140,17 +140,6 @@ export interface RunCounts {
   readonly failed: number;
 }
 
-export function countRuns(runs: readonly RunSummary[]): RunCounts {
-  const count = (status: RunStatus) => runs.filter((run) => run.status === status).length;
-  return {
-    total: runs.length,
-    active: count("running"),
-    waiting: count("waiting"),
-    succeeded: count("success"),
-    failed: count("failure"),
-  };
-}
-
 export interface DaemonJob {
   readonly issue: number;
   /** Only from a daemon that works next to those of other repositories. */

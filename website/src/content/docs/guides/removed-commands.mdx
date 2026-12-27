@@ -1,0 +1,32 @@
+---
+title: Removed Commands
+description: The 72 commands that Shipwright no longer has after version 20, why each one went, and what to use instead.
+---
+
+The release after v20 has 71 commands. Version 20 had 143. The 72 that went were not used by a pipeline run, a workflow or the dashboard. What a run checks before it opens or merges a pull request stays the same.
+
+A script that calls a removed command stops with exit code 1 and a message that says what to use instead. To keep one of these commands, stay on [v20.0.1](https://github.com/sethdford/shipwright/releases/tag/v20.0.1).
+
+## What went, and what to use
+
+| Removed | Use instead |
+| --- | --- |
+| `spec`, `satisfix`, `pcc`, `verify`, `decide`, `intelligence`, `triage`, `pm`, `recruit`, `context`, `pipeline-composer`, `steward`, `merge-train`, `oversight`, `checks`, `progress`, `diff-verify` | `shipwright pipeline`: a run does this work itself |
+| `activity`, `mission-control`, `stream`, `trace`, `instrument`, `otel`, `feedback`, `discovery`, `lead`, `roi`, `public-dashboard` | `shipwright status`, `logs`, `cost` or `dashboard` |
+| `reaper` | `shipwright cleanup` |
+| `changelog` | `shipwright release` |
+| `testgen`, `fuzz` | `shipwright mutate`, which shows what your tests miss |
+| `evidence` | `shipwright proof` |
+| `autopilot`, `boundary`, `campaign`, `chaos`, `compose`, `comply`, `contract`, `data`, `enclave`, `escalate`, `exception`, `guard`, `iac`, `immune`, `mesh`, `migrate`, `moonshots`, `ops`, `protocol`, `runtime`, `shadow`, `sre`, `supply-chain`, `twin`, `zk` | Nothing does the same. The proofs that stay are `shipwright prove`, `redteam`, `mutate` and `trust` |
+| `evolve-harness`, `harness`, `otel-compile`, `rules`, `self-play` | Nothing. They were experiments |
+| `architecture`, `canary`, `ci`, `deploy`, `github`, `hello`, `repomodel`, `stall-detector`, `tracker` | Nothing |
+
+## Why
+
+Every command costs upkeep: tests, docs and checks on every change. So each one had to show that something uses it.
+
+- In the logs of about 45 real pipeline runs, a run started none of these 72.
+- 26 adversarial rounds in real runs asked the proof engines for faults, and found none.
+- The eight gates of `pcc` never decided a merge. The [merge rule](/shipwright/guides/pipeline/#when-a-merge-waits-for-you) does.
+
+The checks that do find faults stay in the pipeline: acceptance tests, independent review, the diff audit, mutation tests, and the [checks for contracts, ledgers, AI apps, replayed traffic and locks](/shipwright/guides/v19-v20-frontier-engines/#in-a-run). [ADR-0090](https://github.com/sethdford/shipwright/blob/main/docs/adr/0090-half-the-commands-and-the-same-results.md) has the reason for each command.

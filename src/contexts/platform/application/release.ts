@@ -3,7 +3,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseVersion } from "../domain/release-semver";
-import type { PlatformIO } from "./changelog";
+import type { PlatformIO } from "./platform-io";
 import { lastTag, nextRelease } from "./release-notes";
 
 const HELP_TEXT = [

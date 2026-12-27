@@ -40,7 +40,7 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
             JSON.stringify({
               version: "15.0.0",
               totalEngines: 6,
-              telemetry: { cicProofsChecked: 3, leanTheoremsProved: 25, leanKernelRuns: 1, bitvecProofsCertified: 5, lratCertsSynthesized: 1, elfBinariesVerified: 2, seccompBpfProved: 1, nativeTcbChecks: 1 },
+              telemetry: { cicProofsChecked: 3, leanTheoremsProved: 25, leanKernelRuns: 1, bitvecProofsCertified: 5, lratCertsSynthesized: 1, elfBinariesVerified: 2, nativeTcbChecks: 1 },
               engines: [{ name: "Lean 4 TCB", command: "shipwright prove lean", status: "available", detail: "25/25" }],
             }),
           );
@@ -49,8 +49,8 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
           JSON.stringify({
             version: "15.0.0",
             totalEngines: 6,
-            telemetry: { specLocksVerified: 7, liveGateMutationsKilled: 10, statementProbesRun: 4, lratProofsVerified: 2, droBoundsCertified: 3 },
-            engines: [{ name: "Honesty Lock", command: "shipwright guard lock", status: "available", detail: "L1/L5/L6" }],
+            telemetry: { liveGateMutationsKilled: 10, lratProofsVerified: 2, invariantProbesPassed: 4 },
+            engines: [{ name: "Live Gate Mutator", command: "shipwright eval mutate-gates", status: "available", detail: "10/10" }],
           }),
         );
       }),
@@ -64,7 +64,7 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
     expect(root.querySelector("#v14-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
     // The names that /api/frontier/v13 answers with.
     expect(root.querySelector("#v13-telemetry-bar")?.textContent).toBe(
-      "Honesty Locks: 7 · Gate Mutants Killed: 10 · Z3 Probes: 4 · LRAT Verified: 2 · DRO Certified: 3",
+      "Gate Mutants Killed: 10 · LRAT Verified: 2 · Invariant Probes: 4",
     );
     expect(root.querySelector("#v13-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
   });

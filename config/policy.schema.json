@@ -27,14 +27,6 @@
         "properties": {
           "requiredChecks": { "type": "array", "items": { "type": "string" } },
           "requiredReviewers": { "type": "integer", "minimum": 0 },
-          "requiredEvidence": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": ["browser", "api", "database", "cli", "webhook", "custom"]
-            },
-            "description": "Evidence types required before merge for this tier"
-          },
           "requireDocsDriftCheck": { "type": "boolean" }
         },
         "additionalProperties": false
@@ -57,88 +49,6 @@
         },
         "failOnDrift": { "type": "boolean" },
         "warnOnDrift": { "type": "boolean" }
-      },
-      "additionalProperties": false
-    },
-    "evidence": {
-      "type": "object",
-      "description": "Evidence framework — machine-verifiable proof for browser, API, database, CLI, and webhook changes. Each collector defines a type-specific verification strategy.",
-      "properties": {
-        "artifactMaxAgeMinutes": { "type": "integer", "minimum": 1 },
-        "requireFreshArtifacts": { "type": "boolean" },
-        "collectors": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "description": "Unique name for this evidence collector"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "browser",
-                  "api",
-                  "database",
-                  "cli",
-                  "webhook",
-                  "custom"
-                ],
-                "description": "Evidence type: browser (HTTP page load), api (REST/GraphQL endpoint), database (schema/migration check), cli (command execution), webhook (callback verification), custom (user-defined script)"
-              },
-              "entrypoint": {
-                "type": "string",
-                "description": "URL path for browser evidence"
-              },
-              "baseUrl": {
-                "type": "string",
-                "description": "Base URL for browser/api evidence"
-              },
-              "url": {
-                "type": "string",
-                "description": "Full URL for api evidence"
-              },
-              "method": {
-                "type": "string",
-                "enum": ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"],
-                "description": "HTTP method for api evidence"
-              },
-              "command": {
-                "type": "string",
-                "description": "Shell command for cli/database evidence"
-              },
-              "expectedStatus": {
-                "type": "integer",
-                "description": "Expected HTTP status code for api evidence"
-              },
-              "expectedExitCode": {
-                "type": "integer",
-                "description": "Expected exit code for cli/database evidence"
-              },
-              "headers": {
-                "type": "object",
-                "additionalProperties": { "type": "string" },
-                "description": "HTTP headers for api evidence"
-              },
-              "body": {
-                "type": "string",
-                "description": "Request body for api evidence"
-              },
-              "assertions": {
-                "type": "array",
-                "items": { "type": "string" },
-                "description": "Named assertions to validate"
-              },
-              "timeout": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "Timeout in seconds for this collector"
-              }
-            },
-            "required": ["name", "type", "assertions"]
-          }
-        }
       },
       "additionalProperties": false
     },

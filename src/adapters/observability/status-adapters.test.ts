@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type AdapterWorld, adapterWorld } from "../../testing/adapter-world";
-import { RunHistoryReader } from "../state/run-history-reader";
-import { FsOtelStore } from "./fs-otel-store";
 import { FsStatusReader } from "./fs-status-reader";
 
 let world: AdapterWorld;
@@ -153,24 +151,4 @@ describe("what `status` reads", () => {
     world.state.answer = () => ({ exitCode: 1 });
     expect(await reader().readDatabaseStatus()).toBeNull();
   });
-});
-
-test("otel: reads the run history and says whether the numbers arrived", async () => {
-  world.file("home/.shipwright/events.jsonl", '{"type":"pipeline.started"}\n');
-  const history = new RunHistoryReader(world.env.home);
-  const store = new FsOtelStore(world.runner, history, { TOKEN: "t", UNSET: undefined });
-  expect((await store.readEvents()).map((e) => e.type)).toEqual(["pipeline.started"]);
-  expect(await store.readQueueDepth()).toBe(0);
-  const send = () => store.postJson("http://otel/v1", '{"a":"b c"}');
-  expect(await send()).toEqual({ ok: true, message: "ok" });
-  expect(world.ran[0]).toMatchObject({ env: { TOKEN: "t" } });
-  expect(world.ran[0]?.argv.slice(-2)).toEqual(['{"a":"b c"}', "http://otel/v1"]);
-  world.state.answer = () => ({ exitCode: 22 });
-  expect(await send()).toEqual({ ok: false, message: "curl exited 22" });
-  world.state.answer = () => {
-    throw new Error("no curl");
-  };
-  expect((await send()).ok).toBe(false);
-  await new FsOtelStore(world.runner, history).postJson("u", "{}").catch(() => {});
-  expect(world.ran.at(-1)?.env).toBeUndefined();
 });
