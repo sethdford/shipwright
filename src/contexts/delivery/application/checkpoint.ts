@@ -4,6 +4,7 @@
  */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { readTestsPassing } from "../domain/tests-passing-arg";
 
 export interface CheckpointIO {
   out(line: string): void;
@@ -19,7 +20,7 @@ const HELP_TEXT = [
   "  shipwright checkpoint <command> [options]",
   "",
   "COMMANDS",
-  "  save             Save stage checkpoint JSON (--stage, --iteration, --git-sha, --files-modified, --tests-passing, --loop-state)",
+  "  save             Save stage checkpoint JSON (--stage, --iteration, --git-sha, --files-modified, --tests-passing [true|false], --loop-state)",
   "  restore          Print saved checkpoint JSON (--stage)",
   "  list             List all saved checkpoints",
   "  clear            Remove checkpoint (--stage <name> | --all)",
@@ -66,20 +67,22 @@ async function handleSave(
     io.err("Missing required --stage");
     return 1;
   }
+  const tests = readTestsPassing(args);
+  if (!tests.ok) {
+    io.err(`Invalid --tests-passing value: "${tests.value}" (use true or false)`);
+    return 1;
+  }
   const iter = Number(parseFlag(args, "--iteration") ?? "0") || 0;
   const gitSha = await resolveGitSha(ws, parseFlag(args, "--git-sha"));
-  const filesRaw = parseFlag(args, "--files-modified") ?? "";
-  const filesModified = filesRaw
-    ? filesRaw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
+  const filesModified = (parseFlag(args, "--files-modified") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const payload = {
     stage,
     iteration: iter,
     files_modified: filesModified,
-    tests_passing: args.includes("--tests-passing"),
+    tests_passing: tests.passing,
     git_sha: gitSha,
     loop_state: parseFlag(args, "--loop-state") ?? "",
     created_at: nowIso,
