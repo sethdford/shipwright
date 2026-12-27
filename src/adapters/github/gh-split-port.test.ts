@@ -4,7 +4,7 @@ import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import type { RunEvent } from "../../shared/kernel/run-history";
 import { FakeProcessRunner, type ScriptedCall } from "../../testing/fake-process-runner";
-import { fakeSafetyPorts } from "../../testing/fake-safety-ports";
+import { fakeSafetyPorts, fixedIssues } from "../../testing/fake-safety-ports";
 import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import { GhGithubWriter } from "./gh-github-writer";
 import { GhSplitPort, type SplitPortParts, toRunCosts } from "./gh-split-port";
@@ -146,12 +146,12 @@ describe("GhSplitPort", () => {
 
   test("the intake gate stops a title that is open already, and too many open pieces", async () => {
     const issue = (number: number, title: string) => ({ number, title, labels: ["split:piece"] });
-    const twin = port([], { issues: { open: async () => ok([issue(4, "Do it")]) } });
+    const twin = port([], { issues: fixedIssues(ok([issue(4, "Do it")])) });
     expect(await twin.port.refusedByIntake(["Do it"])).toMatchObject({
       value: expect.stringContaining("#4"),
     });
     const many = Array.from({ length: 23 }, (_, i) => issue(i + 1, `piece ${"x".repeat(i + 1)}`));
-    const full = port([], { issues: { open: async () => ok(many) } });
+    const full = port([], { issues: fixedIssues(ok(many)) });
     expect(await full.port.refusedByIntake(["one"])).toEqual({ ok: true, value: null });
     expect(await full.port.refusedByIntake(["one", "two"])).toMatchObject({
       value: expect.stringContaining("23 pieces"),

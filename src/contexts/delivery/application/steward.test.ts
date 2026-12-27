@@ -82,6 +82,28 @@ test("a check that also fails on the base with the same failure is baseline and 
   expect(report.decision.action).toBe("done");
 });
 
+test("a check that turned red on main after the PR opened is main's fault (#9249)", async () => {
+  const [older, newer] = ["c".repeat(40), "d".repeat(40)];
+  const story = {
+    pull: { baseRef: "main" },
+    recentCommits: [newer, older],
+    checkRuns: {
+      [HEAD_SHA]: [run("lint", "failure", 5)],
+      [older]: [run("lint", "failure", 3)],
+      [newer]: [run("lint", "cancelled", 4)],
+    },
+    logs: { 3: "error: main broke this", 5: "error: main broke this" },
+  };
+  const kinds = async (more: object) =>
+    (await inspect({ ...story, ...more })).report.failures.map((f) => f.kind);
+  expect(await kinds({})).toEqual(["baseline"]);
+  expect(await kinds({ logs: { ...story.logs, 5: "error: the change broke that" } })).toEqual([
+    "code",
+  ]);
+  const unread = { recentCommits: { kind: "transient" as const, message: "502" } };
+  expect(await kinds({ failing: unread })).toEqual(["code"]);
+});
+
 test("new failures in a check that also fails on base are not excused (#8795)", async () => {
   const { report } = await inspect({
     checkRuns: {

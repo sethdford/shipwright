@@ -54,7 +54,7 @@ export async function allPages(get: GitHubGet, path: string, key?: string): Prom
   }
 }
 
-const botComments = (list: readonly Json[]): RawComment[] =>
+export const botComments = (list: readonly Json[]): RawComment[] =>
   list
     .filter((c) => c.user?.login === BOT && c.user?.type === "Bot" && typeof c.body === "string")
     .map((c) => ({ at: c.created_at, body: c.body }));

@@ -17,6 +17,7 @@ export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/
 export * from "./application/ouroboros-cli";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export {
+  type EarlierRetro,
   fileRetroCauses,
   MAX_FILED_PER_RUN,
   MAX_OPEN_RETRO,
@@ -161,6 +162,7 @@ export {
 export * from "./domain/rule-evolve";
 export * from "./domain/run-lessons";
 export * from "./domain/run-patterns";
+export { type RetroCause, renderRetroIssue, retroIssueFacts } from "./domain/run-retro";
 export * from "./domain/self-play";
 export { exactPairedSignTest, type SignTestVerdict } from "./domain/sign-test";
 export * from "./domain/skill-rot";

@@ -49,9 +49,19 @@ export interface PullRequests {
   open(): Promise<Result<readonly PullSummary[], AdapterError>>;
 }
 
+/** An issue that automation filed, as it is now. */
+export interface FiledIssue {
+  readonly body: string;
+  readonly createdAt: string;
+  readonly closedAt: string | null;
+  readonly declined: boolean;
+}
+
 /** Open issues, for intake caps and dedupe. */
 export interface OpenIssues {
   open(): Promise<Result<readonly IssueSummary[], AdapterError>>;
+  /** Every issue with the label that the CI bot wrote, open and closed. */
+  filed(label: string): Promise<Result<readonly FiledIssue[], AdapterError>>;
 }
 
 /** Everything the safety gates read or write, wired in src/main.ts. */

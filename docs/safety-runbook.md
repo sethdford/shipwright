@@ -71,6 +71,9 @@ run through: the first run created after the cool-down is the probe.
   A run that failed after it opened its pull request goes on where it stopped, with the same budget
   (ADR-0089). To do that by hand:
   `gh workflow run shipwright-pipeline.yml -f issue_number=<n> -f resume_run=<run id>`.
+- **A fault in Shipwright itself.** The run retro files an issue labelled `retro` for it. When you merge its fix
+  and the issue closes as completed, the issue that was stopped runs again by itself, once (ADR-0091). Close a
+  `retro` issue as not planned when nothing should be fixed.
 - **Daemon final failure.** A failed issue loses the watch label and gets `pipeline/failed`. If the
   watch label could not be removed, `.final_failed` in the daemon state holds it until a human
   removes the labels it was marked with.
