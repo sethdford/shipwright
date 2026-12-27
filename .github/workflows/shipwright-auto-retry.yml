@@ -522,17 +522,10 @@ jobs:
 
           # A run that failed after it opened its pull request goes on where it stopped (ADR-0089): a new
           # one would start from the base and could not push over the first one's branch.
-          if ! KEPT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=waiting-run-$ISSUE_NUMBER"); then
+          if ! RESUME_RUN=$(scripts/ci/kept-run.sh "$RUN_ID" "$ISSUE_NUMBER"); then
             echo "::error::cannot list what run $RUN_ID kept; not retrying"
             exit 1
           fi
-          if ! HAS_RUN=$(jq --arg ref "$GITHUB_REF_NAME" \
-            '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == $ref)] | length' <<<"$KEPT"); then
-            echo "::error::malformed list of what run $RUN_ID kept; not retrying"
-            exit 1
-          fi
-          RESUME_RUN=""
-          if [[ "$HAS_RUN" -gt 0 ]]; then RESUME_RUN="$RUN_ID"; fi
           echo "resume_run=$RESUME_RUN" >> "$GITHUB_OUTPUT"
 
           # ── Adaptive strategy based on error category ──

@@ -6,6 +6,7 @@ import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError } from "./gh-json";
+import { Comment, toComment } from "./gh-pr-comment";
 
 const REPO = "repos/{owner}/{repo}";
 const MAX_LOG_BYTES = 2_000_000;
@@ -71,6 +72,7 @@ const Pull = z.object({
   merged: z.boolean(),
   head: z.string(),
   base: z.string(),
+  baseRef: z.string().optional(),
   ref: z.string(),
 });
 const Run = z.object({
@@ -81,21 +83,6 @@ const Run = z.object({
   app: z.string().nullable(),
 });
 const Status = z.object({ context: z.string(), state: z.string() });
-const Comment = z.object({
-  id: z.number(),
-  login: z.string(),
-  association: z.string(),
-  body: z.string().nullable(),
-  at: z.string().nullable(),
-  path: z.string().nullable().optional(),
-  line: z.number().nullable().optional(),
-  position: z.number().nullable().optional(),
-  replyTo: z.number().nullable().optional(),
-  state: z.string().nullable().optional(),
-  type: z.string().nullable().optional(),
-  subject: z.string().nullable().optional(),
-});
-type Comment = z.infer<typeof Comment>;
 
 const STATUS_MAP: Record<string, Pick<CheckRun, "status" | "conclusion">> = {
   pending: { status: "in_progress", conclusion: null },
@@ -159,7 +146,7 @@ export class GhStewardReader implements StewardReader {
     Result<Omit<PullSnapshot, "conflicts"> & { conflicts: boolean | null }, AdapterError>
   > {
     const jq =
-      "{state, merged: (.merged // false), head: .head.sha, base: .base.sha, ref: .head.ref, " +
+      "{state, merged: (.merged // false), head: .head.sha, base: .base.sha, baseRef: .base.ref, ref: .head.ref, " +
       'fork: ((.head.repo.full_name // "") != .base.repo.full_name), ' +
       'conflicts: (if .mergeable_state == "dirty" then true elif .mergeable_state == "unknown" then null else false end)}';
     const r = await ghGet(this.runner, `${REPO}/pulls/${pr}`, jq);
@@ -174,10 +161,20 @@ export class GhStewardReader implements StewardReader {
       state,
       headSha: v.head,
       baseSha: v.base,
+      ...(v.baseRef ? { baseRef: v.baseRef } : {}),
       headRef: v.ref,
       crossRepository: v.fork,
       conflicts: v.conflicts,
     });
+  }
+
+  async recentCommits(
+    ref: string,
+    count: number,
+  ): Promise<Result<readonly string[], AdapterError>> {
+    const path = `${REPO}/commits?sha=${encodeURIComponent(ref)}&per_page=${count}`;
+    const r = await ghGet(this.runner, path, ".[].sha");
+    return r.ok ? ok(r.value.split("\n").filter((l) => /^[0-9a-f]{40}$/.test(l))) : r;
   }
 
   async checkRuns(sha: string): Promise<Result<readonly CheckRun[], AdapterError>> {
@@ -273,23 +270,4 @@ export class GhStewardReader implements StewardReader {
     }
     return ok(out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)));
   }
-}
-
-function toComment(kind: PrComment["kind"], c: Comment): PrComment {
-  return {
-    id: c.id,
-    kind,
-    author: c.login,
-    association: c.association,
-    body: c.body ?? "",
-    path: c.path ?? null,
-    line: c.line ?? null,
-    inReplyTo: c.replyTo ?? null,
-    // A line comment whose diff position is gone points at code that has changed since. File-level
-    // comments (subject_type "file") never have a position.
-    outdated: kind === "inline" && c.subject !== "file" && (c.position ?? null) === null,
-    reviewState: c.state ?? null,
-    createdAt: c.at ?? "",
-    isBot: c.type === "Bot",
-  };
 }

@@ -6,6 +6,7 @@ export { memoryView } from "./application/memory-view";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export {
+  type EarlierRetro,
   fileRetroCauses,
   MAX_FILED_PER_RUN,
   MAX_OPEN_RETRO,
@@ -94,6 +95,7 @@ export {
 } from "./domain/retry";
 export * from "./domain/run-lessons";
 export * from "./domain/run-patterns";
+export { type RetroCause, renderRetroIssue, retroIssueFacts } from "./domain/run-retro";
 export * from "./domain/socratic-trace-compiler";
 export * from "./domain/workflow-crystallizer";
 export type { CaptureInputs, MemoryCliPort, RepoIdentity } from "./ports";

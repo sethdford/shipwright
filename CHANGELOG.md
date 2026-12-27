@@ -16,6 +16,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
 - A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
+- When a fault in Shipwright that stopped a run is fixed, the stopped issue runs again by itself, once for each fix. The run retro looks every three hours, and files nothing for a cause that is already fixed or that you closed as not planned (ADR-0091).
 
 ### Removed
 - 72 commands that no run, workflow or dashboard page used, with the code only they needed: 71 stay. A removed command exits with 1 and says what to use instead. What a run checks does not change. The [full list](https://sethdford.github.io/shipwright/guides/removed-commands/) says why each one went (ADR-0090).
@@ -30,6 +31,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - On GitHub Actions, a retry after the pull request goes on with that pull request, at the stage that failed. It used to build everything again and was then always refused at the push (ADR-0089).
+- A check that turned red on the base branch after a pull request opened is no longer blamed on that pull request.
 - Auto-retry names the real cause of a failure, and leaves closed issues alone.
 - The steward reads the log of a failed check again. Newer versions of `gh` refuse to print a log that has colours, so on GitHub every fix round had to guess what was wrong.
 - The `curl` installer works again. It stopped with "CYAN: unbound variable" before it downloaded anything, and left out most of the release. It now checks the download, tries the new version before it replaces the old one, and leaves no old files behind ([#9386](https://github.com/sethdford/shipwright/pull/9386)).

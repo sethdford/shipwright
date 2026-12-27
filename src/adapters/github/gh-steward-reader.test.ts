@@ -331,3 +331,9 @@ test("pull asks again while GitHub works out whether the PR can merge", async ()
   expect(await asked([null])).toEqual({ conflicts: false, calls: 6, pauses: 5 });
   expect(await asked([null], "closed")).toEqual({ conflicts: false, calls: 1, pauses: 0 });
 });
+
+test("recentCommits reads the newest commits of a branch", async () => {
+  const path = `${R}/commits?sha=release%2F2&per_page=5`;
+  const reader = new GhStewardReader(new FakeProcessRunner([get(path, `${SHA}\nnot a sha\n`)]));
+  expect(await reader.recentCommits("release/2", 5)).toEqual({ ok: true, value: [SHA] });
+});

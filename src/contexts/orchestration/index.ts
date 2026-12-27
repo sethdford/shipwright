@@ -111,6 +111,7 @@ export type {
 export type { SupervisorPort } from "./launchd-ports";
 export type {
   CostLedger,
+  FiledIssue,
   OpenIssues,
   PauseFlag,
   PauseLabel,

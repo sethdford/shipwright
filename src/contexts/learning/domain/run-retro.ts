@@ -39,10 +39,15 @@ export interface RetroCause {
   readonly runs: readonly RetroRunRef[];
   /** False when the run was stopped by the account or the network: there is no code to change. */
   readonly fixable: boolean;
+  /** When the newest of the runs stopped. */
+  readonly lastEpoch: number;
 }
 
 /** Outcomes that are not a problem to fix: the run shipped, or it waits for a person on purpose. */
 const NOT_A_PROBLEM = new Set(["merged", "waiting_for_person", "finished_without_merge"]);
+
+/** Somebody closed the issue: the run stopped because it was told to. */
+const CLOSED_ISSUE = /^issue #\d+ is closed\b/;
 
 /**
  * The line of a run's reason that says what went wrong. Tool output often opens with noise
@@ -62,46 +67,60 @@ export function telling(reason: string, stage: string): string {
 
 const retroKey = (stage: string, reason: string) => `${stage}: ${normalizeErrorLine(reason)}`;
 
+/** False for a run that shipped, waits on purpose, or stopped nowhere (its PR is open, no merge stage). */
+function stoppedByFault(e: RetroRunEvent): boolean {
+  const outcome = e.outcome ?? "failed";
+  if (NOT_A_PROBLEM.has(outcome)) return false;
+  if (outcome === "pr_open" && !e.failed_stage) return false;
+  return !(e.failed_stage === "intake" && CLOSED_ISSUE.test(e.reason ?? ""));
+}
+
+const runRef = (e: RetroRunEvent): RetroRunRef => ({
+  runId: e.run_id ?? "?",
+  issue: e.issue,
+  prUrl: e.pr_url,
+  ghRunId: e.gh_run_id,
+  mainSha: e.main_sha,
+});
+
 export function findRetroCauses(
   events: readonly RetroRunEvent[],
   sinceEpoch: number,
 ): RetroCause[] {
   const byKey = new Map<string, RetroCause>();
   for (const e of events) {
-    if (e.type !== "pipeline.completed" || (e.ts_epoch ?? 0) < sinceEpoch) continue;
+    const at = e.ts_epoch ?? 0;
+    if (e.type !== "pipeline.completed" || at < sinceEpoch || !stoppedByFault(e)) continue;
     const outcome = e.outcome ?? "failed";
-    if (NOT_A_PROBLEM.has(outcome)) continue;
-    // A run that finished with its PR open (no merge stage) stopped nowhere.
-    if (outcome === "pr_open" && !e.failed_stage) continue;
     const stage = e.failed_stage || "unknown";
     const reason = telling(e.reason || "no reason recorded", stage);
     const key = retroKey(stage, reason);
-    const run: RetroRunRef = {
-      runId: e.run_id ?? "?",
-      issue: e.issue,
-      prUrl: e.pr_url,
-      ghRunId: e.gh_run_id,
-      mainSha: e.main_sha,
-    };
     const seen = byKey.get(key);
-    byKey.set(
-      key,
-      seen
-        ? { ...seen, runs: [...seen.runs, run] }
-        : {
-            id: fnv1a(key),
-            stage,
-            reason,
-            outcome,
-            runs: [run],
-            fixable: outcome !== "infra_blocked",
-          },
-    );
+    const first = { id: fnv1a(key), stage, reason, outcome, fixable: outcome !== "infra_blocked" };
+    byKey.set(key, {
+      ...(seen ?? first),
+      runs: [...(seen?.runs ?? []), runRef(e)],
+      lastEpoch: Math.max(seen?.lastEpoch ?? 0, at),
+    });
   }
   return [...byKey.values()].sort((a, b) => b.runs.length - a.runs.length);
 }
 
 export const retroMarker = (id: string) => `<!-- shipwright-retro: ${id} -->`;
+
+/** The cause that a filed issue is about and the issues whose runs it stopped, or null for any other text. */
+export function retroIssueFacts(
+  body: string,
+): { readonly id: string; readonly issues: readonly number[] } | null {
+  const id = /^<!-- shipwright-retro: ([0-9a-z]{1,32}) -->/.exec(body)?.[1];
+  if (!id) return null;
+  // The reason above the list is text of the run, so only what follows the list's heading counts.
+  const list = body.slice(body.lastIndexOf("\nRuns:\n"));
+  const found = [...list.matchAll(/^- run `[^`]*` on #([1-9]\d{0,8})\b/gm)].map((m) =>
+    Number(m[1]),
+  );
+  return { id, issues: [...new Set(found)] };
+}
 
 /** The issue a fixable cause would become. Run text is quoted, never used as instructions. */
 export function renderRetroIssue(cause: RetroCause): { title: string; body: string } {

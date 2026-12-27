@@ -18,6 +18,8 @@ export interface FakeStewardScript {
   readonly pull?: Partial<PullSnapshot>;
   /** Check runs per commit sha (missing sha: none). */
   readonly checkRuns?: Readonly<Record<string, readonly CheckRun[]>>;
+  /** The newest commits of the base branch, whatever its name. */
+  readonly recentCommits?: readonly string[];
   /** Job logs per job id (missing: a not_found error). */
   readonly logs?: Readonly<Record<number, string>>;
   readonly comments?: readonly PrComment[];
@@ -77,6 +79,7 @@ export class FakeSteward {
           crossRepository: false,
           ...this.s.pull,
         }),
+      recentCommits: async () => this.fail("recentCommits") ?? ok(this.s.recentCommits ?? []),
       checkRuns: async (sha) =>
         this.fail(`checkRuns:${sha}`) ??
         this.fail("checkRuns") ??
