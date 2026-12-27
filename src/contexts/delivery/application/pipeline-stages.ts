@@ -216,10 +216,10 @@ async function applyWinner(
 ): Promise<StageResult> {
   const { dir, alreadyDone: done } = winner;
   if (done && !(await branchHasChanges(state, ctx, b.lockedTests))) {
-    // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
+    // No diff means no PR. The advice comes first: every reader cuts the reason off somewhere.
     return err({
       kind: "failed",
-      message: `already done: the goal is already met on the base, so there is nothing to change (${done}). Close the issue if that is right.`,
+      message: `already done: close the issue if that is right. The goal is already met on the base: ${done}`,
     });
   }
   const msg = `build: ${state.goal}`;

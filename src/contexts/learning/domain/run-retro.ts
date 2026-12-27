@@ -49,6 +49,9 @@ const NOT_A_PROBLEM = new Set(["merged", "waiting_for_person", "finished_without
 /** Somebody closed the issue: the run stopped because it was told to. */
 const CLOSED_ISSUE = /^issue #\d+ is closed\b/;
 
+/** The build found the goal already met: an answer for a person, not a fault (ADR-0094). */
+const ALREADY_DONE = /^(?:build: )?already done: /;
+
 /**
  * The line of a run's reason that says what went wrong. Tool output often opens with noise
  * ("To https://github.com/...", a git push), so the first line that reports an error wins; a
@@ -72,7 +75,9 @@ function stoppedByFault(e: RetroRunEvent): boolean {
   const outcome = e.outcome ?? "failed";
   if (NOT_A_PROBLEM.has(outcome)) return false;
   if (outcome === "pr_open" && !e.failed_stage) return false;
-  return !(e.failed_stage === "intake" && CLOSED_ISSUE.test(e.reason ?? ""));
+  const reason = e.reason ?? "";
+  if (e.failed_stage === "build" && ALREADY_DONE.test(reason)) return false;
+  return !(e.failed_stage === "intake" && CLOSED_ISSUE.test(reason));
 }
 
 const runRef = (e: RetroRunEvent): RetroRunRef => ({

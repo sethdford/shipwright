@@ -154,3 +154,12 @@ test("a run that stopped because its issue was closed is no fault", () => {
   const reason = "issue #9249 is closed; not starting a pipeline (reopen it to run)";
   expect(findRetroCauses([done({ failed_stage: "intake", reason })], 0)).toEqual([]);
 });
+
+test.each([
+  ["build", "already done: close the issue if that is right. The goal is already met: abc", 0],
+  ["build", "build: already done: the goal is already met on the base (commit 7329100)", 0],
+  ["build", "the agent said already done: but the tests fail", 1],
+  ["test", "already done: the goal is already met on the base", 1],
+])("already met is no fault: %s, %s", (failed_stage, reason, causes) => {
+  expect(findRetroCauses([done({ failed_stage, reason })], 0)).toHaveLength(causes);
+});
