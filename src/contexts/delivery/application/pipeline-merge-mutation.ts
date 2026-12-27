@@ -206,7 +206,7 @@ async function withMutants<T>(
 const measured = new WeakMap<object, Map<string, MutationEvidence>>();
 
 const nameOf = (headSha: string, files: readonly string[], diff: string, testCmd: string) =>
-  JSON.stringify([headSha, files.toSorted(), diff, testCmd]);
+  JSON.stringify([headSha, files, diff, testCmd]);
 
 export async function measureMutationScore(
   headSha: string,
