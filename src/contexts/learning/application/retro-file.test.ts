@@ -12,6 +12,7 @@ const cause = (id: string, over: Partial<RetroCause> = {}): RetroCause => ({
   outcome: "failed",
   runs: [{ runId: `run-${id}`, issue: 9236 }],
   fixable: true,
+  lastEpoch: Date.parse("2026-12-23T10:00:00Z") / 1000,
   ...over,
 });
 
@@ -43,11 +44,11 @@ describe("retro runs --file", () => {
     expect(lines).toEqual(["filed #101: retro: review stops runs: review blocked 3 times (a1)"]);
   });
 
-  test(`files at most ${MAX_FILED_PER_RUN} issues per retro`, async () => {
+  test(`files at most ${MAX_FILED_PER_RUN} issues a day`, async () => {
     const { p, made } = ports();
     const lines = await fileRetroCauses([cause("a"), cause("b"), cause("c"), cause("d")], p);
     expect(made).toHaveLength(MAX_FILED_PER_RUN);
-    expect(lines.at(-1)).toBe(`not filed (at most ${MAX_FILED_PER_RUN} per retro): d`);
+    expect(lines.at(-1)).toBe(`not filed (at most ${MAX_FILED_PER_RUN} a day): d`);
   });
 
   test("the intake gate decides first: a duplicate or a full queue files nothing", async () => {
@@ -58,6 +59,36 @@ describe("retro runs --file", () => {
       "not filed (intake cap reached): a",
     ]);
     expect([...dup.made, ...full.made]).toHaveLength(0);
+  });
+
+  test("an earlier issue counts: fixed since, declined, and at most three a day", async () => {
+    const { p, made } = ports();
+    const issue = (id: string, closedAt: string | null, declined = false) => ({
+      ...{ body: `<!-- shipwright-retro: ${id} -->\n`, closedAt, declined },
+      createdAt: "2026-12-20T10:00:00Z",
+    });
+    const all = [
+      issue("a", "2026-12-23T11:00:00Z"),
+      issue("b", "2026-12-23T09:00:00Z"),
+      issue("c", "2026-12-21T09:00:00Z", true),
+      { ...issue("x", null), createdAt: "2026-12-23T12:00:00Z" },
+      { ...issue("y", null), createdAt: "2026-12-23T12:00:00Z" },
+    ];
+    const now = () => Date.parse("2026-12-23T13:00:00Z");
+    const lines = await fileRetroCauses([cause("a"), cause("b"), cause("c"), cause("d")], {
+      ...p,
+      now,
+      earlier: async () => ok(all),
+    });
+    expect(made).toHaveLength(1);
+    expect([lines[0], lines[2], lines[3]]).toEqual([
+      "fixed since: a",
+      "declined by a person: c",
+      "not filed (at most 3 a day): d",
+    ]);
+    const blind = async () => err({ kind: "failed" as const, message: "no answer" });
+    const refused = await fileRetroCauses([cause("d")], { ...p, earlier: blind });
+    expect(refused).toEqual(["not filed (cannot read earlier retro issues: no answer)"]);
   });
 
   test("the same cause always carries the same idempotency key, so the writer files it once", async () => {

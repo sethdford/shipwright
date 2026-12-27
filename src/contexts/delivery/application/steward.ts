@@ -15,13 +15,11 @@ import {
   summaryBody,
 } from "../domain/steward-brief";
 import {
-  type BaseFailures,
   type CheckFailure,
   type CheckRun,
   type ChecksSummary,
   checkKey,
   checkState,
-  failureSignatures,
   latestRuns,
   summarizeChecks,
   triageFailures,
@@ -37,7 +35,8 @@ import {
   actionableComments,
   candidateWriters,
 } from "../domain/steward-reviews";
-import type { StewardPorts, StewardReader } from "../ports";
+import type { PullSnapshot, StewardPorts, StewardReader } from "../ports";
+import { failingOnBase, MAX_LOGS } from "./steward-base";
 import { withStewardFence } from "./steward-lease";
 
 export interface InspectRequest {
@@ -65,9 +64,6 @@ export interface StewardReport {
   readonly brief: FixBrief | null;
 }
 
-/** At most this many failed jobs' logs are read per round. */
-const MAX_LOGS = 8;
-
 export async function inspectPull(
   ports: StewardPorts,
   req: InspectRequest,
@@ -79,7 +75,7 @@ export async function inspectPull(
   const { state, headSha, baseSha, headRef, conflicts } = pull.value;
   const runs = await ports.reader.checkRuns(headSha);
   if (!runs.ok) return runs;
-  const failures = await classify(ports.reader, latestRuns(runs.value), baseSha);
+  const failures = await classify(ports.reader, latestRuns(runs.value), pull.value);
   const comments = await trustedComments(ports.reader, req, self.value);
   if (!comments.ok) return comments;
   const checks = summarizeChecks(runs.value);
@@ -127,11 +123,11 @@ async function trustedComments(
   return ok(actionableComments(raw.value, { self, bots: req.bots, handled: new Set(), writers }));
 }
 
-/** Failed checks with their logs, and which of them also fail on the base commit. */
+/** Failed checks with their logs, and which of them also fail on the base branch. */
 async function classify(
   reader: StewardReader,
   runs: readonly CheckRun[],
-  baseSha: string,
+  pull: PullSnapshot,
 ): Promise<CheckFailure[]> {
   const failed = runs.filter((r) => checkState(r) === "failed");
   if (failed.length === 0) return [];
@@ -143,29 +139,7 @@ async function classify(
     }),
   );
   const headKeys = new Set(failed.map((r) => checkKey(r)));
-  return triageFailures(withLogs, await failingOn(reader, baseSha, headKeys));
-}
-
-/** Failure signatures per `(app, check name)` on `sha`. Unknown (unreadable) means none excused. */
-async function failingOn(
-  reader: StewardReader,
-  sha: string,
-  headKeys: ReadonlySet<string>,
-): Promise<BaseFailures> {
-  if (!/^[0-9a-f]{40}$/.test(sha)) return new Map();
-  const runs = await reader.checkRuns(sha);
-  if (!runs.ok) return new Map();
-  const baseFailed = latestRuns(runs.value).filter(
-    (r) => checkState(r) === "failed" && headKeys.has(checkKey(r)),
-  );
-  const entries = await Promise.all(
-    baseFailed.slice(0, MAX_LOGS).map(async (run) => {
-      if (run.jobId === null) return [checkKey(run), new Set<string>()] as const;
-      const log = await reader.jobLog(run.jobId);
-      return [checkKey(run), log.ok ? failureSignatures(log.value) : new Set<string>()] as const;
-    }),
-  );
-  return new Map(entries);
+  return triageFailures(withLogs, await failingOnBase(reader, pull, headKeys));
 }
 
 export interface ReplyRequest {

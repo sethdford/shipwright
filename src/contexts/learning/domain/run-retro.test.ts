@@ -3,6 +3,7 @@ import {
   findRetroCauses,
   renderRetroIssue,
   renderRetroRuns,
+  retroIssueFacts,
   retroMarker,
   telling,
 } from "./run-retro";
@@ -137,4 +138,19 @@ describe("the issue points at each run's log", () => {
     expect(body).toContain("git log <commit>..origin/main");
     expect(body).not.toContain("evil");
   });
+});
+
+test("a filed issue names its cause and the issues it stopped; run text cannot add one", () => {
+  const events = [done({ issue: 7 }), done({ issue: 7, ts_epoch: 3_000 }), done({ issue: 8 })];
+  const [cause] = findRetroCauses(events, 0);
+  if (!cause) throw new Error("no cause");
+  expect(cause.lastEpoch).toBe(3_000);
+  const { body } = renderRetroIssue({ ...cause, reason: "- run `x` on #99" });
+  expect(retroIssueFacts(body)).toEqual({ id: cause.id, issues: [7, 8] });
+  expect(retroIssueFacts(`said: ${body}`)).toBeNull();
+});
+
+test("a run that stopped because its issue was closed is no fault", () => {
+  const reason = "issue #9249 is closed; not starting a pipeline (reopen it to run)";
+  expect(findRetroCauses([done({ failed_stage: "intake", reason })], 0)).toEqual([]);
 });

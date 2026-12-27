@@ -15,9 +15,9 @@ import {
 import type { AdapterError } from "../../../shared/kernel/ports";
 import type { Result } from "../../../shared/kernel/result";
 import { withWorkLease } from "../../../shared/kernel/work-lease";
-import { type RetroCause, renderRetroIssue } from "../domain/run-retro";
+import { type RetroCause, renderRetroIssue, retroIssueFacts } from "../domain/run-retro";
 
-/** The retro runs once a day (shipwright-retro.yml), so this is also the daily cap. */
+/** At most this many in one call, and in one day when `earlier` tells what was filed before. */
 export const MAX_FILED_PER_RUN = 3;
 /** No new retro issue while this many are open: the pipeline works off the ones it has first. */
 export const MAX_OPEN_RETRO = 3;
@@ -25,7 +25,20 @@ export const MAX_OPEN_RETRO = 3;
 export const RETRO_LABELS = ["shipwright", "retro"] as const;
 const POOL = "retro:file";
 
+/** An issue that an earlier retro filed. */
+export interface EarlierRetro {
+  readonly body: string;
+  readonly createdAt: string;
+  /** Null while it is open. */
+  readonly closedAt: string | null;
+  /** Closed as "not planned": a person does not want this fixed. */
+  readonly declined: boolean;
+}
+
 export interface RetroFilePorts {
+  /** Every retro issue so far, open and closed; without it only the open ones are looked at (intake). */
+  readonly earlier?: () => Promise<Result<readonly EarlierRetro[], AdapterError>>;
+  readonly now?: () => number;
   readonly queue: Pick<Durability["queue"], "enqueue" | "claim" | "complete">;
   /** The intake gate: may automation file an issue with this title? */
   readonly intake: (
@@ -67,16 +80,34 @@ async function fileCause(cause: RetroCause, ports: RetroFilePorts): Promise<stri
     : `already filed: ${cause.id}`;
 }
 
+const DAY_MS = 24 * 3_600_000;
+
+/** Why the cause needs no issue: its runs stopped before the fix, or a person declined it. */
+function settled(cause: RetroCause, earlier: readonly EarlierRetro[]): string | null {
+  const same = earlier.filter((e) => retroIssueFacts(e.body)?.id === cause.id && e.closedAt);
+  if (same.some((e) => e.declined)) return `declined by a person: ${cause.id}`;
+  const fixed = same.some((e) => Date.parse(e.closedAt ?? "") >= cause.lastEpoch * 1000);
+  return fixed ? `fixed since: ${cause.id}` : null;
+}
+
 /** Files the fixable causes, most frequent first. Returns one line per cause it looked at. */
 export async function fileRetroCauses(
   causes: readonly RetroCause[],
   ports: RetroFilePorts,
 ): Promise<string[]> {
+  const before = (await ports.earlier?.()) ?? { ok: true as const, value: [] };
+  if (!before.ok) return [`not filed (cannot read earlier retro issues: ${before.error.message})`];
+  const dayAgo = (ports.now?.() ?? Date.now()) - DAY_MS;
   const lines: string[] = [];
-  let filed = 0;
+  let filed = before.value.filter((e) => Date.parse(e.createdAt) > dayAgo).length;
   for (const cause of causes.filter((c) => c.fixable)) {
+    const done = settled(cause, before.value);
+    if (done) {
+      lines.push(done);
+      continue;
+    }
     if (filed >= MAX_FILED_PER_RUN) {
-      lines.push(`not filed (at most ${MAX_FILED_PER_RUN} per retro): ${cause.id}`);
+      lines.push(`not filed (at most ${MAX_FILED_PER_RUN} a day): ${cause.id}`);
       continue;
     }
     const line = await fileCause(cause, ports);

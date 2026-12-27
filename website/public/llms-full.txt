@@ -2886,7 +2886,9 @@ Shipwright tries again by itself, at most 3 times. A run that had already opened
 gh workflow run shipwright-pipeline.yml -f issue_number=119 -f resume_run=<run id>
 ```
 
-This approves nothing: a run that waits for you still needs `approve_run`. See [ADR-0089](https://github.com/sethdford/shipwright/blob/main/docs/adr/0089-a-retry-goes-on-where-the-run-stopped.md).
+When the fault was in Shipwright itself, the run retro files an issue labelled `retro` for it. Once that issue is closed as completed, the stopped issue runs again by itself, once for each fix. See [ADR-0091](https://github.com/sethdford/shipwright/blob/main/docs/adr/0091-a-fixed-fault-restarts-what-it-stopped.md).
+
+`resume_run` approves nothing: a run that waits for you still needs `approve_run`. See [ADR-0089](https://github.com/sethdford/shipwright/blob/main/docs/adr/0089-a-retry-goes-on-where-the-run-stopped.md).
 
 ## When tests were already broken
 
@@ -6637,7 +6639,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
-| `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Once a day, file an issue for each fixable cause that stopped pipeline runs (at most 3, none while 3 are open) |
+| `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Every three hours, file an issue for each fixable cause that stopped pipeline runs (at most 3 a day, none while 3 are open), and run a stopped issue again once its cause is fixed |
 | `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue` (issues also labelled `record:fresh` follow as soon as nothing runs), for the [merge record](/shipwright/record/) |
 | `split:ok` (issue label) | absent | present | none | Split this big issue into small ones that run one after the other and may spend $36 together |
 | `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |

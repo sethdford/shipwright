@@ -99,6 +99,8 @@ export interface PullSnapshot {
   readonly state: "open" | "closed" | "merged";
   readonly headSha: string;
   readonly baseSha: string;
+  /** The branch it merges into. */
+  readonly baseRef?: string;
   readonly headRef: string;
   /** The head branch lives in another repository (a fork): the steward never acts on it. */
   readonly crossRepository: boolean;
@@ -111,6 +113,8 @@ export interface StewardReader {
   /** The login the GitHub credentials act as (the steward's replies carry it). */
   self(): Promise<Result<string, AdapterError>>;
   pull(pr: number): Promise<Result<PullSnapshot, AdapterError>>;
+  /** The newest commits of a branch, newest first. Without it only the PR's base commit is compared. */
+  recentCommits?(ref: string, count: number): Promise<Result<readonly string[], AdapterError>>;
   /** Check runs and commit statuses on a commit, newest first. */
   checkRuns(sha: string): Promise<Result<readonly CheckRun[], AdapterError>>;
   /** The login's repository permission: admin, maintain, write, triage, read or none. */

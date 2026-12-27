@@ -68,6 +68,7 @@ export const fixedPulls = (r: Result<readonly PullSummary[], AdapterError>): Pul
 
 export const fixedIssues = (r: Result<readonly IssueSummary[], AdapterError>): OpenIssues => ({
   open: async () => r,
+  filed: async () => ({ ok: true, value: [] }),
 });
 
 /** Safety ports with harmless defaults: no runs, no pause flag, label or cap, a recording incident writer. */
