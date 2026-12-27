@@ -63,6 +63,7 @@ async function runWithNoteAt(stage: string, extraStages: typeof TEMPLATE.stages 
   const ports = { ...env.ports, now: () => now };
   const goals: string[] = [];
   const reviews: TaskSpec[] = [];
+  ports.handoff.protectedPaths = async () => ["docs/adr/*"];
   const { runBuildLoop } = env.ports.loopRunner;
   ports.loopRunner.runBuildLoop = (req) => {
     goals.push(req.goal);
@@ -98,6 +99,8 @@ describe("a run acts on what a person writes", () => {
     const { status, goals, reviews } = await runWithNoteAt("plan");
     expect(status).toBe("complete");
     expect(goals).toHaveLength(1);
+    expect(goals[0]).toContain("Files that only a person changes"); // ADR-0094
+    expect(goals[0]).toContain("- docs/adr/*");
     expect(goals[0]).toContain("- Use UTC");
     expect(reviews[0]?.data).toContain("- Use UTC");
   });

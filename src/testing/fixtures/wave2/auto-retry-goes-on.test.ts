@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   CATEGORIZE,
   type Fixture,
   NO_TIMEOUT,
+  REPO,
   run,
   STRATEGY,
   stepNamed,
@@ -72,4 +75,71 @@ describe("the cause of a failure", () => {
       "Last error: error: disk is on fire\n",
     );
   });
+});
+
+describe("work that is already done (ADR-0094)", () => {
+  const why = "build: already done: the goal is already met on the base (commit 7329100)";
+  const log = { ...LOG, logFailed: line(`  ✗ Stage ${why.replace(":", " failed:")}`) };
+  const say = (issue: object) =>
+    withSandbox({ ...log, api: JSON.stringify(issue) }, (env, sb) => {
+      const step = stepNamed("Say that the work is already done");
+      const { code } = run(env, sb, log, step, { LAST_ERROR: why });
+      const body = readFileSync(join(sb.work, "already-done-body.md"), "utf8");
+      return { code, body, calls: readFileSync(sb.calls, "utf8") };
+    });
+  const retro = {
+    user: { login: "github-actions[bot]" },
+    labels: [{ name: "retro" }],
+    body: "<!-- shipwright-retro: 4fb42d7e -->\nFound by",
+  };
+
+  test("gets no retry, and is not called invalid", () => {
+    expect(lastError(log.logFailed)).toContain(`Last error: ${why}\n`);
+    const { out } = withSandbox(log, (env, sb) =>
+      run(env, sb, log, STRATEGY, { ERROR_CATEGORY: "INVALID_INPUT", LAST_ERROR: why }),
+    );
+    expect([out.should_retry, out.skip_reason]).toEqual(["false", "already_done"]);
+  });
+
+  test("closes an issue that the retro filed", () => {
+    const { code, body, calls } = say(retro);
+    expect(code).toBe(0);
+    expect(body).toContain("> the goal is already met on the base (commit 7329100)");
+    expect(calls).toContain("issue close 42 --repo owner/repo --reason completed");
+  });
+
+  test("leaves every other issue to a person", () => {
+    for (const other of [
+      { ...retro, user: { login: "mallory" } },
+      { ...retro, labels: [] },
+      { ...retro, body: null },
+    ]) {
+      const { code, body, calls } = say(other);
+      expect(code).toBe(0);
+      expect(body).toContain("Close the issue if that is right.");
+      expect(calls).not.toContain("issue close");
+    }
+  });
+});
+
+test("a retry that a closed gate refused is asked for again, the oldest first (ADR-0094)", () => {
+  const now = Date.parse("2026-12-27T12:00:00Z") / 1000;
+  const ago = (min: number) => new Date((now - min * 60) * 1000).toISOString().replace(".000", "");
+  const refused = (...runs: readonly [id: number, created: number, updated: number][]) => {
+    const workflow_runs = runs.map(([id, c, u]) => ({
+      id,
+      created_at: ago(c),
+      updated_at: ago(u),
+    }));
+    const fx = { ...LOG, api: JSON.stringify({ workflow_runs }) };
+    return withSandbox(fx, (env, sb) => {
+      const script = join(REPO, "scripts/ci/refused-retry.sh");
+      const step = { run: `bash "${script}"` };
+      const { code, stdout } = run(env, sb, fx, step, { GH_REPO: "o/r", NOW_EPOCH: String(now) });
+      return [code, stdout.trim()];
+    });
+  };
+  expect(refused([1, 50, 45], [2, 300, 290], [3, 60, 20])).toEqual([0, "2"]);
+  expect(refused([1, 20, 15], [2, 27 * 60, 40])).toEqual([0, ""]);
+  expect(refused()).toEqual([0, ""]);
 });

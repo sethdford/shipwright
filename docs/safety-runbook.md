@@ -73,7 +73,10 @@ run through: the first run created after the cool-down is the probe.
   `gh workflow run shipwright-pipeline.yml -f issue_number=<n> -f resume_run=<run id>`.
 - **A fault in Shipwright itself.** The run retro files an issue labelled `retro` for it. When you merge its fix
   and the issue closes as completed, the issue that was stopped runs again by itself, once (ADR-0091). Close a
-  `retro` issue as not planned when nothing should be fixed.
+  `retro` issue as not planned when nothing should be fixed. It closes by itself when a run finds the fault
+  already fixed (ADR-0094).
+- **A retry that a gate refused.** The auto-retry run fails, and the watchdog runs it again every 15 to 45
+  minutes for a day, until the gates allow it or nothing is left to retry (ADR-0094).
 - **Daemon final failure.** A failed issue loses the watch label and gets `pipeline/failed`. If the
   watch label could not be removed, `.final_failed` in the daemon state holds it until a human
   removes the labels it was marked with.

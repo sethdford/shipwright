@@ -31,6 +31,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
+- A run that finds the work already done says so on the issue instead of calling it invalid, and closes it when the run retro filed it (ADR-0094).
+- A retry that a closed safety gate refused is asked for again, for up to a day (ADR-0094).
 - On GitHub Actions, a retry after the pull request goes on with that pull request, at the stage that failed. It used to build everything again and was then always refused at the push (ADR-0089).
 - A check that turned red on the base branch after a pull request opened is no longer blamed on that pull request.
 - Auto-retry names the real cause of a failure, and leaves closed issues alone.
