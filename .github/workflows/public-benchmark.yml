@@ -22,9 +22,8 @@ on:
         description: "The number of an earlier run of this workflow to go on with; empty to start anew"
         default: ""
       shipwright_again:
-        description: "Pilot only: play Shipwright's earlier tries again, after a fix"
-        type: boolean
-        default: false
+        description: "Pilot only: tasks, with spaces between, that Shipwright plays again after a fix"
+        default: ""
 
 concurrency:
   group: public-benchmark
@@ -100,8 +99,16 @@ jobs:
 
       # Never for the measured tasks: there every valid try counts, whatever it shows.
       - name: Forget Shipwright's earlier tries
-        if: inputs.shipwright_again && inputs.set == 'pilot' && steps.tasks.outputs.share != '0'
-        run: rm -rf "$RUNNER_TEMP"/jobs/*--shipwright--*
+        if: inputs.shipwright_again != '' && inputs.set == 'pilot' && steps.tasks.outputs.share != '0'
+        env:
+          AGAIN: ${{ inputs.shipwright_again }}
+        run: |
+          for task in "$RUNNER_TEMP"/part/tasks/*; do
+            name="$(basename "$task")"
+            if [[ " $AGAIN " == *" $name "* ]]; then
+              rm -rf "$RUNNER_TEMP/jobs/$name"--shipwright--*
+            fi
+          done
 
       - name: Play both contestants
         if: steps.tasks.outputs.share != '0'
