@@ -25,6 +25,11 @@ export const MORE_RECORDS: readonly Stop[] = [
   { argv: "checkpoint clear --all", says: /Cleared 0/ },
   { argv: "checkpoint save", code: 1, says: /Missing required --stage/ },
   {
+    argv: "checkpoint save --stage build --iteration abc",
+    code: 1,
+    says: /Invalid --iteration value: "abc"/,
+  },
+  {
     argv: ["heartbeat", "write", "job-1", "--pid", "1", "--stage", "build", "--activity", "tests"],
     says: /^$/,
   },

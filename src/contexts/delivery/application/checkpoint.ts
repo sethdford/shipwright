@@ -5,7 +5,7 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseFlag, readExpireHours } from "../domain/checkpoint-args";
-import { readTestsPassing } from "../domain/tests-passing-arg";
+import { readSaveArgs } from "../domain/checkpoint-save-args";
 
 export interface CheckpointIO {
   out(line: string): void;
@@ -59,12 +59,11 @@ async function handleSave(
     io.err("Missing required --stage");
     return 1;
   }
-  const tests = readTestsPassing(args);
-  if (!tests.ok) {
-    io.err(`Invalid --tests-passing value: "${tests.value}" (use true or false)`);
+  const read = readSaveArgs(args);
+  if (!read.ok) {
+    io.err(read.refusal);
     return 1;
   }
-  const iter = Number(parseFlag(args, "--iteration") ?? "0") || 0;
   const gitSha = await resolveGitSha(ws, parseFlag(args, "--git-sha"));
   const filesModified = (parseFlag(args, "--files-modified") ?? "")
     .split(",")
@@ -72,15 +71,15 @@ async function handleSave(
     .filter(Boolean);
   const payload = {
     stage,
-    iteration: iter,
+    iteration: read.iteration,
     files_modified: filesModified,
-    tests_passing: tests.passing,
+    tests_passing: read.passing,
     git_sha: gitSha,
     loop_state: parseFlag(args, "--loop-state") ?? "",
     created_at: nowIso,
   };
   await ws.writeText(cpPath(ws, stage), `${JSON.stringify(payload, null, 2)}\n`);
-  io.out(`✓ Checkpoint saved for stage ${stage} (iteration ${iter})`);
+  io.out(`✓ Checkpoint saved for stage ${stage} (iteration ${read.iteration})`);
   return 0;
 }
 
