@@ -1,16 +1,16 @@
 # Merge record
 
-Of 34 issues Shipwright tried in this repository since 2026-11-26, 5 merged with no help.
-Made from public GitHub data on 2026-12-27 08:25 UTC. 0 issue(s) running now are not counted yet.
+Of 35 issues Shipwright tried in this repository since 2026-11-26, 5 merged with no help.
+Made from public GitHub data on 2026-12-27 09:24 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 34 | 5 | 15% (6 to 30%) | 15 | 1 | 13 |
-| Last 30 days | 33 | 5 | 15% (7 to 31%) | 15 | 1 | 12 |
-| Last 7 days | 25 | 4 | 16% (6 to 35%) | 14 | 1 | 6 |
+| All | 35 | 5 | 14% (6 to 29%) | 15 | 2 | 13 |
+| Last 30 days | 34 | 5 | 15% (6 to 30%) | 15 | 2 | 12 |
+| Last 7 days | 26 | 4 | 15% (6 to 34%) | 14 | 2 | 6 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 1 | 1 | 100% (21 to 100%) | 0 | 0 | 0 |
+| Fresh set, picked from December 26, 2026 | 2 | 1 | 50% (9 to 91%) | 0 | 1 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -21,11 +21,11 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The change is over the size limit | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | The change touches a high-risk file | 2 |
+| The mutation score was too low for the merge rule | 2 |
 | The PR changed after its review (a fix round) | 2 |
 | an agent resolved a conflict with main in this change | 1 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
-| The mutation score was too low for the merge rule | 1 |
 | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | 1 |
 | The run failed before an agent started | 1 |
 | The run stopped at the pr stage (opening the pull request) | 1 |
@@ -34,6 +34,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9400](https://github.com/sethdford/shipwright/issues/9400) checkpoint: a stage name with ../ writes outside the checkpoint folder (fresh set) | 2026-12-27 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52087449350) | 1 |  |
+| [#9399](https://github.com/sethdford/shipwright/issues/9399) checkpoint save: an --iteration that isn't a whole number is saved as something else (fresh set) | 2026-12-27 | Opened a PR; not merged | The mutation score was too low for the merge rule | [#9421](https://github.com/sethdford/shipwright/pull/9421) | [1](https://github.com/sethdford/shipwright/actions/runs/52081200317) | 26 | $2.58 |
 | [#9398](https://github.com/sethdford/shipwright/issues/9398) checkpoint save: --tests-passing false saves the tests as passing (fresh set) | 2026-12-27 | Merged with no help |  | [#9419](https://github.com/sethdford/shipwright/pull/9419) | [1](https://github.com/sethdford/shipwright/actions/runs/52076010730) | 20 | $2.37 |
 | [#9396](https://github.com/sethdford/shipwright/issues/9396) retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open | 2026-12-27 | Stopped | The run stopped at the build stage |  | [2](https://github.com/sethdford/shipwright/actions/runs/52080569376) | 17 | $6.11 |
 | [#9397](https://github.com/sethdford/shipwright/issues/9397) retro: pr stops runs: push of feat/issue-9249-fuzz-bad-kind-seed-and-iterations-values rejected: or... | 2026-12-27 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52071204344) | 5 | $1.74 |

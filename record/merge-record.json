@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T08:25:49.667Z",
-  "running": 0,
+  "generatedAt": "2026-12-27T09:24:41.370Z",
+  "running": 1,
   "all": {
+    "tried": 35,
+    "mergedAlone": 5,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 15,
+    "prOpen": 2,
+    "declined": 0,
+    "stopped": 13,
+    "ratePercent": 14,
+    "intervalPercent": [
+      6,
+      29
+    ]
+  },
+  "last30Days": {
     "tried": 34,
     "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
-    "stopped": 13,
+    "stopped": 12,
     "ratePercent": 15,
     "intervalPercent": [
       6,
       30
     ]
   },
-  "last30Days": {
-    "tried": 33,
-    "mergedAlone": 5,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 15,
-    "prOpen": 1,
-    "declined": 0,
-    "stopped": 12,
-    "ratePercent": 15,
-    "intervalPercent": [
-      7,
-      31
-    ]
-  },
   "last7Days": {
-    "tried": 25,
+    "tried": 26,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 14,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 6,
-    "ratePercent": 16,
+    "ratePercent": 15,
     "intervalPercent": [
       6,
-      35
+      34
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 1,
+    "tried": 2,
     "mergedAlone": 1,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 100,
+    "ratePercent": 50,
     "intervalPercent": [
-      21,
-      100
+      9,
+      91
     ]
   },
   "reasons": [
@@ -121,6 +121,13 @@
       ]
     },
     {
+      "why": "The mutation score was too low for the merge rule",
+      "issues": [
+        9399,
+        9236
+      ]
+    },
+    {
       "why": "The PR changed after its review (a fix round)",
       "issues": [
         9225,
@@ -146,12 +153,6 @@
       ]
     },
     {
-      "why": "The mutation score was too low for the merge rule",
-      "issues": [
-        9236
-      ]
-    },
-    {
       "why": "the review questions a locked acceptance test: Locked test** ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err",
       "issues": [
         9248
@@ -171,6 +172,38 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9400,
+      "title": "checkpoint: a stage name with ../ writes outside the checkpoint folder",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-27T09:22:05Z",
+      "runIds": [
+        52087449350
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9399,
+      "title": "checkpoint save: an --iteration that isn't a whole number is saved as something else",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The mutation score was too low for the merge rule",
+      "pr": 9421,
+      "firstRunAt": "2026-12-27T08:25:43Z",
+      "runIds": [
+        52081200317
+      ],
+      "handRestarts": 0,
+      "runMinutes": 26,
+      "costUsd": 2.58
+    },
     {
       "issue": 9398,
       "title": "checkpoint save: --tests-passing false saves the tests as passing",
