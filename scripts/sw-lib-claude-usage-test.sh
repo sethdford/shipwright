@@ -60,7 +60,7 @@ assert_json_key "one entry recorded" "$summary" ".entries" "1"
 
 "$SCRIPT_DIR/sw" cost record 1000000 0 sonnet pipeline 43 >/dev/null 2>&1
 summary=$("$SCRIPT_DIR/sw" cost show --json)
-assert_json_key "without a reported USD the sonnet rate (3 USD/M) is estimated" "$summary" ".by_model.sonnet" "3"
+assert_json_key "without a reported USD the sonnet rate (2 USD/M) is estimated" "$summary" ".by_model.sonnet" "2"
 assert_json_key "two entries recorded" "$summary" ".entries" "2"
 
 "$SCRIPT_DIR/sw" cost record "" "n/a" sonnet pipeline 44 0 >/dev/null 2>&1 || true

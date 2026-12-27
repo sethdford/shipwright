@@ -15,6 +15,9 @@ sw_test_isolate
 print_test_header "Lib: models (deterministic routing) Tests"
 setup_test_env "lib-models"
 trap 'cleanup_test_env; sw_test_teardown' EXIT
+# CI points agents at the base branch's copy. These tests are about this checkout's own file, or a pull request
+# that changes a model could never pass.
+unset SW_MODELS_FILE
 
 source "$SCRIPT_DIR/lib/models.sh"
 
