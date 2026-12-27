@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Copies what may be published of a run: Harbor's verdicts, Shipwright's log and each change.
+#
+#   keep-results.sh <jobs folder> <new folder>
+#
+# A file that holds the account's token is left out, and the script then fails so that somebody looks.
+set -euo pipefail
+
+jobs="$1" out="$2" leaked=0
+[[ -d "$jobs" ]] || exit 0
+# So that there is always something to go on from, also when the budget ended before the first try.
+mkdir -p "$out" && date -u >"$out/played.txt"
+while IFS= read -r file; do
+    if grep -qF -- "${CLAUDE_CODE_OAUTH_TOKEN:?the token to look for}" "$jobs/$file"; then
+        echo "left out, because it holds the account's token: $file" >&2
+        leaked=1
+        continue
+    fi
+    mkdir -p "$out/$(dirname "$file")"
+    cp "$jobs/$file" "$out/$file"
+done < <(cd "$jobs" && find . -mindepth 3 \( -name result.json -o -name pipeline.log -o -name change.patch \) -type f)
+exit "$leaked"

@@ -6,8 +6,11 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { isCommit, newestBase } from "../git/base-branch";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
+import { pytestCmd } from "./python-tests";
 
 const GIT_TIMEOUT_MS = 60_000;
+/** Keeps a command line below what the system accepts. */
+const PATHS_PER_CALL = 500;
 
 /** Added plus removed lines. A binary file has no line count, so the total is unknown. */
 export function sumNumstat(numstat: string): number | null {
@@ -46,17 +49,15 @@ function detectPythonFormatter(cwd: string): string {
   return "";
 }
 
-const PYTHON_PROJECT = ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "setup.py"];
-
-/**
- * A project with its own `.venv` is tested with that. Its packages point to the checkout where they
- * were installed, and a copy of the checkout must test its own code: PYTHONPATH comes before them.
- */
-function pytestCmd(cwd: string): string {
-  if (!existsSync(join(cwd, ".venv", "bin", "python"))) return "pytest";
-  const source = existsSync(join(cwd, "src")) ? "src" : ".";
-  return `env PYTHONPATH=${source} .venv/bin/python -m pytest`;
+/** Maven or Gradle, through the project's own wrapper when it has one. Both go on after a failure. */
+function jvmTestCmd(cwd: string): string {
+  const has = (name: string) => existsSync(join(cwd, name));
+  if (has("pom.xml")) return `${has("mvnw") ? "./mvnw" : "mvn"} -B -ntp --fail-at-end test`;
+  if (!has("build.gradle") && !has("build.gradle.kts") && !has("settings.gradle.kts")) return "";
+  return `${has("gradlew") ? "./gradlew" : "gradle"} --console=plain --continue test`;
 }
+
+const PYTHON_PROJECT = ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "setup.py"];
 
 export class GitPipelineOps implements PipelineGitPort {
   private readonly env: Readonly<Record<string, string>>;
@@ -208,11 +209,32 @@ export class GitPipelineOps implements PipelineGitPort {
       }
     }
     if (isDenoProject(cwd)) return "deno test";
-    if (existsSync(join(cwd, "Cargo.toml"))) return "cargo test";
+    if (existsSync(join(cwd, "Cargo.toml"))) return "cargo test --no-fail-fast";
     if (existsSync(join(cwd, "go.mod"))) return "go test ./...";
-    if (PYTHON_PROJECT.some((f) => existsSync(join(cwd, f)))) return pytestCmd(cwd);
+    const jvm = jvmTestCmd(cwd);
+    if (jvm) return jvm;
+    if (PYTHON_PROJECT.some((f) => existsSync(join(cwd, f))))
+      return pytestCmd(cwd, await this.sitePackages(cwd));
     if (existsSync(join(cwd, "Makefile"))) return "make test";
     return "";
+  }
+
+  /** Where the Python in the PATH keeps its packages. */
+  private async sitePackages(cwd: string): Promise<readonly string[]> {
+    const argv = ["python3", "-c", "import site; print('\\n'.join(site.getsitepackages()))"];
+    const r = await runOrFail(this.runner, { argv, cwd, env: this.env, timeoutMs: 10_000 });
+    return r.exitCode === 0 ? r.stdout.trim().split("\n") : [];
+  }
+
+  async filesUnlike(cwd: string, baseSha: string): Promise<readonly string[] | null> {
+    const r = await this.git(cwd, ["diff", "--name-only", "-z", baseSha]);
+    return r.exitCode === 0 ? r.stdout.split("\0").filter(Boolean) : null;
+  }
+
+  async putBack(cwd: string, files: readonly string[]): Promise<void> {
+    for (let i = 0; i < files.length; i += PATHS_PER_CALL) {
+      await this.git(cwd, ["checkout", "-q", "--", ...files.slice(i, i + PATHS_PER_CALL)]);
+    }
   }
 
   private git(cwd: string, args: readonly string[]): Promise<ProcessResult> {

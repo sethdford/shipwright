@@ -177,14 +177,37 @@ test_sandbox_close() {
     rm -rf "${dir%/repo}"
 }
 
+# _test_sandbox_moved_caches — the same caches where this machine's variables put them, colon-separated.
+_test_sandbox_moved_caches() {
+    printf '%s:' "${XDG_CACHE_HOME:-}" "${GOCACHE:-}" "${GOMODCACHE:-}" "${UV_CACHE_DIR:-}" "${PIP_CACHE_DIR:-}"
+    [[ -z "${GOPATH:-}" ]] || printf '%s/pkg/mod:' "$GOPATH"
+    [[ -z "${CARGO_HOME:-}" ]] || printf '%s/registry:%s/git:' "$CARGO_HOME" "$CARGO_HOME"
+}
+
+# _test_sandbox_gradle — the folders that a Gradle build writes and does not start without, one per line,
+# made when Gradle is used here. Not init.d: what is there runs in every other build of this person.
+# Also in src/adapters/agent/toolchains.ts.
+_test_sandbox_gradle() {
+    local home="${GRADLE_USER_HOME:-$HOME/.gradle}" f
+    [[ "$home" == /* && -d "$home" ]] || return 0
+    for f in .tmp build-scan-data caches daemon native notifications workers wrapper/dists; do
+        mkdir -p "$home/$f" 2>/dev/null || true
+        printf '%s\n' "$home/$f"
+    done
+}
+
 # _test_sandbox_writable — the paths a jailed command may write besides its sandbox, one per line,
 # resolved, existing directories only.
 _test_sandbox_writable() {
     local p extra
-    local defaults="$HOME/Library/Caches:$HOME/.cache:$HOME/.bun/install/cache:$HOME/.npm:$HOME/.yarn/berry/cache:$HOME/.cargo/registry:$HOME/.cargo/git:$HOME/go/pkg/mod:$HOME/.gradle/caches:$HOME/.m2/repository"
-    extra="${SW_TEST_SANDBOX_WRITABLE:-}"
+    local defaults="$HOME/Library/Caches:$HOME/.cache:$HOME/.bun/install/cache:$HOME/.npm:$HOME/.yarn/berry/cache:$HOME/.cargo/registry:$HOME/.cargo/git:$HOME/go/pkg/mod:$HOME/.m2/repository"
+    extra="$(_test_sandbox_moved_caches):${SW_TEST_SANDBOX_WRITABLE:-}"
     # A fresh account has no cache folder, the jail cannot make one, and Go does not run without it.
     [[ "$(uname -s)" == "Darwin" || ! -w "$HOME" ]] || mkdir -p "$HOME/.cache" 2>/dev/null || true
+    for p in "${XDG_CACHE_HOME:-}" "${GOCACHE:-}"; do
+        [[ "$p" != /* ]] || mkdir -p "$p" 2>/dev/null || true
+    done
+    extra="$extra:$(_test_sandbox_gradle | tr '\n' ':')"
     local IFS=':'
     for p in $defaults $extra; do
         [[ -n "$p" && "$p" == /* && -d "$p" ]] || continue

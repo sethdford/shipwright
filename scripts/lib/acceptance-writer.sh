@@ -91,17 +91,23 @@ _acceptance_run_writer() {
 # pipeline in the trusted checkout) before the tests are committed and locked. Locked tests come
 # back byte for byte, so a formatter run on the build's clone later broke the lock (#9230), and
 # tests left unformatted failed the repository's lint in CI. The command is split into words and
-# run as an argv, never through a shell. A formatter that fails changes nothing here.
+# run as an argv, never through a shell. A formatter that fails changes nothing here. Most formatters
+# take the whole repository, so the files that are not the tests are put back: left changed, they
+# stopped the run later with "trusted checkout has uncommitted changes".
 _acceptance_format() {
-    local words=()
+    local words=() before others
     [[ -n "${SW_ACCEPTANCE_FORMAT_CMD:-}" ]] || return 0
     read -r -a words <<< "$SW_ACCEPTANCE_FORMAT_CMD"
     [[ ${#words[@]} -gt 0 ]] || return 0
+    before=$(git -C "$PROJECT_ROOT" diff --name-only) || return 0
     if (cd "$PROJECT_ROOT" && "${words[@]}") >/dev/null 2>&1; then
         info "Formatted the acceptance tests with ${SW_ACCEPTANCE_FORMAT_CMD}"
     else
         warn "${SW_ACCEPTANCE_FORMAT_CMD} failed; the acceptance tests are locked as written"
     fi
+    others=$(git -C "$PROJECT_ROOT" diff --name-only | grep -vxF -e "${before:-/}") || true
+    [[ -z "$others" ]] || printf '%s\n' "$others" \
+        | git -C "$PROJECT_ROOT" checkout -q --pathspec-from-file=-
 }
 
 # acceptance_protected_note — the paths only a person may change, for the writer's prompt. A test

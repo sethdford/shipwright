@@ -86,7 +86,7 @@ export class CliAgentRunner implements AgentRunner {
     // What a call may use comes from its own --allowedTools, so the policy's allow list is left out:
     // it would hand a read-only call Edit and Bash.
     const { allow: _allow, ...permissions } = AGENT_SETTINGS.permissions ?? {};
-    const sandbox = this.nested ? sandboxFor(allowedTools) : { enabled: false };
+    const sandbox = this.nested ? sandboxFor(allowedTools, this.env) : { enabled: false };
     return JSON.stringify({ ...AGENT_SETTINGS, permissions, sandbox });
   }
 

@@ -1,4 +1,5 @@
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
+import { toolchainAccess } from "./toolchains";
 
 /**
  * The agent permission policy for the SDK runner (#8614, #8581). config/agent-permissions.json is the
@@ -125,16 +126,21 @@ const TOOLCHAIN_DIRS: readonly string[] = [
   "~/.asdf",
   "~/.bun/bin",
   "~/.bun/install",
+  "~/.cache/go-build",
   "~/.cargo/bin",
   "~/.cargo/git",
   "~/.cargo/registry",
   "~/.deno/bin",
   "~/.fnm",
+  "~/.gradle/caches",
+  "~/.gradle/wrapper",
   "~/.local/bin",
   "~/.local/share/fnm",
   "~/.local/share/mise",
   "~/.local/share/pnpm",
   "~/.local/share/uv",
+  "~/.m2/repository",
+  "~/.m2/wrapper",
   "~/.npm-global",
   "~/.nvm",
   "~/.pyenv",
@@ -145,7 +151,23 @@ const TOOLCHAIN_DIRS: readonly string[] = [
   "~/go/bin",
   "~/go/pkg",
   "~/Library/Application Support/fnm",
+  "~/Library/Caches/go-build",
   "~/Library/pnpm",
+];
+
+/** What a build writes outside the project. Without them Go, Maven and Gradle do not run at all. */
+const BUILD_CACHES: readonly string[] = [
+  "~/.cache/go-build",
+  "~/.gradle/.tmp",
+  "~/.gradle/build-scan-data",
+  "~/.gradle/caches",
+  "~/.gradle/daemon",
+  "~/.gradle/native",
+  "~/.gradle/notifications",
+  "~/.gradle/workers",
+  "~/.gradle/wrapper/dists",
+  "~/.m2/repository",
+  "~/Library/Caches/go-build",
 ];
 
 /** The Bash sandbox: no network domains, fail closed when the sandbox cannot start (mirrors the JSON). */
@@ -158,19 +180,33 @@ export const AGENT_SANDBOX: SdkSandbox = {
   filesystem: {
     denyRead: ["~/.ssh", "~/.config/gh", "~/.netrc", "~/.aws", "~/.gnupg", "~/Library/Keychains"],
     allowRead: [...TOOLCHAIN_DIRS],
+    allowWrite: [...BUILD_CACHES],
   },
 };
 
 /**
  * The sandbox for one call. A caller that lists plain `Bash` gets every command the deny list does not
- * name, held by the sandbox: no network, writes only to the workspace, protected paths read-only.
+ * name, held by the sandbox: no network, writes only to the workspace and build caches, protected paths read-only.
  * Matching allowed spellings instead refused `bash x-test.sh; echo $?`, `cd scripts` and multi-line
  * commit messages, while a test script the agent wrote could already run any program (#4566).
+ * `env` says where this machine keeps its tools, when that is not the usual place.
  */
-export const sandboxFor = (allowedTools: readonly string[]): SdkSandbox => ({
-  ...AGENT_SANDBOX,
-  autoAllowBashIfSandboxed: allowedTools.includes("Bash"),
-});
+export function sandboxFor(
+  allowedTools: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): SdkSandbox {
+  const usual = AGENT_SANDBOX.filesystem ?? {};
+  const own = toolchainAccess(env);
+  return {
+    ...AGENT_SANDBOX,
+    autoAllowBashIfSandboxed: allowedTools.includes("Bash"),
+    filesystem: {
+      denyRead: [...(usual.denyRead ?? []), ...own.denyRead],
+      allowRead: [...(usual.allowRead ?? []), ...own.allowRead],
+      allowWrite: [...(usual.allowWrite ?? []), ...own.allowWrite],
+    },
+  };
+}
 
 /** The inline settings the runner sends: hooks off, and the permissions block. */
 export const AGENT_SETTINGS: SdkSettings = {

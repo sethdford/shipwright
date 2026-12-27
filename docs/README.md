@@ -27,6 +27,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [reference/cli.md](reference/cli.md) | Generated help for all 71 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
+| [benchmark/public.md](benchmark/public.md) | Rules and results of the public benchmark against plain Claude Code |
 | [safety-runbook.md](safety-runbook.md) | Operator runbook for the dispatch gates (ADR-0007) |
 | [dashboard-exposure.md](dashboard-exposure.md) | Exposing the dashboard: auth, fleet token, roles |
 | [../.shipwright/lessons/README.md](../.shipwright/lessons/README.md) | Repository lesson format and the self-improvement loop |

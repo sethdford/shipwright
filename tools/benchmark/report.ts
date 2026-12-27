@@ -1,0 +1,64 @@
+/**
+ * Writes the result of the public benchmark from Harbor's job folders.
+ *
+ *   bun tools/benchmark/report.ts <job folder…>
+ */
+import { type Comparison, type Contestant, compare, type Estimate } from "./compare";
+import { type Trial, trialsIn } from "./trials";
+
+const percent = (n: number): string => `${(n * 100).toFixed(1)}%`;
+const points = (n: number): string => `${n < 0 ? "−" : "+"}${Math.abs(n * 100).toFixed(1)}`;
+const dollars = (n: number): string => (Number.isFinite(n) ? `$${n.toFixed(2)}` : "no limit");
+const range = (e: Estimate, show: (n: number) => string): string =>
+  `${show(e.value)} (${show(e.low)} to ${show(e.high)})`;
+
+const VERDICTS: Readonly<Record<Comparison["verdict"], string>> = {
+  wins: "Shipwright solves more, and the two ranges do not overlap.",
+  ahead:
+    "Shipwright solves more task by task, but the two ranges overlap, so this is not the win we set out for.",
+  "no difference shown": "The runs do not show a difference in either direction.",
+  behind: "Plain Claude Code solves more task by task, though the two ranges overlap.",
+  loses: "Plain Claude Code solves more, and the two ranges do not overlap.",
+};
+
+function row(label: string, c: Comparison, cell: (x: Contestant) => string | number): string {
+  return `| ${label} | ${cell(c.ours)} | ${cell(c.theirs)} |`;
+}
+
+const cost = (x: Contestant): string => {
+  if (x.costPerSolved) return range(x.costPerSolved, dollars);
+  return x.unknownCosts > 0 ? `unknown for ${x.unknownCosts} tries` : "solved none";
+};
+
+export function renderComparison(c: Comparison): string {
+  const lines = [
+    `**${VERDICTS[c.verdict]}**`,
+    "",
+    "| | Shipwright | Plain Claude Code |",
+    "| --- | --- | --- |",
+    row("Solved, with the 95% range", c, (x) => range(x.solveRate, percent)),
+    row("Cost per solved issue", c, cost),
+    row("Tries solved", c, (x) => `${x.solved} of ${x.tries}`),
+    row("Handed in a wrong change", c, (x) => x.wrong),
+    row("Handed in nothing", c, (x) => x.gaveUp),
+    row("Median minutes", c, (x) => x.medianMinutes ?? "unknown"),
+    row("Broken tries, not counted", c, (x) => x.invalid),
+    "",
+    `Task by task, Shipwright solves ${range(c.difference, points)} percentage points against plain Claude Code, on ${c.ours.tasks} tasks.`,
+  ];
+  if (c.leftOut.length > 0) lines.push("", `Left out for both: ${c.leftOut.join(", ")}.`);
+  return lines.join("\n");
+}
+
+if (import.meta.main) {
+  const trials = process.argv.slice(2).flatMap((dir) => trialsIn(dir));
+  const by = (agent: string): readonly Trial[] => trials.filter((t) => t.agent === agent);
+  const models = new Set(trials.map((t) => t.model));
+  if (models.size !== 1) {
+    console.error(
+      `the tries must use one model, and these use ${[...models].join(", ") || "none"}`,
+    );
+    process.exit(2);
+  }
+  console.log(renderComparison(compare(by("shipwright"), by("plain-claude"))));
+}

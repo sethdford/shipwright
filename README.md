@@ -67,7 +67,7 @@ GitHub issue
 
 ### Prerequisites
 
-- **[Bun](https://bun.sh) 1.2.19+**, `git` and `jq`
+- **[Bun](https://bun.sh) 1.2.19+**, `git` 2.40+ and `jq`
 - **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** (`claude`) and the **[GitHub CLI](https://cli.github.com)** (`gh`, authenticated)
 - **Optional:** `z3` (live proofs), `tmux` (watch agents in panes), PostgreSQL 16 (multi-machine mode), Rust and Lean 4 (the machine-level verifiers)
 

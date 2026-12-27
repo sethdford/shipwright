@@ -1,7 +1,8 @@
 /**
  * How to run one acceptance test file. A template is an argv array (never a shell string)
- * with placeholders: {file} (repository path), {dir} ("./" + its directory, for `go test`)
- * and {stem} (file name without extension, for `cargo test --test`).
+ * with placeholders: {file} (repository path), {dir} ("./" + its directory, for `go test`),
+ * {stem} (file name without extension, for `cargo test --test`) and {tests} (a pattern of the
+ * test functions in a Go file, because `go test` takes a package and never a file).
  *
  * Sources, most trusted first: the operator's configured template, a template derived from
  * the project's own test command, then the template the test writer proposed (checked
@@ -11,7 +12,7 @@ export type RunTemplate = readonly string[];
 
 export type TemplateSource = "configured" | "derived" | "proposed";
 
-const PLACEHOLDER = /\{(file|dir|stem)\}/;
+const PLACEHOLDER = /\{(file|dir|stem|tests)\}/;
 const SHELL_META = /[|&;<>()$`"'\\*?!{}[\]]/;
 
 const RUNNERS = new Set([
@@ -37,6 +38,7 @@ const RUNNERS = new Set([
   "mvn",
   "gradle",
   "./gradlew",
+  "./mvnw",
   "phpunit",
   "vendor/bin/phpunit",
   "bash",
@@ -58,15 +60,25 @@ const SUBCOMMANDS = new Set([
 
 const INSTALLED = /^(\.venv|venv|node_modules)\//;
 
+/** Matches the Go tests that `content` declares, and every test when it declares none. */
+function goTests(content: string): string {
+  const names = [...content.matchAll(/^func ((?:Test|Example|Fuzz)\w*)\(/gm)].map((m) => m[1]);
+  return names.length > 0 ? `^(${names.join("|")})$` : ".";
+}
+
 /** The argv for one file. */
-export function renderRun(template: RunTemplate, path: string): readonly string[] {
+export function renderRun(template: RunTemplate, path: string, content = ""): readonly string[] {
   const slash = path.lastIndexOf("/");
   const dir = slash < 0 ? "." : `./${path.slice(0, slash)}`;
   const base = path.slice(slash + 1);
   const dot = base.indexOf(".");
   const stem = dot <= 0 ? base : base.slice(0, dot);
   return template.map((arg) =>
-    arg.replaceAll("{file}", path).replaceAll("{dir}", dir).replaceAll("{stem}", stem),
+    arg
+      .replaceAll("{file}", path)
+      .replaceAll("{dir}", dir)
+      .replaceAll("{stem}", stem)
+      .replaceAll("{tests}", () => goTests(content)),
   );
 }
 
@@ -136,10 +148,16 @@ export function deriveTemplate(testCmd: string): RunTemplate | null {
     .filter((w) => w.length > 0);
   if (words.length === 0 || words.some((w) => SHELL_META.test(w))) return null;
   const [a, b, c] = words;
-  if (a === "go" && b === "test") return ["go", "test", "-count=1", "{dir}"];
+  if (a === "go" && b === "test") return ["go", "test", "-count=1", "-run={tests}", "{dir}"];
   if (a === "cargo" && b === "test") return ["cargo", "test", "--test", "{stem}"];
   if (a === "npm" && (b === "test" || (b === "run" && c === "test"))) {
     return [...words.filter((w) => w !== "--"), "--", "{file}"];
+  }
+  // Maven runs every module, so one without this test must not fail. Gradle has no such switch: there the
+  // test writer names the module itself (":engine:test").
+  if (/^(?:\.\/mvnw|mvn)$/.test(a ?? "") && words.at(-1) === "test") {
+    const one = ["-Dtest={stem}", "-Dsurefire.failIfNoSpecifiedTests=false", "test"];
+    return [...words.slice(0, -1), ...one];
   }
   if (a === "env") return deriveWithEnv(words.slice(1));
   if (isFileRunner(words)) return [...withoutPathArgs(words), "{file}"];

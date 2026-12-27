@@ -353,6 +353,7 @@ cat > "$FAKE/fmt" <<'FMT'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$(dirname "$0")/fmt-calls.log"
 [[ -f tests/feature.test.sh ]] && echo '// formatted' >> tests/feature.test.sh
+echo '# formatted' >> src/app.sh
 exit 0
 FMT
 chmod +x "$FAKE/fmt"
@@ -361,6 +362,7 @@ assert_eq "locked after formatting" "0" "$rc"
 assert_eq "the formatter got its own words as argv" "--write src" "$(cat "$FAKE/fmt-calls.log")"
 assert_contains "the commit holds the formatted test" "$(git -C "$REPO" show HEAD:tests/feature.test.sh)" "// formatted"
 assert_eq "the lock comes after the formatter" "1" "$(grep -c '^lock ' "$FAKE/calls.log")"
+assert_eq "a file that is not a test is put back as it was" "" "$(git -C "$REPO" status --porcelain --untracked-files=no)"
 
 reset_fakes
 rm -f "$FAKE/warn.log"

@@ -15,6 +15,14 @@
   ],
   "lines": [
     {
+      "file": "tools/benchmark/harbor.ts",
+      "contains": "export const MODEL = \"claude-opus-5-5\""
+    },
+    {
+      "file": "docs/benchmark/public.md",
+      "contains": "Model `claude-opus-5-5` for every call"
+    },
+    {
       "file": ".github/workflows/review-remediation.yml",
       "contains": "REMEDIATION_MODEL=\"claude-sonnet-5-6\""
     },

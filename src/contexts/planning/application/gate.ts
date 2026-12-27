@@ -165,7 +165,7 @@ async function runLocked(
   const kinds = new Set(locked.map(ending));
   const others = also.filter((path) => kinds.has(ending(path)) && !locked.includes(path));
   for (const path of [...locked, ...others]) {
-    const run = await runOne(path, lock.template, timeoutMs, ports.exec);
+    const run = await runOne(path, lock.template, timeoutMs, ports);
     runs.push({
       path: run.path,
       argv: run.argv,

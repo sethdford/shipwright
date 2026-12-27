@@ -9,7 +9,8 @@ import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
 const GIT_TIMEOUT_MS = 60_000;
-const TEST_TIMEOUT_MS = 300_000;
+/** As long as the change itself gets: a compiled project starts from nothing here. */
+const TEST_TIMEOUT_MS = 1_800_000;
 
 export function definedEnv(
   env: Readonly<Record<string, string | undefined>>,
@@ -23,6 +24,8 @@ export function definedEnv(
 
 export class GitLoopOps implements LoopGitPort {
   private readonly env: Readonly<Record<string, string>>;
+  /** The base does not change during a loop, and building it again can take minutes. */
+  private readonly baseRuns = new Map<string, string>();
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -114,7 +117,15 @@ export class GitLoopOps implements LoopGitPort {
     return out;
   }
 
-  async runBaseTests(cwd: string, baseSha: string, command: string): Promise<string | null> {
+  async runBaseTests(
+    cwd: string,
+    baseSha: string,
+    command: string,
+    lockedTests: readonly string[] = [],
+  ): Promise<string | null> {
+    const key = JSON.stringify([cwd, baseSha, command, lockedTests]);
+    const known = this.baseRuns.get(key);
+    if (known !== undefined) return known;
     const wt = mkdtempSync(join(tmpdir(), "sw-loop-base-"));
     try {
       const add = await this.git(cwd, ["worktree", "add", "--detach", wt, baseSha]);
@@ -126,6 +137,7 @@ export class GitLoopOps implements LoopGitPort {
           symlinkSync(packages, join(wt, name));
         }
       }
+      await this.withoutLocked(wt, lockedTests);
       const argv = [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command];
       const r = await runOrFail(this.runner, {
         argv,
@@ -134,10 +146,24 @@ export class GitLoopOps implements LoopGitPort {
         stdin: "",
         timeoutMs: TEST_TIMEOUT_MS,
       });
+      if (r.timedOut) return null;
+      this.baseRuns.set(key, `${r.stdout}\n${r.stderr}`);
       return `${r.stdout}\n${r.stderr}`;
     } finally {
       await this.git(cwd, ["worktree", "remove", "--force", wt]);
       rmSync(wt, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * The locked acceptance tests are in the base already, and there they use what is not built yet. In a
+   * compiled language that stops every other test too, and then no failure would look old.
+   */
+  private async withoutLocked(wt: string, lockedTests: readonly string[]): Promise<void> {
+    for (const path of lockedTests) {
+      const added = await this.git(wt, ["rev-list", "-1", "HEAD", "--", path]);
+      const before = await this.git(wt, ["checkout", "-q", `${added.stdout.trim()}^`, "--", path]);
+      if (before.exitCode !== 0) rmSync(join(wt, path), { force: true });
     }
   }
 

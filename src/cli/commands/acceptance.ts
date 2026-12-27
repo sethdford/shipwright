@@ -35,8 +35,9 @@ DESCRIPTION
 
 OPTIONS
   --test-cmd CMD   The project's test command; a per-file command is derived from it when its shape is
-                   known (bun test, vitest, jest, pytest, go test, cargo test, npm test, ...).
-  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem}).
+                   known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
+  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
+                   {tests} for a pattern of the file's Go tests).
   --also JSON      More test files that must pass, e.g. '["src/a.test.ts"]'. Only those of the same kind as
                    a locked test are run.
   --integrity      enforce (default): a blocking finding fails the gate. warn: report only.

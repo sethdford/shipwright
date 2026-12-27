@@ -1,0 +1,135 @@
+name: Public benchmark
+
+# Shipwright against plain Claude Code on SWE-rebench, by the rules in docs/benchmark/public.md.
+# It spends real money from the account behind CLAUDE_CODE_OAUTH_TOKEN, so only a person starts it, and
+# it stops at the budget. `pilot` plays July's tasks, which Shipwright was tried on; `measured` plays
+# November's, which count. Name an earlier run in `continue_run` to go on where that one stopped.
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "Which tasks"
+        type: choice
+        options: [pilot, measured]
+        default: pilot
+      tries:
+        description: "How often each contestant tries each task"
+        default: "1"
+      budget:
+        description: "Stop when about this many dollars are spent, all parts together"
+        default: "100"
+      continue_run:
+        description: "The number of an earlier run of this workflow to go on with; empty to start anew"
+        default: ""
+
+concurrency:
+  group: public-benchmark
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Named, so that a failure inside a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install the tools
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          npm install -g @anthropic-ai/claude-code@2.1.358
+          pipx install harbor==0.31.0
+
+      # Tools of the runner that no task uses: a compiled project can take 20 GB.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+
+      - name: Get this part's tasks
+        id: tasks
+        env:
+          SET: ${{ inputs.set }}
+          PART: ${{ matrix.part }}
+        run: bash tools/benchmark/get-tasks.sh "$SET" "$PART/20" "$RUNNER_TEMP/part" | sed 's/^/share=/' >>"$GITHUB_OUTPUT"
+
+      - name: Pack Shipwright
+        run: bun tools/benchmark/bundle.ts "$RUNNER_TEMP/bundle.tar.gz"
+
+      - name: Get the results so far
+        if: inputs.continue_run != '' && steps.tasks.outputs.share != '0'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: results-${{ matrix.part }}
+          path: ${{ runner.temp }}/jobs
+          run-id: ${{ inputs.continue_run }}
+          github-token: ${{ github.token }}
+
+      - name: Play both contestants
+        if: steps.tasks.outputs.share != '0'
+        env:
+          SHARE: ${{ steps.tasks.outputs.share }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TRIES: ${{ inputs.tries }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          part_budget="$(jq -n --arg all "$BUDGET" --argjson share "$SHARE" '($all | tonumber) * $share')"
+          bun tools/benchmark/run.ts "$RUNNER_TEMP/part/tasks" "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/bundle.tar.gz" \
+            --tries "$TRIES" --budget "$part_budget" --hours 3.7
+
+      # Agents can print their environment, and artifacts of a public repository are public.
+      - name: Keep the results, without the account's token
+        if: always()
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash tools/benchmark/keep-results.sh "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/results"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: results-${{ matrix.part }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+
+  report:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: results-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+
+      - name: Compare
+        run: |
+          bun tools/benchmark/report.ts "$RUNNER_TEMP"/results/*/ >"$RUNNER_TEMP/report.md"
+          tee -a "$GITHUB_STEP_SUMMARY" <"$RUNNER_TEMP/report.md"

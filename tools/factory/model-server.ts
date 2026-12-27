@@ -109,7 +109,7 @@ const apiError = (status: number): Response =>
   );
 
 /** Starts the server. `respond` sees every agent request; side calls (titles) never reach it. */
-export function startModel(respond: (call: ModelCall) => ModelTurn) {
+export function startModel(respond: (call: ModelCall) => ModelTurn, hostname = "127.0.0.1") {
   /** What the account would be charged for: every answered request, side calls too. */
   const billed = { tokens: 0 };
   const bill = (req: MessagesRequest, turn: ModelTurn & Turn, index: number) => {
@@ -119,7 +119,7 @@ export function startModel(respond: (call: ModelCall) => ModelTurn) {
   };
   const server = Bun.serve({
     port: 0,
-    hostname: "127.0.0.1",
+    hostname,
     idleTimeout: 0,
     async fetch(request) {
       const { pathname } = new URL(request.url);
@@ -136,5 +136,5 @@ export function startModel(respond: (call: ModelCall) => ModelTurn) {
       return bill(req, turn, resultsIn(req.messages ?? []).length);
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, billed, stop: () => server.stop(true) };
+  return { url: `http://${hostname}:${server.port}`, billed, stop: () => server.stop(true) };
 }

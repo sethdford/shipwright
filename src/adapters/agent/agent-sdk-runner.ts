@@ -30,6 +30,7 @@ import { assertAgentOptions } from "./privilege-guard";
 import { readProjectMemory } from "./project-memory";
 import { SpendMeter } from "./spend-meter";
 import { armGuard, type GuardTimers, REAL_TIMERS } from "./timeout-guard";
+import { makeBuildCaches, TOOLCHAIN_VARS } from "./toolchains";
 import { wrapUntrusted } from "./untrusted";
 
 export type QueryFn = (args: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>;
@@ -74,6 +75,7 @@ const ENV_ALLOWLIST = [
   "NODE_EXTRA_CA_CERTS",
   "SSL_CERT_FILE",
   "SSL_CERT_DIR",
+  ...TOOLCHAIN_VARS,
 ] as const;
 
 // AWS secret material only when Bedrock is the selected provider (CLAUDE_CODE_USE_BEDROCK=1).
@@ -215,6 +217,7 @@ export class AgentSdkRunner implements AgentRunner {
 
   async runTask(spec: TaskSpec): Promise<Result<TaskOutcome, AgentFailure>> {
     const prompt = spec.data ? `${spec.prompt}\n\n${wrapUntrusted(spec.data)}` : spec.prompt;
+    if (spec.cwd) makeBuildCaches(this.env, spec.cwd);
     // Policy (agent-permissions.ts, mirrors config/agent-permissions.json): inline settings with hooks off
     // and the permissions block, the Bash sandbox, dontAsk, and settingSources ["user"], so the repo's
     // agent-writable .claude/settings*.json is never loaded (#8581). The project memory (CLAUDE.md,
@@ -229,7 +232,7 @@ export class AgentSdkRunner implements AgentRunner {
       allowedTools: scopeAllowedTools(spec.allowedTools),
       disallowedTools: [...AGENT_DENIED_TOOLS],
       settings: AGENT_SETTINGS,
-      sandbox: sandboxFor(spec.allowedTools),
+      sandbox: sandboxFor(spec.allowedTools, this.env),
       strictMcpConfig: true,
       settingSources: [...AGENT_SETTING_SOURCES],
       ...(memory

@@ -80,12 +80,17 @@ export interface TestGateDiffVerdict {
   readonly verdict: "pass" | "preexisting" | "new-failures" | "fail-closed";
 }
 
+/** Go names the package and the test, never the file. In the top folder only the module's name is left. */
+function isGoPackageOf(suite: string, path: string): boolean {
+  const folder = path.split("/").at(-2);
+  return folder === undefined || suite.split("/").at(-1) === folder;
+}
+
 /** Whether a failing test is in a locked acceptance test, by path or by file name. */
 function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
   const suite = /^(\S+?)(?:::| > )/.exec(test)?.[1] ?? test;
   return lockedTests.some((path) => {
-    // Go names the package and the test, never the file.
-    if (path.endsWith("_test.go")) return true;
+    if (path.endsWith("_test.go")) return isGoPackageOf(suite, path);
     const base = path.slice(path.lastIndexOf("/") + 1);
     return suite === path || suite === base || suite === base.split(".", 1)[0];
   });
