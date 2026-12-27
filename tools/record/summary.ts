@@ -62,10 +62,14 @@ export function buildRecord(
     last30Days: tally(newer(30)),
     last7Days: tally(newer(7)),
     harder: tally(issues.filter((r) => r.group === "harder")),
+    fresh: tally(issues.filter((r) => r.fresh)),
     reasons: reasonsOf(main),
     issues,
   };
 }
+
+/** The set's issues are in "All" as well: this row only shows them on their own. */
+export const FRESH_WORDS = "Fresh set, picked from December 26, 2026";
 
 export const OUTCOME_WORDS: Record<Outcome, string> = {
   merged_alone: "Merged with no help",
@@ -97,7 +101,7 @@ function issueRow(repo: string, r: IssueRecord): string {
   const pr = r.pr ? `[#${r.pr}](${url}/pull/${r.pr})` : "";
   const cost = r.costUsd === null ? "" : `$${r.costUsd.toFixed(2)}`;
   const last = r.runIds.at(-1);
-  const group = r.group === "harder" ? " (harder)" : "";
+  const group = `${r.group === "harder" ? " (harder)" : ""}${r.fresh ? " (fresh set)" : ""}`;
   const split = r.pieces
     ? ` (as ${r.pieces.map((n) => `[#${n}](${url}/issues/${n})`).join(", ")})`
     : "";
@@ -105,7 +109,7 @@ function issueRow(repo: string, r: IssueRecord): string {
 }
 
 export function renderMarkdown(record: MergeRecord): string {
-  const { all, last30Days, last7Days, harder, reasons, issues, repo } = record;
+  const { all, last30Days, last7Days, harder, fresh, reasons, issues, repo } = record;
   return [
     "# Merge record",
     "",
@@ -119,6 +123,7 @@ export function renderMarkdown(record: MergeRecord): string {
     tallyRow("Last 30 days", last30Days),
     tallyRow("Last 7 days", last7Days),
     ...(harder.tried ? [tallyRow("Harder issues, counted apart", harder)] : []),
+    ...(fresh.tried ? [tallyRow(FRESH_WORDS, fresh)] : []),
     "",
     "## Why the rest did not merge on their own",
     "",

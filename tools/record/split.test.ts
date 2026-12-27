@@ -23,6 +23,7 @@ const line = (issue: number, outcome: Outcome, over: Partial<IssueRecord> = {}):
   issue,
   title: `Issue ${issue}`,
   group: "main",
+  fresh: false,
   outcome,
   why: outcome === "merged_alone" ? "" : `why ${issue}`,
   pr: issue + 100,
