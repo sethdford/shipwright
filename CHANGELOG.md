@@ -31,6 +31,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).
 - A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
 - A run that finds the work already done says so on the issue instead of calling it invalid, and closes it when the run retro filed it (ADR-0094).
 - A retry that a closed safety gate refused is asked for again, for up to a day (ADR-0094).

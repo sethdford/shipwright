@@ -121,6 +121,8 @@ export async function verifyGreen(
     readonly lockPath: string;
     readonly timeoutMs: number;
     readonly integrity: IntegrityMode;
+    /** Other test files that must pass too. Those that the locked tests' runner is not for are left out. */
+    readonly also?: readonly string[];
   },
   ports: AcceptancePorts,
 ): Promise<GreenReport> {
@@ -145,19 +147,25 @@ export async function verifyGreen(
   const violations = checkIntegrity(parseDiff(diff.value), lockedPaths);
   const { restored, problems } = await restoreLocked(lock, ports);
   if (problems.length > 0) return { ok: false, problems, violations, restored, runs: [] };
-  const runs = await runLocked(lock, opts.timeoutMs, ports);
+  const runs = await runLocked(lock, opts.also ?? [], opts.timeoutMs, ports);
   const tampered = opts.integrity === "enforce" && (blocks(violations) || restored.length > 0);
   return { ok: !tampered && runs.every((r) => r.verdict.ok), problems, violations, restored, runs };
 }
 
+const ending = (path: string): string => path.slice(path.lastIndexOf("."));
+
 async function runLocked(
   lock: AcceptanceLock,
+  also: readonly string[],
   timeoutMs: number,
   ports: AcceptancePorts,
 ): Promise<TestRun[]> {
   const runs: TestRun[] = [];
-  for (const t of lock.tests) {
-    const run = await runOne(t.path, lock.template, timeoutMs, ports.exec);
+  const locked = lock.tests.map((t) => t.path);
+  const kinds = new Set(locked.map(ending));
+  const others = also.filter((path) => kinds.has(ending(path)) && !locked.includes(path));
+  for (const path of [...locked, ...others]) {
+    const run = await runOne(path, lock.template, timeoutMs, ports.exec);
     runs.push({
       path: run.path,
       argv: run.argv,

@@ -81,11 +81,15 @@ export interface PipelineAcceptancePort {
   /**
    * Runs the tests locked in `lockPath` in another checkout of the branch: the build loop's clone, or
    * the one for mutation tests. They are the tests the change is built against, so a wrong version of
-   * it that passes the project's suite but fails them is caught.
+   * it that passes the project's suite but fails them is caught. `also` names more test files that
+   * have to pass; those of another kind than the locked ones are left out.
    */
   runLocked?(
     root: string,
     lockPath: string,
     timeoutMs: number,
+    also?: readonly string[],
   ): Promise<Result<LockedTestsResult, AdapterError>>;
+  /** True when two versions of a file run the same, because only types or comments differ. */
+  sameProgram?(file: string, one: string, other: string): boolean;
 }

@@ -3,6 +3,8 @@
  * versions of the changed lines in a disposable clone and counts how many the tests catch. A run that
  * could not finish gives no score: half a measurement is not evidence.
  */
+
+import { mayBeTestFile } from "../../../shared/kernel/test-path";
 import {
   applyMutantToContent,
   generateMutantsForFile,
@@ -38,7 +40,11 @@ async function planMutants(
   for (const [file, lines] of parseChangedLinesByFile(diff)) {
     const body = await ctx.ports.artifacts.read(`${clone}/${file}`);
     if (!body.ok) continue;
-    out.push(...generateMutantsForFile(file, body.value, lines, MAX_MUTANTS, out.length + 1));
+    const mutants = generateMutantsForFile(file, body.value, lines, MAX_MUTANTS, out.length + 1);
+    // No test can catch a wrong version that runs the same: `ok: true` in a type (#9399).
+    const same = (m: MutantSpec) =>
+      ctx.ports.acceptance.sameProgram?.(file, body.value, applyMutantToContent(body.value, m));
+    out.push(...mutants.filter((m) => !same(m)));
   }
   // Evenly spread, so a long first file does not use up the whole sample.
   const step = Math.max(1, out.length / MAX_MUTANTS);
@@ -55,20 +61,32 @@ const lockPathOf = (repoRoot: string) =>
 /**
  * Runs the locked acceptance tests in the clone, when the run has them: false when they catch the
  * wrong version. A project whose test command leaves them out (shipwright's own `bun run test` runs
- * only the bash suites) would otherwise score as if the change had no tests (#9239).
+ * only the bash suites) would otherwise score as if the change had no tests (#9239). The same goes for
+ * the other tests that the change adds, so they run too (#9399).
  */
 type LockedCheck = (timeoutMs: number) => Promise<boolean | null>;
 
-async function lockedTestsIn(clone: string, ctx: StageContext): Promise<LockedCheck | null> {
+async function lockedTestsIn(
+  clone: string,
+  files: readonly string[],
+  ctx: StageContext,
+): Promise<LockedCheck | null> {
   const { acceptance } = ctx.ports;
   const lockPath = lockPathOf(ctx.repoRoot);
   if (!acceptance.runLocked || !(await ctx.ports.artifacts.read(lockPath)).ok) return null;
-  const check: LockedCheck = async (timeoutMs) => {
-    const r = await acceptance.runLocked?.(clone, lockPath, timeoutMs);
-    return r?.ok ? r.value.passed : null;
-  };
+  const checkWith =
+    (also: readonly string[]): LockedCheck =>
+    async (timeoutMs) => {
+      const r = await acceptance.runLocked?.(clone, lockPath, timeoutMs, also);
+      return r?.ok ? r.value.passed : null;
+    };
   // Only tests that pass on the change as it is can tell a wrong version from a right one.
-  return (await check(TIME_BUDGET_MS)) === true ? check : null;
+  const own = files.filter(mayBeTestFile);
+  for (const also of own.length > 0 ? [own, []] : [[]]) {
+    const check = checkWith(also);
+    if ((await check(TIME_BUDGET_MS)) === true) return check;
+  }
+  return null;
 }
 
 async function testsCatch(
@@ -109,9 +127,15 @@ interface Tries {
   readonly stopped?: string;
 }
 
+/** A disposable copy of the change, and the files that the change touches. */
+interface Copy {
+  readonly clone: string;
+  readonly files: readonly string[];
+}
+
 /** Tries wrong versions one by one in the clone, until `enough` says that the answer is known. */
 async function tryMutants(
-  clone: string,
+  { clone, files }: Copy,
   mutants: readonly MutantSpec[],
   testCmd: string,
   budgetMs: number,
@@ -126,7 +150,7 @@ async function tryMutants(
   if (!base.ok || !base.value.passed) return stop("the tests do not pass in a fresh copy");
   // A wrong version may hang; three times the normal duration tells a hang from a slow run.
   const timeoutMs = Math.max(30_000, 3 * (ctx.ports.now() - started));
-  const locked = await lockedTestsIn(clone, ctx);
+  const locked = await lockedTestsIn(clone, files, ctx);
   const run = (dir: string) => testsCatch(dir, testCmd, timeoutMs, locked, ctx);
   for (const m of mutants) {
     if (ctx.ports.now() - started > budgetMs) return stop("mutation tests ran out of time");
@@ -143,14 +167,14 @@ const passesBar = (missed: number, total: number): boolean =>
   (total - missed) * 100 >= MIN_KILL_PCT * total;
 
 async function scoreMutants(
-  clone: string,
+  copy: Copy,
   mutants: readonly MutantSpec[],
   testCmd: string,
   ctx: StageContext,
 ): Promise<MutationEvidence> {
   const total = mutants.length;
   const tooMany = (missed: number) => !passesBar(missed, total);
-  const r = await tryMutants(clone, mutants, testCmd, TIME_BUDGET_MS, tooMany, ctx);
+  const r = await tryMutants(copy, mutants, testCmd, TIME_BUDGET_MS, tooMany, ctx);
   if (r.stopped) return noScore(r.stopped);
   const survived = r.missed.length;
   const killed = total - survived;
@@ -203,7 +227,7 @@ export async function measureMutationScore(
   ctx: StageContext,
 ): Promise<MutationEvidence> {
   const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
-    scoreMutants(clone, mutants, testCmd, ctx),
+    scoreMutants({ clone, files }, mutants, testCmd, ctx),
   );
   return typeof r === "string" ? noScore(r) : r;
 }
@@ -219,19 +243,19 @@ export async function findTestGaps(
   ctx: StageContext,
 ): Promise<readonly MutantSpec[]> {
   const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
-    tryMutants(clone, mutants, testCmd, GAP_BUDGET_MS, never, ctx),
+    tryMutants({ clone, files }, mutants, testCmd, GAP_BUDGET_MS, never, ctx),
   );
   if (typeof r === "string" || passesBar(r.missed.length, r.tried)) return [];
   return r.missed;
 }
 
-/** How many of `gaps` the tests in `clone` catch now; 0 when they do not pass on the change itself. */
+/** How many of `gaps` the tests in the copy catch now; 0 when they do not pass on the change itself. */
 export async function countClosedGaps(
-  clone: string,
+  copy: Copy,
   gaps: readonly MutantSpec[],
   testCmd: string,
   ctx: StageContext,
 ): Promise<number> {
-  const r = await tryMutants(clone, gaps, testCmd, GAP_BUDGET_MS, never, ctx);
+  const r = await tryMutants(copy, gaps, testCmd, GAP_BUDGET_MS, never, ctx);
   return r.tried - r.missed.length;
 }

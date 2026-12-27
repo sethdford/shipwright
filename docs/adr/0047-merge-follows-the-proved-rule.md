@@ -19,7 +19,9 @@ code. Asking the rule without measuring one would have stopped every code change
    missing or stale receipt, or an untrusted seal means no.
 2. **The stage measures the mutation score itself**, and only when nothing else says no. In a disposable
    clone it makes up to 20 small wrong versions of the changed lines and runs the tests on each. A score in
-   the receipt file is ignored. No score counts when the tests fail in the clone, time runs out (30 minutes),
+   the receipt file is ignored. The tests are the project's own, the locked acceptance tests, and the other
+   tests that the change adds, which a project's test command may leave out (#9399). A wrong version that is
+   the same program, because only a type or a comment differs, is not tried. No score counts when the tests fail in the clone, time runs out (30 minutes),
    a changed source file is in a language without mutation support, or nothing could be mutated.
 3. **Exactly the checked commit is merged.** The merge passes `--match-head-commit`.
 4. **A no is not a failure.** The PR stays open with a comment that says why, and the run waits. A person
