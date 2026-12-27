@@ -120,8 +120,9 @@ jobs:
       - name: Rate limit jitter
         run: |
           # Stagger API calls when multiple issues are labeled simultaneously
-          # to avoid GitHub GraphQL rate limit stampede (5-50s random delay)
-          JITTER=$((RANDOM % 45 + 5))
+          # to avoid GitHub GraphQL rate limit stampede. Up to 5 s: the dispatcher starts one issue at a
+          # time, and 5-50 s was a twentieth of a small issue's 10-minute goal.
+          JITTER=$((RANDOM % 6))
           echo "Sleeping ${JITTER}s to avoid rate limit stampede..."
           sleep "$JITTER"
 

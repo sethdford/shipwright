@@ -62,7 +62,7 @@
         "max_rounds": 3,
         "max_iterations": 6,
         "wait_timeout_s": 3600,
-        "poll_interval_s": 60
+        "poll_interval_s": 30
       }
     },
     {
