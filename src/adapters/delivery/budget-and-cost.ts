@@ -187,7 +187,7 @@ export class ShellPipelinePreflight implements PipelinePreflightPort {
   private async gitIsNewEnough(): Promise<Result<void, AdapterError>> {
     const argv = ["git", "--version"];
     const { stdout } = await runOrFail(this.runner, { argv, env: this.env, timeoutMs: 10_000 });
-    const [, major, minor] = /(\d+)\.(\d+)/.exec(stdout) ?? [];
+    const [, major, minor] = /^git version (\d+)\.(\d+)/.exec(stdout) ?? [];
     if (!major || Number(major) > 2 || (major === "2" && Number(minor) >= 40)) return ok(undefined);
     const message = `git 2.40 or newer is needed, and this is ${major}.${minor}. Debian 12 ships 2.39.`;
     return err({ kind: "failed", message });

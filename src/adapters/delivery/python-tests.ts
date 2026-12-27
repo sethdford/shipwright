@@ -1,6 +1,7 @@
 /** How to test a Python project in a copy of its checkout. */
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { byCodeUnit } from "../../shared/kernel/order";
 
 const listed = (dir: string): readonly string[] => (existsSync(dir) ? readdirSync(dir) : []);
 
@@ -23,7 +24,7 @@ export function editableFolders(cwd: string, sites: readonly string[]): readonly
   );
   const own = found.map((f) => `${f.trim()}/`).filter((f) => f.startsWith(root));
   const paths = own.map((f) => relative(root, f) || ".").filter((p) => !/[^\w./-]/.test(p));
-  return [...new Set(paths)].sort();
+  return [...new Set(paths)].sort(byCodeUnit);
 }
 
 /**

@@ -34,6 +34,13 @@ function underFile(lines: readonly string[], file: RegExp, test: RegExp): readon
   });
 }
 
+/** pytest's "name - reason". A parameter in brackets may hold " - " itself. */
+function withoutReason(line: string): string {
+  const [name = ""] = line.split(" ", 1);
+  const end = line.indexOf(" - ", name.includes("[") ? line.indexOf("]") : 0);
+  return end < 0 ? line : line.slice(0, end);
+}
+
 const JEST_FILE = /^\s*FAIL (?:\.\/)?(\S+\.[cm]?[jt]sx?)(?: \(.*\))?$/;
 
 const FORMATS: readonly RunnerFormat[] = [
@@ -67,7 +74,7 @@ const FORMATS: readonly RunnerFormat[] = [
     names: (lines) => matches(lines, /^FAILED (\S+?::[^[\s]+(?:\[.*?\](?= - |$))?)/),
     count: /^(?:=+ )?(\d+) failed\b.* in [\d.]+s/,
     unrun: {
-      names: (lines) => matches(lines, /^ERROR (\S+?(?:::[^[\s]+(?:\[.*?\])?)?)(?: - .*)?$/),
+      names: (lines) => matches(lines, /^ERROR ([^\s:]+\.py\b.*)$/).map(withoutReason),
       count: /^(?:=+ )?(?:\d+ \w+, )*(\d+) errors?\b.* in [\d.]+s/,
     },
   },

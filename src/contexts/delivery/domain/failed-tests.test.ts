@@ -131,6 +131,18 @@ describe("cargo", () => {
   });
 });
 
+describe("pytest", () => {
+  test("a setup that failed is named with its whole parameter and without the reason", () => {
+    const { names } = parseFailedTests(
+      "ERROR t/test_a.py::test_x[a - b] - OSError: no - way\nERROR t/test_b.py\n== 2 errors in 0.10s ==",
+    );
+    expect([...names]).toEqual([
+      "t/test_a.py::test_x[a - b] > (could not run)",
+      "t/test_b.py > (could not run)",
+    ]);
+  });
+});
+
 describe("a Gradle build that this machine cannot start", () => {
   const cannot = (task: string) =>
     `* What went wrong:\nExecution failed for task '${task}'.\n> No network`;

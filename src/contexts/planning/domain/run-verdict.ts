@@ -49,7 +49,7 @@ const NO_TESTS = anyOf(
 /** Checked in order; the first match decides. */
 const FAILURE_RULES: readonly Rule[] = [
   // Go says this only after everything compiled. What the program under test logged proves nothing.
-  [/^\s*--- FAIL: /m, "assertion"],
+  [/^[ \t]*--- FAIL: /m, "assertion"],
   [
     anyOf(
       [
