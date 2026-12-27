@@ -38,7 +38,8 @@ The same for both:
 - Model `claude-opus-5-5` for every call, effort `high`, Claude Code 2.1.358.
 - 100 minutes for a try, 4 CPUs and 12 GB of memory. The benchmark's own limits are 50 minutes, 1 CPU and 4 GB, so these
   results are **not comparable with its leaderboard**, only with each other.
-- No network but the model's own addresses, and no web tools. The packages of Go and Rust projects are fetched
+- No network but the model's own addresses, and no web tools. Both know those addresses from the start, because on some
+  machines the closed network never answered a question for them. The packages of Go and Rust projects are fetched
   before the clock starts, because some images lack them.
 - The same machines, in the same job, taking turns at who goes first.
 

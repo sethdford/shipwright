@@ -46,6 +46,12 @@ elif [[ $code -ne 0 ]]; then
         ended=account_refused
     elif grep -q '^Run outcome: blocked by the model account or the network' "$logs/pipeline.log"; then
         ended=model_unreachable
+        # For whoever looks into it: does the name fail, or the way there?
+        {
+            cat /etc/resolv.conf
+            timeout 20 getent ahostsv4 api.anthropic.com || echo "no address for the model"
+            timeout 20 curl -sS -o /dev/null -w 'the model answers %{http_code}\n' https://api.anthropic.com/ || true
+        } >>"$logs/pipeline.log" 2>&1
     fi
 fi
 
