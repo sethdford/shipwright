@@ -1,6 +1,6 @@
 ---
 title: Intelligence Layer
-description: AI-powered decision making across the entire pipeline — from semantic issue analysis to self-improving delivery optimization.
+description: AI-powered decision making across the entire pipeline — from the size of an issue to learning from finished runs.
 ---
 
 import { Tabs, TabItem, Card, CardGrid } from "@astrojs/starlight/components";
@@ -11,15 +11,10 @@ What Shipwright learns, it learns from every run by itself. There is nothing to 
 
 ## Overview
 
-Two newer pieces live in the TypeScript `intelligence` context and are measured on the eval
-ratchet before they change defaults: the [adaptive compute router](#adaptive-compute-router) and the
-[repository world model](#repository-world-model). The older modules are:
-
-- **Intelligence Core** — Analyzes issues semantically, manages cached analysis, and provides unified API
-- **Pipeline Composer** — Dynamically composes pipeline configurations from analysis
-- **Self-Optimize** — Learns from finished runs which template works best
-- **Predictive Analytics** — Pre-pipeline risk assessment and anomaly detection
-- **Architecture Enforcer** — Validates changes against established architectural patterns
+- **[Compute router](#adaptive-compute-router)**: sizes an issue and picks the team, the model and the effort
+- **[Repository world model](#repository-world-model)**: tells agents which files an issue is most likely about
+- **[Self-optimize](#self-optimization)**: learns from finished runs which template works best
+- **[Predictive analytics](#predictive-analytics)**: risk of a change, and stages that take longer than usual
 
 ## Adaptive Compute Router
 
@@ -79,7 +74,7 @@ number in `routing-v1`, is a ratchet decision.
 ## Repository World Model
 
 Design: [ADR-0016](https://github.com/sethdford/shipwright/blob/main/docs/adr/0016-repository-world-model.md).
-Command: `shipwright repomodel` (alias `code`). **On by default.**
+**On by default** in every run; it has no command of its own.
 
 Agents used to start blind and grep the repository from scratch on every run. The repository world
 model is a persistent, incrementally refreshed model of the code: definitions, imports, a reference
@@ -87,128 +82,23 @@ graph, a BM25 search index, a test-to-code map and ownership from `git log`. It 
 Python, Go, Rust, bash, Java/Kotlin and Ruby with tag-level extraction rules and no native
 dependencies.
 
-Agents use it two ways:
-
-- **A brief in the prompt.** The build loop and the plan stage get the files and definitions most
-  likely relevant to the goal, each with its tests and owners. In the plan stage it replaces the
-  older grep-based architecture context.
-- **MCP tools.** A read-only MCP server named `repomodel` is attached to the agents' Claude calls,
-  with `search`, `definition`, `references` (each use with its enclosing function, so it doubles as a
-  caller list), `outline`, `dependencies`, `tests_for`, `owners`, `repo_map` and `localize`. It is
-  attached only when the Shipwright CLI lives outside the agent's working tree, because MCP servers
-  run outside the sandbox; when Shipwright works on its own repository, agents get the brief only.
+The build loop and the plan stage get a brief in the prompt: the files and definitions most
+likely relevant to the goal, each with its tests and owners.
 
 **Incremental.** Files are keyed by size and mtime, then by content hash; only changed files are
 re-read. On the Shipwright repository (about 700 source files) a full build takes about half a
-second and a no-change refresh about 0.15 s, so every query refreshes first and sees uncommitted
-edits. The cache is `~/.shipwright/repo-model/<hash of the repo root>.json`.
+second and a no-change refresh about 0.15 s, so every brief sees uncommitted
+edits. The cache is `~/.shipwright/repo-model.db`.
 
-```bash
-shipwright repomodel build
-shipwright repomodel localize --task issue.md --limit 10
-shipwright repomodel refs runPipeline
-shipwright repomodel map --focus src/main.ts --budget 4000
-shipwright repomodel mcp          # stdio MCP server, for your own Claude Code setup
-```
-
-**A/B.** `SHIPWRIGHT_REPO_MODEL=off` is the control arm: no brief, no MCP server. The
+**A/B.** `SHIPWRIGHT_REPO_MODEL=off` is the control arm: no brief. The
 `repo_model.brief` events record the arm and the files the brief named, so a run can be scored
 against the files the merged PR changed.
 
 ## Settings
 
-Two settings under `intelligence` in `.claude/daemon-config.json` do something:
+One setting under `intelligence` in `.claude/daemon-config.json` does something:
 
 - `adaptive_enabled` (off): `true` makes the number of parallel jobs follow how well the last runs went.
-- `architecture_enabled` (`false`): `true` turns on `shipwright architecture`.
-
-## Intelligence Core
-
-`shipwright intelligence` says how big and how risky an issue is. `triage`, `pm`, the daemon's queue and the pipeline's router use the same answer.
-
-### Issue Analysis
-
-Pass the issue as text, or as JSON with `title`, `body` and `labels`:
-
-```bash
-shipwright intelligence analyze '{"title":"Add OAuth2 support","body":"Users have no way to sign in with Google.","labels":"feature,auth"}'
-```
-
-Returns structured analysis:
-
-```json
-{
-  "complexity": 5,
-  "effort": "m",
-  "risk_level": "medium",
-  "recommended_template": "standard",
-  "recommended_model": "opus",
-  "key_risks": ["security-sensitive"],
-  "size_reasons": [
-    "+45 kind feature",
-    "+5 underspecified (12 words)"
-  ]
-}
-```
-
-### Cost Prediction
-
-Says what finished runs of the same size cost on average:
-
-```bash
-shipwright intelligence predict-cost "<issue text>"
-```
-
-Returns:
-
-```json
-{
-  "estimated_cost_usd": 2.25,
-  "based_on_runs": 12,
-  "complexity": 5,
-  "recommended_model": "opus"
-}
-```
-
-Before any run of that size has finished, `estimated_cost_usd` is `null`.
-
-### Model Recommendation
-
-Recommends the model that the router would use for an issue of this size:
-
-```bash
-shipwright intelligence recommend-model "<issue text>"
-```
-
-## Pipeline Composer
-
-`shipwright pipeline-composer` builds a stage list from an analysis, such as the one that `intelligence analyze` or `triage analyze` prints.
-
-### Dynamic Composition
-
-```bash
-shipwright pipeline-composer create '{"complexity":"complex","risk":"high"}' 10
-```
-
-- A **large issue** gets Opus for the plan, build and review stages. Others get Sonnet.
-- A **high-risk or security issue** gets a security audit stage.
-- A **budget** under $3, the last argument, puts those stages on Haiku.
-
-`shipwright pipeline-composer estimate <analysis-json>` prints how many build iterations to plan for.
-
-### Conditional Stage Insertion
-
-```bash
-shipwright pipeline-composer insert <pipeline-json> review '{"id":"security_audit","enabled":true,"model":"opus"}'
-```
-
-### Model Downgrading
-
-Move a stage and all stages after it to cheaper models:
-
-```bash
-shipwright pipeline-composer downgrade <pipeline-json> test
-```
 
 ## Self-Optimization
 
@@ -275,8 +165,6 @@ Returns:
 }
 ```
 
-`triage`, `pm` and `intelligence` use the same score.
-
 ### Slow Stages
 
 When a stage of the pipeline ends, Shipwright compares its time with the median of its last 20 good runs in this repository. Over twice as long, the run says so and writes the event `prediction.anomaly`:
@@ -317,56 +205,7 @@ The pipeline's `review` stage uses a reviewer that did not write the code, with 
 
 The older adversarial review and developer simulation modules were retired with the bash pipeline.
 
-## Architecture Enforcer
-
-The `sw-architecture-enforcer.sh` module validates changes against established architectural patterns.
-
-### Build Architecture Model
-
-Analyzes codebase structure and establishes the architectural model:
-
-```bash
-shipwright architecture build [repo_root]
-```
-
-Extracts:
-
-- **Layers** — Presentation, business, data, etc.
-- **Patterns** — MVC, provider, pipeline, middleware, etc.
-- **Conventions** — Naming, file organization, dependency direction
-- **Dependencies** — External libraries and their roles
-
-Model is stored per repo at `~/.shipwright/memory/<repo-hash>/architecture.json`.
-
-### Validate Changes
-
-Check if code changes respect the architectural model:
-
-```bash
-shipwright architecture validate <diff> [model_file]
-```
-
-Returns violations with severity, the pattern broken, and suggestions.
-
-### Evolve Model
-
-When legitimate architectural changes are made, update the model:
-
-```bash
-shipwright architecture evolve [model_file] <changes_summary>
-```
-
-The system decides if changes represent intentional evolution and updates the model accordingly.
-
 ## CLI Commands
-
-### Intelligence
-
-```bash
-shipwright intelligence analyze <issue_json>          # Semantic issue analysis
-shipwright intelligence predict-cost <issue text>     # Cost estimate
-shipwright intelligence recommend-model <issue text>  # Model recommendation
-```
 
 ### Self-Optimize
 
@@ -383,31 +222,7 @@ shipwright predict risk <issue_json>                 # Pre-pipeline risk assessm
 shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 ```
 
-### Architecture
-
-```bash
-shipwright architecture build [repo_root]            # Build architecture model
-shipwright architecture validate <diff> [model]      # Validate against model
-shipwright architecture evolve <model> <changes>     # Evolve model
-```
-
-## Performance Considerations
-
-### Caching
-
-`shipwright intelligence` keeps its answers in `.claude/intelligence-cache.json`, by the text of the issue.
-
-To clear the cache, delete `.claude/intelligence-cache.json`.
-
 ## Monitoring Intelligence
-
-### View Cache Statistics
-
-```bash
-cat .claude/intelligence-cache.json
-```
-
-Shows each cached analysis and when it was saved. `shipwright dora ai` shows the hit rate.
 
 ### Review Optimization Report
 
@@ -417,37 +232,11 @@ shipwright optimize report
 
 Shows last 7 days of metrics, template weights, model routing recommendations, and iteration model statistics.
 
-### Architecture Model Status
-
-```bash
-cat ~/.shipwright/memory/<repo-hash>/architecture.json | jq .
-```
-
 ## Troubleshooting
-
-### Cache Stale or Growing
-
-Clear cache if analysis is outdated:
-
-```bash
-rm .claude/intelligence-cache.json
-```
-
-Monitor cache size — it grows as more unique issues are analyzed. Clear periodically if size exceeds 10MB.
 
 ### No Word About a Slow Stage
 
 A stage needs 5 good runs in this repository before Shipwright knows its usual time.
-
-### Architecture Violations Not Found
-
-First build the architecture model:
-
-```bash
-shipwright architecture build
-```
-
-Then validate changes. Model must exist for validation to work.
 
 ## Next Steps
 

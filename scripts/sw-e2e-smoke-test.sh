@@ -34,8 +34,10 @@ assert_contains "sw capabilities --json returns domains" "$caps_out" '"domains"'
 mcp_out=$(run_sw mcp-server --describe)
 assert_contains "sw mcp-server --describe reports TAP monitor active" "$mcp_out" '"tapMonitor":true'
 
-rules_out=$(run_sw rules evolve --demo --ratchet-accept --json)
-assert_contains "sw rules evolve promotes demo pool when ratchet accepts" "$rules_out" '"promoted": true'
+removed_rc=0
+removed_out=$("$SW" rules evolve 2>&1) || removed_rc=$?
+assert_eq "sw rules, a removed command, exits 1" "1" "$removed_rc"
+assert_contains "sw rules says it was removed" "$removed_out" "was removed after v20"
 
 cryst_out=$(run_sw optimize crystallize --demo --json)
 assert_contains "sw optimize crystallize emits deterministic playbooks" "$cryst_out" '"playbooks"'
@@ -44,7 +46,7 @@ eval_rc=0
 "$SW" eval audit --files "$REPO_ROOT/src/contexts/governance/domain/reference-monitor.test.ts" >/dev/null 2>&1 || eval_rc=$?
 assert_eq "sw eval audit passes on sound test file" "0" "$eval_rc"
 
-for cmd in pipeline loop daemon cost memory db checkpoint tracker discovery intelligence; do
+for cmd in pipeline loop daemon cost memory db checkpoint retro doctor fleet; do
     help_rc=0
     "$SW" "$cmd" --help >/dev/null 2>&1 || help_rc=$?
     assert_eq "sw $cmd --help exits 0" "0" "$help_rc"

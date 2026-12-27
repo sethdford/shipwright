@@ -146,6 +146,3 @@ shipwright bench export-eval --out ~/bench/repo-model --arm sw-model-off
 shipwright bench export-eval --out ~/bench/repo-model --arm sw-model-on
 shipwright eval ratchet --incumbent <off export> --candidate <on export> --k 3
 ```
-
-Run the cheap localization check first; it needs no model spend:
-`shipwright repomodel eval --export` with `SHIPWRIGHT_REPO_MODEL_SEMANTIC` off and on.

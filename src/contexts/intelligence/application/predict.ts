@@ -4,7 +4,7 @@
 import { recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { recurringSymptoms, usualStageSeconds } from "../../learning";
-import { detectDurationAnomaly, updateEmaBaseline } from "../domain/decision-engine";
+import { detectDurationAnomaly, updateEmaBaseline } from "../domain/duration-anomaly";
 import { riskOfIssue } from "../domain/issue-risk";
 import { parseIssueText, readIssue } from "./issue-text";
 

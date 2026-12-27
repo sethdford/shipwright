@@ -76,7 +76,7 @@ else
 fi
 
 # Test: all required top-level keys present
-for key in riskTierRules mergePolicy docsDriftRules evidence codeReviewAgent sweep; do
+for key in riskTierRules mergePolicy docsDriftRules codeReviewAgent sweep; do
     val=$(jq -r ".$key // \"missing\"" "$REPO_DIR/config/policy.json" 2>/dev/null)
     if [[ "$val" != "missing" && "$val" != "null" ]]; then
         assert_eq "policy has .$key section" "present" "present"
@@ -97,9 +97,6 @@ assert_ge "sweep.stuck_threshold_hours >= 1" "1" "$real_stuck"
 
 real_timeout=$(jq -r '.codeReviewAgent.timeoutMinutes' "$REPO_DIR/config/policy.json")
 assert_ge "codeReviewAgent.timeoutMinutes >= 1" "1" "$real_timeout"
-
-real_age=$(jq -r '.evidence.artifactMaxAgeMinutes' "$REPO_DIR/config/policy.json")
-assert_ge "evidence.artifactMaxAgeMinutes >= 1" "1" "$real_age"
 
 # ═══════════════════════════════════════════════════════════════════════
 # Summary

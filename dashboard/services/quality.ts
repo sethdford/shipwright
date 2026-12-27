@@ -123,7 +123,7 @@ export function summarizeVerifierModel(parsed: unknown): VerifierModelSummary {
   if (!str(model.source)) {
     return {
       available: false, source: null, trainedAt: null, evidence: null, trusted: false,
-      untrustedReason: "no trained model (run shipwright verify train)",
+      untrustedReason: "no trained model",
     };
   }
   const n = num(e.examples) ?? 0;

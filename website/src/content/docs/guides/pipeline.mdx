@@ -111,7 +111,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
 | **Compute router** | intake | Scores difficulty. An issue that no label sizes gets a smaller or stronger team; the cost cap stays the same | `SHIPWRIGHT_ROUTE_MODE` (`size`; `shadow` only logs; `apply` also uses its attempts and cost cap) |
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
-| **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
+| **Repository model** | plan and build | A brief of likely files | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
 | **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
 | **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
@@ -129,7 +129,8 @@ SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
 Before the first build, the pipeline writes acceptance tests for the issue, proves that they fail, and
 locks them. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
-3 tries. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
+3 tries. Tests over 75 lines go back to their writer once, because a change of at most 150 lines, tests
+included, can merge without a person. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
 to v15.0.1 accept the flag but skip the step. See
 [How a Change Earns Its PR](/shipwright/guides/verification/) and the
 [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).

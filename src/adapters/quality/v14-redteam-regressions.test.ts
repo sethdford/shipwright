@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { compileBpfToZ3Smt2, parseBpfDump } from "../../contexts/governance";
 import {
   auditLeanAxiomOutput,
   auditLeanExportStream,
@@ -127,62 +126,6 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
       writeFileSync(bogus, hdr);
       const bad = await runner.run({ argv: [elfBin, "--audit", bogus], timeoutMs: 10_000 });
       expect(bad.exitCode).toBe(1);
-    } finally {
-      env.cleanup();
-    }
-  });
-
-  test("#13-#15: seccomp-bpf Z3 catches x32 ABI omission, SECCOMP_RET_LOG bypass, and policy stripping", async () => {
-    const env = createTestEnv();
-    try {
-      const runner = new BunProcessRunner();
-      const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
-      const dumpRes = await runner.run({ argv: [sandboxBin, "--dump-bpf"], timeoutMs: 10_000 });
-      expect(dumpRes.exitCode).toBe(0);
-      const dump = parseBpfDump(dumpRes.stdout);
-      expect(dump).not.toBeNull();
-      if (!dump) return;
-
-      // 1. Live dump must include JGE 0x40000000 x32 guard and prove UNSAT with exitCode 0
-      expect(dump.instructions.some((i) => i.code === 0x35 && i.k === 0x40000000)).toBe(true);
-      const okSmt = compileBpfToZ3Smt2(dump);
-      const z3Ok = await runner.run({
-        argv: ["z3", "-in", "-smt2"],
-        stdin: okSmt ?? "",
-        timeoutMs: 10_000,
-      });
-      expect(z3Ok.exitCode).toBe(0);
-      expect(z3Ok.stdout.trim()).toBe("unsat");
-
-      // 2. Replacing SECCOMP_RET_ERRNO with SECCOMP_RET_LOG (0x7ffc0000) MUST be caught as SAT!
-      const logMutated = {
-        ...dump,
-        instructions: dump.instructions.map((i) =>
-          i.code === 0x06 && i.k === 0x00050001 ? { ...i, k: 0x7ffc0000 } : i,
-        ),
-      };
-      const logSmt = compileBpfToZ3Smt2(logMutated);
-      const z3Log = await runner.run({
-        argv: ["z3", "-in", "-smt2"],
-        stdin: logSmt ?? "",
-        timeoutMs: 10_000,
-      });
-      expect(z3Log.stdout.trim()).toBe("sat");
-
-      // 3. Disabling x32 JGE guard MUST be caught as SAT!
-      const x32Mutated = {
-        ...dump,
-        instructions: dump.instructions.map((i) =>
-          i.code === 0x35 && i.k === 0x40000000 ? { ...i, jt: 0 } : i,
-        ),
-      };
-      const x32Smt = compileBpfToZ3Smt2(x32Mutated);
-      const z3X32 = await runner.run({
-        argv: ["z3", "-in", "-smt2"],
-        stdin: x32Smt ?? "",
-        timeoutMs: 10_000,
-      });
-      expect(z3X32.stdout.trim()).toBe("sat");
     } finally {
       env.cleanup();
     }

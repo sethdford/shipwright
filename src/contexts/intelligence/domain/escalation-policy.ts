@@ -119,16 +119,3 @@ export function assessAutonomyDecision(input: AutonomyAssessmentInput): Autonomy
     ...(tier === "human_brief" ? { humanBrief: buildHumanBrief(input, reasons) } : {}),
   };
 }
-
-export function renderAutonomyDecision(d: AutonomyDecision): string {
-  const lines = [
-    `Dim-Factory Decision: ${d.tier.toUpperCase()} (risk=${d.compositeRiskScore}/100, blast=${d.blastRadiusScore}, ambiguity=${d.ambiguityScore}, proof=${d.proofStrengthScore})`,
-  ];
-  for (const r of d.reasons) lines.push(`  - ${r}`);
-  if (d.humanBrief) {
-    lines.push(`  ${d.humanBrief.headline} (~${d.humanBrief.estimatedReviewSeconds}s)`);
-    for (const q of d.humanBrief.questions) lines.push(`    ? ${q}`);
-    lines.push(`    Rollback: ${d.humanBrief.rollbackPlan}`);
-  }
-  return lines.join("\n");
-}

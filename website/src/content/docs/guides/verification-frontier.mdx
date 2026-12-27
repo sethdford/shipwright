@@ -1,9 +1,9 @@
 ---
 title: Verification Frontier (DST, Mutation & Spec Proving)
-description: Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
+description: Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and live Z3 proofs.
 ---
 
-Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright offers **seven independent verification layers**. For the machine-level layers added since, see [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
+Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright offers **five independent verification layers**. For the machine-level layers added since, see [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ## 1. Deterministic Simulation Testing (DST) for Durability
 
@@ -35,15 +35,7 @@ shipwright mutate --base main --min-score 80 --json
 
 Surviving mutants feed directly into the **ProofReceipt** and the [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) Temporal Failure Graph.
 
-## 4. Differential Behavior Prover
-
-`shipwright diff-verify` runs deterministic probe commands against both the base commit and the head working tree, surfacing exact behavioral diffs rather than trusting prose summaries (`src/cli/commands/diff-verify.ts`).
-
-```bash
-shipwright diff-verify --base main -- bun test src/contexts/planning
-```
-
-## 5. Live Z3 SMT (`6/6`) & PatchGuard 10-CVE Proving
+## 4. Live Z3 SMT (`6/6`) & PatchGuard 10-CVE Proving
 
 `shipwright prove` runs a real **Z3 SMT-LIB2** solver (plus optional Anthropic **Rattle / AnTT** dependent-type proofs) over **6 built-in concurrency, budget, and PCC merge-kernel theorems** (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), AST-synthesized contracts (`--synthesize`) with **SpecGuard anti-vacuity** (`--spec-lock`), and **PatchGuard 10-CVE** vulnerability detection (`--cve`) across SQLi, SSRF, path traversal, auth bypass, and command injection.
 
@@ -54,14 +46,8 @@ shipwright prove --cve src/adapters/github/gh-github-writer.ts --json
 
 See the dedicated [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright/guides/formal-verification/) guide for full theorem and CVE coverage.
 
-## 6. Runtime Safeguards: RefineAct, BFT-SpecGuard, Kill-First BOED & Claim DAG
+## 5. The Gate Before a Pull Request
 
-During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks. A change that adds a command that wipes a disk, the root or the home folder stops before the pull request opens. Checks that did not run are listed in the pull request as not proven (ADR-0045).
+Before a pull request opens, a run checks the change for spec shortcuts, too much autonomy for the risk, and untrusted data that reaches a sensitive action. A change that adds a command that wipes a disk, the root or the home folder stops there. Checks that did not run are listed in the pull request as not proven ([ADR-0045](https://github.com/sethdford/shipwright/blob/main/docs/adr/0045-no-pass-without-evidence.md)).
 
-See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI commands and architecture details.
-
-## 7. v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Merge Kernel
-
-Shipwright v7.0 stacks **Intent-to-Formal-Spec Z3 compilation** (`shipwright spec`), **SatisFix 100% `REQ-NNN` traceability** (`shipwright satisfix`), **Review-by-Exception** (`shipwright exception`), **Differential Shadow-Twin replay** (`shipwright shadow`), a **`< 250`-LOC zero-dependency PCC merge kernel** (`shipwright pcc`, proved bypass-free by `PCC-001`), and **Progressive Canary rollback** (`shipwright canary`).
-
-See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to run the live checks locally.
+Run `shipwright demo` to try the proof checks on your own computer.

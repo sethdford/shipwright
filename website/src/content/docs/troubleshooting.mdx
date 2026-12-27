@@ -82,15 +82,14 @@ With 3+ agents running complex tasks, individual agents can hit context limits f
 
 When teammates shut down, the Claude process exits but the tmux pane remains open.
 
-**Fix:** Use the pane reaper:
+**Fix:** Run the cleanup:
 
 ```bash
-shipwright reaper              # One-shot cleanup
-shipwright reaper --watch      # Background auto-cleanup every 5s
-shipwright reaper --dry-run    # Preview what would be reaped
+shipwright cleanup            # Show what would be closed
+shipwright cleanup --force    # Close it
 ```
 
-Or press `prefix + R` for a quick cleanup.
+`prefix + R` shows the same list inside tmux.
 
 ## TPM Plugins Not Loading
 

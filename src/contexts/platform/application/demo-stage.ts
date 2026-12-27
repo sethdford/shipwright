@@ -1,4 +1,11 @@
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { DemoStageResult } from "../domain/demo";
+
+/** The command line of this Shipwright with the given arguments. */
+export type CliResolver = (
+  ws: WorkspaceStore,
+  subArgs: readonly string[],
+) => Promise<readonly string[]>;
 
 /** Runs one stage of the demo and takes its time. A stage that throws has not passed. */
 export async function timedStage(

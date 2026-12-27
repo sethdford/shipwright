@@ -229,8 +229,8 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
     slot.setAttribute("data-frontier-studio", "1");
     slot.className = "frontier-studio";
     slot.innerHTML =
-      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v20.0)</h2>` +
-      `<p class="frontier-muted">Project Groundtruth &amp; 20 Frontier Moonshots: Syntax-Aware AST World Model, Closed-Loop Live Bandit, Silicon/STARK/eBPF/C2SP TCB &amp; Universal Verified Control Plane.</p></div></div>` +
+      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane</h2>` +
+      `<p class="frontier-muted">What the runs recorded, the proofs of Shipwright itself, and the controls for a run.</p></div></div>` +
       `<div class="frontier-grid" data-frontier-p0p4="1"></div>` +
       `<div class="frontier-grid" data-frontier-versions="1">${renderV13ToV15Cards()}${renderHitlAndTraceCard()}</div>`;
     hostPanel.prepend(slot);
@@ -247,6 +247,6 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
       wireA2AConsole(target);
     })
     .catch(() => {
-      // Progressive enhancement: v5.0-v15.0 scorecards remain mounted
+      // Progressive enhancement: the version cards remain mounted
     });
 }

@@ -1,4 +1,3 @@
-import { byCodeUnit } from "../../../shared/kernel/order";
 import type { RepoGraph } from "./graph";
 
 /** A test "uses" a file when it refers to at least one specific name (or several plain ones) it defines. */
@@ -43,14 +42,4 @@ export function testsFor(graph: RepoGraph, path: string): TestLink[] {
   const strong = links.filter((l) => l.via !== "uses");
   const weak = links.filter((l) => l.via === "uses").slice(0, MAX_USES);
   return [...strong, ...weak].map(({ path: p, via }) => ({ path: p, via }));
-}
-
-/** The source files a test covers: what it imports, plus its namesake. */
-export function sourcesFor(graph: RepoGraph, testPath: string): string[] {
-  const out = new Set(
-    (graph.imports.get(testPath) ?? []).filter((p) => !graph.byPath.get(p)?.test),
-  );
-  const stem = stemOf(testPath);
-  for (const f of graph.model.files) if (!f.test && stemOf(f.path) === stem) out.add(f.path);
-  return [...out].sort(byCodeUnit);
 }

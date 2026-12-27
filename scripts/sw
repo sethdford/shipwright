@@ -28,6 +28,12 @@ retired_command() {
     exit 1
 }
 
+# Print what to use instead of a command that was removed because no run, workflow or page used it (ADR-0090).
+removed_command() {
+    echo "✗ shipwright: '$1' was removed after v20, because no run used it (ADR-0090). $2" >&2
+    exit 1
+}
+
 # ─── Colors (matches Seth's tmux theme) ─────────────────────────────────────
 CYAN='\033[38;2;0;212;255m'     # #00d4ff — primary accent
 PURPLE='\033[38;2;124;58;237m'  # #7c3aed — secondary
@@ -113,27 +119,19 @@ show_help() {
     echo -e "${BOLD}DELIVERY & AUTONOMY${RESET}"
     echo -e "  ${CYAN}pipeline${RESET} <cmd>        Autonomous issue-to-PR pipeline"
     echo -e "  ${CYAN}loop${RESET} \"goal\" [opts]    Bounded self-healing build/test agent loop"
-    echo -e "  ${CYAN}steward${RESET} <cmd>         Watch PR checks, fix CI, answer reviews, squash-merge"
     echo -e "  ${CYAN}daemon${RESET} <cmd>          Autonomous GitHub issue watcher & worker pool"
-    echo -e "  ${CYAN}campaign${RESET} <cmd>        Conflict-free multi-PR SWE-EVO release waves"
-    echo -e "  ${CYAN}canary${RESET} <cmd>          Progressive canary SLO verification & rollback"
     echo ""
     echo -e "${BOLD}FORMAL VERIFICATION, QUALITY & GOVERNANCE${RESET}"
-    echo -e "  ${CYAN}pcc${RESET} <cmd>             8-gate Proof-Carrying Change merge kernel (<250 LOC)"
     echo -e "  ${CYAN}prove${RESET} <cmd>           Live Z3 SMT-LIB2 & Rattle formal theorems"
-    echo -e "  ${CYAN}spec${RESET} <cmd>            SGVR clarity, milestones, Z3 diff & faithfulness"
-    echo -e "  ${CYAN}fuzz${RESET} <cmd>            SWE-Fuzz coverage-guided differential fuzzer"
-    echo -e "  ${CYAN}guard${RESET} <cmd>           Synthesize & Z3-prove bypass-free TS runtime guards"
-    echo -e "  ${CYAN}boundary${RESET} <cmd>        5-layer PASAC containment & safe-exit verifier"
-    echo -e "  ${CYAN}satisfix${RESET} / ${CYAN}redteam${RESET}    Anti-cheating diff audit & adversarial PoC scanner"
+    echo -e "  ${CYAN}redteam${RESET} <cmd>         Adversarial PoC scanner for a diff"
+    echo -e "  ${CYAN}spec-check${RESET} / ${CYAN}mutate${RESET}   Unclear issue text & tests that miss a changed line"
+    echo -e "  ${CYAN}trust${RESET} / ${CYAN}proof${RESET}         Signed receipt of a change & proof that the app runs"
     echo ""
     echo -e "${BOLD}INTELLIGENCE, LEARNING & OBSERVABILITY${RESET}"
     echo -e "  ${CYAN}model-route${RESET} <cmd>     Multi-model ROI routing & AlphaEvolve selection"
-    echo -e "  ${CYAN}harness${RESET} <cmd>         HarnessTax token/latency overhead audit & pruner"
     echo -e "  ${CYAN}memory${RESET} <cmd>          Code-invalidated ExpGraph memory & lesson recall"
-    echo -e "  ${CYAN}trace${RESET} <cmd>           Counterfactual multi-agent blame & ToM-SWE taste"
     echo -e "  ${CYAN}dashboard${RESET} / ${CYAN}dora${RESET}      Control Plane Studio UI, 5 DORA & DX Core 4 KPIs"
-    echo -e "  ${CYAN}status${RESET} / ${CYAN}vitals${RESET} / ${CYAN}roi${RESET} Fleet snapshot, health score & cost-per-PR ROI"
+    echo -e "  ${CYAN}status${RESET} / ${CYAN}vitals${RESET} / ${CYAN}cost${RESET} Fleet snapshot, health score & what each pull request cost"
     echo ""
     echo -e "${BOLD}AGENT INTEROP & PLATFORM${RESET}"
     echo -e "  ${CYAN}mcp-server${RESET}            Serve governed DDD tools over MCP JSON-RPC 2.0"
@@ -142,11 +140,10 @@ show_help() {
     echo -e "  ${CYAN}gates${RESET} / ${CYAN}breaker${RESET}       Fail-closed safety gates & circuit breaker control"
     echo ""
     echo -e "${BOLD}DDD COMMAND GROUPS${RESET}  ${DIM}(use: shipwright <group> help)${RESET}"
-    echo -e "  ${CYAN}quality${RESET}   ${DIM}pcc, prove, fuzz, satisfix, redteam, mutate, verify, eval, bench${RESET}"
-    echo -e "  ${CYAN}observe${RESET}   ${DIM}status, vitals, dora, roi, trace, otel, logs, dashboard${RESET}"
-    echo -e "  ${CYAN}intel${RESET}     ${DIM}model-route, harness, cost, predict, decide, escalate, strategic${RESET}"
-    echo -e "  ${CYAN}release${RESET}   ${DIM}release, changelog, deploy, canary, campaign${RESET}"
-    echo -e "  ${CYAN}agent${RESET}     ${DIM}recruit, session, oversight, mcp-server, a2a${RESET}"
+    echo -e "  ${CYAN}quality${RESET}   ${DIM}prove, redteam, mutate, eval, bench, hygiene${RESET}"
+    echo -e "  ${CYAN}observe${RESET}   ${DIM}status, vitals, dora, logs, dashboard, replay, retro${RESET}"
+    echo -e "  ${CYAN}intel${RESET}     ${DIM}model-route, cost, predict, strategic, optimize${RESET}"
+    echo -e "  ${CYAN}release${RESET}   ${DIM}release, build${RESET}"
     echo ""
     echo -e "${DIM}Run ${RESET}${CYAN}shipwright capabilities --json${RESET}${DIM} for the machine-readable DDD catalog${RESET}"
     echo -e "${DIM}Docs: $(_sw_docs_url)  |  GitHub: $(_sw_github_url)${RESET}"
@@ -156,43 +153,46 @@ show_help_all() {
     show_help
     echo ""
     echo -e "${BOLD}ALL COMMANDS${RESET}  ${DIM}(complete reference)${RESET}"
-    echo -e "  ${CYAN}session${RESET}       ${CYAN}status${RESET}        ${CYAN}ps${RESET}            ${CYAN}logs${RESET}          ${CYAN}activity${RESET}"
-    echo -e "  ${CYAN}loop${RESET}          ${CYAN}pipeline${RESET}      ${CYAN}daemon${RESET}        ${CYAN}prep${RESET}          ${CYAN}worktree${RESET}"
-    echo -e "  ${CYAN}fleet${RESET}         ${CYAN}fleet-viz${RESET}     ${CYAN}fix${RESET}           ${CYAN}dashboard${RESET}     ${CYAN}public-dashboard${RESET}"
-    echo -e "  ${CYAN}memory${RESET}        ${CYAN}cost${RESET}          ${CYAN}model${RESET}         ${CYAN}adaptive${RESET}      ${CYAN}regression${RESET}"
-    echo -e "  ${CYAN}incident${RESET}      ${CYAN}db${RESET}            ${CYAN}deps${RESET}          ${CYAN}instrument${RESET}    ${CYAN}scale${RESET}"
-    echo -e "  ${CYAN}swarm${RESET}         ${CYAN}recruit${RESET}       ${CYAN}standup${RESET}       ${CYAN}guild${RESET}         ${CYAN}oversight${RESET}"
-    echo -e "  ${CYAN}code-review${RESET}   ${CYAN}testgen${RESET}       ${CYAN}security-audit${RESET}  ${CYAN}hygiene${RESET}     ${CYAN}quality${RESET}"
-    echo -e "  ${CYAN}vitals${RESET}        ${CYAN}dora${RESET}          ${CYAN}retro${RESET}         ${CYAN}stream${RESET}        ${CYAN}replay${RESET}"
-    echo -e "  ${CYAN}release${RESET}       ${CYAN}release-manager${RESET}  ${CYAN}changelog${RESET}  ${CYAN}docs${RESET}          ${CYAN}docs-agent${RESET}"
-    echo -e "  ${CYAN}doc-fleet${RESET}     ${CYAN}pr${RESET}            ${CYAN}triage${RESET}        ${CYAN}decompose${RESET}     ${CYAN}discovery${RESET}"
-    echo -e "  ${CYAN}github${RESET}        ${CYAN}github-app${RESET}    ${CYAN}checks${RESET}        ${CYAN}ci${RESET}            ${CYAN}deploys${RESET}"
-    echo -e "  ${CYAN}auth${RESET}          ${CYAN}webhook${RESET}       ${CYAN}eventbus${RESET}      ${CYAN}otel${RESET}          ${CYAN}context${RESET}"
-    echo -e "  ${CYAN}trace${RESET}         ${CYAN}widgets${RESET}       ${CYAN}connect${RESET}       ${CYAN}remote${RESET}        ${CYAN}launchd${RESET}"
-    echo -e "  ${CYAN}jira${RESET}          ${CYAN}linear${RESET}        ${CYAN}tracker${RESET}       ${CYAN}heartbeat${RESET}     ${CYAN}checkpoint${RESET}"
-    echo -e "  ${CYAN}stall-detector${RESET} ${CYAN}durable${RESET}       ${CYAN}autonomous${RESET}    ${CYAN}pm${RESET}            ${CYAN}strategic${RESET}"
-    echo -e "  ${CYAN}ux${RESET}            ${CYAN}mission-control${RESET}  ${CYAN}tmux${RESET}       ${CYAN}reaper${RESET}        ${CYAN}e2e${RESET}"
-    echo -e "  ${CYAN}init${RESET}          ${CYAN}setup${RESET}         ${CYAN}doctor${RESET}        ${CYAN}cleanup${RESET}       ${CYAN}upgrade${RESET}"
-    echo -e "  ${CYAN}templates${RESET}     ${CYAN}version${RESET}"
+    echo -e "  ${CYAN}a2a${RESET}           ${CYAN}acceptance${RESET}    ${CYAN}agent-card${RESET}    ${CYAN}auth${RESET}          ${CYAN}bench${RESET}"
+    echo -e "  ${CYAN}breaker${RESET}       ${CYAN}budget${RESET}        ${CYAN}capabilities${RESET}  ${CYAN}checkpoint${RESET}    ${CYAN}cleanup${RESET}"
+    echo -e "  ${CYAN}connect${RESET}       ${CYAN}cost${RESET}          ${CYAN}daemon${RESET}        ${CYAN}dashboard${RESET}     ${CYAN}db${RESET}"
+    echo -e "  ${CYAN}decompose${RESET}     ${CYAN}demo${RESET}          ${CYAN}docs${RESET}          ${CYAN}doctor${RESET}        ${CYAN}dora${RESET}"
+    echo -e "  ${CYAN}env${RESET}           ${CYAN}eval${RESET}          ${CYAN}failure${RESET}       ${CYAN}fix${RESET}           ${CYAN}fleet${RESET}"
+    echo -e "  ${CYAN}gates${RESET}         ${CYAN}github-app${RESET}    ${CYAN}governance${RESET}    ${CYAN}heartbeat${RESET}     ${CYAN}hygiene${RESET}"
+    echo -e "  ${CYAN}init${RESET}          ${CYAN}intake${RESET}        ${CYAN}intel${RESET}         ${CYAN}launchd${RESET}       ${CYAN}ledger${RESET}"
+    echo -e "  ${CYAN}logs${RESET}          ${CYAN}loop${RESET}          ${CYAN}mcp-server${RESET}    ${CYAN}memory${RESET}        ${CYAN}model${RESET}"
+    echo -e "  ${CYAN}model-route${RESET}   ${CYAN}mutate${RESET}        ${CYAN}observe${RESET}       ${CYAN}optimize${RESET}      ${CYAN}pause${RESET}"
+    echo -e "  ${CYAN}paused${RESET}        ${CYAN}pipeline${RESET}      ${CYAN}pr${RESET}            ${CYAN}predict${RESET}       ${CYAN}prep${RESET}"
+    echo -e "  ${CYAN}proof${RESET}         ${CYAN}prove${RESET}         ${CYAN}ps${RESET}            ${CYAN}quality${RESET}       ${CYAN}redteam${RESET}"
+    echo -e "  ${CYAN}regression${RESET}    ${CYAN}remote${RESET}        ${CYAN}replay${RESET}        ${CYAN}resume${RESET}        ${CYAN}retro${RESET}"
+    echo -e "  ${CYAN}review-rerun${RESET}  ${CYAN}route${RESET}         ${CYAN}scorecard${RESET}     ${CYAN}session${RESET}       ${CYAN}setup${RESET}         ${CYAN}spec-check${RESET}"
+    echo -e "  ${CYAN}status${RESET}        ${CYAN}strategic${RESET}     ${CYAN}tournament${RESET}    ${CYAN}trust${RESET}         ${CYAN}upgrade${RESET}"
+    echo -e "  ${CYAN}version${RESET}       ${CYAN}vitals${RESET}        ${CYAN}webhook${RESET}       ${CYAN}worktree${RESET}"
     echo ""
     echo -e "${DIM}Run ${RESET}${CYAN}shipwright <command> --help${RESET}${DIM} for details on any command${RESET}"
 }
 
-# ─── Command Group Routers ───────────────────────────────────────────────────
-
-route_agent() {
-    local subcmd="${1:-help}"
-    shift 2>/dev/null || true
-    case "$subcmd" in
-        recruit)      run_ts recruit "$@" ;;
-        swarm)        retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
-        standup)      retired_command "standup" "shipwright status / shipwright vitals" ;;
-        guild)        retired_command "guild" "SDK subagents via shipwright pipeline" ;;
-        oversight)    run_ts oversight "$@" ;;
-        help)         echo "Usage: shipwright agent {recruit|oversight}"; exit 0 ;;
-        *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|oversight}"; exit 1 ;;
+# Say what replaced a command that ADR-0090 removed; return when the name was never one.
+is_removed() {
+    case "$1" in
+        agent|recruit|triage|spec|context|decide|intelligence|pm|progress|steward|verify|satisfix|pcc|pipeline-composer|composer|merge-train|oversight|checks|diff-verify)
+            removed_command "$1" "A run does this work itself: shipwright pipeline" ;;
+        activity|mission-control|mc|stream|trace|instrument|otel|feedback|discovery|lead|spec-sync|roi|public-dashboard|share)
+            removed_command "$1" "See runs with: shipwright status, logs, cost or dashboard" ;;
+        reaper) removed_command "$1" "Use: shipwright cleanup" ;;
+        changelog) removed_command "$1" "Use: shipwright release" ;;
+        testgen|fuzz) removed_command "$1" "Use: shipwright mutate" ;;
+        evidence|ev) removed_command "$1" "Use: shipwright proof" ;;
+        architecture|canary|ci|deploy|deploys|deployments|github|gh-context|hello|repomodel|code|stall-detector|tracker)
+            removed_command "$1" "Nothing replaces it; version 20 still has it" ;;
+        evolve-harness|harness|otel-compile|rules|self-play)
+            removed_command "$1" "It was an experiment; version 20 still has it" ;;
+        autopilot|boundary|campaign|chaos|compose|comply|contract|data|enclave|escalate|exception|guard|iac|immune|mesh|migrate|moonshots|v19|ops|protocol|runtime|shadow|sre|supply-chain|twin|zk)
+            removed_command "$1" "Kept proofs: shipwright prove, redteam, mutate and trust. Version 20 still has it" ;;
     esac
 }
+
+# ─── Command Group Routers ───────────────────────────────────────────────────
 
 route_quality() {
     local subcmd="${1:-help}"
@@ -200,20 +200,15 @@ route_quality() {
     case "$subcmd" in
         code-review)          retired_command "code-review" "shipwright eval" ;;
         security-audit|audit) retired_command "security-audit" "shipwright eval" ;;
-        validate|gate)        retired_command "validate" "shipwright verify / shipwright eval" ;;
-        pcc)                  run_ts pcc "$@" ;;
+        validate|gate)        retired_command "validate" "shipwright eval" ;;
         prove)                run_ts prove "$@" ;;
-        fuzz)                 run_ts fuzz "$@" ;;
-        satisfix)             run_ts satisfix "$@" ;;
         redteam)              run_ts redteam "$@" ;;
         mutate)               run_ts mutate "$@" ;;
-        verify)               run_ts verify "$@" ;;
         eval)                 run_ts eval "$@" ;;
         bench)                run_ts bench "$@" ;;
-        testgen)              run_ts testgen "$@" ;;
         hygiene)              run_ts hygiene "$@" ;;
-        help)                 echo "Usage: shipwright quality {pcc|prove|fuzz|satisfix|redteam|mutate|verify|eval|bench|testgen|hygiene}"; exit 0 ;;
-        *)                    echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {pcc|prove|fuzz|satisfix|redteam|mutate|verify|eval|bench|testgen|hygiene}"; exit 1 ;;
+        help)                 echo "Usage: shipwright quality {prove|redteam|mutate|eval|bench|hygiene}"; exit 0 ;;
+        *)            is_removed "$subcmd"; echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {prove|redteam|mutate|eval|bench|hygiene}"; exit 1 ;;
     esac
 }
 
@@ -224,17 +219,12 @@ route_observe() {
         vitals)       run_ts vitals "$@" ;;
         dora)         run_ts dora "$@" ;;
         retro)        run_ts retro "$@" ;;
-        stream)       run_ts stream "$@" ;;
-        activity)     run_ts activity "$@" ;;
         replay)       run_ts replay "$@" ;;
         status)       run_ts status "$@" ;;
-        roi)          run_ts roi "$@" ;;
-        trace)        run_ts trace "$@" ;;
-        otel)         run_ts otel "$@" ;;
         logs)         run_ts logs "$@" ;;
         dashboard)    run_ts dashboard "$@" ;;
-        help)         echo "Usage: shipwright observe {status|vitals|dora|roi|trace|otel|logs|dashboard|activity|stream|replay|retro}"; exit 0 ;;
-        *)            echo "Unknown observe subcommand: $subcmd"; echo "Usage: shipwright observe {status|vitals|dora|roi|trace|otel|logs|dashboard|activity|stream|replay|retro}"; exit 1 ;;
+        help)         echo "Usage: shipwright observe {status|vitals|dora|logs|dashboard|replay|retro}"; exit 0 ;;
+        *)            is_removed "$subcmd"; echo "Unknown observe subcommand: $subcmd"; echo "Usage: shipwright observe {status|vitals|dora|logs|dashboard|replay|retro}"; exit 1 ;;
     esac
 }
 
@@ -243,33 +233,24 @@ route_release() {
     shift 2>/dev/null || true
     case "$subcmd" in
         release-manager)  retired_command "release-manager" "shipwright release / shipwright version" ;;
-        changelog)        run_ts changelog "$@" ;;
-        canary)           run_ts canary "$@" ;;
-        campaign)         run_ts campaign "$@" ;;
-        deploy|deploys)   run_ts deploy "$@" ;;
         build)            exec "$SCRIPT_DIR/build-release.sh" "$@" ;;
-        help)             echo "Usage: shipwright release [changelog|deploy|canary|campaign|build]"; exit 0 ;;
+        help)             echo "Usage: shipwright release [build]"; exit 0 ;;
         ""|release)       run_ts release "$@" ;;
         *)                run_ts release "$subcmd" "$@" ;;
     esac
 }
 
 route_intel() {
-    local subcmd="${1:-}"
+    local subcmd="${1:-help}"
     shift 2>/dev/null || true
     case "$subcmd" in
         predict)      run_ts predict "$@" ;;
-        intelligence) run_ts intelligence "$@" ;;
         strategic)    run_ts strategic "$@" ;;
         optimize)     run_ts optimize "$@" ;;
         model-route|route) run_ts model-route "$@" ;;
-        harness)      run_ts harness "$@" ;;
         cost)         run_ts cost "$@" ;;
-        decide)       run_ts decide "$@" ;;
-        escalate)     run_ts escalate "$@" ;;
-        help)         echo "Usage: shipwright intel {model-route|harness|cost|predict|decide|escalate|strategic|optimize|intelligence}"; exit 0 ;;
-        "")           run_ts intelligence "$@" ;;
-        *)            echo "Unknown intel subcommand: $subcmd"; echo "Usage: shipwright intel {model-route|harness|cost|predict|decide|escalate|strategic|optimize|intelligence}"; exit 1 ;;
+        help)         echo "Usage: shipwright intel {model-route|cost|predict|strategic|optimize}"; exit 0 ;;
+        *)            is_removed "$subcmd"; echo "Unknown intel subcommand: $subcmd"; echo "Usage: shipwright intel {model-route|cost|predict|strategic|optimize}"; exit 1 ;;
     esac
 }
 
@@ -300,21 +281,17 @@ main() {
     # shellcheck disable=SC2221,SC2222
     case "$cmd" in
         # Command groups
-        agent)          route_agent "$@" ;;
         quality)        route_quality "$@" ;;
         observe)        route_observe "$@" ;;
         release)        route_release "$@" ;;
         intel)          route_intel "$@" ;;
         session) case "${1:-}" in help|-h|--help) ;; *) check_tmux; check_in_tmux ;; esac; run_ts session "$@" ;;
         status) run_ts status "$@" ;;
-        mission-control|mc) run_ts mission-control "$@" ;;
         ps) run_ts ps "$@" ;;
         logs) run_ts logs "$@" ;;
-        activity) run_ts activity "$@" ;;
         templates) retired_command "templates" "structured pipeline templates & SDK subagents" ;;
         doctor) run_ts doctor "$@" ;;
         cleanup) run_ts cleanup "$@" ;;
-        reaper) run_ts reaper "$@" ;;
         upgrade) run_ts upgrade "$@" ;;
         loop) run_ts loop "$@" ;;
         pipeline) run_ts pipeline "$@" ;;
@@ -325,7 +302,6 @@ main() {
         autonomous|auto) retired_command "autonomous" "capped, deduped proposals and shipwright daemon" ;;
         memory) run_ts memory "$@" ;;
         guild) retired_command "guild" "SDK subagents via shipwright pipeline" ;;
-        instrument) run_ts instrument "$@" ;;
         cost) run_ts cost "$@" ;;
         adaptive) retired_command "adaptive" "shipwright route / delivery evals" ;;
         regression) run_ts regression "$@" ;;
@@ -338,32 +314,25 @@ main() {
         init) run_ts init "$@" ;;
         setup) run_ts setup "$@" ;;
         dashboard|dash) run_ts dashboard "$@" ;;
-        public-dashboard|share) run_ts public-dashboard "$@" ;;
         jira) retired_command "jira" "native tracker agent integrations" ;;
         linear) retired_command "linear" "native tracker agent integrations" ;;
         model) run_ts route "$@" ;;
-        tracker) run_ts tracker "$@" ;;
         heartbeat) run_ts heartbeat "$@" ;;
         standup) retired_command "standup" "shipwright status / shipwright vitals" ;;
         checkpoint) run_ts checkpoint "$@" ;;
-        stall-detector) run_ts stall-detector "$@" ;;
         durable) retired_command "durable" "Durability RunJournal & WorkQueue" ;;
         webhook) run_ts webhook "$@" ;;
         connect) run_ts connect "$@" ;;
         remote) run_ts remote "$@" ;;
         launchd) run_ts launchd "$@" ;;
         auth) run_ts auth "$@" ;;
-        intelligence) run_ts intelligence "$@" ;;
         optimize) run_ts optimize "$@" ;;
         predict) run_ts predict "$@" ;;
-        adversarial) retired_command "adversarial" "shipwright verify / shipwright eval" ;;
-        simulation) retired_command "simulation" "shipwright verify / shipwright eval" ;;
+        adversarial) retired_command "adversarial" "shipwright eval" ;;
+        simulation) retired_command "simulation" "shipwright eval" ;;
         strategic|strategy) run_ts strategic "$@" ;;
-        architecture) run_ts architecture "$@" ;;
         vitals) run_ts vitals "$@" ;;
-        stream) run_ts stream "$@" ;;
         docs) run_ts docs "$@" ;;
-        changelog) run_ts changelog "$@" ;;
         docs-agent) retired_command "docs-agent" "bun run docs:gen (generated references)" ;;
         doc-fleet) retired_command "doc-fleet" "bun run docs:gen (generated references)" ;;
         release-manager|rm) retired_command "release-manager" "shipwright release / shipwright version" ;;
@@ -375,34 +344,14 @@ main() {
         retro) run_ts retro "$@" ;;
         tmux) retired_command "tmux" "a tmux viewer of the journal (spec §7.5)" ;;
         tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;
-        github|gh-context) run_ts github "$@" ;;
-        checks) run_ts checks "$@" ;;
-        ci) run_ts ci "$@" ;;
-        deploy|deploys|deployments) run_ts deploy "$@" ;;
         github-app) run_ts github-app "$@" ;;
         decompose) run_ts decompose "$@" ;;
-        discovery) run_ts discovery "$@" ;;
-        context) run_ts context "$@" ;;
-        trace) run_ts trace "$@" ;;
         pr) run_ts pr "$@" ;;
         widgets) retired_command "widgets" "shipwright dashboard" ;;
-        feedback) run_ts feedback "$@" ;;
         eventbus) retired_command "eventbus" "Durability RunJournal & Signals" ;;
-        evidence|ev) run_ts evidence "$@" ;;
-        decide) run_ts decide "$@" ;;
-        otel) run_ts otel "$@" ;;
-        triage) run_ts triage "$@" ;;
-        pipeline-composer|composer) run_ts pipeline-composer "$@" ;;
-        oversight) run_ts oversight "$@" ;;
         code-review) retired_command "code-review" "shipwright eval" ;;
-        pm) run_ts pm "$@" ;;
         team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;
-        recruit) run_ts recruit "$@" ;;
-        testgen) run_ts testgen "$@" ;;
-        shadow) run_ts shadow "$@" ;;
-        pcc) run_ts pcc "$@" ;;
-        canary) run_ts canary "$@" ;;
         e2e) retired_command "e2e" "shipwright eval / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright eval" ;;
         help|--help|-h) [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]] && show_help_all || show_help ;;
@@ -413,7 +362,6 @@ main() {
                 show|*) show_version ;;
             esac ;;
         --version|-v) show_version ;;
-        hello) run_ts hello "$@" ;;
         breaker) run_ts breaker "$@" ;;
         pause) run_ts pause "$@" ;;
         resume) run_ts resume "$@" ;;
@@ -424,50 +372,26 @@ main() {
         failure) run_ts failure "$@" ;;
         scorecard) run_ts scorecard "$@" ;;
         eval) run_ts eval "$@" ;;
-        verify) run_ts verify "$@" ;;
         governance|gov) run_ts governance "$@" ;;
         tournament) run_ts tournament "$@" ;;
         acceptance) run_ts acceptance "$@" ;;
-        repomodel|code) run_ts repomodel "$@" ;;
         bench) run_ts bench "$@" ;;
         route) run_ts route "$@" ;;
         proof) run_ts proof "$@" ;;
-        steward) run_ts steward "$@" ;;
         env) run_ts env "$@" ;;
         mutate) run_ts mutate "$@" ;;
         spec-check) run_ts spec-check "$@" ;;
-        diff-verify) run_ts diff-verify "$@" ;;
-        roi) run_ts roi "$@" ;;
         agent-card) run_ts agent-card "$@" ;;
         trust) run_ts trust "$@" ;;
         redteam) run_ts redteam "$@" ;;
-        evolve-harness) run_ts evolve-harness "$@" ;;
         model-route) run_ts model-route "$@" ;;
         mcp-server) run_ts mcp-server "$@" ;;
         a2a) run_ts a2a "$@" ;;
-        lead|spec-sync) run_ts lead "$@" ;;
         prove) run_ts prove "$@" ;;
-        sre) run_ts sre "$@" ;;
-        immune) run_ts immune "$@" ;;
-        merge-train) run_ts merge-train "$@" ;;
-        twin) run_ts twin "$@" ;;
-        guard) run_ts guard "$@" ;;
-        escalate) run_ts escalate "$@" ;;
-        self-play) run_ts self-play "$@" ;;
-        otel-compile) run_ts otel-compile "$@" ;;
         demo) run_ts demo "$@" ;;
-        spec) run_ts spec "$@" ;;
-        satisfix) run_ts satisfix "$@" ;;
-        exception) run_ts exception "$@" ;;
-        boundary) run_ts boundary "$@" ;;
-        campaign) run_ts campaign "$@" ;;
-        fuzz) run_ts fuzz "$@" ;;
-        harness) run_ts harness "$@" ;;
         capabilities|caps) run_ts capabilities "$@" ;;
-        progress) run_ts progress "$@" ;; ledger) run_ts ledger "$@" ;; rules) run_ts rules "$@" ;;
-        ops) run_ts ops "$@" ;; data) run_ts data "$@" ;; iac) run_ts iac "$@" ;; supply-chain) run_ts supply-chain "$@" ;; migrate) run_ts migrate "$@" ;; comply) run_ts comply "$@" ;;
-        protocol) run_ts protocol "$@" ;; zk) run_ts zk "$@" ;; runtime) run_ts runtime "$@" ;; contract) run_ts contract "$@" ;; mesh) run_ts mesh "$@" ;; enclave) run_ts enclave "$@" ;; compose) run_ts compose "$@" ;; chaos) run_ts chaos "$@" ;; autopilot) run_ts autopilot "$@" ;; moonshots|v19) run_ts moonshots "$@" ;;
-        *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
+        ledger) run_ts ledger "$@" ;;
+        *) is_removed "$cmd"; error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }
 

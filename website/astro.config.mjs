@@ -86,6 +86,7 @@ export default defineConfig({
         {
           label: "Verified Autonomy by Release",
           items: [
+            { label: "Removed Commands", link: "/guides/removed-commands/" },
             { label: "What v19 and v20 Added", link: "/guides/v19-v20-frontier-engines/" },
             { label: "v18.0 k-Induction, ZK Circuits, Enclave & Autopilot", link: "/guides/v18-inductive-zk-enclave-autopilot/" },
             { label: "v17.0 Distributed BMC, ZK, Runtime & Mesh", link: "/guides/v17-distributed-zk-runtime-mesh/" },

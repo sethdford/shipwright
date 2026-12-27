@@ -52,10 +52,10 @@ async function repoCommands(ctx: StageContext) {
   return { ...(formatCmd ? { formatCmd } : {}), ...(rulesCmd ? { rulesCmd } : {}) };
 }
 
-/** Half of the 150 lines that may merge without a person: the tests of a piece leave the rest to its code. */
-const PIECE_TEST_LINES = 75;
-const testLimit = (issueBody = "") =>
-  issueBody.includes("<!-- shipwright-piece: ") ? { maxTestLines: PIECE_TEST_LINES } : {};
+/** Half of the 150 lines that may merge without a person: the tests leave the rest to the code (ADR-0064). */
+const MAX_TEST_LINES = 75;
+const SIZE_NOTE =
+  "Size: a change of at most 150 lines (added plus removed) in 6 files, tests included, can merge without a person. Stay within that when the requirements allow it: no rewrites beyond them, and extra tests as rows of a table. Never leave out a requirement for it.";
 
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
@@ -84,7 +84,7 @@ export async function prepareAcceptance(
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
     ...(await repoCommands(ctx)),
-    ...testLimit(state.issueBody),
+    maxTestLines: MAX_TEST_LINES,
     ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
@@ -94,7 +94,9 @@ export async function prepareAcceptance(
   // The test writer is a separate program, so its cost does not pass through `meteredAgent`.
   await recordUsage(ctx.ports.costs, ctx.opts.model, state.issueNumber, usage);
   if (status === "locked") {
-    const said = [brief, decisionBrief(verdict, replaced !== "")].filter(Boolean).join("\n\n");
+    const said = [brief, SIZE_NOTE, decisionBrief(verdict, replaced !== "")]
+      .filter(Boolean)
+      .join("\n\n");
     return ok({ brief: said, tests, ...blocking(mode, lockFile), replaced, usage });
   }
   if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });

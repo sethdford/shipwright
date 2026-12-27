@@ -57,16 +57,16 @@ describe("docs", () => {
     const readme = section("feature-flags", "old");
     const w = repo(readme, {
       "/repo/.claude/daemon-config.json":
-        '{"intelligence":{"architecture_enabled":false,"deep":{"x":1}}}',
+        '{"intelligence":{"adaptive_enabled":false,"deep":{"x":1}}}',
     });
     await runDocs(["sync"], w.ws, w.io);
     const text = w.files.get("/repo/README.md") ?? "";
-    expect(text).toContain("| `intelligence.architecture_enabled` | `false` |");
+    expect(text).toContain("| `intelligence.adaptive_enabled` | `false` |");
     expect(text).not.toContain("deep");
 
     const broken = repo(readme, { "/repo/.claude/daemon-config.json": "{" });
     await runDocs(["sync"], broken.ws, broken.io);
-    expect(broken.files.get("/repo/README.md")).toContain("intelligence.architecture_enabled");
+    expect(broken.files.get("/repo/README.md")).toContain("intelligence.adaptive_enabled");
   });
 
   test("report, help and an unknown word", async () => {

@@ -18,7 +18,6 @@ export interface Brief {
 export async function buildBrief(
   session: RepoSession,
   task: string,
-  toolsAvailable: boolean,
 ): Promise<Result<Brief, AdapterError>> {
   const snap = await session.current();
   if (!snap.ok) return snap;
@@ -29,7 +28,6 @@ export async function buildBrief(
     located,
     tests: new Map(src.map((f) => [f.path, testsFor(graph, f.path)] as const)),
     owners: new Map(src.map((f) => [f.path, ownersOf(owners, f.path)] as const)),
-    toolsAvailable,
     stats: {
       files: graph.model.files.length,
       symbols: graph.model.files.reduce((a, f) => a + f.symbols.length, 0),

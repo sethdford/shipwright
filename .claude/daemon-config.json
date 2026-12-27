@@ -1,8 +1,5 @@
 {
   "self_optimize": true,
-  "intelligence": {
-    "architecture_enabled": false
-  },
   "max_parallel": 1,
   "poll_interval": 60,
   "pipeline_template": "autonomous",

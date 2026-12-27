@@ -1,6 +1,6 @@
 /** Use case for `shipwright upgrade`: points the installed command at a checkout. */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import type { PlatformIO } from "./changelog";
+import type { PlatformIO } from "./platform-io";
 
 type State = "current" | "missing" | "modified";
 

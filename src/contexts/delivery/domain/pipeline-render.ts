@@ -127,7 +127,7 @@ export function renderNoPipelineHere(newest: RunSummary | undefined): string {
   return [
     here,
     `The newest run that ended on this machine: ${what}, ${newest.status}, ${newest.durationS}s${pr}.`,
-    "`shipwright trace list` shows every run.",
+    "`shipwright dashboard` shows every run.",
   ].join("\n");
 }
 

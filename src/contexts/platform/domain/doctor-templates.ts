@@ -15,7 +15,6 @@ export const DEFAULT_DAEMON_CONFIG_JSON = `${JSON.stringify(
     self_optimize: false,
     intelligence: {
       adaptive_enabled: false,
-      architecture_enabled: false,
     },
   },
   null,

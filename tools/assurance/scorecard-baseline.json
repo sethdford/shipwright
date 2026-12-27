@@ -7,32 +7,16 @@
     "coveragePct": 97.3,
     "findings": 0
   },
-  "activity": {
-    "coveragePct": 81,
-    "findings": 0
-  },
   "agent-card": {
     "coveragePct": 100,
-    "findings": 0
-  },
-  "architecture": {
-    "coveragePct": 81.5,
     "findings": 0
   },
   "auth": {
     "coveragePct": 100,
     "findings": 0
   },
-  "autopilot": {
-    "coveragePct": 83.6,
-    "findings": 0
-  },
   "bench": {
     "coveragePct": 91.8,
-    "findings": 0
-  },
-  "boundary": {
-    "coveragePct": 86.6,
     "findings": 0
   },
   "breaker": {
@@ -43,60 +27,20 @@
     "coveragePct": 100,
     "findings": 0
   },
-  "campaign": {
-    "coveragePct": 80,
-    "findings": 0
-  },
-  "canary": {
-    "coveragePct": 95.1,
-    "findings": 0
-  },
   "capabilities": {
     "coveragePct": 87.3,
-    "findings": 0
-  },
-  "changelog": {
-    "coveragePct": 99.3,
-    "findings": 0
-  },
-  "chaos": {
-    "coveragePct": 95.6,
     "findings": 0
   },
   "checkpoint": {
     "coveragePct": 89.4,
     "findings": 0
   },
-  "checks": {
-    "coveragePct": 83.2,
-    "findings": 0
-  },
-  "ci": {
-    "coveragePct": 85.2,
-    "findings": 0
-  },
   "cleanup": {
     "coveragePct": 80.3,
     "findings": 0
   },
-  "comply": {
-    "coveragePct": 83.1,
-    "findings": 0
-  },
-  "compose": {
-    "coveragePct": 92,
-    "findings": 0
-  },
   "connect": {
     "coveragePct": 90.6,
-    "findings": 0
-  },
-  "context": {
-    "coveragePct": 96,
-    "findings": 0
-  },
-  "contract": {
-    "coveragePct": 89.2,
     "findings": 0
   },
   "cost": {
@@ -111,16 +55,8 @@
     "coveragePct": 84.6,
     "findings": 0
   },
-  "data": {
-    "coveragePct": 94.6,
-    "findings": 0
-  },
   "db": {
     "coveragePct": 86.2,
-    "findings": 0
-  },
-  "decide": {
-    "coveragePct": 99.2,
     "findings": 0
   },
   "decompose": {
@@ -129,18 +65,6 @@
   },
   "demo": {
     "coveragePct": 96.4,
-    "findings": 0
-  },
-  "deploy": {
-    "coveragePct": 97,
-    "findings": 0
-  },
-  "diff-verify": {
-    "coveragePct": 91.2,
-    "findings": 0
-  },
-  "discovery": {
-    "coveragePct": 93.8,
     "findings": 0
   },
   "docs": {
@@ -155,40 +79,16 @@
     "coveragePct": 97.4,
     "findings": 0
   },
-  "enclave": {
-    "coveragePct": 91.2,
-    "findings": 0
-  },
   "env": {
     "coveragePct": 94.3,
-    "findings": 0
-  },
-  "escalate": {
-    "coveragePct": 95.2,
     "findings": 0
   },
   "eval": {
     "coveragePct": 92.2,
     "findings": 0
   },
-  "evidence": {
-    "coveragePct": 93.3,
-    "findings": 0
-  },
-  "evolve-harness": {
-    "coveragePct": 92.1,
-    "findings": 0
-  },
-  "exception": {
-    "coveragePct": 93.6,
-    "findings": 0
-  },
   "failure": {
     "coveragePct": 96,
-    "findings": 0
-  },
-  "feedback": {
-    "coveragePct": 87.1,
     "findings": 0
   },
   "fix": {
@@ -199,16 +99,8 @@
     "coveragePct": 88.9,
     "findings": 0
   },
-  "fuzz": {
-    "coveragePct": 90.3,
-    "findings": 0
-  },
   "gates": {
     "coveragePct": 98.6,
-    "findings": 0
-  },
-  "github": {
-    "coveragePct": 97.4,
     "findings": 0
   },
   "github-app": {
@@ -219,56 +111,24 @@
     "coveragePct": 99.1,
     "findings": 0
   },
-  "guard": {
-    "coveragePct": 84,
-    "findings": 0
-  },
-  "harness": {
-    "coveragePct": 89.6,
-    "findings": 0
-  },
   "heartbeat": {
     "coveragePct": 93.2,
-    "findings": 0
-  },
-  "hello": {
-    "coveragePct": 100,
     "findings": 0
   },
   "hygiene": {
     "coveragePct": 100,
     "findings": 0
   },
-  "iac": {
-    "coveragePct": 83.5,
-    "findings": 0
-  },
-  "immune": {
-    "coveragePct": 82.2,
-    "findings": 0
-  },
   "init": {
     "coveragePct": 93.4,
-    "findings": 0
-  },
-  "instrument": {
-    "coveragePct": 92.2,
     "findings": 0
   },
   "intake": {
     "coveragePct": 100,
     "findings": 0
   },
-  "intelligence": {
-    "coveragePct": 92.3,
-    "findings": 0
-  },
   "launchd": {
     "coveragePct": 85.3,
-    "findings": 0
-  },
-  "lead": {
-    "coveragePct": 93.6,
     "findings": 0
   },
   "ledger": {
@@ -291,22 +151,6 @@
     "coveragePct": 87.2,
     "findings": 0
   },
-  "merge-train": {
-    "coveragePct": 86.1,
-    "findings": 0
-  },
-  "mesh": {
-    "coveragePct": 95.2,
-    "findings": 0
-  },
-  "migrate": {
-    "coveragePct": 93.6,
-    "findings": 0
-  },
-  "mission-control": {
-    "coveragePct": 99.2,
-    "findings": 0
-  },
   "model-route": {
     "coveragePct": 94,
     "findings": 0
@@ -315,24 +159,8 @@
     "coveragePct": 94,
     "findings": 0
   },
-  "ops": {
-    "coveragePct": 91.8,
-    "findings": 0
-  },
   "optimize": {
     "coveragePct": 87.5,
-    "findings": 0
-  },
-  "otel": {
-    "coveragePct": 89.9,
-    "findings": 0
-  },
-  "otel-compile": {
-    "coveragePct": 93.4,
-    "findings": 0
-  },
-  "oversight": {
-    "coveragePct": 94.5,
     "findings": 0
   },
   "pause": {
@@ -343,20 +171,8 @@
     "coveragePct": 100,
     "findings": 0
   },
-  "pcc": {
-    "coveragePct": 90.7,
-    "findings": 0
-  },
   "pipeline": {
     "coveragePct": 96.3,
-    "findings": 0
-  },
-  "pipeline-composer": {
-    "coveragePct": 97.4,
-    "findings": 0
-  },
-  "pm": {
-    "coveragePct": 93.4,
     "findings": 0
   },
   "pr": {
@@ -371,16 +187,8 @@
     "coveragePct": 86.8,
     "findings": 0
   },
-  "progress": {
-    "coveragePct": 97,
-    "findings": 0
-  },
   "proof": {
     "coveragePct": 93.4,
-    "findings": 0
-  },
-  "protocol": {
-    "coveragePct": 86.2,
     "findings": 0
   },
   "prove": {
@@ -389,18 +197,6 @@
   },
   "ps": {
     "coveragePct": 99.4,
-    "findings": 0
-  },
-  "public-dashboard": {
-    "coveragePct": 99.7,
-    "findings": 0
-  },
-  "reaper": {
-    "coveragePct": 100,
-    "findings": 0
-  },
-  "recruit": {
-    "coveragePct": 97.2,
     "findings": 0
   },
   "redteam": {
@@ -423,10 +219,6 @@
     "coveragePct": 91.3,
     "findings": 0
   },
-  "repomodel": {
-    "coveragePct": 97.6,
-    "findings": 0
-  },
   "resume": {
     "coveragePct": 100,
     "findings": 0
@@ -439,32 +231,12 @@
     "coveragePct": 100,
     "findings": 0
   },
-  "roi": {
-    "coveragePct": 98.2,
-    "findings": 0
-  },
   "route": {
     "coveragePct": 86.4,
     "findings": 0
   },
-  "rules": {
-    "coveragePct": 88.3,
-    "findings": 0
-  },
-  "runtime": {
-    "coveragePct": 81.9,
-    "findings": 0
-  },
-  "satisfix": {
-    "coveragePct": 89.3,
-    "findings": 0
-  },
   "scorecard": {
     "coveragePct": 100,
-    "findings": 0
-  },
-  "self-play": {
-    "coveragePct": 95.3,
     "findings": 0
   },
   "session": {
@@ -473,14 +245,6 @@
   },
   "setup": {
     "coveragePct": 94.7,
-    "findings": 0
-  },
-  "shadow": {
-    "coveragePct": 91.2,
-    "findings": 0
-  },
-  "spec": {
-    "coveragePct": 93.2,
     "findings": 0
   },
   "spec-check": {
@@ -559,10 +323,6 @@
     "coveragePct": 82.4,
     "findings": 0
   },
-  "src/adapters/teams": {
-    "coveragePct": 92.7,
-    "findings": 0
-  },
   "src/cli": {
     "coveragePct": 100,
     "findings": 0
@@ -631,68 +391,24 @@
     "coveragePct": 96.4,
     "findings": 0
   },
-  "sre": {
-    "coveragePct": 84.1,
-    "findings": 0
-  },
-  "stall-detector": {
-    "coveragePct": 86,
-    "findings": 0
-  },
   "status": {
     "coveragePct": 94.2,
-    "findings": 0
-  },
-  "steward": {
-    "coveragePct": 99,
     "findings": 0
   },
   "strategic": {
     "coveragePct": 91.3,
     "findings": 0
   },
-  "stream": {
-    "coveragePct": 99,
-    "findings": 0
-  },
-  "supply-chain": {
-    "coveragePct": 92.5,
-    "findings": 0
-  },
-  "testgen": {
-    "coveragePct": 88.5,
-    "findings": 0
-  },
   "tournament": {
     "coveragePct": 97.3,
-    "findings": 0
-  },
-  "trace": {
-    "coveragePct": 82.1,
-    "findings": 0
-  },
-  "tracker": {
-    "coveragePct": 93.3,
-    "findings": 0
-  },
-  "triage": {
-    "coveragePct": 94.9,
     "findings": 0
   },
   "trust": {
     "coveragePct": 99.6,
     "findings": 0
   },
-  "twin": {
-    "coveragePct": 92.8,
-    "findings": 0
-  },
   "upgrade": {
     "coveragePct": 100,
-    "findings": 0
-  },
-  "verify": {
-    "coveragePct": 95.6,
     "findings": 0
   },
   "vitals": {
@@ -705,10 +421,6 @@
   },
   "worktree": {
     "coveragePct": 87.8,
-    "findings": 0
-  },
-  "zk": {
-    "coveragePct": 83.2,
     "findings": 0
   }
 }

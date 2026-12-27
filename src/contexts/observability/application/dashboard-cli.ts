@@ -1,6 +1,6 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { dashboardFeed } from "./dashboard-feed";
-import type { MissionControlSources } from "./mission-control";
+import type { DashboardSources } from "./dashboard-sources";
 
 export interface DashboardCliIO {
   out(line: string): void;
@@ -134,7 +134,7 @@ export async function runDashboardCli(
   args: readonly string[],
   ws: WorkspaceStore,
   io: DashboardCliIO,
-  readDaemonState: MissionControlSources["readDaemonState"],
+  readDaemonState: DashboardSources["readDaemonState"],
   /** What else the page shows: memory, routing decisions and the merge verifier's model. */
   readKept: () => Promise<object> = async () => ({}),
 ): Promise<number> {

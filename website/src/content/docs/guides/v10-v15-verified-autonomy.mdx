@@ -5,6 +5,10 @@ description: Spec checks, limits on agents, machine-level verification and the p
 
 import { Aside } from "@astrojs/starlight/components";
 
+<Aside type="note" title="This page is about an earlier release">
+Of the commands on this page, `prove`, `eval`, `trust` and `demo` are still there. `spec`, `guard`, `rules`, `canary` and the other ones were removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
+</Aside>
+
 Versions 10 to 15 extend Shipwright's checks in two directions: earlier, to whether a specification means anything, and lower, to compiled code and the Linux kernel. Some of this runs in every pipeline. Most of it is a set of commands you run yourself.
 
 ## What runs automatically

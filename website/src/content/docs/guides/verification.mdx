@@ -138,7 +138,7 @@ GitHub tokens in the environment.
 
 **Advisory by default** (`SHIPWRIGHT_VERIFIER=advisory`). Design: [ADR-0012](https://github.com/sethdford/shipwright/blob/main/docs/adr/0012-learned-merge-verifier.md).
 
-`shipwright verify` predicts whether a change will **merge and stay merged** (not reverted within
+It predicts whether a change will **merge and stay merged** (not reverted within
 14 days). The pipeline asks it in the PR stage, before `gh pr create`, and adds a one-line note to
 the PR body.
 
@@ -149,9 +149,9 @@ rubric score. An optional critic (`--critic`, an LLM judge on the final diff, de
 adds its stated chance as one more feature, trusted at a third of its confidence.
 
 **Model.** Logistic regression. It starts from hand-set prior weights (from the 2026-11-26
-diagnosis of why pipeline PRs closed). `shipwright verify train` fits it to the repository's closed
-PRs around that prior, so a dozen PRs barely move it and hundreds dominate it, and measures it
-leave-one-out (Brier, log loss, AUC, calibration error) against the base rate and the prior.
+diagnosis of why pipeline PRs closed), or from a model that v20 or earlier trained on your closed PRs
+and left in the state folder. The command that trained it was
+[removed after v20](/shipwright/guides/removed-commands/).
 
 **Gate.**
 
@@ -162,12 +162,6 @@ leave-one-out (Brier, log loss, AUC, calibration error) against the base rate an
 | `enforce` | **block** | **blocks only when the model is trusted on factory PRs**: 20+ labelled, 5 of each outcome, leave-one-out AUC ≥ 0.7, and a Brier score below the base rate. Otherwise it warns. |
 
 A verifier that cannot run never blocks: it is a quality signal, not a safety gate.
-
-```bash
-shipwright verify score --base origin/main --title "fix: …" --tests pass --format json
-shipwright verify train --days 365          # read-only through gh; saves ~/.shipwright/verifier/model.json
-shipwright verify show
-```
 
 <Aside type="note" title="Measured, and honest about it">
 On this repository's 68 closed PRs, the trained model scores a leave-one-out Brier of 0.110 against

@@ -38,25 +38,21 @@
         "shellcheck"
       ],
       "requiredReviewers": 1,
-      "requiredEvidence": ["cli", "api"],
       "requireDocsDriftCheck": true
     },
     "high": {
       "requiredChecks": ["risk-policy-gate", "test", "smoke"],
       "requiredReviewers": 0,
-      "requiredEvidence": ["cli"],
       "requireDocsDriftCheck": false
     },
     "medium": {
       "requiredChecks": ["risk-policy-gate", "test"],
       "requiredReviewers": 0,
-      "requiredEvidence": [],
       "requireDocsDriftCheck": false
     },
     "low": {
       "requiredChecks": ["risk-policy-gate"],
       "requiredReviewers": 0,
-      "requiredEvidence": [],
       "requireDocsDriftCheck": false
     }
   },
@@ -77,63 +73,6 @@
     ],
     "failOnDrift": false,
     "warnOnDrift": true
-  },
-  "evidence": {
-    "artifactMaxAgeMinutes": 30,
-    "requireFreshArtifacts": true,
-    "collectors": [
-      {
-        "name": "dashboard-loads",
-        "type": "browser",
-        "entrypoint": "/",
-        "baseUrl": "http://localhost:8767",
-        "assertions": ["page-title-visible", "websocket-connected"]
-      },
-      {
-        "name": "pipeline-status",
-        "type": "browser",
-        "entrypoint": "/pipeline",
-        "baseUrl": "http://localhost:8767",
-        "assertions": ["stage-list-rendered", "progress-indicator-visible"]
-      },
-      {
-        "name": "dashboard-api-health",
-        "type": "api",
-        "method": "GET",
-        "url": "http://localhost:8767/api/health",
-        "expectedStatus": 200,
-        "assertions": ["status-ok", "response-has-version"]
-      },
-      {
-        "name": "dashboard-ws-connect",
-        "type": "api",
-        "method": "GET",
-        "url": "http://localhost:8767/api/ws-status",
-        "expectedStatus": 200,
-        "assertions": ["websocket-active"]
-      },
-      {
-        "name": "pipeline-cli-smoke",
-        "type": "cli",
-        "command": "bash scripts/sw pipeline status",
-        "expectedExitCode": 0,
-        "assertions": ["has-pipeline-state"]
-      },
-      {
-        "name": "policy-validation",
-        "type": "cli",
-        "command": "jq empty config/policy.json",
-        "expectedExitCode": 0,
-        "assertions": ["valid-json"]
-      },
-      {
-        "name": "db-schema-integrity",
-        "type": "database",
-        "command": "bash scripts/sw db health",
-        "expectedExitCode": 0,
-        "assertions": ["schema-valid", "db-accessible"]
-      }
-    ]
   },
   "codeReviewAgent": {
     "rerunMarker": "<!-- shipwright-review-rerun -->",

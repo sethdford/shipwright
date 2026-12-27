@@ -8,7 +8,6 @@
       "Read",
       "Glob",
       "Grep",
-      "mcp__repomodel",
       "Edit(./**)",
       "Bash(git status)",
       "Bash(git status *)",

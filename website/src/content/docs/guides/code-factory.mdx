@@ -25,7 +25,7 @@ Every step is deterministic. Every decision is traceable to policy. Every merge 
 
 ## 1. Single Machine-Readable Contract
 
-All risk tiers, merge requirements, docs drift rules, and evidence specs live in one file: `config/policy.json`.
+All risk tiers, merge requirements, and docs drift rules live in one file: `config/policy.json`.
 
 ```json
 {
@@ -137,83 +137,9 @@ The workflow uses GraphQL to inspect thread participants and only resolves when 
 
 ---
 
-## 7. Evidence Framework — Not Just Browser
+## 7. Evidence From the Running App
 
-The blog post recommends browser evidence for UI changes. Shipwright generalizes this into a **multi-type evidence framework** that covers every surface an agent can change:
-
-| Evidence Type | What It Proves                  | Example                                                     |
-| ------------- | ------------------------------- | ----------------------------------------------------------- |
-| **browser**   | UI renders correctly            | Dashboard loads, pipeline status page shows stages          |
-| **api**       | REST/GraphQL contracts hold     | Health endpoint returns 200, response is valid JSON         |
-| **database**  | Schema integrity maintained     | Migrations are current, no orphaned tables                  |
-| **cli**       | Commands produce correct output | CLI command exits 0 and prints the expected output |
-| **webhook**   | Callback endpoints respond      | Webhook receiver accepts POST with expected status          |
-| **custom**    | Anything else                   | User-defined verification scripts                           |
-
-```bash
-# Capture all evidence types
-npm run harness:evidence:capture
-
-# Capture specific type only
-npm run harness:evidence:capture:api
-npm run harness:evidence:capture:cli
-npm run harness:evidence:capture:database
-
-# Verify manifest and freshness
-npm run harness:evidence:verify
-
-# Pre-PR: capture + verify in one step
-npm run harness:evidence:pre-pr
-```
-
-Collectors are defined in `config/policy.json` under the `evidence` section:
-
-```json
-{
-  "evidence": {
-    "artifactMaxAgeMinutes": 30,
-    "requireFreshArtifacts": true,
-    "collectors": [
-      {
-        "name": "dashboard-api-health",
-        "type": "api",
-        "method": "GET",
-        "url": "http://localhost:8767/api/health",
-        "expectedStatus": 200,
-        "assertions": ["status-ok", "response-has-version"]
-      },
-      {
-        "name": "pipeline-cli-smoke",
-        "type": "cli",
-        "command": "shipwright pipeline status",
-        "expectedExitCode": 0,
-        "assertions": ["has-pipeline-state"]
-      },
-      {
-        "name": "db-schema-integrity",
-        "type": "database",
-        "command": "shipwright db health",
-        "expectedExitCode": 0,
-        "assertions": ["schema-valid", "db-accessible"]
-      }
-    ]
-  }
-}
-```
-
-Merge policy enforces which evidence types are required per risk tier:
-
-```json
-{
-  "mergePolicy": {
-    "critical": { "requiredEvidence": ["cli", "api"] },
-    "high": { "requiredEvidence": ["cli"] },
-    "medium": { "requiredEvidence": [] }
-  }
-}
-```
-
-Every evidence artifact records the capture timestamp, collector type, pass/fail status, and type-specific details (HTTP status, exit code, response body, etc.) in a machine-readable manifest.
+Passing tests don't show that the app works. `shipwright proof run` starts the app that the branch changed, goes through the changed screens, and keeps what it saw as evidence for the pull request. [ADR-0019](https://github.com/sethdford/shipwright/blob/main/docs/adr/0019-run-the-app-proof.md) says how it decides.
 
 ---
 
@@ -255,9 +181,9 @@ The `shipwright incident` commands that tracked this loop were retired with the 
     previous one. Cross-repo global memory shares learnings across projects.
   </Card>
   <Card title="Autonomous Agents" icon="group">
-    Specialized agents for every role: PM, code reviewer, security auditor, test
-    generator, incident commander, architecture enforcer, and more. Each agent
-    has defined responsibilities and quality standards.
+    Separate agents write the acceptance tests, build, and review, so no agent
+    judges its own work. Team templates divide larger changes by role, each with
+    files of its own.
   </Card>
   <Card title="Fleet Operations" icon="list-format">
     The Code Factory pattern applied across your entire organization. Fleet
@@ -271,15 +197,6 @@ The `shipwright incident` commands that tracked this loop were retired with the 
 ## The Full Command Set
 
 ```bash
-# Evidence framework — capture and verify all types
-npm run harness:evidence:capture          # All collectors
-npm run harness:evidence:capture:api      # API endpoints only
-npm run harness:evidence:capture:cli      # CLI commands only
-npm run harness:evidence:capture:database # Database checks only
-npm run harness:evidence:capture:browser  # Browser/UI only
-npm run harness:evidence:verify           # Verify manifest + freshness
-npm run harness:evidence:pre-pr           # Capture + verify in one step
-
 # Core verification & fitness gates
 bun run check:fast
 bun run check
@@ -289,13 +206,6 @@ bun run parity
 shipwright review-rerun request <pr#> <sha> [agent]
 shipwright review-rerun check <pr#>
 shipwright review-rerun wait <pr#> <sha> [timeout]
-
-# Evidence CLI (all types)
-shipwright evidence capture [type]
-shipwright evidence verify
-shipwright evidence pre-pr [type]
-shipwright evidence status
-shipwright evidence types
 ```
 
 ---
@@ -323,7 +233,7 @@ Plus the existing CI workflows (`test.yml`, `e2e-smoke.yml`) that run after the 
 4. **Single rerun writer** — SHA-deduped, no duplicate bot comments
 5. **Remediation loop** — Findings → patch → validate → push → rerun
 6. **Bot thread cleanup** — Auto-resolve bot-only threads after clean rerun
-7. **Evidence framework** — Machine-verifiable proof for browser, API, database, CLI, webhook, and custom checks
+7. **Evidence** — What the running app did, kept with the pull request
 8. **Harness-gap loop** — Every incident produces a test case
 
 The result: a repo where agents implement, validate, and are reviewed with deterministic, auditable standards — and the system gets smarter with every run.

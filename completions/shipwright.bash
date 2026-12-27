@@ -9,8 +9,8 @@ _shipwright_completions() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-    # Top-level commands — all 90+ from the CLI router
-    local commands="agent quality observe release intel session status mission-control ps logs activity templates doctor cleanup reaper upgrade loop pipeline worktree prep hygiene daemon autonomous memory guild instrument cost adaptive regression incident db deps fleet fleet-viz fix init setup dashboard public-dashboard jira linear model tracker heartbeat standup checkpoint durable webhook connect remote launchd auth intelligence optimize predict adversarial simulation strategic architecture vitals stream docs changelog docs-agent doc-fleet release-manager replay review-rerun scale swarm dora retro tmux tmux-pipeline github checks ci deploys github-app decompose discovery context trace pr widgets feedback eventbus evidence otel triage pipeline-composer oversight code-review pm team-stages ux recruit testgen e2e security-audit help version"
+    # Top-level commands — from the CLI router
+    local commands="quality observe release intel session status ps logs doctor cleanup upgrade loop pipeline worktree prep hygiene daemon memory cost regression db fleet fix init setup dashboard model heartbeat checkpoint webhook connect remote launchd auth optimize predict strategic vitals docs replay review-rerun dora retro github-app decompose pr help version"
 
     case "$prev" in
         shipwright|sw)
@@ -18,24 +18,20 @@ _shipwright_completions() {
             return 0
             ;;
         # ─── Group routers ────────────────────────────────────────────────
-        agent)
-            COMPREPLY=( $(compgen -W "recruit swarm standup guild oversight help" -- "$cur") )
-            return 0
-            ;;
         quality)
-            COMPREPLY=( $(compgen -W "code-review security-audit testgen hygiene validate gate help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "prove redteam mutate eval bench hygiene help" -- "$cur") )
             return 0
             ;;
         observe)
-            COMPREPLY=( $(compgen -W "vitals dora retro stream activity replay status help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "status vitals dora logs dashboard replay retro help" -- "$cur") )
             return 0
             ;;
         release)
-            COMPREPLY=( $(compgen -W "release release-manager changelog deploy build help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "release build help" -- "$cur") )
             return 0
             ;;
         intel)
-            COMPREPLY=( $(compgen -W "predict intelligence strategic optimize help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "model-route cost predict strategic optimize help" -- "$cur") )
             return 0
             ;;
         # ─── Subcommands for flat commands ────────────────────────────────
@@ -59,16 +55,8 @@ _shipwright_completions() {
             COMPREPLY=( $(compgen -W "show budget record calculate check-budget remaining-budget" -- "$cur") )
             return 0
             ;;
-        templates)
-            COMPREPLY=( $(compgen -W "list show" -- "$cur") )
-            return 0
-            ;;
         worktree)
             COMPREPLY=( $(compgen -W "create list remove" -- "$cur") )
-            return 0
-            ;;
-        tracker)
-            COMPREPLY=( $(compgen -W "init status sync test" -- "$cur") )
             return 0
             ;;
         heartbeat)
@@ -95,24 +83,8 @@ _shipwright_completions() {
             COMPREPLY=( $(compgen -W "start stop status" -- "$cur") )
             return 0
             ;;
-        github)
-            COMPREPLY=( $(compgen -W "context security blame" -- "$cur") )
-            return 0
-            ;;
-        checks)
-            COMPREPLY=( $(compgen -W "list status test" -- "$cur") )
-            return 0
-            ;;
-        deploys)
-            COMPREPLY=( $(compgen -W "list status test" -- "$cur") )
-            return 0
-            ;;
         docs)
             COMPREPLY=( $(compgen -W "check sync wiki report test" -- "$cur") )
-            return 0
-            ;;
-        tmux)
-            COMPREPLY=( $(compgen -W "doctor install fix reload test" -- "$cur") )
             return 0
             ;;
         decompose)
@@ -127,36 +99,12 @@ _shipwright_completions() {
             COMPREPLY=( $(compgen -W "init health migrate stats query export" -- "$cur") )
             return 0
             ;;
-        ci)
-            COMPREPLY=( $(compgen -W "generate status test" -- "$cur") )
-            return 0
-            ;;
         auth)
             COMPREPLY=( $(compgen -W "login logout status test" -- "$cur") )
             return 0
             ;;
-        autonomous)
-            COMPREPLY=( $(compgen -W "start status test" -- "$cur") )
-            return 0
-            ;;
         version)
             COMPREPLY=( $(compgen -W "show bump check" -- "$cur") )
-            return 0
-            ;;
-        jira)
-            COMPREPLY=( $(compgen -W "sync status test" -- "$cur") )
-            return 0
-            ;;
-        linear)
-            COMPREPLY=( $(compgen -W "sync status test" -- "$cur") )
-            return 0
-            ;;
-        eventbus)
-            COMPREPLY=( $(compgen -W "emit listen status test" -- "$cur") )
-            return 0
-            ;;
-        evidence)
-            COMPREPLY=( $(compgen -W "capture verify pre-pr" -- "$cur") )
             return 0
             ;;
         webhook)
@@ -188,9 +136,6 @@ _shipwright_completions() {
                 ;;
             upgrade)
                 COMPREPLY=( $(compgen -W "--apply" -- "$cur") )
-                ;;
-            reaper)
-                COMPREPLY=( $(compgen -W "--watch" -- "$cur") )
                 ;;
             status)
                 COMPREPLY=( $(compgen -W "--json" -- "$cur") )

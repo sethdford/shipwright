@@ -221,7 +221,7 @@ function buildRoiPanelHtml(data: { models?: RoiRow[]; recommendations?: string[]
     `<span class="dim">A2A v1.0 · /a2a · /.well-known/agent-card.json</span></div>` +
     (rows
       ? `<table class="roi-table"><thead><tr><th>Model</th><th>Runs</th><th>Merge%</th><th>$/PR</th><th>Mut%</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table>`
-      : `<div class="dim">No model-attributed runs yet — run <code>shipwright roi</code>.</div>`) +
+      : `<div class="dim">No model-attributed runs yet.</div>`) +
     (recs ? `<ul class="roi-recs">${recs}</ul>` : "")
   );
 }

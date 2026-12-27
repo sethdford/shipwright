@@ -23,9 +23,8 @@ input. This page lists where the boundaries are and what enforces them.
 Every agent runs under the permission policy in `config/agent-permissions.json`, inside the Claude
 Code sandbox, and never receives `GH_TOKEN`/`GITHUB_TOKEN`, `bypassPermissions` or
 `--dangerously-skip-permissions`. GitHub side effects (push, PR, comment, label, merge) happen only
-in the trusted pipeline. Tournament builders get a subset of the policy's tools. The one MCP server the policy allows is
-the read-only repository model (`mcp__repomodel`), and it is attached only when the Shipwright CLI
-lives outside the agent's working tree, because MCP servers run outside the sandbox.
+in the trusted pipeline. Tournament builders get a subset of the policy's tools. The policy allows no MCP server, because MCP
+servers run outside the sandbox.
 
 The sandbox gives the agent's shell commands no network at all. On Linux it needs `bubblewrap` and
 `socat` (`sudo apt-get install -y bubblewrap socat`). Without them the agent refuses to start, and
@@ -67,8 +66,7 @@ in an HTML comment or invisible Unicode used to reach the model unseen. Now (`sc
   `shipwright:input-reviewed` (`SW_UNTRUSTED_REVIEWED_LABEL`) to let it through.
 
 The same treatment covers `sw-decompose` (a suspect issue is refused, because the answer becomes new
-issues), `shipwright triage --ai` (a suspect issue gets keyword triage only, so it cannot choose its own
-labels), the daemon's issue analysis, and the context bundle.
+issues), the daemon's issue analysis, and the context bundle.
 
 <Aside type="note">
 The gate is a tripwire, not the defense. The phrase list is deliberately narrow to keep false

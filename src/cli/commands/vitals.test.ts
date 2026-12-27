@@ -5,7 +5,6 @@ import { vitalsCommand } from "./vitals";
 
 function fakeObs(state: string | null = "current_stage: build\n"): ObservabilityPorts {
   return {
-    activity: {} as ObservabilityPorts["activity"],
     dora: {} as ObservabilityPorts["dora"],
     logs: {} as ObservabilityPorts["logs"],
     ps: {} as ObservabilityPorts["ps"],

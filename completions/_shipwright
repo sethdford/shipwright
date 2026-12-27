@@ -8,11 +8,10 @@ _shipwright() {
     local -a commands
     commands=(
         # Command groups
-        'agent:Agent management (recruit, swarm, standup, guild, oversight)'
-        'quality:Quality & review (code-review, security-audit, testgen, hygiene, validate)'
-        'observe:Observability (vitals, dora, retro, stream, activity, replay)'
-        'release:Release & deploy (release, release-manager, changelog, deploy, build)'
-        'intel:Intelligence (predict, intelligence, strategic, optimize)'
+        'quality:Quality & review (prove, redteam, mutate, eval, bench, hygiene)'
+        'observe:Observability (status, vitals, dora, logs, dashboard, replay, retro)'
+        'release:Release (release, build)'
+        'intel:Intelligence (model-route, cost, predict, strategic, optimize)'
         # Core workflow
         'init:Quick tmux setup — one command, no prompts'
         'setup:Guided setup — prerequisites, init, doctor'
@@ -20,10 +19,8 @@ _shipwright() {
         'status:Show dashboard of running teams and agents'
         'ps:Show running agent processes and status'
         'logs:View and search agent pane logs'
-        'templates:Manage team composition templates'
         'doctor:Validate your setup and check for issues'
         'cleanup:Clean up orphaned team sessions'
-        'reaper:Automatic pane cleanup when agents exit'
         'upgrade:Check for updates from the repo'
         'loop:Continuous agent loop — run until goal is achieved'
         'pipeline:Full delivery pipeline — idea to production'
@@ -36,138 +33,66 @@ _shipwright() {
         'db:SQLite persistence — events, runs, developers'
         'fix:Bulk fix — apply a fix across multiple repos'
         'dashboard:Fleet Command — real-time dashboard'
-        # Agent management (also accessible via agent group)
-        'swarm:Dynamic agent swarm management'
-        'recruit:Agent recruitment & talent management'
-        'standup:Automated daily standups for AI teams'
-        'guild:Knowledge guilds & cross-team learning'
-        'oversight:Quality oversight board'
-        'pm:Autonomous PM agent for team orchestration'
-        'team-stages:Multi-agent execution with roles'
-        'scale:Dynamic agent team scaling'
         # Quality (also accessible via quality group)
-        'code-review:Clean code & architecture analysis'
-        'security-audit:Comprehensive security auditing'
-        'testgen:Autonomous test generation & coverage'
         'hygiene:Repository organization & cleanup'
-        'adversarial:Red-team code review & edge case finding'
-        'simulation:Multi-persona developer simulation'
-        'architecture:Living architecture model & enforcement'
         # Observability (also accessible via observe group)
         'vitals:Pipeline vitals — real-time health scoring'
         'dora:DORA metrics dashboard with intelligence'
         'retro:Sprint retrospective engine'
-        'stream:Live terminal output streaming from panes'
-        'activity:Live agent activity stream'
         'replay:Pipeline run replay & timeline viewing'
         # Release (also accessible via release group)
-        'changelog:Automated release notes & migration guides'
-        'release-manager:Autonomous release pipeline'
         'review-rerun:SHA-deduped rerun comment writer'
         # Intelligence (also accessible via intel group)
-        'intelligence:Run intelligence engine analysis'
         'predict:Predictive risk assessment & anomaly detection'
         'strategic:Strategic intelligence agent'
         'optimize:Self-optimization based on DORA metrics'
-        'adaptive:Data-driven pipeline tuning'
         'regression:Regression detection pipeline'
         'model:Intelligent model routing & cost optimization'
-        'pipeline-composer:Dynamic pipeline composition'
         # Integrations
-        'jira:Jira ↔ GitHub bidirectional sync'
-        'linear:Linear ↔ GitHub bidirectional sync'
-        'tracker:Issue tracker — configure Linear/Jira'
-        'github:GitHub context — repo metadata'
         'github-app:GitHub App management & webhook receiver'
-        'checks:GitHub checks — CI check runs'
-        'ci:CI/CD workflow generation'
-        'deploys:Deployments — deployment history'
         'webhook:GitHub webhooks — instant processing'
         'auth:GitHub OAuth authentication'
         # Operations
-        'fleet-viz:Multi-repo fleet visualization'
-        'public-dashboard:Public real-time pipeline progress'
-        'mission-control:Terminal-based pipeline mission control'
         'connect:Team connect — sync local state'
         'remote:Remote machines — manage distributed workers'
         'launchd:Process supervision — auto-start on boot'
         'heartbeat:Agent heartbeat — write/check/list'
         'checkpoint:Checkpoints — save/restore agent state'
-        'autonomous:AI-building-AI master controller'
-        'tmux-pipeline:Spawn and manage pipelines in tmux'
         # Issue management
-        'triage:Intelligent issue labeling & prioritization'
         'decompose:Issue decomposer — analyze complexity'
         'pr:PR lifecycle — auto-review, merge'
-        # Data & learning
-        'instrument:Pipeline instrumentation & feedback loops'
-        'discovery:Cross-pipeline real-time learning'
-        'feedback:Production feedback loop'
-        'eventbus:Durable event bus for components'
-        'evidence:Machine-verifiable proof for deliveries'
-        'otel:OpenTelemetry observability'
-        'context:Context engine — gather context'
-        'trace:E2E traceability (Issue → Commit → PR → Deploy)'
         # Documentation
         'docs:Documentation keeper — auto-sync docs'
-        'docs-agent:Auto-sync README, wiki, API docs'
-        'doc-fleet:Documentation fleet orchestrator'
-        # Setup & maintenance
-        'incident:Autonomous incident detection & response'
-        'deps:Automated dependency update management'
-        'durable:Durable workflow engine for long-running ops'
-        'tmux:tmux health — doctor, install, fix'
-        'ux:Premium UX enhancement layer'
-        'widgets:Embeddable status widgets'
-        'e2e:Test suite registry & execution'
         # Meta
         'help:Show help message'
         'version:Show/bump/check version'
     )
 
-    local -a agent_cmds quality_cmds observe_cmds release_cmds intel_cmds
+    local -a quality_cmds observe_cmds release_cmds intel_cmds
     local -a pipeline_cmds daemon_cmds fleet_cmds memory_cmds cost_cmds
-    local -a templates_cmds worktree_cmds tracker_cmds heartbeat_cmds
+    local -a worktree_cmds heartbeat_cmds
     local -a checkpoint_cmds connect_cmds remote_cmds launchd_cmds
-    local -a dashboard_cmds github_cmds checks_cmds deploys_cmds docs_cmds
-    local -a tmux_cmds decompose_cmds pr_cmds db_cmds ci_cmds auth_cmds
-    local -a autonomous_cmds version_cmds jira_cmds linear_cmds
-    local -a eventbus_cmds evidence_cmds webhook_cmds
+    local -a dashboard_cmds docs_cmds
+    local -a decompose_cmds pr_cmds db_cmds auth_cmds
+    local -a version_cmds
+    local -a webhook_cmds
 
-    agent_cmds=(
-        'recruit:Agent recruitment & talent management'
-        'swarm:Dynamic agent swarm management'
-        'standup:Automated daily standups'
-        'guild:Knowledge guilds & cross-team learning'
-        'oversight:Quality oversight board'
-    )
     quality_cmds=(
-        'code-review:Clean code & architecture analysis'
-        'security-audit:Comprehensive security auditing'
-        'testgen:Autonomous test generation'
         'hygiene:Repository organization & cleanup'
-        'validate:Intelligent completion audits'
-        'gate:Quality gate enforcement'
     )
     observe_cmds=(
         'vitals:Pipeline vitals — real-time scoring'
         'dora:DORA metrics dashboard'
         'retro:Sprint retrospective engine'
-        'stream:Live terminal output streaming'
-        'activity:Live agent activity stream'
         'replay:Pipeline DVR — view past runs'
         'status:Team status dashboard'
     )
     release_cmds=(
         'release:Release train automation'
-        'release-manager:Autonomous release pipeline'
-        'changelog:Automated release notes'
-        'deploy:Deployments — deployment history'
         'build:Build release tarballs'
     )
     intel_cmds=(
         'predict:Predictive risk assessment'
-        'intelligence:Intelligence engine analysis'
         'strategic:Strategic intelligence agent'
         'optimize:Self-optimization based on DORA'
     )
@@ -216,20 +141,10 @@ _shipwright() {
         'check-budget:Check budget before starting'
         'remaining-budget:Check remaining daily budget'
     )
-    templates_cmds=(
-        'list:Browse team templates'
-        'show:Show template details'
-    )
     worktree_cmds=(
         'create:Create git worktree'
         'list:List active worktrees'
         'remove:Remove worktree'
-    )
-    tracker_cmds=(
-        'init:Initialize tracker'
-        'status:Show tracker status'
-        'sync:Sync issues'
-        'test:Run tracker test suite'
     )
     heartbeat_cmds=(
         'write:Write heartbeat'
@@ -267,34 +182,12 @@ _shipwright() {
         'stop:Stop dashboard'
         'status:Show dashboard status'
     )
-    github_cmds=(
-        'context:Show GitHub context'
-        'security:Show security alerts'
-        'blame:Show file ownership'
-    )
-    checks_cmds=(
-        'list:Show check runs'
-        'status:Show check status'
-        'test:Run checks test suite'
-    )
-    deploys_cmds=(
-        'list:Show deployment history'
-        'status:Show deployment status'
-        'test:Run deploys test suite'
-    )
     docs_cmds=(
         'check:Report stale sections'
         'sync:Regenerate stale sections'
         'wiki:Generate wiki pages'
         'report:Show freshness report'
         'test:Run docs test suite'
-    )
-    tmux_cmds=(
-        'doctor:Check Claude compat'
-        'install:Install TPM'
-        'fix:Auto-fix issues'
-        'reload:Reload config'
-        'test:Run tmux test suite'
     )
     decompose_cmds=(
         'analyze:Analyze complexity'
@@ -314,47 +207,16 @@ _shipwright() {
         'query:Run a query'
         'export:Export data'
     )
-    ci_cmds=(
-        'generate:Generate CI workflows'
-        'status:Show CI status'
-        'test:Run CI test suite'
-    )
     auth_cmds=(
         'login:Authenticate with GitHub'
         'logout:Revoke authentication'
         'status:Show auth status'
         'test:Run auth test suite'
     )
-    autonomous_cmds=(
-        'start:Start autonomous loop'
-        'status:Show autonomous status'
-        'test:Run autonomous test suite'
-    )
     version_cmds=(
         'show:Show current version'
         'bump:Bump version everywhere'
         'check:Verify version consistency'
-    )
-    jira_cmds=(
-        'sync:Sync Jira issues'
-        'status:Show Jira sync status'
-        'test:Run Jira test suite'
-    )
-    linear_cmds=(
-        'sync:Sync Linear issues'
-        'status:Show Linear sync status'
-        'test:Run Linear test suite'
-    )
-    eventbus_cmds=(
-        'emit:Emit an event'
-        'listen:Listen for events'
-        'status:Show bus status'
-        'test:Run eventbus test suite'
-    )
-    evidence_cmds=(
-        'capture:Capture evidence artifacts'
-        'verify:Verify evidence freshness'
-        'pre-pr:Run pre-PR evidence checks'
     )
     webhook_cmds=(
         'start:Start webhook receiver'
@@ -373,7 +235,6 @@ _shipwright() {
             ;;
         args)
             case "${words[1]}" in
-                agent)      _describe -t agent-cmds 'agent command' agent_cmds ;;
                 quality)    _describe -t quality-cmds 'quality command' quality_cmds ;;
                 observe)    _describe -t observe-cmds 'observe command' observe_cmds ;;
                 release)    _describe -t release-cmds 'release command' release_cmds ;;
@@ -386,9 +247,7 @@ _shipwright() {
                 fleet)      _describe -t fleet-cmds 'fleet command' fleet_cmds ;;
                 memory)     _describe -t memory-cmds 'memory command' memory_cmds ;;
                 cost)       _describe -t cost-cmds 'cost command' cost_cmds ;;
-                templates)  _describe -t templates-cmds 'templates command' templates_cmds ;;
                 worktree)   _describe -t worktree-cmds 'worktree command' worktree_cmds ;;
-                tracker)    _describe -t tracker-cmds 'tracker command' tracker_cmds ;;
                 heartbeat)  _describe -t heartbeat-cmds 'heartbeat command' heartbeat_cmds ;;
                 checkpoint) _describe -t checkpoint-cmds 'checkpoint command' checkpoint_cmds ;;
                 connect)
@@ -401,22 +260,12 @@ _shipwright() {
                     ;;
                 launchd)    _describe -t launchd-cmds 'launchd command' launchd_cmds ;;
                 dashboard)  _describe -t dashboard-cmds 'dashboard command' dashboard_cmds ;;
-                github)     _describe -t github-cmds 'github command' github_cmds ;;
-                checks)     _describe -t checks-cmds 'checks command' checks_cmds ;;
-                deploys)    _describe -t deploys-cmds 'deploys command' deploys_cmds ;;
                 docs)       _describe -t docs-cmds 'docs command' docs_cmds ;;
-                tmux)       _describe -t tmux-cmds 'tmux command' tmux_cmds ;;
                 decompose)  _describe -t decompose-cmds 'decompose command' decompose_cmds ;;
                 pr)         _describe -t pr-cmds 'pr command' pr_cmds ;;
                 db)         _describe -t db-cmds 'db command' db_cmds ;;
-                ci)         _describe -t ci-cmds 'ci command' ci_cmds ;;
                 auth)       _describe -t auth-cmds 'auth command' auth_cmds ;;
-                autonomous) _describe -t autonomous-cmds 'autonomous command' autonomous_cmds ;;
                 version)    _describe -t version-cmds 'version command' version_cmds ;;
-                jira)       _describe -t jira-cmds 'jira command' jira_cmds ;;
-                linear)     _describe -t linear-cmds 'linear command' linear_cmds ;;
-                eventbus)   _describe -t eventbus-cmds 'eventbus command' eventbus_cmds ;;
-                evidence)   _describe -t evidence-cmds 'evidence command' evidence_cmds ;;
                 webhook)    _describe -t webhook-cmds 'webhook command' webhook_cmds ;;
                 prep)
                     _arguments \
@@ -469,9 +318,6 @@ _shipwright() {
                     ;;
                 upgrade)
                     _arguments '--apply[Apply updates]'
-                    ;;
-                reaper)
-                    _arguments '--watch[Continuous watch mode]'
                     ;;
                 status)
                     _arguments '--json[JSON output]'

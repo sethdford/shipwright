@@ -79,10 +79,3 @@ export function rankFiles(
   for (let i = 0; i < ITERATIONS; i += 1) rank = step(rank, edges, teleport, nodes);
   return rank;
 }
-
-export function topRanked(
-  rank: ReadonlyMap<string, number>,
-  n: number,
-): readonly [string, number][] {
-  return [...rank.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n);
-}

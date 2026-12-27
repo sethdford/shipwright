@@ -24,37 +24,9 @@ async function runCli(args: readonly string[]) {
 }
 
 describe("a check with nothing to check does not pass (ADR-0045)", () => {
-  test.each([
-    "data verify",
-    "migrate verify",
-    "iac verify",
-    "ops verify",
-    "contract verify",
-    "protocol verify",
-    "zk verify",
-    "runtime attest",
-    "runtime watch --file query.ts",
-    "mesh verify-handoff",
-    "comply verify",
-    "supply-chain verify",
-    "data verify --file empty.json",
-    "contract verify --base empty.json --head empty.json",
-    "compose verify",
-    "compose verify --file empty.json",
-    "enclave verify-quote",
-    "autopilot verify",
-    "prove --cve query.ts",
-    "prove --cve",
-    "guard check --kind exec --target ls",
-  ])("%s", async (command) => {
+  test.each(["prove --cve query.ts", "prove --cve"])("%s", async (command) => {
     const { exitCode, output } = await runCli(command.split(" "));
     expect(exitCode).not.toBe(0);
     expect(output).not.toMatch(/\[PASS\]|PROVED \(|\[ALLOW\]/);
-  });
-
-  test("guard check denies a command that wipes the system", async () => {
-    const res = await runCli(["guard", "check", "--kind", "shell", "--target", "rm -rf /"]);
-    expect(res.exitCode).toBe(2);
-    expect(res.output).toContain("destructive-command");
   });
 });

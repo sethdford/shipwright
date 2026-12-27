@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Every run is told how long a change may be to merge without a person (150 lines in 6 files, tests included), and acceptance tests over 75 lines go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
@@ -17,6 +18,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
 - A template can judge a record that the project prints: `ledger`, `ai_app`, `shadow` and `locks`, with `evidence_cmd` (ADR-0088).
 - When a fault in Shipwright that stopped a run is fixed, the stopped issue runs again by itself, once for each fix. The run retro looks every three hours, and files nothing for a cause that is already fixed or that you closed as not planned (ADR-0091).
+
+### Removed
+- 72 commands that no run, workflow or dashboard page used, with the code only they needed: 71 stay. A removed command exits with 1 and says what to use instead. What a run checks does not change. The [full list](https://sethdford.github.io/shipwright/guides/removed-commands/) says why each one went (ADR-0090).
+- 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in five parts with three beside each other (`bun run factory --at-once 3`), and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.

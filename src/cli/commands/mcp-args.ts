@@ -20,12 +20,6 @@ export function needNumber(a: McpArgs, name: string): number {
   return v;
 }
 
-export function needObject<T extends object>(a: McpArgs, name: string): T {
-  const v = a[name];
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw missing(name, "object");
-  return v as T;
-}
-
 export function needList<T>(a: McpArgs, name: string): readonly T[] {
   const v = a[name];
   if (!Array.isArray(v) || v.length === 0) throw missing(name, "non-empty array");

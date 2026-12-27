@@ -14,25 +14,6 @@ export const STORY: Readonly<Record<Fact, number>> = {
 };
 
 const VIEWS: Readonly<Record<string, Partial<Record<Fact, RegExp>>>> = {
-  "mission-control show": {
-    running: /Active: (\d+)/,
-    waiting: /Waiting for you: (\d+)/,
-    shipped: /Completed: (\d+)/,
-    failed: /Failed: (\d+)/,
-  },
-  "otel metrics": {
-    runs: /^shipwright_pipelines_total (\d+)/m,
-    running: /^shipwright_active_pipelines (\d+)/m,
-    waiting: /^shipwright_waiting_pipelines (\d+)/m,
-  },
-  "otel report": {
-    runs: /Pipelines total: +(\d+)/,
-    running: /Active pipelines: +(\d+)/,
-    waiting: /Waiting for you: +(\d+)/,
-    shipped: /Completed \/ Failed: +(\d+)/,
-    failed: /Completed \/ Failed: +\d+ \/ (\d+)/,
-    spent: /Total cost \(USD\): +\$([\d.]+)/,
-  },
   "daemon status": { running: /Active Jobs \((\d+)/ },
   "daemon metrics": {
     runs: /Issues processed +(\d+)/,
@@ -42,13 +23,11 @@ const VIEWS: Readonly<Record<string, Partial<Record<Fact, RegExp>>>> = {
   "fleet metrics": { shipped: /TOTAL +\d+ +(\d+)/, failed: /TOTAL +\d+ +\d+ +(\d+)/ },
   "retro summary": { shipped: /"succeeded":(\d+)/, failed: /"failed":(\d+)/ },
   "optimize report": { shipped: /\((\d+) succeeded/ },
-  "activity stats": { runs: /Pipelines: (\d+)/ },
-  roi: { shipped: /(\d+) merged/, spent: /\$([\d.]+) spend/ },
   "cost show": { spent: /Total spend: +\$([\d.]+)/ },
   "budget status": { spent: /\$([\d.]+) spent today/ },
 };
 
-const LISTS = ["trace list", "replay list"];
+const LISTS = ["replay list"];
 const STATES: Partial<Record<Fact, string>> = {
   running: "running",
   waiting: "waiting",

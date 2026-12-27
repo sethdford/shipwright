@@ -18,7 +18,7 @@ export interface FactoryFeed {
   readonly memory?: MemoryView;
   /** What the router decided for each run, and how the run ended. The oldest first. */
   readonly routing?: readonly Record<string, unknown>[];
-  /** The merge verifier's model; null before `shipwright verify train`. */
+  /** The merge verifier's model; null when there is none. */
   readonly verifier_model?: unknown;
 }
 

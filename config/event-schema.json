@@ -53,20 +53,6 @@
         "round"
       ]
     },
-    "architecture.evolved": {
-      "required": [],
-      "optional": [
-        "repo_hash"
-      ]
-    },
-    "architecture.model_built": {
-      "required": [],
-      "optional": [
-        "layers",
-        "patterns",
-        "repo_hash"
-      ]
-    },
     "architecture.test": {
       "required": [],
       "optional": [
@@ -78,13 +64,6 @@
       "optional": [
         "issue",
         "violations"
-      ]
-    },
-    "architecture.violation": {
-      "required": [],
-      "optional": [
-        "pattern",
-        "severity"
       ]
     },
     "artifacts.persist_failed": {
@@ -232,110 +211,6 @@
       "required": [],
       "optional": [
         "version"
-      ]
-    },
-    "checks.annotate": {
-      "required": [],
-      "optional": [
-        "count",
-        "run_id"
-      ]
-    },
-    "checks.complete": {
-      "required": [],
-      "optional": [
-        "conclusion",
-        "run_id"
-      ]
-    },
-    "checks.create": {
-      "required": [],
-      "optional": [
-        "name",
-        "run_id",
-        "status"
-      ]
-    },
-    "checks.pipeline_start": {
-      "required": [],
-      "optional": [
-        "stages"
-      ]
-    },
-    "checks.update": {
-      "required": [],
-      "optional": [
-        "conclusion",
-        "run_id",
-        "status"
-      ]
-    },
-    "ci_badges_generated": {
-      "required": [],
-      "optional": [
-        "repo",
-        "workflow"
-      ]
-    },
-    "ci_cache_optimized": {
-      "required": [],
-      "optional": [
-        "workflow"
-      ]
-    },
-    "ci_matrix_generated": {
-      "required": [],
-      "optional": [
-        "bash_versions",
-        "node_versions",
-        "os"
-      ]
-    },
-    "ci_reusable_generated": {
-      "required": [],
-      "optional": [
-        "template"
-      ]
-    },
-    "ci_runners_listed": {
-      "required": [],
-      "optional": []
-    },
-    "ci_runners_recommended": {
-      "required": [],
-      "optional": []
-    },
-    "ci_secrets_audited": {
-      "required": [],
-      "optional": [
-        "secrets_found"
-      ]
-    },
-    "ci_secrets_checked": {
-      "required": [],
-      "optional": [
-        "owner"
-      ]
-    },
-    "ci_workflow_analyzed": {
-      "required": [],
-      "optional": [
-        "has_cache",
-        "jobs",
-        "steps"
-      ]
-    },
-    "ci_workflow_generated": {
-      "required": [],
-      "optional": [
-        "stages",
-        "workflow"
-      ]
-    },
-    "ci_workflow_validated": {
-      "required": [],
-      "optional": [
-        "file"
       ]
     },
     "code_review.autofix": {
@@ -1133,33 +1008,6 @@
         "type"
       ]
     },
-    "evidence.captured": {
-      "required": [],
-      "optional": [
-        "failed",
-        "passed",
-        "total",
-        "type"
-      ]
-    },
-    "evidence.missing": {
-      "required": [],
-      "optional": []
-    },
-    "evidence.quality_score": {
-      "required": [],
-      "optional": [
-        "score"
-      ]
-    },
-    "evidence.verified": {
-      "required": [],
-      "optional": [
-        "failed",
-        "result",
-        "total"
-      ]
-    },
     "feedback_auto_respond": {
       "required": [],
       "optional": [
@@ -1534,15 +1382,6 @@
       "required": [],
       "optional": []
     },
-    "intelligence.analysis": {
-      "required": [
-        "analysis_type"
-      ],
-      "optional": [
-        "result",
-        "cache_hit"
-      ]
-    },
     "intelligence.backtrack": {
       "required": [],
       "optional": []
@@ -1554,12 +1393,6 @@
     "intelligence.budget_cap": {
       "required": [],
       "optional": []
-    },
-    "intelligence.cache_hit": {
-      "required": [],
-      "optional": [
-        "cache_key"
-      ]
     },
     "intelligence.cache_ttl_adjusted": {
       "required": [],
@@ -1583,15 +1416,6 @@
     "intelligence.estimate_iterations": {
       "required": [],
       "optional": []
-    },
-    "intelligence.model": {
-      "required": [],
-      "optional": [
-        "complexity",
-        "model",
-        "source",
-        "stage"
-      ]
     },
     "intelligence.model_ab": {
       "required": [],
@@ -1854,13 +1678,6 @@
         "threshold_days"
       ]
     },
-    "memory.decision": {
-      "required": [],
-      "optional": [
-        "summary",
-        "type"
-      ]
-    },
     "memory.error_log_processed": {
       "required": [],
       "optional": [
@@ -1871,13 +1688,6 @@
       "required": [],
       "optional": [
         "repo"
-      ]
-    },
-    "memory.failure": {
-      "required": [],
-      "optional": [
-        "pattern",
-        "stage"
       ]
     },
     "memory.fix_outcome": {
@@ -3317,15 +3127,6 @@
         "provider"
       ]
     },
-    "tracker.notify": {
-      "required": [],
-      "optional": [
-        "event",
-        "github_issue",
-        "issue",
-        "provider"
-      ]
-    },
     "trust.attested": {
       "required": [],
       "optional": [
@@ -3333,47 +3134,6 @@
         "by",
         "commit",
         "keyid"
-      ]
-    },
-    "triage_analyzed": {
-      "required": [],
-      "optional": [
-        "complexity",
-        "issue",
-        "risk",
-        "type"
-      ]
-    },
-    "triage_batch_complete": {
-      "required": [],
-      "optional": [
-        "issue_count"
-      ]
-    },
-    "triage_labeled": {
-      "required": [],
-      "optional": [
-        "issue",
-        "label_count"
-      ]
-    },
-    "triage_prioritized": {
-      "required": [],
-      "optional": [
-        "issue_count"
-      ]
-    },
-    "triage_report_generated": {
-      "required": [],
-      "optional": []
-    },
-    "triage_team_recommended": {
-      "required": [],
-      "optional": [
-        "agents",
-        "issue",
-        "source",
-        "template"
       ]
     },
     "type": {

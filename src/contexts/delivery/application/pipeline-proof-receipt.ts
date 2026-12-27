@@ -1,9 +1,10 @@
 /** Builds the proof receipt of a pipeline run from the results of its stages (F2). */
-import { buildTranscriptMerkleTree, type TranscriptLeaf } from "../domain/merge-train";
+
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { auditDiffIntegrity, ProofMergeRisk, ProofReceipt } from "../domain/proof-receipt";
 import { stageModel } from "../domain/stage-settings";
 import type { AgentRoleName, planTeam } from "../domain/team-planner";
+import { buildTranscriptMerkleTree, type TranscriptLeaf } from "../domain/transcript-tree";
 import type { StageContext } from "./pipeline-stage-intake";
 import { evaluatePipelineV6Governance } from "./pipeline-stage-v6";
 

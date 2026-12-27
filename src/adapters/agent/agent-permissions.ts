@@ -29,8 +29,6 @@ export const AGENT_ALLOWED_TOOLS: readonly string[] = [
   "Read",
   "Glob",
   "Grep",
-  // The read-only repository world model server (ADR-0016).
-  "mcp__repomodel",
   "Edit(./**)",
   "Bash(git status)",
   "Bash(git status *)",

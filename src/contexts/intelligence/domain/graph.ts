@@ -95,22 +95,3 @@ export function buildGraph(model: RepoModel): RepoGraph {
   const { refEdges, referrers } = indexRefs(model.files, defs);
   return { model, byPath, defs, imports, importers, refEdges, referrers };
 }
-
-/** Definitions of a name; `Class.method` narrows to methods of that container. */
-export function findDefs(graph: RepoGraph, query: string): readonly SymbolRef[] {
-  const dot = query.lastIndexOf(".");
-  if (dot > 0) {
-    const container = query.slice(0, dot);
-    return (graph.defs.get(query.slice(dot + 1)) ?? []).filter(
-      (d) => d.symbol.container === container,
-    );
-  }
-  return graph.defs.get(query) ?? [];
-}
-
-/** The innermost definition that contains a line: the last symbol at or above it. */
-export function enclosingSymbol(file: FileEntry, line: number): SymbolDef | undefined {
-  let best: SymbolDef | undefined;
-  for (const s of file.symbols) if (s.line <= line) best = s;
-  return best;
-}

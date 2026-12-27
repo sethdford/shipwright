@@ -149,7 +149,7 @@ function buildOtelSummary(home: string): FrontierControlSummary["otel"] {
   const first = errors[0];
   const sampleTestSnippet = first
     ? `test("OTel regression: ${first.service ?? "service"}", () => {\n  expect(${JSON.stringify(first.errorMessage ?? "500 error")}).not.toBe("");\n});`
-    : "No failed spans recorded. Run `shipwright otel-compile --input spans.json` to add some.";
+    : "No failed spans recorded. Send them to POST /api/otlp/v1/traces.";
   return {
     totalSpans: spans.length,
     errorSpans: errors.length,
