@@ -1,16 +1,16 @@
 # Merge record
 
-Of 35 issues Shipwright tried in this repository since 2026-11-26, 5 merged with no help.
-Made from public GitHub data on 2026-12-27 09:24 UTC. 1 issue(s) running now are not counted yet.
+Of 37 issues Shipwright tried in this repository since 2026-11-26, 5 merged with no help.
+Made from public GitHub data on 2026-12-27 10:24 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 35 | 5 | 14% (6 to 29%) | 15 | 2 | 13 |
-| Last 30 days | 34 | 5 | 15% (6 to 30%) | 15 | 2 | 12 |
-| Last 7 days | 26 | 4 | 15% (6 to 34%) | 14 | 2 | 6 |
+| All | 37 | 5 | 14% (6 to 28%) | 15 | 4 | 13 |
+| Last 30 days | 36 | 5 | 14% (6 to 29%) | 15 | 4 | 12 |
+| Last 7 days | 28 | 4 | 14% (6 to 31%) | 14 | 4 | 6 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 2 | 1 | 50% (9 to 91%) | 0 | 1 | 0 |
+| Fresh set, picked from December 26, 2026 | 3 | 1 | 33% (6 to 79%) | 0 | 2 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -19,13 +19,14 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The run stopped at the build stage | 8 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The change is over the size limit | 3 |
+| The mutation score was too low for the merge rule | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | The change touches a high-risk file | 2 |
-| The mutation score was too low for the merge rule | 2 |
 | The PR changed after its review (a fix round) | 2 |
 | an agent resolved a conflict with main in this change | 1 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
+| the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | 1 |
 | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | 1 |
 | The run failed before an agent started | 1 |
 | The run stopped at the pr stage (opening the pull request) | 1 |
@@ -34,7 +35,9 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9400](https://github.com/sethdford/shipwright/issues/9400) checkpoint: a stage name with ../ writes outside the checkpoint folder (fresh set) | 2026-12-27 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52087449350) | 1 |  |
+| [#9401](https://github.com/sethdford/shipwright/issues/9401) checkpoint expire: a negative --hours deletes every checkpoint (fresh set) | 2026-12-27 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52094144862) | 1 |  |
+| [#9422](https://github.com/sethdford/shipwright/issues/9422) retro: build stops runs: already done: the goal is already met on the base, so there is nothing to cha... | 2026-12-27 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | [#9425](https://github.com/sethdford/shipwright/pull/9425) | [1](https://github.com/sethdford/shipwright/actions/runs/52089071468) | 19 | $4.41 |
+| [#9400](https://github.com/sethdford/shipwright/issues/9400) checkpoint: a stage name with ../ writes outside the checkpoint folder (fresh set) | 2026-12-27 | Opened a PR; not merged | The mutation score was too low for the merge rule | [#9424](https://github.com/sethdford/shipwright/pull/9424) | [1](https://github.com/sethdford/shipwright/actions/runs/52087449350) | 25 | $2.99 |
 | [#9399](https://github.com/sethdford/shipwright/issues/9399) checkpoint save: an --iteration that isn't a whole number is saved as something else (fresh set) | 2026-12-27 | Opened a PR; not merged | The mutation score was too low for the merge rule | [#9421](https://github.com/sethdford/shipwright/pull/9421) | [1](https://github.com/sethdford/shipwright/actions/runs/52081200317) | 26 | $2.58 |
 | [#9398](https://github.com/sethdford/shipwright/issues/9398) checkpoint save: --tests-passing false saves the tests as passing (fresh set) | 2026-12-27 | Merged with no help |  | [#9419](https://github.com/sethdford/shipwright/pull/9419) | [1](https://github.com/sethdford/shipwright/actions/runs/52076010730) | 20 | $2.37 |
 | [#9396](https://github.com/sethdford/shipwright/issues/9396) retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open | 2026-12-27 | Stopped | The run stopped at the build stage |  | [2](https://github.com/sethdford/shipwright/actions/runs/52080569376) | 17 | $6.11 |

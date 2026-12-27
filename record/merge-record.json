@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T09:24:41.370Z",
+  "generatedAt": "2026-12-27T10:24:12.938Z",
   "running": 1,
   "all": {
-    "tried": 35,
+    "tried": 37,
     "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
-    "prOpen": 2,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 13,
+    "ratePercent": 14,
+    "intervalPercent": [
+      6,
+      28
+    ]
+  },
+  "last30Days": {
+    "tried": 36,
+    "mergedAlone": 5,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 15,
+    "prOpen": 4,
+    "declined": 0,
+    "stopped": 12,
     "ratePercent": 14,
     "intervalPercent": [
       6,
       29
     ]
   },
-  "last30Days": {
-    "tried": 34,
-    "mergedAlone": 5,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 15,
-    "prOpen": 2,
-    "declined": 0,
-    "stopped": 12,
-    "ratePercent": 15,
-    "intervalPercent": [
-      6,
-      30
-    ]
-  },
   "last7Days": {
-    "tried": 26,
+    "tried": 28,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 14,
-    "prOpen": 2,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 6,
-    "ratePercent": 15,
+    "ratePercent": 14,
     "intervalPercent": [
       6,
-      34
+      31
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 2,
+    "tried": 3,
     "mergedAlone": 1,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 50,
+    "ratePercent": 33,
     "intervalPercent": [
-      9,
-      91
+      6,
+      79
     ]
   },
   "reasons": [
@@ -106,6 +106,14 @@
       ]
     },
     {
+      "why": "The mutation score was too low for the merge rule",
+      "issues": [
+        9400,
+        9399,
+        9236
+      ]
+    },
+    {
       "why": "The run stopped at the steward stage (getting the pull request's checks green)",
       "issues": [
         357,
@@ -118,13 +126,6 @@
       "issues": [
         9247,
         9277
-      ]
-    },
-    {
-      "why": "The mutation score was too low for the merge rule",
-      "issues": [
-        9399,
-        9236
       ]
     },
     {
@@ -153,6 +154,12 @@
       ]
     },
     {
+      "why": "the review questions a locked acceptance test: [Gap] A build loop that prints  ✓ ALREADY_DONE accepted on iteration 1: <evidence>  with no branch changes must",
+      "issues": [
+        9422
+      ]
+    },
+    {
       "why": "the review questions a locked acceptance test: Locked test** ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err",
       "issues": [
         9248
@@ -173,20 +180,52 @@
   ],
   "issues": [
     {
-      "issue": 9400,
-      "title": "checkpoint: a stage name with ../ writes outside the checkpoint folder",
+      "issue": 9401,
+      "title": "checkpoint expire: a negative --hours deletes every checkpoint",
       "group": "main",
       "fresh": true,
       "outcome": "running",
       "why": "",
       "pr": null,
+      "firstRunAt": "2026-12-27T10:21:14Z",
+      "runIds": [
+        52094144862
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9422,
+      "title": "retro: build stops runs: already done: the goal is already met on the base, so there is nothing to cha...",
+      "group": "main",
+      "fresh": false,
+      "outcome": "pr_open",
+      "why": "the review questions a locked acceptance test: [Gap] A build loop that prints  ✓ ALREADY_DONE accepted on iteration 1: <evidence>  with no branch changes must",
+      "pr": 9425,
+      "firstRunAt": "2026-12-27T09:36:23Z",
+      "runIds": [
+        52089071468
+      ],
+      "handRestarts": 0,
+      "runMinutes": 19,
+      "costUsd": 4.41
+    },
+    {
+      "issue": 9400,
+      "title": "checkpoint: a stage name with ../ writes outside the checkpoint folder",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The mutation score was too low for the merge rule",
+      "pr": 9424,
       "firstRunAt": "2026-12-27T09:22:05Z",
       "runIds": [
         52087449350
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 25,
+      "costUsd": 2.99
     },
     {
       "issue": 9399,
