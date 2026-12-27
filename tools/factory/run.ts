@@ -1,6 +1,6 @@
 import { collect, livePipelines, readJournal, stageCosts, watchPipelines } from "./evidence";
 import { hiddenFailures, tooManyMissed } from "./hidden-tests";
-import { allOf, takeCount, takePart } from "./part";
+import { allOf, slowFirst, takeCount, takePart } from "./part";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
 import { createWorld, hasModelSignIn, type World } from "./world";
@@ -155,9 +155,10 @@ if (import.meta.main) {
     console.error(`Unknown scenario ${unknown}. Known: ${SCENARIOS.map((s) => s.name).join(", ")}`);
     process.exit(2);
   }
-  const chosen = SCENARIOS.filter((s) =>
+  const asked = SCENARIOS.filter((s) =>
     names.length === 0 ? !(s.openBug || s.live) : names.includes(s.name),
-  ).filter(part);
+  );
+  const chosen = slowFirst(asked).filter(part);
   if (names.length === 0) {
     for (const s of SCENARIOS) if (s.openBug) console.log(`○ ${s.name}: not run, ${s.openBug}`);
   }

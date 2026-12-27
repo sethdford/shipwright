@@ -84,6 +84,8 @@ export interface Scenario {
   /** What starts and stops the work, when it is not `daemon start` itself. */
   readonly commands?: { readonly start: readonly string[]; readonly stop: readonly string[] };
   readonly deadlineS: number;
+  /** Takes over two minutes: it starts first, so that no machine ends with it running alone. */
+  readonly slow?: boolean;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
   /** Uses the real model and costs money: it runs only when it is named. */
@@ -286,6 +288,7 @@ export const SCENARIOS: readonly Scenario[] = [
     over: allSettled,
     crashWhen: building,
     deadlineS: 420,
+    slow: true,
   },
   {
     name: "old-failure",
@@ -310,6 +313,7 @@ export const SCENARIOS: readonly Scenario[] = [
     over: noneInProgress,
     crashWhen: building,
     deadlineS: 420,
+    slow: true,
   },
   {
     name: "person-approves",

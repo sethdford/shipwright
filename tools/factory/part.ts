@@ -11,6 +11,11 @@ export function takePart(args: readonly string[]) {
   };
 }
 
+/** The slow ones first, the others in the order of the list. */
+export function slowFirst<T extends { readonly slow?: boolean }>(items: readonly T[]): T[] {
+  return items.toSorted((a, b) => Number(b.slow ?? false) - Number(a.slow ?? false));
+}
+
 /** `--at-once 3`: how many may run beside each other. Without the option, one. */
 export function takeCount(args: readonly string[], option: string) {
   const at = args.indexOf(option);
