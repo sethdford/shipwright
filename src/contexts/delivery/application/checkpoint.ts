@@ -4,6 +4,7 @@
  */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { parseFlag, unsafeStageArg } from "../domain/stage-arg";
 import { readTestsPassing } from "../domain/tests-passing-arg";
 
 export interface CheckpointIO {
@@ -28,15 +29,6 @@ const HELP_TEXT = [
   "  save-context     Capture Claude resume context from SW_LOOP_* env vars (--stage)",
   "  restore-context  Emit shell exports for RESTORED_* and SW_LOOP_* (--stage)",
 ].join("\n");
-
-function parseFlag(args: readonly string[], name: string): string | undefined {
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === name && args[i + 1] !== undefined) return args[i + 1];
-    if (a.startsWith(`${name}=`)) return a.slice(name.length + 1);
-  }
-  return undefined;
-}
 
 function cpPath(ws: WorkspaceStore, stage: string): string {
   return `${ws.cwd}/${CHECKPOINT_DIR}/${stage}-checkpoint.json`;
@@ -284,6 +276,11 @@ export async function runCheckpoint(
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {
     io.out(HELP_TEXT);
     return 0;
+  }
+  const unsafe = unsafeStageArg(cmd, rest);
+  if (unsafe !== undefined) {
+    io.err(`Invalid --stage name: "${unsafe}" (use letters, digits, - and _)`);
+    return 1;
   }
   if (cmd === "save") return handleSave(rest, ws, io, new Date(nowMs).toISOString());
   if (cmd === "restore") return handleRestore(rest, ws, io);
