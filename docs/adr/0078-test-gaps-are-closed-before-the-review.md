@@ -35,6 +35,7 @@ Weak tests are normal for agents. In TestSuiteBench (arXiv 2610.13065) Opus 5 wr
   to catch them, and no longer that they happened to. The prompt forbids tests that read the source text, but no
   check enforces it. A second set of wrong versions, kept from the agent, would measure this independently.
 - A wrong version that behaves like the code can't be caught. The agent may say so, and that excuses nothing.
+  Only one that is the same program without its types and comments is left out from the start (ADR-0047).
 - A run takes longer: up to 21 more runs of the suite before the round, and about as many to check it.
 - `bun run factory test-gap` plays the whole story with a scripted model. On main before this change the same run
   waits for a person with a score of 0%.

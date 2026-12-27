@@ -87,6 +87,7 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
     root: string,
     lockPath: string,
     timeoutMs: number,
+    also: readonly string[] = [],
   ): Promise<Result<LockedTestsResult, AdapterError>> {
     const bun = this.env.SW_BUN || "bun";
     const cli = this.env.SW_TS_CLI || join(this.libDir, "..", "..", "src", "cli.ts");
@@ -103,6 +104,7 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
         root,
         "--timeout",
         perFile,
+        ...(also.length > 0 ? ["--also", JSON.stringify(also)] : []),
       ],
       cwd: root,
       env: { ...this.env, NO_COLOR: "1" },
@@ -115,6 +117,17 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
     }
     const why = (r.stderr.trim() || r.stdout.trim()).slice(-500);
     return err({ kind: "failed", message: `acceptance verify-green exited ${r.exitCode}: ${why}` });
+  }
+
+  sameProgram(file: string, one: string, other: string): boolean {
+    const loader = /\.[cm]?([jt]sx?)$/.exec(file)?.[1] as "ts" | "tsx" | "js" | "jsx" | undefined;
+    if (!loader) return false;
+    try {
+      const strip = new Bun.Transpiler({ loader });
+      return strip.transformSync(one) === strip.transformSync(other);
+    } catch {
+      return false; // a wrong version may not even parse
+    }
   }
 
   private async run(
