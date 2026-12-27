@@ -174,19 +174,20 @@ assert_eq "AC-3: the check was tried" "yes" "$([[ -f "$FAKE/rules-calls.log" ]] 
 assert_eq "AC-3: one lock" "1" "$(count_calls lock)"
 
 echo ""
-echo -e "${DIM}  a piece of a split issue: long tests go back, but are better than none (ADR-0064)${RESET}"
+echo -e "${DIM}  long tests go back once, but are better than none (ADR-0064)${RESET}"
 reset_fakes
 printf 'LONG\nGOOD\n' > "$FAKE/answers"
 rc=0; SW_ACCEPTANCE_MAX_LINES=5 acceptance_generate "bash run-tests.sh" || rc=$?
 assert_eq "size: locked" "0" "$rc"
 assert_eq "size: the writer was asked twice" "2" "$(grep -c 'Add a feature' "$FAKE/prompts.log" || true)"
+assert_contains "size: the first prompt names the limit" "$(cat "$FAKE/prompts.log")" "within 5 lines"
 assert_contains "size: the writer hears both numbers" "$(cat "$FAKE/last-prompt.txt")" "have 9 lines; at most 5"
 assert_eq "size: the short test was locked" "2" "$(git -C "$REPO" show HEAD:tests/feature.test.sh | wc -l | tr -d ' ')"
 
 reset_fakes
-printf 'LONG\nLONG\nLONG\n' > "$FAKE/answers"
+printf 'LONG\nLONG\nGOOD\n' > "$FAKE/answers"
 rc=0; SW_ACCEPTANCE_MAX_LINES=5 acceptance_generate "bash run-tests.sh" || rc=$?
-assert_eq "size: a long test is locked on the last attempt" "0 1" "$rc $(count_calls lock)"
+assert_eq "size: a test that stays long is locked on the second attempt" "0 1 2" "$rc $(count_calls lock) $(grep -c 'Add a feature' "$FAKE/prompts.log" || true)"
 
 reset_fakes
 printf 'LONG\n' > "$FAKE/answers"

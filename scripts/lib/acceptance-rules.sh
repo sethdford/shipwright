@@ -7,19 +7,29 @@
 _ACCEPTANCE_RULES_LOADED=1
 
 # _acceptance_size_check MANIFEST — returns 1 and prints why when the test files together are longer than
-# SW_ACCEPTANCE_MAX_LINES (set for a piece of a split issue, ADR-0064). Unset or 0: no limit.
+# SW_ACCEPTANCE_MAX_LINES (ADR-0064). Unset or 0: no limit. It asks once: tests that are long a second
+# time need the room, and the attempts that are left are for the other checks.
 _acceptance_size_check() {
     local manifest="$1" max="${SW_ACCEPTANCE_MAX_LINES:-0}" total=0 n p
-    [[ "$max" =~ ^[1-9][0-9]*$ ]] || return 0
+    [[ "$max" =~ ^[1-9][0-9]*$ && -z "${size_asked:-}" ]] || return 0
     while IFS= read -r p; do
         [[ -z "$p" || "$p" == /* || "$p" == -* || "$p" == *..* || ! -f "$PROJECT_ROOT/$p" ]] && continue
         n=$(wc -l < "$PROJECT_ROOT/$p")
         total=$((total + n))
     done < <(jq -r '.tests[]?.path // empty' "$manifest" 2>/dev/null || true)
     [[ "$total" -le "$max" ]] && return 0
+    size_asked=1 # local to acceptance_generate
     echo "✗ the test files have ${total} lines; at most ${max} leave room for the change itself."
     echo "  Cover the same criteria in fewer lines: one table of cases, one short helper, no repeated setup."
     return 1
+}
+
+# acceptance_size_note — the length limit, for the writer's prompt.
+acceptance_size_note() {
+    [[ "${SW_ACCEPTANCE_MAX_LINES:-0}" =~ ^[1-9][0-9]*$ ]] || return 0
+    printf '\n%s\n%s\n%s' "6. Keep all test files together within ${SW_ACCEPTANCE_MAX_LINES} lines, so that the whole change can stay small:" \
+        "   one table of cases instead of a test for each case, one short helper, no repeated setup." \
+        "   Only when the criteria cannot be covered in that, use more. Never leave a criterion out."
 }
 
 # _acceptance_rules_check MANIFEST — runs SW_ACCEPTANCE_RULES_CMD (found by the pipeline in the trusted
