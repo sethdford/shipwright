@@ -105,7 +105,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0089](0089-a-retry-goes-on-where-the-run-stopped.md) | A retry after the pull request goes on with that run, on a new machine and with the Shipwright of today; auto-retry names the cause that the pipeline gave | accepted | Delivery, Platform |
 | [0090](0090-half-the-commands-and-the-same-results.md)     | Commands that no run uses are removed                                                                                                                                    | accepted | Platform          |
 | [0091](0091-a-fixed-fault-restarts-what-it-stopped.md) | A fault in Shipwright that stopped a run and is fixed starts that run again, once for each fix, and the retro looks every three hours | accepted | Learning, Platform |
-| [0092](0092-what-a-small-issue-does-not-wait-for.md) | A small issue gets no design, the adversarial round asks its question beside the review, and the factory check shares its work evenly | accepted | Delivery, Platform |
+| [0092](0092-what-a-small-issue-does-not-wait-for.md) | A small issue gets no design, the adversarial round asks its question beside the review, the same commit is measured once, and the factory check shares its work evenly | accepted | Delivery, Platform |
 
 ## How the records fit together
 

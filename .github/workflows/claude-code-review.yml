@@ -29,8 +29,12 @@ jobs:
     # action fails at the installation-token step ~12s in. That is what made this
     # a permanently-red check on every dependabot PR (#583, #635, #636). Lockfile
     # bumps do not need an AI review pass, so skip rather than paper over it.
+    #
+    # A pull request that a Shipwright run opened (`feat/issue-*`) was reviewed in the run, by a reviewer and an agent
+    # that looks for faults. Its steward waited 6 minutes for this job, which posts nothing (ADR-0092).
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !startsWith(github.event.pull_request.head.ref, 'feat/issue-') &&
       github.event.pull_request.head.repo.full_name == github.repository
 
     permissions:

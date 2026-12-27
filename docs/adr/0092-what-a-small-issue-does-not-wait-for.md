@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-12-27
-Extends: [ADR-0053](0053-adversarial-rounds-block-only-with-a-failing-test.md), [ADR-0060](0060-the-router-sizes-the-team.md)
+Extends: [ADR-0047](0047-merge-follows-the-proved-rule.md), [ADR-0053](0053-adversarial-rounds-block-only-with-a-failing-test.md), [ADR-0060](0060-the-router-sizes-the-team.md)
 
 ## Context
 
@@ -15,6 +15,12 @@ took 25 minutes. The build was three of them. The rest was waiting:
 - 38 seconds for the reviewer, and then 38 seconds for the agent that looks for faults. Both only read the same
   commit.
 
+The next run, of issue 9398, took 20 minutes with faster checks, and showed two more:
+
+- 80 seconds in the merge stage for mutation tests that the test stage had run on the same commit.
+- 6 minutes for `claude-review`, by then the slowest check. It may only read, its output is hidden, and it left no
+  comment or review on any of the last 40 pull requests. The run had already had its own review.
+
 ## Decision
 
 1. **An issue that the router sizes as `xs` or `s` gets no design.** The plan stays, because its definition of done
@@ -25,12 +31,17 @@ took 25 minutes. The build was three of them. The rest was waiting:
    test that fails, and that a second look finds fair, sends the change back.
 3. **The checks share their work evenly.** The factory runs in six parts that start with the scenarios of over two
    minutes, and the run that moves to another machine has a machine of its own.
-4. **No check is dropped.** The assurance gate and the diff audit still come before the push.
+4. **The merge rule takes the mutation score of the test stage** when the same process measured the same commit,
+   diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes
+   only what the pipeline measured itself (ADR-0047). A run that goes on elsewhere measures again.
+5. **`claude-review` does not run on pull requests that a run opened** (`feat/issue-*`).
+6. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
 - When the review refuses a change, the question was asked for nothing: at most $2, and usually far less. When
   the review adds tests, it is asked twice.
 - Two calls can now be under way when the daily budget runs out, so a run can go over it by both.
-- By the times above, this and the faster checks of the same day leave about eleven minutes for issue 9248.
+- By the times above, issue 9398 would take about 15 minutes, and issue 9248, whose build was shorter, about 11.
   Real runs have to show it, and a build that needs more than one round still takes longer.
+- A person who names a branch `feat/issue-*` gets no `claude-review` either.
