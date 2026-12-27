@@ -36,6 +36,8 @@ and that Shipwright was not tuned on.
   - A formatter that touches the whole repository made files outside the change dirty. They are put back.
   - Tests in a copy of a Python project loaded the original code through an editable install.
   - Test files that could not even start on the base counted as failures of the change.
+  - The loop ran the base's tests together with the new acceptance test. In Rust that does not compile there, so no test
+    ran and every old failure looked new. The base also had less time than the change, and was built again each round.
   - An acceptance test in Go or Java ran with every other test of its package, and was judged by their output.
   - Maven and Gradle projects had no test command. What stops a module or the whole build is now named, and forgiven
     only when the base stops for the same reason. A passed Gradle test counts also when only its coverage report fails.

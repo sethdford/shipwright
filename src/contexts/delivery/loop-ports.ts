@@ -29,7 +29,13 @@ export interface LoopGitPort {
   commitCount(cwd: string, sinceSha: string): Promise<number>;
   autoCommit(cwd: string, message: string): Promise<Result<boolean, AdapterError>>;
   changedFileHashes?(cwd: string, base?: string): Promise<Readonly<Record<string, string>>>;
-  runBaseTests?(cwd: string, baseSha: string, command: string): Promise<string | null>;
+  /** The base's own tests: `lockedTests` go back to how they were before this run wrote them. */
+  runBaseTests?(
+    cwd: string,
+    baseSha: string,
+    command: string,
+    lockedTests?: readonly string[],
+  ): Promise<string | null>;
 }
 
 export interface DailyBudgetStatus {
