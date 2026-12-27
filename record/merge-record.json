@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T10:24:12.938Z",
-  "running": 1,
+  "generatedAt": "2026-12-27T11:24:13.957Z",
+  "running": 0,
   "all": {
-    "tried": 37,
-    "mergedAlone": 5,
+    "tried": 38,
+    "mergedAlone": 6,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 4,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 14,
+    "ratePercent": 16,
     "intervalPercent": [
-      6,
-      28
+      7,
+      30
     ]
   },
   "last30Days": {
-    "tried": 36,
-    "mergedAlone": 5,
+    "tried": 37,
+    "mergedAlone": 6,
     "mergedAfterRestart": 0,
     "mergedByPerson": 15,
     "prOpen": 4,
     "declined": 0,
     "stopped": 12,
-    "ratePercent": 14,
+    "ratePercent": 16,
     "intervalPercent": [
-      6,
-      29
+      8,
+      31
     ]
   },
   "last7Days": {
-    "tried": 28,
-    "mergedAlone": 4,
+    "tried": 29,
+    "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 14,
     "prOpen": 4,
     "declined": 0,
     "stopped": 6,
-    "ratePercent": 14,
+    "ratePercent": 17,
     "intervalPercent": [
-      6,
-      31
+      8,
+      35
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 3,
-    "mergedAlone": 1,
+    "tried": 4,
+    "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
     "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 33,
+    "ratePercent": 50,
     "intervalPercent": [
-      6,
-      79
+      15,
+      85
     ]
   },
   "reasons": [
@@ -184,16 +184,16 @@
       "title": "checkpoint expire: a negative --hours deletes every checkpoint",
       "group": "main",
       "fresh": true,
-      "outcome": "running",
+      "outcome": "merged_alone",
       "why": "",
-      "pr": null,
+      "pr": 9426,
       "firstRunAt": "2026-12-27T10:21:14Z",
       "runIds": [
         52094144862
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 21,
+      "costUsd": 2.64
     },
     {
       "issue": 9422,
