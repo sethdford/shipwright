@@ -94,6 +94,7 @@ export type {
   PullRecord,
   Scorecard,
 } from "./domain/scorecard";
+export { compileBpfToZ3Smt2, parseBpfDump, parseSandboxSelfTestOutput } from "./domain/seccomp-bpf";
 export * from "./domain/shadow-equiv";
 export * from "./domain/spec-lock";
 export { extractFunctionSpecs } from "./domain/spec-synth-ast";

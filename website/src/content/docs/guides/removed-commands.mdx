@@ -21,6 +21,8 @@ A script that calls a removed command stops with exit code 1 and a message that 
 | `evolve-harness`, `harness`, `otel-compile`, `rules`, `self-play` | Nothing. They were experiments |
 | `architecture`, `canary`, `ci`, `deploy`, `github`, `hello`, `repomodel`, `stall-detector`, `tracker` | Nothing |
 
+`guard sandbox` moved: `shipwright prove sandbox` checks the Linux sandbox. It no longer runs a program of yours in it.
+
 ## Why
 
 Every command costs upkeep: tests, docs and checks on every change. So each one had to show that something uses it.

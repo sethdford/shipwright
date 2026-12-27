@@ -39,6 +39,7 @@ checks, tests, tour and scorecard as the commands that deliver work. Whether the
 - A script that calls a removed command stops with exit code 1 and a message. Version 20 still has all of them.
 - `verify train` is gone, so nothing fits the merge verifier (ADR-0012) again. It uses the model saved in the state
   folder, or its starting values.
+- `prove attest` seals an answer about the Linux sandbox, so that check stays as `prove sandbox`. It was `guard sandbox`.
 - Prompts keep their brief from the repository model (ADR-0016). Its own MCP server is gone; no run had started it since
   the pipeline moved to TypeScript, and the agent policy no longer allows it.
 - The MCP server offers 8 tools, `demo` has 12 checks, and the dashboard has no cards for v5 to v9 and v16 to v19.

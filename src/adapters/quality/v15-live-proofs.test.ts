@@ -130,16 +130,17 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
+      const { parseSandboxSelfTestOutput } = await import("../../contexts/quality");
       const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
       const res = await runner.run({
         argv: [sandboxBin, "--hermetic", "--self-test"],
         timeoutMs: 15_000,
       });
       expect(res.exitCode).toBe(0);
-      const verdict = JSON.parse(res.stdout) as Record<string, unknown>;
-      expect(verdict.PASS).toBe(true);
-      expect(verdict.seccompActive).toBe(true);
-      expect(verdict.rlimitsEnforced).toBe(true);
+      const verdict = parseSandboxSelfTestOutput(res.stdout);
+      expect(verdict?.passed).toBe(true);
+      expect(verdict?.seccompActive).toBe(true);
+      expect(verdict?.rlimitsEnforced).toBe(true);
     } finally {
       env.cleanup();
     }
