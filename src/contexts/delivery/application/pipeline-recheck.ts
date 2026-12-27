@@ -126,6 +126,13 @@ async function recheck(
   return { updates: { ...updates, notRechecked: why }, usage };
 }
 
+/** Why a change of an earlier pass needs a person: one asked for it, or nobody knows any more who did. */
+function whatEarlierPassLeft(state: PipelineState, changedBefore: string | null): string {
+  if (changedBefore === null) return "";
+  if (changedBefore === state.stewardStoppedAt) return state.notRechecked ?? "";
+  return "an earlier, interrupted steward pass changed it";
+}
+
 /**
  * The `steward` stage. When it ends green on a commit that nobody checked, the checks run again. It never
  * fails for what they find: the pull request then waits for a person, with the reason.
@@ -146,9 +153,7 @@ export async function runStewardAndRecheck(
     costUsd: state.costUsd + (done.value.costUsd ?? 0),
   };
   if (head === null || (await waitsAnyway(now, ctx))) return done;
-  // Nobody knows any more what an earlier pass was asked to change.
-  const asked = changedBefore ? "an earlier, interrupted steward pass changed it" : "";
-  const held = done.value.updates?.notRechecked || asked;
+  const held = done.value.updates?.notRechecked || whatEarlierPassLeft(state, changedBefore);
   const { updates, usage } = held
     ? { updates: { notRechecked: held }, usage: {} }
     : await recheck(now, head, ctx, runStage);

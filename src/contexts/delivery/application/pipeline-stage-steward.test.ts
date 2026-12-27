@@ -49,6 +49,7 @@ function makeCtx(steward: StewardPorts | undefined, opts: { ciMode?: boolean } =
   const emitted: string[] = [];
   const ports = {
     steward,
+    git: { headSha: async () => ok(SHA) },
     now: () => clock,
     sleep: async (ms: number) => {
       clock += ms;

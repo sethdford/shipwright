@@ -68,6 +68,9 @@ run through: the first run created after the cool-down is the probe.
   `Pipeline Auth Failure` is never dispatched again automatically; retries belong to
   `shipwright-auto-retry.yml` (at most 3, from the highest bot `SHIPWRIGHT-RETRY` marker). It also sees runs
   that the queue started, retries each run once, and leaves a run that you cancelled alone (ADR-0062).
+  A run that failed after it opened its pull request goes on where it stopped, with the same budget
+  (ADR-0089). To do that by hand:
+  `gh workflow run shipwright-pipeline.yml -f issue_number=<n> -f resume_run=<run id>`.
 - **Daemon final failure.** A failed issue loses the watch label and gets `pipeline/failed`. If the
   watch label could not be removed, `.final_failed` in the daemon state holds it until a human
   removes the labels it was marked with.

@@ -45,6 +45,12 @@ on:
         default: ""
         type: string
 
+      resume_run:
+        description: "Go on with an earlier run of this workflow that failed after it opened its pull request (its run id)"
+        required: false
+        default: ""
+        type: string
+
 # Only one pipeline per issue at a time. Unrelated labels no longer reach this workflow (the label
 # filter lives in shipwright-label-dispatch.yml, which has no concurrency group), so this group
 # only ever sees dispatched runs (#8573).
@@ -120,7 +126,7 @@ jobs:
           sleep "$JITTER"
 
       - name: Skip triage (maintainer override)
-        if: github.event.inputs.skip_triage == 'true' || github.event.inputs.approve_run != ''
+        if: github.event.inputs.skip_triage == 'true' || github.event.inputs.approve_run != '' || github.event.inputs.resume_run != ''
         id: skip
         run: |
           echo "approved=true" >> "$GITHUB_OUTPUT"
@@ -447,7 +453,7 @@ jobs:
   # one), so this run ends here. An issue that fits one pull request goes on to the pipeline job.
   split:
     needs: triage
-    if: needs.triage.outputs.approved == 'true' && github.event.inputs.approve_run == ''
+    if: needs.triage.outputs.approved == 'true' && github.event.inputs.approve_run == '' && github.event.inputs.resume_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -541,6 +547,7 @@ jobs:
       MAX_ITERATIONS: ${{ needs.triage.outputs.max_iterations || '20' }}
       COMPLETED_STAGES: ${{ github.event.inputs.completed_stages || '' }}
       APPROVE_RUN: ${{ github.event.inputs.approve_run || '' }}
+      RESUME_RUN: ${{ github.event.inputs.resume_run || '' }}
       # Orchestrator git network and commit ops (fetch, push, ls-remote, the state commit) authenticate per
       # command through the inline credential helper at KEY_2. credential.helper is a list that accumulates
       # across config scopes, so KEY_0 resets it, then KEY_1 resets the github.com-scoped list, and only
@@ -903,14 +910,30 @@ jobs:
             esac
           fi
 
+      # An earlier run brings its branch, and with it the Shipwright of that time. This run's own version
+      # goes on with it, so that a fault that was fixed since then does not stop it again (ADR-0089).
+      - name: Keep this version of Shipwright beside the checkout
+        if: steps.claim_check.outputs.skip != 'true' && (github.event.inputs.approve_run != '' || github.event.inputs.resume_run != '')
+        run: |
+          cp -a . "$RUNNER_TEMP/shipwright"
+          (cd "$RUNNER_TEMP/shipwright" && npm link)
+          echo "WAITING_RUN=$RUNNER_TEMP/shipwright/scripts/ci/waiting-run.sh" >> "$GITHUB_ENV"
+
       # The person who starts this workflow with approve_run gives the approval that the run waits for.
       - name: Take up the run that waits (ADR-0057)
         if: steps.claim_check.outputs.skip != 'true' && github.event.inputs.approve_run != ''
         id: waiting
         run: |
-          scripts/ci/waiting-run.sh fetch "$APPROVE_RUN" "$ISSUE_NUMBER" "$RUNNER_TEMP/earlier-run"
-          STAGE=$(scripts/ci/waiting-run.sh restore "$RUNNER_TEMP/earlier-run")
+          "$WAITING_RUN" fetch "$APPROVE_RUN" "$ISSUE_NUMBER" "$RUNNER_TEMP/earlier-run"
+          STAGE=$("$WAITING_RUN" restore "$RUNNER_TEMP/earlier-run")
           shipwright pipeline approve "$STAGE"
+
+      # Nothing is approved here: the stage that failed runs again, with what is left of the run's budget.
+      - name: Take up the run that failed (ADR-0089)
+        if: steps.claim_check.outputs.skip != 'true' && github.event.inputs.approve_run == '' && github.event.inputs.resume_run != ''
+        run: |
+          "$WAITING_RUN" fetch "$RESUME_RUN" "$ISSUE_NUMBER" "$RUNNER_TEMP/earlier-run"
+          "$WAITING_RUN" restore "$RUNNER_TEMP/earlier-run" failed
 
       - name: Run Shipwright pipeline
         if: steps.claim_check.outputs.skip != 'true'
@@ -959,7 +982,7 @@ jobs:
           HEARTBEAT_PID=$!
 
           VERB=start
-          if [[ -n "$APPROVE_RUN" ]]; then VERB=resume; fi
+          if [[ -n "$APPROVE_RUN$RESUME_RUN" ]]; then VERB=resume; fi
           shipwright pipeline "$VERB" "${PIPELINE_ARGS[@]}" 2>&1 | tee /tmp/pipeline.log
           PIPELINE_EXIT=${PIPESTATUS[0]}  # Get exit code of pipeline, not tee
 
@@ -1132,6 +1155,11 @@ jobs:
           )"
           fi
 
+      # Before the step below: that one adds a commit with what lies around, which the pull request lacks.
+      - name: Keep a run that can go on (ADR-0057, ADR-0089)
+        if: always() && steps.claim_check.outputs.skip != 'true'
+        run: '"${WAITING_RUN:-scripts/ci/waiting-run.sh}" save "$RUNNER_TEMP/waiting-run"'
+
       - name: Push partial work on failure
         if: failure() && steps.claim_check.outputs.skip != 'true'
         run: |
@@ -1144,11 +1172,7 @@ jobs:
           git push origin "HEAD:refs/heads/$BRANCH" --force 2>/dev/null || true
           echo "Partial work pushed to branch: $BRANCH"
 
-      - name: Keep a run that waits for a person (ADR-0057)
-        if: always() && steps.claim_check.outputs.skip != 'true'
-        run: scripts/ci/waiting-run.sh save "$RUNNER_TEMP/waiting-run"
-
-      - name: Upload the run that waits
+      - name: Upload the run that can go on
         if: always() && steps.claim_check.outputs.skip != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

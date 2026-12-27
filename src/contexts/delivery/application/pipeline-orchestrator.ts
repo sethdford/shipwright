@@ -117,8 +117,8 @@ async function recordStageFailure(
     error: error.message,
     costUsd: error.usage?.costUsd ?? 0,
   });
-  const { usage = {}, agentFailure, nothingToRepair } = error;
-  const paid = { ...state, ...addUsage(state, usage), agentFailure };
+  const { usage = {}, agentFailure, nothingToRepair, learned } = error;
+  const paid = { ...state, ...learned, ...addUsage(state, usage), agentFailure };
   await recordResumeFacts(paid, env.fence, env.ports);
   const next = decide(paid, {
     type: "stage_failed",

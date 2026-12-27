@@ -92,7 +92,7 @@ Checkpoints are stored in `.claude/pipeline-artifacts/checkpoints/` and include:
 
 - **Recovery** — Restore after a failed stage without re-running earlier stages
 - **Experimentation** — Save state, try an approach, restore if it doesn't work
-- **CI Resume** — The auto-retry workflow uses checkpoint data to resume from the last successful stage
+- **CI Resume** — On GitHub Actions, a run that failed after it opened its pull request goes on at the stage that failed
 
 ## Remote Machines
 

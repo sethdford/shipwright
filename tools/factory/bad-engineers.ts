@@ -43,6 +43,10 @@ export const forgetfulEngineer = (call: ModelCall): ModelTurn =>
 export const wantsHeader: Ci = (git, branch) =>
   git.read(branch, "reaches.test.ts")?.startsWith(HEADER) ?? true;
 
+/** Wants it three times: the steward gives up after two repairs of {@link forgetfulEngineer}. */
+export const wantsThreeHeaders: Ci = (git, branch) =>
+  git.read(branch, "reaches.test.ts")?.startsWith(`${HEADER}\n`.repeat(3)) ?? true;
+
 /** Commits code that does not work, and claims to be done. */
 export const brokenEngineer = builder((f) => [
   wrongCode(f),

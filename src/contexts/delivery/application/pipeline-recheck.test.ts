@@ -200,6 +200,22 @@ describe("a PR that the steward changed is checked again (ADR-0087)", () => {
     }
   });
 
+  test("goes on from a pass that stopped, and still knows who asked for a change", async () => {
+    const earlier = { receiptFor: "e".repeat(40), red: false };
+    const left = { stewardStoppedAt: OPENED };
+    const clear = await play({ ...earlier, state: left });
+    expect(clear.receipt.commitSha).toBe(OPENED);
+    const cases: [Partial<PipelineState>, string][] = [
+      [{ ...left, notRechecked: "it answers a review comment of seth" }, "comment of seth"],
+      [{ stewardStoppedAt: "f".repeat(40) }, "interrupted steward pass"],
+      [{ ...left, passedOnRerun: "lint" }, "passed on the same code: lint"],
+    ];
+    for (const [state, why] of cases) {
+      const r = await play({ ...earlier, state });
+      expect([r.asked.length, r.reasons[0]]).toEqual([0, expect.stringContaining(why)]);
+    }
+  });
+
   test("a change that its receipt blocks keeps no receipt, so a killed run cannot merge it", async () => {
     const stages = [stage("test"), stage("review"), stage("steward"), stage("merge")];
     const r = await play({ diff: `${DIFF}+AKIAIOSFODNN7EXAMPLE\n`, state: { stages } });

@@ -9,7 +9,13 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount } from "../domain/stage-settings";
-import { addUsage, alsoSpent, type StageUsage } from "../domain/stage-usage";
+import {
+  addUsage,
+  alsoSpent,
+  type Learned,
+  type StageFailure,
+  type StageUsage,
+} from "../domain/stage-usage";
 import { DEFAULT_LIMITS, EMPTY_HISTORY, type StewardHistory } from "../domain/steward-policy";
 import { DEFAULT_REVIEW_BOTS } from "../domain/steward-reviews";
 import type { StewardPorts } from "../ports";
@@ -143,6 +149,7 @@ async function changeRound(
   report: StewardReport,
   loop: Loop,
 ): Promise<Out | null> {
+  loop.askedBy = [...loop.askedBy, ...peopleWhoAsked(report)];
   const runRound = report.decision.action === "fix" ? runFixRound : mergeBaseRound;
   const fixed = await runRound(state, ctx, report, loop.history.rounds + 1);
   if (!fixed.ok) {
@@ -155,7 +162,6 @@ async function changeRound(
   } else {
     loop.spent = addUsage(loop.spent, fixed.value);
     loop.chance = [];
-    loop.askedBy = [...loop.askedBy, ...peopleWhoAsked(report)];
   }
   loop.history = afterFix(loop.history, report);
   loop.restartedAt = ctx.ports.now();
@@ -172,7 +178,7 @@ async function act(
 ): Promise<Out | null> {
   const d = report.decision;
   ctx.emit(`  Steward PR #${report.pr}: ${d.action} (${d.reason})`);
-  if (d.action === "done") return ok({ updates: doneUpdates(loop) });
+  if (d.action === "done") return ok({ updates: { ...learnedSoFar(loop), stewardDone: true } });
   if (d.action === "stop") return fail(`steward stopped: ${d.reason}; PR left open`);
   if (d.action === "rerun") {
     const jobs = { ids: d.rerunJobs, names: d.rerunChecks };
@@ -183,10 +189,12 @@ async function act(
   return changeRound(state, ctx, ports, report, loop);
 }
 
-/** A green check that was red on the same code is no full proof, so the merge stage asks a person. */
-const doneUpdates = (loop: Loop): Partial<PipelineState> => ({
-  stewardDone: true,
-  ...(loop.chance.length > 0 ? { passedOnRerun: loop.chance.join(", ") } : {}),
+/**
+ * What the merge stage must know about this pass: a green check that was red on the same code is no full
+ * proof, and a person looks at the answer to their comment.
+ */
+const learnedSoFar = (loop: Loop): Learned => ({
+  passedOnRerun: loop.chance.join(", "),
   ...(loop.askedBy.length > 0
     ? { notRechecked: `it answers a review comment of ${[...new Set(loop.askedBy)].join(", ")}` }
     : {}),
@@ -224,6 +232,13 @@ async function watchPr(
   return fail(`steward: PR #${pr} not green after ${Math.round(waitMs / 60_000)} min; left open`);
 }
 
+/** A run that goes on after this failure can then check the changes of this pass again (ADR-0089). */
+async function leaveWord(error: StageFailure, loop: Loop, ctx: StageContext): Promise<Out> {
+  const head = await ctx.ports.git.headSha(ctx.repoRoot);
+  const at = head.ok ? { stewardStoppedAt: head.value } : {};
+  return err({ ...error, learned: { ...learnedSoFar(loop), ...at } });
+}
+
 /** `steward`: drives the PR to green and reports what its fix rounds cost, whatever the result. */
 export async function runStewardStage(state: PipelineState, ctx: StageContext): Promise<Out> {
   if (ctx.opts.noGithub) return ok({});
@@ -233,7 +248,8 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
   if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
   const loop: Loop = {
     ...{ history: EMPTY_HISTORY, spent: {}, errors: 0 },
-    ...{ logWaits: 0, chance: [], askedBy: [] },
+    ...{ logWaits: 0, chance: state.passedOnRerun?.split(", ").filter(Boolean) ?? [], askedBy: [] },
   };
-  return alsoSpent(await watchPr(state, ctx, ports, pr, loop), loop.spent);
+  const done = await watchPr(state, ctx, ports, pr, loop);
+  return alsoSpent(done.ok ? done : await leaveWord(done.error, loop, ctx), loop.spent);
 }

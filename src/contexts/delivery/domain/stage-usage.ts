@@ -1,5 +1,6 @@
 import type { AdapterError, AgentFailure, AgentFailureKind } from "../../../shared/kernel/ports";
 import { err, type Result } from "../../../shared/kernel/result";
+import type { PipelineState } from "./pipeline-types";
 
 /** What agent calls consumed. A field is absent when nothing reported it. */
 export interface StageUsage {
@@ -7,6 +8,11 @@ export interface StageUsage {
   readonly outputTokens?: number;
   readonly costUsd?: number;
 }
+
+/** What a stopped steward pass leaves for the next one. */
+export type Learned = Partial<
+  Pick<PipelineState, "passedOnRerun" | "notRechecked" | "stewardStoppedAt">
+>;
 
 /** A failure that still says what was spent before it: a failed agent call costs money too. */
 export interface StageFailure extends AdapterError {
@@ -17,6 +23,8 @@ export interface StageFailure extends AdapterError {
   readonly objection?: string;
   /** Set when a check gave no answer: a new build would have nothing to fix (ADR-0059). */
   readonly nothingToRepair?: boolean;
+  /** What a run that goes on from this failure has to know (ADR-0089). */
+  readonly learned?: Learned;
 }
 
 export function addUsage(a: StageUsage, b: StageUsage): Required<StageUsage> {

@@ -190,16 +190,27 @@ jobs:
           CONCLUSION: ${{ steps.extract.outputs.conclusion }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
         run: |
-          # Fetch the last 200 lines of the failed run's log
-          LOG_TAIL=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log 2>/dev/null | tail -200 || echo "")
+          # The failed steps' log only (I2): `--log-failed` leaves out steps that passed. The end of the
+          # whole log is the job that asks for this retry, and its "this run failed" was then taken for
+          # the error of every run. Fails closed when unreadable.
+          if ! FAILED_LOG=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed); then
+            echo "::error::cannot read the failed-step log of run $RUN_ID; not retrying"
+            exit 1
+          fi
+          # Each line is "job<TAB>step<TAB>time message"; only the message says something about the failure.
+          MESSAGES=$(sed -E $'s/^[^\t]*\t[^\t]*\t//; s/^(\xef\xbb\xbf)?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' <<<"$FAILED_LOG")
+          LOG_TAIL=$(tail -n 200 <<<"$MESSAGES")
 
           # Default values
           ERROR_CATEGORY="UNKNOWN"
           LAST_ERROR=""
           FAILED_STAGE=""
 
-          # Extract the last error message (look for common error patterns)
-          LAST_ERROR=$(echo "$LOG_TAIL" | grep -iE "(error|fatal|fail|panic|exception)" | tail -1 || true)
+          # The pipeline says itself why a stage failed. Without that line, look for common error patterns.
+          LAST_ERROR=$(sed -nE 's/^ *✗ Stage ([a-z_]+) failed: */\1: /p' <<<"$MESSAGES" | tail -n 1)
+          if [[ -z "$LAST_ERROR" ]]; then
+            LAST_ERROR=$(echo "$LOG_TAIL" | grep -iE "(error|fatal|fail|panic|exception)" | tail -1 || true)
+          fi
           # Sanitize once, here: LAST_ERROR is log text (influenced by issue content) that is
           # later embedded in markdown table cells, inline code spans and a
           # <!-- SHIPWRIGHT-ERROR-MSG: ... --> marker that this step reads back for
@@ -238,13 +249,8 @@ jobs:
           fi
 
           # Typed classification (W2-02): exit 0 = retry, 3 = escalate. Any other exit fails the job.
-          # Input is the failed steps' log only (I2): `--log-failed` leaves out steps that passed, so a
-          # passing pre-flight step cannot produce a false auth match. Fails closed when unreadable.
+          # A passing pre-flight step is not in this log, so it cannot produce a false auth match.
           # The text is data: it reaches the classifier as a file, never as a command string.
-          if ! FAILED_LOG=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed); then
-            echo "::error::cannot read the failed-step log of run $RUN_ID; not retrying"
-            exit 1
-          fi
           printf '%s\n' "$FAILED_LOG" > "$RUNNER_TEMP/failed-run.log"
           if bun src/cli.ts failure classify --log "$RUNNER_TEMP/failed-run.log" --json > "$RUNNER_TEMP/classify.json"; then
             CLASSIFY_RC=0
@@ -413,6 +419,22 @@ jobs:
             exit 0
           fi
 
+          # Held issues (auto-patrol, shipwright-stuck, -failed, -infra-issue) wait for a human.
+          # shellcheck source=/dev/null
+          source scripts/lib/safety-gates.sh
+          if ! ISSUE_JSON=$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json number,labels,state); then
+            echo "::error::cannot read the labels of #$ISSUE_NUMBER; refusing to retry"
+            exit 1
+          fi
+
+          # Somebody closed the issue, so there is nothing to retry and nobody to ask.
+          if [[ "$(jq -r '.state' <<<"$ISSUE_JSON")" == "CLOSED" ]]; then
+            echo "Issue #$ISSUE_NUMBER is closed — not retrying"
+            echo "should_retry=false" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=closed" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           # Escalations are never retried (W2-03, ADR-0009 rule 10): auth cannot be repaired by a retry,
           # contamination would repeat real side effects, invalid input needs an edit to the issue, and a
           # spent budget needs a person's yes.
@@ -428,13 +450,6 @@ jobs:
 
           RETRY_COUNT=$(jq -r '.retry' <<<"$RETRY_STATE")
 
-          # Held issues (auto-patrol, shipwright-stuck, -failed, -infra-issue) wait for a human.
-          # shellcheck source=/dev/null
-          source scripts/lib/safety-gates.sh
-          if ! ISSUE_JSON=$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json number,labels); then
-            echo "::error::cannot read the labels of #$ISSUE_NUMBER; refusing to retry"
-            exit 1
-          fi
           if ! ELIGIBLE=$(jq -c '[.]' <<<"$ISSUE_JSON" | dispatchable_issue_numbers); then
             echo "::error::cannot read the labels of #$ISSUE_NUMBER; refusing to retry"
             exit 1
@@ -505,6 +520,21 @@ jobs:
           echo "last_stage=$LAST_STAGE" >> "$GITHUB_OUTPUT"
           echo "completed_stages=$COMPLETED_STAGES" >> "$GITHUB_OUTPUT"
 
+          # A run that failed after it opened its pull request goes on where it stopped (ADR-0089): a new
+          # one would start from the base and could not push over the first one's branch.
+          if ! KEPT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=waiting-run-$ISSUE_NUMBER"); then
+            echo "::error::cannot list what run $RUN_ID kept; not retrying"
+            exit 1
+          fi
+          if ! HAS_RUN=$(jq --arg ref "$GITHUB_REF_NAME" \
+            '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == $ref)] | length' <<<"$KEPT"); then
+            echo "::error::malformed list of what run $RUN_ID kept; not retrying"
+            exit 1
+          fi
+          RESUME_RUN=""
+          if [[ "$HAS_RUN" -gt 0 ]]; then RESUME_RUN="$RUN_ID"; fi
+          echo "resume_run=$RESUME_RUN" >> "$GITHUB_OUTPUT"
+
           # ── Adaptive strategy based on error category ──
           case "$ERROR_CATEGORY" in
             TRANSIENT)
@@ -544,6 +574,7 @@ jobs:
           echo "Template: $TEMPLATE"
           echo "Max Iterations: $MAX_ITERATIONS"
           echo "Resume from: ${COMPLETED_STAGES:-start}"
+          if [[ -n "$RESUME_RUN" ]]; then echo "Goes on with run $RESUME_RUN"; fi
 
       # Back off BEFORE the gates, so that they are read just before the dispatch.
       - name: Back off before retrying
@@ -579,6 +610,7 @@ jobs:
           MAX_ITERATIONS: ${{ steps.strategy.outputs.max_iterations }}
           LAST_STAGE: ${{ steps.strategy.outputs.last_stage }}
           COMPLETED_STAGES: ${{ steps.strategy.outputs.completed_stages }}
+          RESUME_RUN: ${{ steps.strategy.outputs.resume_run }}
           FAILED_RUN: ${{ steps.extract.outputs.run_id }}
           CONCLUSION: ${{ steps.extract.outputs.conclusion }}
           ERROR_CATEGORY: ${{ steps.categorize.outputs.error_category }}
@@ -603,6 +635,9 @@ jobs:
             *)              CATEGORY_LABEL="$ERROR_CATEGORY" ;;
           esac
 
+          HOW="starts a new run"
+          if [[ -n "$RESUME_RUN" ]]; then HOW="goes on where the run stopped"; fi
+
           # Design failure gets an extra warning
           DESIGN_NOTE=""
           if [[ "$ERROR_CATEGORY" == "DESIGN_FAILURE" ]]; then
@@ -619,7 +654,7 @@ jobs:
 
           | Field | Value |
           |-------|-------|
-          | Retry | ${RETRY_COUNT}/3 |
+          | Retry | ${RETRY_COUNT}/3, ${HOW} |
           | Template | \`${TEMPLATE}\` |
           | Max Iterations | ${MAX_ITERATIONS} |
           | Resume Stages | \`${COMPLETED_STAGES:-none}\` |
@@ -655,6 +690,7 @@ jobs:
           TEMPLATE: ${{ steps.strategy.outputs.template }}
           MAX_ITERATIONS: ${{ steps.strategy.outputs.max_iterations }}
           COMPLETED_STAGES: ${{ steps.strategy.outputs.completed_stages }}
+          RESUME_RUN: ${{ steps.strategy.outputs.resume_run }}
         run: |
           echo "Dispatching retry pipeline for issue #$ISSUE_NUMBER..."
           if ! gh workflow run shipwright-pipeline.yml \
@@ -663,6 +699,7 @@ jobs:
             -f template="$TEMPLATE" \
             -f max_iterations="$MAX_ITERATIONS" \
             -f completed_stages="$COMPLETED_STAGES" \
+            -f resume_run="$RESUME_RUN" \
             -f skip_triage=true; then
             echo "::error::failed to dispatch the retry for #$ISSUE_NUMBER (its retry marker is posted)"
             exit 1
