@@ -4,6 +4,7 @@
  */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { parseFlag, readExpireHours } from "../domain/checkpoint-args";
 import { readTestsPassing } from "../domain/tests-passing-arg";
 
 export interface CheckpointIO {
@@ -24,19 +25,10 @@ const HELP_TEXT = [
   "  restore          Print saved checkpoint JSON (--stage)",
   "  list             List all saved checkpoints",
   "  clear            Remove checkpoint (--stage <name> | --all)",
-  "  expire           Remove checkpoints older than N hours (--hours <n>)",
+  "  expire           Remove checkpoints older than N hours (--hours <n>, above 0; default 24)",
   "  save-context     Capture Claude resume context from SW_LOOP_* env vars (--stage)",
   "  restore-context  Emit shell exports for RESTORED_* and SW_LOOP_* (--stage)",
 ].join("\n");
-
-function parseFlag(args: readonly string[], name: string): string | undefined {
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === name && args[i + 1] !== undefined) return args[i + 1];
-    if (a.startsWith(`${name}=`)) return a.slice(name.length + 1);
-  }
-  return undefined;
-}
 
 function cpPath(ws: WorkspaceStore, stage: string): string {
   return `${ws.cwd}/${CHECKPOINT_DIR}/${stage}-checkpoint.json`;
@@ -183,8 +175,12 @@ async function handleExpire(
   io: CheckpointIO,
   nowMs: number,
 ): Promise<number> {
-  const hours = Number(parseFlag(args, "--hours") ?? "24") || 24;
-  const maxAgeMs = hours * 3600 * 1000;
+  const age = readExpireHours(args);
+  if (!age.ok) {
+    io.err(`Invalid --hours value: "${age.value}" (use a number above 0)`);
+    return 1;
+  }
+  const maxAgeMs = age.hours * 3600 * 1000;
   const dir = `${ws.cwd}/${CHECKPOINT_DIR}`;
   const files = (await ws.listDir(dir)).filter((f) => f.endsWith("-checkpoint.json"));
   let expired = 0;
@@ -202,7 +198,7 @@ async function handleExpire(
       /* ignore */
     }
   }
-  io.out(`✓ Expired ${expired} checkpoint(s) older than ${hours}h`);
+  io.out(`✓ Expired ${expired} checkpoint(s) older than ${age.hours}h`);
   return 0;
 }
 
