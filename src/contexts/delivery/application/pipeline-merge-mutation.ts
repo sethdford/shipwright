@@ -175,7 +175,10 @@ async function scoreMutants(
   const total = mutants.length;
   const tooMany = (missed: number) => !passesBar(missed, total);
   const r = await tryMutants(copy, mutants, testCmd, TIME_BUDGET_MS, tooMany, ctx);
-  if (r.stopped) return noScore(r.stopped);
+  return r.stopped ? noScore(r.stopped) : evidenceOf(r, total);
+}
+
+function evidenceOf(r: Tries, total: number): MutationEvidence {
   const survived = r.missed.length;
   const killed = total - survived;
   const scorePct = Math.floor((killed * 100) / total);
@@ -219,6 +222,16 @@ async function withMutants<T>(
   }
 }
 
+/**
+ * What the `test` stage of this process measured, by what it measured (ADR-0092). It is never written
+ * down: the merge rule believes only a score that the pipeline measured itself, and a file could be
+ * changed. A run that goes on in another process measures again.
+ */
+const measured = new WeakMap<object, Map<string, MutationEvidence>>();
+
+const nameOf = (headSha: string, files: readonly string[], diff: string, testCmd: string) =>
+  JSON.stringify([headSha, files, diff, testCmd]);
+
 export async function measureMutationScore(
   headSha: string,
   files: readonly string[],
@@ -226,6 +239,11 @@ export async function measureMutationScore(
   testCmd: string,
   ctx: StageContext,
 ): Promise<MutationEvidence> {
+  const known = measured.get(ctx.ports)?.get(nameOf(headSha, files, diff, testCmd));
+  if (known) {
+    ctx.emit("  Mutation tests: this commit was already measured in the test stage");
+    return known;
+  }
   const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
     scoreMutants({ clone, files }, mutants, testCmd, ctx),
   );
@@ -242,9 +260,15 @@ export async function findTestGaps(
   testCmd: string,
   ctx: StageContext,
 ): Promise<readonly MutantSpec[]> {
-  const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
-    tryMutants({ clone, files }, mutants, testCmd, GAP_BUDGET_MS, never, ctx),
-  );
+  const r = await withMutants(headSha, files, diff, testCmd, ctx, async (clone, mutants) => {
+    const tries = await tryMutants({ clone, files }, mutants, testCmd, GAP_BUDGET_MS, never, ctx);
+    if (!tries.stopped) {
+      const all = measured.get(ctx.ports) ?? new Map<string, MutationEvidence>();
+      all.set(nameOf(headSha, files, diff, testCmd), evidenceOf(tries, mutants.length));
+      measured.set(ctx.ports, all);
+    }
+    return tries;
+  });
   if (typeof r === "string" || passesBar(r.missed.length, r.tried)) return [];
   return r.missed;
 }

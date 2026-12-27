@@ -3,6 +3,7 @@ import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity } from "../domain/proof-receipt";
 import { runAdversarialRound } from "./pipeline-adversarial";
+import { besideAttack } from "./pipeline-attack-early";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
 import { runEngineChecks } from "./pipeline-engines";
@@ -50,7 +51,7 @@ async function writeAuditArtifacts(
   ]);
 }
 
-/** The engines are free and exact, so they come before the round that pays an agent. */
+/** The engines are free and exact, so they come before the round. */
 async function tryToBreak(
   state: PipelineState,
   diff: string,
@@ -137,7 +138,7 @@ export async function executePipelineStage(
     return runSpecStage(stage, state, ctx);
   }
   if (stage === "test") return runTestAndCloseGaps(state, ctx);
-  if (stage === "review") return runReview(state, ctx);
+  if (stage === "review") return besideAttack(state, ctx, () => runReview(state, ctx));
   if (stage === "compound_quality" || stage === "audit") {
     return runDiffAuditAndQuality(stage, state, ctx);
   }

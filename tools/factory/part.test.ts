@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allOf, takeCount, takePart } from "./part";
+import { allOf, slowFirst, takeCount, takePart } from "./part";
 
 const all = ["a", "b", "c", "d", "e"];
 
@@ -14,6 +14,13 @@ test("a part that does not exist is refused, so no scenario is left out in silen
   for (const wrong of ["4/3", "0/3", "2", "x/y", ""]) {
     expect(() => takePart(["--part", wrong])).toThrow();
   }
+});
+
+test("the slow ones start first, and so each on a machine of its own", () => {
+  const items = [{ n: 1 }, { n: 2, slow: true }, { n: 3 }, { n: 4, slow: true }];
+  expect(slowFirst(items).map((i) => i.n)).toEqual([2, 4, 1, 3]);
+  const second = slowFirst(items).filter(takePart(["--part", "2/2"]).part);
+  expect(second.map((i) => i.n)).toEqual([4, 3]);
 });
 
 test("a count is read, one without the option, and a wrong one is refused", () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { err, ok } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { PatchFile } from "../patch-handoff-port";
+import { measureMutationScore } from "./pipeline-merge-mutation";
 import type { StageContext } from "./pipeline-stage-intake";
 import { runTestAndCloseGaps } from "./pipeline-test-gaps";
 
@@ -52,6 +53,7 @@ async function run(over: Partial<World> = {}, before: Record<string, string> = {
   const open = new Set<string>();
   let landed = 0;
   let suites = 0;
+  let copies = 0;
   let clock = 0;
   let clones = 0;
   const clone = (kind: string) => {
@@ -83,6 +85,7 @@ async function run(over: Partial<World> = {}, before: Record<string, string> = {
       run: async (_c: string, cwd: string) => {
         if (cwd === "/repo") suites++;
         if (cwd === "/repo") return ok({ passed: w.suitePasses, timedOut: false, tail: "" });
+        copies++;
         const same = store.get(`${cwd}/src/a.ts`) === SOURCE;
         const carried = cwd.startsWith("/carried");
         if (same) return ok({ passed: !carried || w.green, timedOut: false, tail: "" });
@@ -142,10 +145,26 @@ async function run(over: Partial<World> = {}, before: Record<string, string> = {
   } as unknown as PipelineState;
   const r = await runTestAndCloseGaps(state, ctx);
   expect([...open]).toEqual([]);
-  return { r, goals, landed, suites, log: lines.join("\n"), store };
+  const measure = async (head: string, otherRun = false) => {
+    const before = copies;
+    const used = otherRun ? { ...ctx, ports: { ...ports } as unknown as typeof ctx.ports } : ctx;
+    const { summary } = await measureMutationScore(head, w.files, DIFF, "bun test", used);
+    return { killed: summary?.killed, ranTests: copies > before };
+  };
+  return { r, goals, landed, suites, log: lines.join("\n"), store, measure };
 }
 
 describe("closing test gaps", () => {
+  test("the merge rule takes this process's own score of the same commit, and no other", async () => {
+    const { measure } = await run({ strong: true });
+    const head = "a".repeat(40);
+    expect(await measure(head)).toEqual({ killed: 1, ranTests: false });
+    expect(await measure("b".repeat(40))).toEqual({ killed: 1, ranTests: true });
+    expect(await measure(head, true)).toEqual({ killed: 1, ranTests: true });
+    const weak = await run({ loopFails: true });
+    expect(await weak.measure(head)).toEqual({ killed: 0, ranTests: false });
+  });
+
   test("tests that catch more wrong versions land, and the change is tested again", async () => {
     const { r, goals, landed, suites, log, store } = await run();
     expect([r.ok, landed, suites, goals.length]).toEqual([true, 1, 2, 1]);

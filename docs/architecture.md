@@ -191,14 +191,14 @@ rendering a signed `ProofReceipt`.
 
 ### Factory run
 
-`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, shared between three
-machines with `--part 1/3`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
+`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, shared between six
+machines with `--part 1/6`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
 agent sandbox. Only the model and GitHub are stand-ins on the same machine. Each scenario starts with
 labeled issues in an empty home folder and makes something go wrong: an agent whose code never works,
 one that rewrites the locked tests, a spent budget, a daemon killed in the middle of a build, a model
 or a GitHub that is down. After each one the rules in `tools/factory/rules.ts` must hold: at most four
 starts per issue, one pipeline per issue at a time, every billed token in the cost ledger, spend
-within one call of the daily cap, and no commit on main without a merged pull request.
+within the calls under way of the daily cap, and no commit on main without a merged pull request.
 `bun run factory real-model` uses the real model instead, costs money, and judges the result with
 tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it every week.
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
@@ -364,6 +364,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0089 A retry goes on where the run stopped](adr/0089-a-retry-goes-on-where-the-run-stopped.md)
 - [0090 Commands that no run uses are removed](adr/0090-half-the-commands-and-the-same-results.md)
 - [0091 A fixed fault restarts what it stopped](adr/0091-a-fixed-fault-restarts-what-it-stopped.md)
+- [0092 What a small issue does not wait for](adr/0092-what-a-small-issue-does-not-wait-for.md)
 - [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
