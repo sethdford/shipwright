@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T06:44:00.650Z",
-  "running": 0,
+  "generatedAt": "2026-12-28T06:59:53.843Z",
+  "running": 1,
   "all": {
-    "tried": 45,
+    "tried": 46,
     "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 3,
     "declined": 0,
-    "stopped": 13,
+    "stopped": 14,
     "ratePercent": 22,
     "intervalPercent": [
-      13,
+      12,
       36
     ]
   },
   "last30Days": {
-    "tried": 43,
+    "tried": 44,
     "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 3,
     "declined": 0,
-    "stopped": 11,
+    "stopped": 12,
     "ratePercent": 23,
     "intervalPercent": [
       13,
-      38
+      37
     ]
   },
   "last7Days": {
-    "tried": 34,
+    "tried": 35,
     "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 3,
     "declined": 0,
-    "stopped": 4,
+    "stopped": 5,
     "ratePercent": 26,
     "intervalPercent": [
-      15,
-      43
+      14,
+      42
     ]
   },
   "harder": {
@@ -78,6 +78,7 @@
     {
       "why": "The run stopped at the build stage",
       "issues": [
+        9441,
         9396,
         9397,
         4566,
@@ -192,6 +193,38 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9409,
+      "title": "predict anomaly: a negative usual time gives the verdict normal",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-28T06:52:39Z",
+      "runIds": [
+        52243012173
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9441,
+      "title": "retro: build stops runs: patch refused: protected path: docs/adr/0017-pr-steward.md; refused by the judge",
+      "group": "main",
+      "fresh": false,
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-28T06:52:27Z",
+      "runIds": [
+        52242985055
+      ],
+      "handRestarts": 0,
+      "runMinutes": 6,
+      "costUsd": 1.82
+    },
     {
       "issue": 9408,
       "title": "memory capture: says it learned from files that do not exist",

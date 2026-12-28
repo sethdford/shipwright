@@ -1,14 +1,14 @@
 # Merge record
 
-Of 45 issues Shipwright tried in this repository since 2026-11-26, 10 merged with no help.
-Made from public GitHub data on 2026-12-28 06:44 UTC. 0 issue(s) running now are not counted yet.
+Of 46 issues Shipwright tried in this repository since 2026-11-26, 10 merged with no help.
+Made from public GitHub data on 2026-12-28 06:59 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 45 | 10 | 22% (13 to 36%) | 19 | 3 | 13 |
-| Last 30 days | 43 | 10 | 23% (13 to 38%) | 19 | 3 | 11 |
-| Last 7 days | 34 | 9 | 26% (15 to 43%) | 18 | 3 | 4 |
+| All | 46 | 10 | 22% (12 to 36%) | 19 | 3 | 14 |
+| Last 30 days | 44 | 10 | 23% (13 to 37%) | 19 | 3 | 12 |
+| Last 7 days | 35 | 9 | 26% (14 to 42%) | 18 | 3 | 5 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 | Fresh set, picked from December 26, 2026 | 11 | 6 | 55% (28 to 79%) | 2 | 3 | 0 |
 
@@ -16,7 +16,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Reason, from the last run | Issues |
 | --- | --- |
-| The run stopped at the build stage | 8 |
+| The run stopped at the build stage | 9 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The change is over the size limit | 3 |
 | The mutation score was too low for the merge rule | 3 |
@@ -37,6 +37,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9409](https://github.com/sethdford/shipwright/issues/9409) predict anomaly: a negative usual time gives the verdict normal (fresh set) | 2026-12-28 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52243012173) | 1 |  |
+| [#9441](https://github.com/sethdford/shipwright/issues/9441) retro: build stops runs: patch refused: protected path: docs/adr/0017-pr-steward.md; refused by the judge | 2026-12-28 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52242985055) | 6 | $1.82 |
 | [#9408](https://github.com/sethdford/shipwright/issues/9408) memory capture: says it learned from files that do not exist (fresh set) | 2026-12-28 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93; Real adapter with both paths missing: for  memory capture /nofile /nodir , no test checks that stderr nam | [#9440](https://github.com/sethdford/shipwright/pull/9440) | [1](https://github.com/sethdford/shipwright/actions/runs/52231605940) | 21 | $3.16 |
 | [#9407](https://github.com/sethdford/shipwright/issues/9407) memory fix-outcome: a missing or unknown outcome is recorded as a failed fix (fresh set) | 2026-12-28 | Merged with no help |  | [#9439](https://github.com/sethdford/shipwright/pull/9439) | [1](https://github.com/sethdford/shipwright/actions/runs/52224706903) | 19 | $2.98 |
 | [#9406](https://github.com/sethdford/shipwright/issues/9406) memory decay: a bad number of days is silently 30 (fresh set) | 2026-12-28 | Merged with no help |  | [#9438](https://github.com/sethdford/shipwright/pull/9438) | [1](https://github.com/sethdford/shipwright/actions/runs/52218459332) | 17 | $2.58 |
