@@ -48,4 +48,7 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
   Point 1 says so now. The run also no longer starts a machine to see that an issue may not be split.
 - Of the 15 minutes of issue 9404 the build took 6, the checks 4, and getting started 2. Ten minutes need a
   shorter build as well.
+- In all six runs of fresh issues whose builder's report was read (9398, 9399, 9401 to 9404), the builder ran
+  `bun run check` or `check:fast`, which cannot pass in the sandbox, and then looked for the reason, some of them by
+  running it on a copy of the base too. `AGENTS.md` now tells it which checks work there.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.

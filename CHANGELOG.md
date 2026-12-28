@@ -33,6 +33,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
+- The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - `shipwright connect start` refuses a dashboard address that does not start with `http://` or `https://`, from `--url`, `DASHBOARD_URL` or the team config, and starts nothing. Before, it said it had started. An address without the scheme, such as `localhost:8767`, is now refused too.
 - The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).
 - A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
