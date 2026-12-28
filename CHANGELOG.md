@@ -32,6 +32,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- `shipwright worktree remove` of a name that has no worktree says it does not exist and exits with 1. Before, it said it had removed it, and force-deleted the branch `loop/<name>` if there was one. If you deleted a worktree directory by hand, this command no longer deletes its branch: run `git worktree prune` and then `git branch -D loop/<name>`.
 - `shipwright connect start` refuses a dashboard address that does not start with `http://` or `https://`, from `--url`, `DASHBOARD_URL` or the team config, and starts nothing. Before, it said it had started. An address without the scheme, such as `localhost:8767`, is now refused too.
 - The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).
 - A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
