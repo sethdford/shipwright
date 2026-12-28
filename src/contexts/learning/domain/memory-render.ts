@@ -35,6 +35,14 @@ function positiveOr(otherwise: number, raw: string | undefined): number {
   return n > 0 ? n : otherwise;
 }
 
+/** A missing value means 30. Anything but a whole number above 0 is refused, never replaced. */
+function parseDecay(raw: string | undefined): Result<MemoryCommandRequest, string> {
+  if (raw === undefined) return ok({ kind: "decay", days: 30 });
+  const days = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (Number.isSafeInteger(days) && days > 0) return ok({ kind: "decay", days });
+  return err(`Invalid number of days: '${raw}' (must be a whole number, 1 or more)`);
+}
+
 const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
   capture: ([
     stateFile = ".claude/pipeline-state.md",
@@ -85,7 +93,7 @@ const READ_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
       query: rest[0] ?? "",
       maxResults: positiveOr(5, rest[2] ?? rest[1]),
     }),
-  decay: ([days]) => ok({ kind: "decay", days: positiveOr(30, days) }),
+  decay: ([days]) => parseDecay(days),
   "ab-report": () => ok({ kind: "ab-report" }),
 };
 
