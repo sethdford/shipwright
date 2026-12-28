@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PipelineIntelligencePort, PipelinePorts } from "../pipeline-ports";
-import { atItsPace, startFacts } from "./stage-pace";
+import { atItsPace, stageBill, startFacts } from "./stage-pace";
 
 type Pace = Awaited<ReturnType<NonNullable<PipelineIntelligencePort["stagePace"]>>>;
 
@@ -28,7 +28,7 @@ test("a stage far over its usual time is told to the person and to the journal",
   expect((await atItsPace("build", src, run)).slow).toEqual({
     ...{ stage: "build", duration_s: 720, usual_s: 180, level: "critical" },
   });
-  expect(lines).toEqual(["  ⚠ Stage build took 12 min; it usually takes 3 min"]);
+  expect(lines).toEqual(["  build: 12 min", "  ⚠ Stage build took 12 min; it usually takes 3 min"]);
 });
 
 test("nothing is said of a usual, a short, a failed or a first stage", async () => {
@@ -42,7 +42,8 @@ test("nothing is said of a usual, a short, a failed or a first stage", async () 
   const first = source(720, null);
   expect((await atItsPace("build", first.src, first.run)).slow).toBeNull();
   expect([...short.asked, ...failed.asked]).toEqual([]);
-  expect([normal, short, failed, first].flatMap((s) => s.lines)).toEqual([]);
+  const lines = [normal, short, failed, first].flatMap((s) => s.lines);
+  expect(lines.filter((l) => l.includes("⚠"))).toEqual([]);
 });
 
 test("a run starts by naming its repository", async () => {
@@ -52,4 +53,15 @@ test("a run starts by naming its repository", async () => {
   expect(await startFacts("standard", state, src)).toEqual({ ...facts, repo: "acme/calc" });
   const bare = { ...src, ports: { ...src.ports, intelligence: undefined } };
   expect(await startFacts("standard", state, bare)).toEqual(facts);
+});
+
+test("a stage says what it took and what it cost, also when it failed", () => {
+  expect(stageBill("build", 700, { ok: true, value: { costUsd: 1.234 } })).toBe(
+    "  build: 12 min, $1.23",
+  );
+  expect(stageBill("review", 5, { ok: false, error: { usage: { costUsd: 0.5 } } })).toBe(
+    "  review: $0.50",
+  );
+  expect(stageBill("test", 61, { ok: true, value: {} })).toBe("  test: 1 min");
+  expect(stageBill("pr", 2, { ok: true })).toBeNull();
 });

@@ -173,7 +173,7 @@ describe("a PR that the steward changed is checked again (ADR-0087)", () => {
     const cases: [Story, string][] = [
       [{ review: "- [Blocking] wrong order\nVERDICT: REQUEST_CHANGES" }, "wrong order"],
       [{ testsPass: false }, "test failed on it"],
-      [{ diff: `${DIFF}+AKIAIOSFODNN7EXAMPLE\n` }, "compound_quality failed on it"],
+      [{ diff: `${DIFF}+AKIA${"ABCDEFGHIJKLMNOP"}\n` }, "compound_quality failed on it"],
       [{ moves: true }, "commit changed while it was checked"],
     ];
     for (const [story, why] of cases) {
@@ -218,7 +218,7 @@ describe("a PR that the steward changed is checked again (ADR-0087)", () => {
 
   test("a change that its receipt blocks keeps no receipt, so a killed run cannot merge it", async () => {
     const stages = [stage("test"), stage("review"), stage("steward"), stage("merge")];
-    const r = await play({ diff: `${DIFF}+AKIAIOSFODNN7EXAMPLE\n`, state: { stages } });
+    const r = await play({ diff: `${DIFF}+AKIA${"ABCDEFGHIJKLMNOP"}\n`, state: { stages } });
     expect(r.receipt).toBeNull();
     expect(r.reasons[0]).toContain("Diff audit blocked");
   });

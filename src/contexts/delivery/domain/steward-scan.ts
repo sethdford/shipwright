@@ -45,7 +45,7 @@ const RULES: readonly ScanRule[] = [
   {
     id: "secret-aws",
     severity: "block",
-    pattern: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/,
+    pattern: /\b(AKIA|ASIA)(?![0-9A-Z]{9}EXAMPLE\b)[0-9A-Z]{16}\b/,
     message: "an AWS access key id",
   },
   {

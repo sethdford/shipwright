@@ -29,6 +29,8 @@ interface Given {
   readonly existing?: readonly string[];
   readonly diff?: string;
   readonly spent?: number;
+  /** What a single test file prints when it fails by itself; without it, only the suite can run. */
+  readonly alone?: (path: string, nth: number) => string;
 }
 
 /** A whole run with a `compound_quality` stage, and a throwaway copy whose suite sees added files. */
@@ -46,6 +48,7 @@ async function run(given: Given) {
   const goals: string[] = [];
   const asked: string[] = [];
   let suites = 0;
+  const single: string[] = [];
   const parsed = parsePipelineArgs(["start", "--goal", "Add JWT", "--test-cmd", "bun test"]);
   if (!parsed.ok) throw new Error(parsed.error);
   const lines: string[] = [];
@@ -64,6 +67,13 @@ async function run(given: Given) {
           const tail = report(failing);
           return ok({ passed: failing.length === 0, timedOut: false, tail });
         },
+        ...(given.alone && {
+          runArgv: async (argv: readonly string[]) => {
+            single.push(argv.join(" "));
+            const tail = given.alone?.(argv.at(-1) ?? "", single.length) ?? "";
+            return ok({ passed: tail === "", timedOut: false, tail });
+          },
+        }),
       },
       agent: {
         ...ports.agent,
@@ -99,7 +109,7 @@ async function run(given: Given) {
   const exitCode = ended.ok ? ended.value.exitCode : -1;
   const log = lines.join("\n");
   const kept = [...artifacts.keys()].filter((p) => p.startsWith("/tmp/scratch/"));
-  return { exitCode, goals, asked, suites: () => suites, log, kept, recordedCosts };
+  return { exitCode, goals, asked, single, suites: () => suites, log, kept, recordedCosts };
 }
 
 test("a test that proves a bug sends the change back, and the run goes on once it is fixed", async () => {
@@ -189,6 +199,7 @@ test("a new test never replaces a file, and its path stays inside the project", 
     "src/app.ts",
     "a b.test.ts",
     "a//x.test.ts",
+    "--config=x.test.ts",
   ]) {
     expect([bad, isAttackPath(bad)]).toEqual([bad, false]);
   }
@@ -212,4 +223,38 @@ test("a test that nobody could judge does not block, and the log says so", async
   const r = await run({ attacker: [answer(attack("limit"))], bugs: ["limit"], judge: null });
   expect(r.exitCode).toBe(0);
   expect(r.log).toContain("nobody judged the test (too slow): limit is wrong");
+});
+
+const failsWith = (path: string) => `${path}:\nerror: expect(received).toBe(expected)\n 1 fail`;
+
+test("a test that can run by itself needs no run of the suite", async () => {
+  const holds = await run({ attacker: [answer(attack("limit"))], alone: () => "" });
+  expect([holds.exitCode, holds.suites(), holds.asked]).toEqual([0, 0, ["attack"]]);
+  expect(holds.single).toEqual(["bun test tests/limit.test.ts"]);
+  const bug = await run({
+    attacker: [answer(attack("limit")), answer()],
+    // Both runs fail; after the repair the test passes.
+    alone: (path, nth) => (nth > 2 ? "" : failsWith(path)),
+  });
+  expect([bug.exitCode, bug.suites(), bug.goals.length]).toEqual([0, 0, 2]);
+  expect(bug.kept).toEqual([]);
+});
+
+test("a flaky or broken test proves nothing, and one that finds no tests is left to the suite", async () => {
+  const flaky = await run({
+    attacker: [answer(attack("limit"))],
+    alone: (path, nth) => (nth === 1 ? failsWith(path) : ""),
+  });
+  expect([flaky.asked, flaky.suites()]).toEqual([["attack"], 0]);
+  const broken = await run({
+    attacker: [answer(attack("limit"))],
+    alone: () => "SyntaxError: Unexpected end of file",
+  });
+  expect([broken.asked, broken.suites()]).toEqual([["attack"], 0]);
+  const lost = await run({
+    attacker: [answer(attack("limit")), answer()],
+    bugs: ["limit"],
+    alone: () => "No test files found",
+  });
+  expect(lost.goals[1]).toContain("limit is wrong");
 });

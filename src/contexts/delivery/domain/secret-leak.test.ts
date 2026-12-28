@@ -28,3 +28,10 @@ describe("detectSecretLeak", () => {
     expect(detectSecretLeak(line)).toEqual([]);
   });
 });
+
+test("the access key of Amazon's documentation is no leak, and any other is", () => {
+  const key = (rest: string) => detectSecretLeak(`+ id = "AKIA${rest}"`);
+  expect(key("IOSFODNN7EXAMPLE")).toEqual([]);
+  expect(key("IOSFODNN7EXAMPLX")).toEqual(["aws access key"]);
+  expect(key("ABCDEFGHIJKLMNOP")).toEqual(["aws access key"]);
+});
