@@ -43,6 +43,26 @@ function parseDecay(raw: string | undefined): Result<MemoryCommandRequest, strin
   return err(`Invalid number of days: '${raw}' (must be a whole number, 1 or more)`);
 }
 
+const FIX_OUTCOME_USAGE = "Usage: shipwright memory fix-outcome <pattern> <applied> <resolved>";
+
+/** All three are needed, and the last two are true or false. Nothing is guessed. */
+function parseFixOutcome([pattern, applied, resolved]: readonly string[]): Result<
+  MemoryCommandRequest,
+  string
+> {
+  if (!pattern) return err(FIX_OUTCOME_USAGE);
+  if (applied === undefined) return err(`Missing <applied>. ${FIX_OUTCOME_USAGE}`);
+  if (resolved === undefined) return err(`Missing <resolved>. ${FIX_OUTCOME_USAGE}`);
+  const unknown = [applied, resolved].find((value) => value !== "true" && value !== "false");
+  if (unknown !== undefined) return err(`Invalid value: '${unknown}' (must be true or false)`);
+  return ok({
+    kind: "fix-outcome",
+    pattern,
+    applied: applied === "true",
+    resolved: resolved === "true",
+  });
+}
+
 const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
   capture: ([
     stateFile = ".claude/pipeline-state.md",
@@ -62,15 +82,7 @@ const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
       : err("Usage: shipwright memory decision <type> <summary>"),
   "analyze-failure": ([logFile = "", stage = "build"]) =>
     ok({ kind: "analyze-failure", logFile, stage }),
-  "fix-outcome": ([pattern, applied, resolved]) =>
-    pattern
-      ? ok({
-          kind: "fix-outcome",
-          pattern,
-          applied: applied !== "false",
-          resolved: resolved === "true",
-        })
-      : err("Usage: shipwright memory fix-outcome <pattern> <applied> <resolved>"),
+  "fix-outcome": parseFixOutcome,
 };
 
 const READ_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
