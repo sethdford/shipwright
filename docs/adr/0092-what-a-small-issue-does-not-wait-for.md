@@ -24,7 +24,8 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 ## Decision
 
 1. **An issue that the router sizes as `xs` or `s` gets no design.** The plan stays, because its definition of done
-   goes to the reviewer. A template that wants a person to approve the design keeps the stage.
+   goes to the reviewer. When a person will approve the design the stage stays. A run that skips its gates, as
+   on GitHub, asks no one, so there it goes too.
 2. **The adversarial round asks its first question while the reviewers read.** The answer is kept with the run
    and the commit it is about. `compound_quality` uses it only when both still match, and asks again otherwise.
    Everything after the question stays where it was: the free engines and the diff audit come first, and only a
@@ -42,6 +43,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - When the review refuses a change, the question was asked for nothing: at most $2, and usually far less. When
   the review adds tests, it is asked twice.
 - Two calls can now be under way when the daily budget runs out, so a run can go over it by both.
-- By the times above, issue 9398 would take about 15 minutes, and issue 9248, whose build was shorter, about 11.
-  Real runs have to show it, and a build that needs more than one round still takes longer.
+- The first two issues that merged by themselves with this took 18 minutes (9402) and 15 minutes (9404), against 20
+  and 21 before. The design still ran in both, because the template's gate counted although the run skipped it.
+  Point 1 says so now. The run also no longer starts a machine to see that an issue may not be split.
+- Of the 15 minutes of issue 9404 the build took 6, the checks 4, and getting started 2. Ten minutes need a
+  shorter build as well.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.
