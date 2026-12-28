@@ -174,3 +174,33 @@ describe("memory CLI command", () => {
     expect(io.errLines).toEqual(["⚠ build_s grew by 30%: it was 115"]);
   });
 });
+
+describe("memory fix-outcome refusals", () => {
+  test("names only what is missing, and refuses an empty value without recording it", async () => {
+    // [args, named outside the usage line, not named there]
+    const cases: readonly (readonly [string[], string?, string?])[] = [
+      [["p", "true"], "resolved", "applied"],
+      [["p"], "applied"],
+      [["p", "true", ""]],
+      [["p", "", "true"]],
+    ];
+    for (const [args, named, unnamed] of cases) {
+      const memory = fakeMemoryPort();
+      const counts = { times_fix_applied: 2, times_fix_resolved: 1, fix_effectiveness_rate: 50 };
+      const seen = { seen_count: 1, last_seen: "", weight: 1, timestamp: 0 };
+      const failure = { pattern: "p", stage: "build", category: "general", ...seen, ...counts };
+      const empty = emptyRepoMemory("abc123456789", "test-org/test-repo");
+      await memory.saveRepoMemory({ ...empty, failures: [failure] });
+      const before = structuredClone(await memory.loadRepoMemory(await memory.repoIdentity()));
+      const io = captureIO();
+      const ctx = commandContext(io, undefined, {}, undefined, { memory });
+
+      const code = await memoryCommand.run(["fix-outcome", ...args], ctx);
+      expect({ args, refused: code !== 0 }).toEqual({ args, refused: true });
+      expect(await memory.loadRepoMemory(await memory.repoIdentity())).toEqual(before);
+      const said = io.errLines.join("\n").replace(/Usage:.*/g, "");
+      if (named) expect(said).toContain(named);
+      if (unnamed) expect(said).not.toContain(unnamed);
+    }
+  });
+});
