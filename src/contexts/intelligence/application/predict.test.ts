@@ -56,3 +56,9 @@ test.each(["-5", "abc", "0", "", "5abc", "Infinity"])(
     expect(lines).toEqual([`The usual time must be a number of seconds above 0, not "${usual}"`]);
   },
 );
+
+test("a typed usual time wins over a stored baseline, and exactly twice it is normal", async () => {
+  expect(JSON.parse(await say(["anomaly", "build", "10", "5"], '{"build":50}'))).toEqual({
+    ...{ status: "normal", ratio: 2, value: 10, baseline: 5 },
+  });
+});
