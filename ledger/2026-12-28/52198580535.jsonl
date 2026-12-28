@@ -1,0 +1,2 @@
+{"runId":"52198580535","seq":1,"type":"run_started","at":"2026-12-28T00:58:48.131Z","data":{"repo":"sethdford/shipwright","issue":9403,"template":"standard","machine":"GitHub Actions 1000533959","mode":"M2","policyVersions":{"routing":"routing-v1","classifier":"failure-v1","progress":"progress-v1"}}}
+{"runId":"52198580535","seq":2,"type":"outcome","at":"2026-12-28T01:22:29.931Z","data":{"status":"waiting","prNumber":null}}
