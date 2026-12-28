@@ -192,17 +192,33 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
     return detectProjectPatterns(pkgRaw, files);
   }
 
-  async readCaptureInputs(stateFile: string, artifactsDir: string): Promise<CaptureInputs> {
+  async readCaptureInputs(
+    stateFile: string,
+    artifactsDir: string,
+  ): Promise<Result<CaptureInputs, AdapterError>> {
     const dir = this.cwd();
-    const statePath = resolve(dir, stateFile);
     const artPath = resolve(dir, artifactsDir);
+    const missing: string[] = [];
+    let stateText = "";
+    try {
+      stateText = readFileSync(resolve(dir, stateFile), "utf8");
+    } catch {
+      missing.push(`State file not found or not readable: ${stateFile}`);
+    }
+    try {
+      readdirSync(artPath);
+    } catch {
+      missing.push(`Artifacts folder not found or not readable: ${artifactsDir}`);
+    }
+    if (missing.length > 0) return err({ kind: "not_found", message: missing.join("\n") });
+    // The logs inside the folder are optional: a run need not have written any.
     const errorRaw = readOptionalText(join(artPath, "error-log.jsonl"));
-    return {
-      stateText: readOptionalText(statePath),
+    return ok({
+      stateText,
       testLogText: readOptionalText(join(artPath, "test-results.log")),
       reviewText: readOptionalText(join(artPath, "review.md")),
       errorLogLines: errorRaw ? errorRaw.split("\n").filter(Boolean) : [],
-    };
+    });
   }
 
   async readTextFile(path: string): Promise<Result<string, AdapterError>> {

@@ -37,12 +37,13 @@ function fakeMemoryPort(): MemoryCliPort {
       project: { type: "node", framework: "express", test_runner: "jest", language: "javascript" },
       conventions: { import_style: "esm" },
     }),
-    readCaptureInputs: async () => ({
-      stateText: "goal: Add auth",
-      testLogText: "PASS tests/auth.test.js",
-      reviewText: "- Missing null check",
-      errorLogLines: ['{"type":"test","error":"TypeError: null"}'],
-    }),
+    readCaptureInputs: async () =>
+      ok({
+        stateText: "goal: Add auth",
+        testLogText: "PASS tests/auth.test.js",
+        reviewText: "- Missing null check",
+        errorLogLines: ['{"type":"test","error":"TypeError: null"}'],
+      }),
     readTextFile: async () => ok(JSON.stringify({ metrics: { lead_time: "120" } })),
     listFactoryLessons: async () => [],
     runLessonRecords: async () => [],
@@ -172,6 +173,29 @@ describe("memory CLI command", () => {
       await memoryCommand.run(["metric", "build_s", seconds], ctx);
     }
     expect(io.errLines).toEqual(["⚠ build_s grew by 30%: it was 115"]);
+  });
+});
+
+describe("memory capture refusals", () => {
+  test("names every path that could not be read, and saves nothing", async () => {
+    const io = captureIO();
+    let saves = 0;
+    const save = async () => {
+      saves++;
+      return ok(undefined);
+    };
+    const memory: MemoryCliPort = {
+      ...fakeMemoryPort(),
+      saveRepoMemory: save,
+      saveGlobalMemory: save,
+      readCaptureInputs: async () => err({ kind: "not_found", message: "no /a\nno /b" }),
+    };
+    const ctx = commandContext(io, undefined, {}, undefined, { memory });
+
+    expect(await memoryCommand.run(["capture", "/a", "/b"], ctx)).toBe(1);
+    expect(io.errLines.join("\n")).toContain("✗ no /a\n✗ no /b");
+    expect(io.outLines).toEqual([]);
+    expect(saves).toBe(0);
   });
 });
 
