@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T02:28:24.549Z",
+  "generatedAt": "2026-12-28T03:30:20.158Z",
   "running": 0,
   "all": {
-    "tried": 41,
+    "tried": 42,
     "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 20,
+    "ratePercent": 19,
     "intervalPercent": [
       10,
-      34
+      33
     ]
   },
   "last30Days": {
-    "tried": 39,
+    "tried": 40,
     "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 21,
+    "ratePercent": 20,
     "intervalPercent": [
-      11,
-      36
+      10,
+      35
     ]
   },
   "last7Days": {
-    "tried": 30,
+    "tried": 31,
     "mergedAlone": 7,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 4,
     "ratePercent": 23,
     "intervalPercent": [
-      12,
-      41
+      11,
+      40
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 7,
+    "tried": 8,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 57,
+    "ratePercent": 50,
     "intervalPercent": [
-      25,
-      84
+      22,
+      78
     ]
   },
   "reasons": [
@@ -122,6 +122,13 @@
       ]
     },
     {
+      "why": "an agent resolved a conflict with main in this change",
+      "issues": [
+        9405,
+        356
+      ]
+    },
+    {
       "why": "The change touches a high-risk file",
       "issues": [
         9247,
@@ -133,12 +140,6 @@
       "issues": [
         9225,
         9222
-      ]
-    },
-    {
-      "why": "an agent resolved a conflict with main in this change",
-      "issues": [
-        356
       ]
     },
     {
@@ -185,6 +186,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9405,
+      "title": "worktree remove: says it removed a worktree that never existed",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "an agent resolved a conflict with main in this change",
+      "pr": 9437,
+      "firstRunAt": "2026-12-28T02:37:54Z",
+      "runIds": [
+        52210897284
+      ],
+      "handRestarts": 0,
+      "runMinutes": 30,
+      "costUsd": 4.19
+    },
     {
       "issue": 9404,
       "title": "connect start: a --url that is no web address still says it started",

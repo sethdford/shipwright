@@ -1,16 +1,16 @@
 # Merge record
 
-Of 41 issues Shipwright tried in this repository since 2026-11-26, 8 merged with no help.
-Made from public GitHub data on 2026-12-28 02:28 UTC. 0 issue(s) running now are not counted yet.
+Of 42 issues Shipwright tried in this repository since 2026-11-26, 8 merged with no help.
+Made from public GitHub data on 2026-12-28 03:30 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 41 | 8 | 20% (10 to 34%) | 19 | 1 | 13 |
-| Last 30 days | 39 | 8 | 21% (11 to 36%) | 19 | 1 | 11 |
-| Last 7 days | 30 | 7 | 23% (12 to 41%) | 18 | 1 | 4 |
+| All | 42 | 8 | 19% (10 to 33%) | 19 | 2 | 13 |
+| Last 30 days | 40 | 8 | 20% (10 to 35%) | 19 | 2 | 11 |
+| Last 7 days | 31 | 7 | 23% (11 to 40%) | 18 | 2 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 7 | 4 | 57% (25 to 84%) | 2 | 1 | 0 |
+| Fresh set, picked from December 26, 2026 | 8 | 4 | 50% (22 to 78%) | 2 | 2 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -21,9 +21,9 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The change is over the size limit | 3 |
 | The mutation score was too low for the merge rule | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
+| an agent resolved a conflict with main in this change | 2 |
 | The change touches a high-risk file | 2 |
 | The PR changed after its review (a fix round) | 2 |
-| an agent resolved a conflict with main in this change | 1 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | 1 |
@@ -36,6 +36,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9405](https://github.com/sethdford/shipwright/issues/9405) worktree remove: says it removed a worktree that never existed (fresh set) | 2026-12-28 | Opened a PR; not merged | an agent resolved a conflict with main in this change | [#9437](https://github.com/sethdford/shipwright/pull/9437) | [1](https://github.com/sethdford/shipwright/actions/runs/52210897284) | 30 | $4.19 |
 | [#9404](https://github.com/sethdford/shipwright/issues/9404) connect start: a --url that is no web address still says it started (fresh set) | 2026-12-28 | Merged with no help |  | [#9434](https://github.com/sethdford/shipwright/pull/9434) | [1](https://github.com/sethdford/shipwright/actions/runs/52205073843) | 15 | $2.68 |
 | [#9403](https://github.com/sethdford/shipwright/issues/9403) fix: --effort takes any word (fresh set) | 2026-12-28 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | [#9433](https://github.com/sethdford/shipwright/pull/9433) | [1](https://github.com/sethdford/shipwright/actions/runs/52198580535) | 26 | $3.82 |
 | [#9402](https://github.com/sethdford/shipwright/issues/9402) dora trends and dora compare: a bad number of days is silently 7 (fresh set) | 2026-12-28 | Merged with no help |  | [#9431](https://github.com/sethdford/shipwright/pull/9431) | [1](https://github.com/sethdford/shipwright/actions/runs/52195410253) | 18 | $2.53 |
