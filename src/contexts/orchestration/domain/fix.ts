@@ -1,3 +1,4 @@
+import { LOOP_EFFORTS, parseLoopEffort } from "../../../shared/kernel/effort";
 import { lookUp } from "../../../shared/kernel/flags";
 import { formatDuration, trimChars } from "../../../shared/kernel/text";
 
@@ -19,6 +20,7 @@ export interface FixRunOptions {
 export type FixCommand =
   | { readonly kind: "help" }
   | { readonly kind: "status" }
+  | { readonly kind: "error"; readonly message: string }
   | { readonly kind: "run"; readonly opts: FixRunOptions };
 
 export interface FixRepoState {
@@ -89,6 +91,13 @@ const defaultFixStrings = (): Record<FixFlagKey, string> => ({
   branchPrefix: "fix/",
 });
 
+/** Why `fix` refuses this `--effort` value, in the words `loop` uses; null when it is accepted. */
+function effortProblem(value: string): string | null {
+  if (!value) return "Missing value for --effort";
+  const effort = parseLoopEffort(value);
+  return effort.ok ? null : effort.error;
+}
+
 /** How many repositories at a time. Anything but a positive number means three. */
 function parallelOf(raw: string | undefined): number {
   const n = Math.floor(Number(raw ?? 3));
@@ -110,8 +119,11 @@ export function parseFixArgs(args: readonly string[]): FixCommand {
     if (a === "--repos") repos.push(...(args[++i] ?? "").split(",").filter(Boolean));
     else if (a === "--max-parallel") maxParallel = parallelOf(args[++i]);
     else if (a === "--dry-run") dryRun = true;
-    else if (key) str[key] = args[++i] ?? "";
-    else if (!a.startsWith("--")) goal ||= a;
+    else if (key) {
+      str[key] = args[++i] ?? "";
+      const problem = key === "effort" ? effortProblem(str.effort) : null;
+      if (problem) return { kind: "error", message: problem };
+    } else if (!a.startsWith("--")) goal ||= a;
   }
   return {
     kind: "run",
@@ -220,7 +232,7 @@ export function renderFixHelp(): string {
     "  --repos-from file         Read repo paths from file (one per line)",
     "  --pipeline template       Pipeline template (default: fast)",
     "  --model model             Model to use (default: auto)",
-    "  --effort level              Effort level: low, medium, high",
+    `  --effort level              Effort level: ${LOOP_EFFORTS.join(", ")}`,
     "  --fallback-model model      Fallback model on rate limits (default: sonnet)",
     "  --max-parallel N          Max concurrent pipelines (default: 3)",
     '  --branch-prefix prefix    Branch name prefix (default: "fix/")',

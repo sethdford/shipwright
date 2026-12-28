@@ -1,9 +1,8 @@
+import { LOOP_EFFORTS, parseLoopEffort } from "../../../shared/kernel/effort";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { LoopEffort, LoopOptions, LoopParseResult } from "./loop-help";
 
 export type { LoopEffort, LoopOptions, LoopParseResult };
-
-const VALID_EFFORTS: readonly LoopEffort[] = ["low", "medium", "high", "xhigh"];
 
 /** As many as the subtasks that one goal can be cut into. */
 const MAX_AGENTS = 8;
@@ -27,7 +26,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
   const maxIter = Number(env.SW_MAX_ITERATIONS ?? "20");
   const sleepSec = Number(env.SHIPWRIGHT_LOOP_SLEEP_BETWEEN_ITERATIONS ?? "2");
   const rawEffort = env.SW_EFFORT_LEVEL?.trim();
-  const effort = VALID_EFFORTS.find((e) => e === rawEffort);
+  const effort = LOOP_EFFORTS.find((e) => e === rawEffort);
   return {
     goal: "",
     maxIterations: Number.isInteger(maxIter) && maxIter > 0 ? maxIter : 20,
@@ -161,12 +160,12 @@ function applyStringFlag(flag: string, value: string, opts: MutableLoopOpts): Re
     case "--model":
       opts.model = value;
       return ok(undefined);
-    case "--effort":
-      if (!VALID_EFFORTS.includes(value as LoopEffort)) {
-        return err(`--effort must be one of: ${VALID_EFFORTS.join(", ")} (got: ${value})`);
-      }
-      opts.effort = value as LoopEffort;
+    case "--effort": {
+      const effort = parseLoopEffort(value);
+      if (!effort.ok) return effort;
+      opts.effort = effort.value;
       return ok(undefined);
+    }
     case "--fallback-model":
       opts.fallbackModel = value;
       return ok(undefined);
