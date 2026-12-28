@@ -45,7 +45,8 @@ describe("the reviewer is told which tests are locked", () => {
 
   test("the merge stage waits for a person when review questioned a locked test", async () => {
     const state = { stages: [], lockedTestConcern: "[Locked] src/x.test.ts is wrong" };
-    const ctx = { ports: {} } as unknown as StageContext;
+    const git = { headSha: async () => ({ ok: false }) };
+    const ctx = { ports: { git } } as unknown as StageContext;
     const verdict = await judgeMerge(state as unknown as PipelineState, "a".repeat(40), ctx);
     expect(verdict.allowed).toBe(false);
     expect(verdict.reasons).toEqual([

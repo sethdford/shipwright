@@ -84,7 +84,8 @@ describe("a build that objects to a locked acceptance test", () => {
     const res = await world({}).run([ok({})], { ...FIRST, replaced: "line 3" });
     expect(res.ok && res.value.updates).toEqual({ lockedTestsReplaced: "line 3" });
     const state = { stages: [], lockedTestsReplaced: "line 3" } as unknown as PipelineState;
-    const ctx = { ports: {} } as unknown as StageContext;
+    const git = { headSha: async () => ({ ok: false }) };
+    const ctx = { ports: { git } } as unknown as StageContext;
     expect((await judgeMerge(state, "a".repeat(40), ctx)).reasons).toEqual([
       "the acceptance tests were replaced during the run: line 3",
     ]);

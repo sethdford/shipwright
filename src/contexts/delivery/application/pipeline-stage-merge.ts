@@ -7,6 +7,7 @@ import { idempotencyKey } from "../../../shared/kernel/durability";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { err, ok } from "../../../shared/kernel/result";
 import { detectSpecSatisficing, openObligations } from "../../planning";
+import { highRiskReasons } from "../domain/high-risk-paths";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
   evaluateTrustTier,
@@ -110,8 +111,8 @@ export async function judgeMerge(
     return refuse("the template sets merge.auto_merge to false, so a person merges");
   }
   const doubt = doubtsAboutTests(state);
-  if (doubt) return refuse(doubt);
   const scope = await loadScope(state, headSha, ctx);
+  if (doubt) return refuse(doubt, ...highRiskReasons(scope?.filesChanged ?? []));
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
   if (await ctx.ports.baseMerge?.holdsResolvedConflict(ctx.repoRoot, state.baseBranch)) {
     return refuse(`an agent resolved a conflict with ${state.baseBranch} in this change`);

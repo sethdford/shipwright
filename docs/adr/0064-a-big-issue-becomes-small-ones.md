@@ -20,7 +20,9 @@ every worker starts from the same base and has to pass all the acceptance tests.
    The acceptance tests go back to their writer once when they pass 75 lines. After that they are kept as
    they are, and the merge rule decides as usual. Since 2026-12-27 this holds for every issue, and the
    writer and the engineer are told the limits before they start: in 20 changes that the pipeline made two thirds
-   of the lines were tests, and #9250 waited for a person because of 6 lines.
+   of the lines were tests, and #9250 waited for a person because of 6 lines. Since 2026-12-28 they also hear
+   which files make a change wait, and avoid them when the requirements can be met as well without: #9403 waited
+   because its engineer put 13 lines into a new file of the shared kernel. The rule itself is as it was.
 2. **One at a time.** `decompose advance` hands a piece to the pipeline when the one before it was closed as
    completed, so each is built on the merged work before it. When all are done it closes the big issue.
    `shipwright-dispatch.yml` calls it every 15 minutes.

@@ -1,7 +1,7 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
-import { isHighRiskPath } from "./high-risk-paths";
+import { highRiskReasons, isHighRiskPath } from "./high-risk-paths";
 import type { ProofReceipt } from "./proof-receipt";
 
 export type TrustTier = 0 | 1 | 2;
@@ -115,10 +115,7 @@ function collectTier2Blockers(
   input: TrustEvaluationInput,
   highRiskPaths: readonly string[],
 ): string[] {
-  const reasons: string[] = [];
-  if (highRiskPaths.length > 0) {
-    reasons.push(`high-risk path(s) modified: ${highRiskPaths.slice(0, 3).join(", ")}`);
-  }
+  const reasons = highRiskReasons(highRiskPaths);
   if (input.linesChanged > 600) reasons.push(`large diff (${input.linesChanged} lines > 600)`);
   if (input.filesChanged.length > 20)
     reasons.push(`wide blast radius (${input.filesChanged.length} files > 20)`);
