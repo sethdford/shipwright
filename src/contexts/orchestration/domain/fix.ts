@@ -91,8 +91,9 @@ const defaultFixStrings = (): Record<FixFlagKey, string> => ({
   branchPrefix: "fix/",
 });
 
-/** Why `fix` refuses this `--effort` value, in the words `loop` uses; null when it is accepted. */
-function effortProblem(value: string): string | null {
+/** Why `fix` refuses this flag's value, in the words `loop` uses; null when it is accepted. */
+function valueProblem(key: FixFlagKey, value: string): string | null {
+  if (key !== "effort") return null;
   if (!value) return "Missing value for --effort";
   const effort = parseLoopEffort(value);
   return effort.ok ? null : effort.error;
@@ -121,7 +122,7 @@ export function parseFixArgs(args: readonly string[]): FixCommand {
     else if (a === "--dry-run") dryRun = true;
     else if (key) {
       str[key] = args[++i] ?? "";
-      const problem = key === "effort" ? effortProblem(str.effort) : null;
+      const problem = valueProblem(key, str[key]);
       if (problem) return { kind: "error", message: problem };
     } else if (!a.startsWith("--")) goal ||= a;
   }
