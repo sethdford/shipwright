@@ -51,10 +51,13 @@ async function handleAnomaly(
   const metric = args[1] ?? "";
   const value = Number(args[2] || Number.NaN);
   if (!metric || !Number.isFinite(value)) return refuseMetric("anomaly", io);
+  const usual = args[3] === undefined ? null : Number(args[3]);
+  if (usual !== null && !(Number.isFinite(usual) && usual > 0)) {
+    io.err(`The usual time must be a number of seconds above 0, not "${args[3]}"`);
+    return 1;
+  }
   const baselines = await loadBaselines(ws);
-  const base = args[3]
-    ? Number(args[3])
-    : (baselines[metric] ?? usualStageSeconds(await ws.runEvents(), metric));
+  const base = usual ?? baselines[metric] ?? usualStageSeconds(await ws.runEvents(), metric);
   const res = detectDurationAnomaly(value, base);
   if (res.status === "critical") {
     await recordEvent(ws, "predictive.anomaly_critical", { metric, ...res });
