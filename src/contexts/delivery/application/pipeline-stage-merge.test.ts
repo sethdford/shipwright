@@ -314,6 +314,15 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     await expectWait({ ...good, lockedPass: failing }, "tests miss a wrong version");
   });
 
+  test("a doubt about the tests does not hide that a high-risk file waits anyway (#9403)", async () => {
+    const { ctx, seen } = world({ files: ["src/shared/kernel/effort.ts"] });
+    await runMergeStage(state({ lockedTestConcern: "[Gap] --effort low" }), ctx);
+    expect(seen.comments.join()).toContain("[Gap] --effort low");
+    expect(seen.comments.join()).toContain(
+      "high-risk path(s) modified: src/shared/kernel/effort.ts",
+    );
+  });
+
   test("a wrong version that runs the same is not tried", async () => {
     const { ctx, seen } = world({ passes: () => true });
     Object.assign(ctx.ports.acceptance, { sameProgram: () => true });
