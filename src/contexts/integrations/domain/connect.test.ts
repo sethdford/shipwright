@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildDisconnectPayloadJson,
   buildHeartbeatPayloadJson,
+  isDashboardUrl,
   nextBackoffSeconds,
   parseConnectArgs,
   parseInviteVerifyResponse,
@@ -97,5 +98,18 @@ describe("connect domain", () => {
         machine_name: "m",
       }),
     ).toContain('"dashboard_url"');
+  });
+
+  test.each([
+    ["http://localhost:8767", true],
+    ["HTTPS://dash.example.com/base", true],
+    ["notaurl", false],
+    ["localhost:8767", false],
+    ["ftp://host", false],
+    ["http:host", false],
+    ["http://", false],
+    ["http://a b", false],
+  ])("isDashboardUrl(%s) is %p", (url, expected) => {
+    expect(isDashboardUrl(url)).toBe(expected);
   });
 });

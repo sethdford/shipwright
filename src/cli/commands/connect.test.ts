@@ -109,4 +109,18 @@ describe("connect CLI command", () => {
     expect(fake.savedConfig?.team_name).toBe("alpha");
     expect(fake.savedConfig?.invite_token).toBe("valid-token-123");
   });
+
+  test.each<[string, Record<string, string>, string]>([
+    ["DASHBOARD_URL", { DASHBOARD_URL: "notaurl" }, ""],
+    ["the team config", {}, "ftp://host"],
+  ])("start refuses a bad address from %s", async (_source, env, configUrl) => {
+    const fake = makeFakeConnect();
+    if (configUrl) fake.port.saveTeamConfig(JSON.stringify({ dashboard_url: configUrl }));
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, env, undefined, { connect: fake.port });
+
+    expect(await connectCommand.run(["start"], ctx)).toBe(1);
+    expect(io.errLines.join("\n")).toContain(env.DASHBOARD_URL ?? configUrl);
+    expect(fake.pids.size).toBe(0);
+  });
 });

@@ -1,6 +1,7 @@
 /** Application use cases for `shipwright connect`. */
 import type { ConnectIO, ConnectPort } from "../connect-ports";
 import {
+  isDashboardUrl,
   parseConnectArgs,
   parseInviteVerifyResponse,
   resolveDashboardUrl,
@@ -43,6 +44,12 @@ async function cmdStart(
   warnings: readonly string[],
 ): Promise<number> {
   for (const w of warnings) io.out(`⚠ ${w}`);
+  const dashboardUrl = getDashboardUrl(port, env, urlFlag);
+  if (!isDashboardUrl(dashboardUrl)) {
+    io.err(`✗ Not a dashboard address: ${dashboardUrl}`);
+    io.out("  Use an http:// or https:// address, such as http://localhost:8767");
+    return 1;
+  }
   port.ensureShipwrightDir();
   const paths = port.paths();
   const existingPid = port.readPidFile(paths.pidFile);
@@ -54,7 +61,6 @@ async function cmdStart(
     }
     port.removePidFile();
   }
-  const dashboardUrl = getDashboardUrl(port, env, urlFlag);
   const { developerId, machineName } = await resolveIdentity(port, env);
   io.out(`▸ Starting connect to ${dashboardUrl}`);
   io.out(`▸ Developer: ${developerId} @ ${machineName}`);
