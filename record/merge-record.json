@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T05:26:56.672Z",
+  "generatedAt": "2026-12-28T06:44:00.650Z",
   "running": 0,
   "all": {
-    "tried": 44,
+    "tried": 45,
     "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 23,
+    "ratePercent": 22,
     "intervalPercent": [
       13,
-      37
+      36
     ]
   },
   "last30Days": {
-    "tried": 42,
+    "tried": 43,
     "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 24,
+    "ratePercent": 23,
     "intervalPercent": [
       13,
-      39
+      38
     ]
   },
   "last7Days": {
-    "tried": 33,
+    "tried": 34,
     "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 27,
+    "ratePercent": 26,
     "intervalPercent": [
       15,
-      44
+      43
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 10,
+    "tried": 11,
     "mergedAlone": 6,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
-    "prOpen": 2,
+    "prOpen": 3,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 60,
+    "ratePercent": 55,
     "intervalPercent": [
-      31,
-      83
+      28,
+      79
     ]
   },
   "reasons": [
@@ -167,6 +167,12 @@
       ]
     },
     {
+      "why": "the review questions a locked acceptance test: [Gap] Real adapter with both paths missing: for  memory capture /nofile /nodir , no test checks that stderr nam",
+      "issues": [
+        9408
+      ]
+    },
+    {
       "why": "the review questions a locked acceptance test: Locked test** ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err",
       "issues": [
         9248
@@ -186,6 +192,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9408,
+      "title": "memory capture: says it learned from files that do not exist",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "the review questions a locked acceptance test: [Gap] Real adapter with both paths missing: for  memory capture /nofile /nodir , no test checks that stderr nam",
+      "pr": 9440,
+      "firstRunAt": "2026-12-28T05:26:55Z",
+      "runIds": [
+        52231605940
+      ],
+      "handRestarts": 0,
+      "runMinutes": 21,
+      "costUsd": 3.16
+    },
     {
       "issue": 9407,
       "title": "memory fix-outcome: a missing or unknown outcome is recorded as a failed fix",
