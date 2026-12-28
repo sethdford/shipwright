@@ -1,5 +1,7 @@
 /** Pure DORA, DX, and AI performance metrics domain logic for `shipwright dora` (F1 pure). */
 
+import { err, ok, type Result } from "../../../shared/kernel/result";
+
 export type DoraBand = "Elite" | "High" | "Medium" | "Low" | "Unknown";
 export type DoraMetricKey = "lead_time" | "deploy_frequency" | "cfr" | "mttr" | "rework_rate";
 export type TrendArrow = "↑" | "↓" | "→";
@@ -68,10 +70,33 @@ const floorDec = (n: number, decimals: number): number => {
   return Math.floor(n * factor + 1e-9) / factor;
 };
 
-function parsePositiveInt(raw: string | undefined, fallback: number): number {
-  if (!raw) return fallback;
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+/** A missing value means 7. Anything but a whole number above 0 is refused, never replaced. */
+function parseDays(raw: string | undefined): Result<number, string> {
+  if (raw === undefined) return ok(7);
+  const days = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (Number.isSafeInteger(days) && days > 0) return ok(days);
+  return err(`Invalid number of days: '${raw}' (must be a whole number, 1 or more)`);
+}
+
+function parseTrends(rawDays: string | undefined): ParseDoraResult {
+  const days = parseDays(rawDays);
+  if (!days.ok) return days;
+  return { ok: true, kind: "run", request: { subcommand: "trends", days: days.value } };
+}
+
+function parseCompare(
+  rawCurrent: string | undefined,
+  rawPrevious: string | undefined,
+): ParseDoraResult {
+  const current = parseDays(rawCurrent);
+  if (!current.ok) return current;
+  const previous = parseDays(rawPrevious);
+  if (!previous.ok) return previous;
+  return {
+    ok: true,
+    kind: "run",
+    request: { subcommand: "compare", currentDays: current.value, previousDays: previous.value },
+  };
 }
 
 export function parseDoraArgs(args: readonly string[]): ParseDoraResult {
@@ -84,21 +109,9 @@ export function parseDoraArgs(args: readonly string[]): ParseDoraResult {
     case "ai":
       return { ok: true, kind: "run", request: { subcommand: "ai" } };
     case "trends":
-      return {
-        ok: true,
-        kind: "run",
-        request: { subcommand: "trends", days: parsePositiveInt(args[1], 7) },
-      };
+      return parseTrends(args[1]);
     case "compare":
-      return {
-        ok: true,
-        kind: "run",
-        request: {
-          subcommand: "compare",
-          currentDays: parsePositiveInt(args[1], 7),
-          previousDays: parsePositiveInt(args[2], 7),
-        },
-      };
+      return parseCompare(args[1], args[2]);
     case "export":
       return { ok: true, kind: "run", request: { subcommand: "export" } };
     case "help":
