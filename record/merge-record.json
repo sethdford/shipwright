@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T04:29:27.470Z",
+  "generatedAt": "2026-12-28T05:26:56.672Z",
   "running": 0,
   "all": {
-    "tried": 43,
-    "mergedAlone": 9,
+    "tried": 44,
+    "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 2,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 21,
+    "ratePercent": 23,
     "intervalPercent": [
-      11,
-      35
+      13,
+      37
     ]
   },
   "last30Days": {
-    "tried": 41,
-    "mergedAlone": 9,
+    "tried": 42,
+    "mergedAlone": 10,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 2,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 22,
+    "ratePercent": 24,
     "intervalPercent": [
-      12,
-      37
+      13,
+      39
     ]
   },
   "last7Days": {
-    "tried": 32,
-    "mergedAlone": 8,
+    "tried": 33,
+    "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 2,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 25,
+    "ratePercent": 27,
     "intervalPercent": [
-      13,
-      42
+      15,
+      44
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 9,
-    "mergedAlone": 5,
+    "tried": 10,
+    "mergedAlone": 6,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
     "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 56,
+    "ratePercent": 60,
     "intervalPercent": [
-      27,
-      81
+      31,
+      83
     ]
   },
   "reasons": [
@@ -186,6 +186,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9407,
+      "title": "memory fix-outcome: a missing or unknown outcome is recorded as a failed fix",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9439,
+      "firstRunAt": "2026-12-28T04:31:01Z",
+      "runIds": [
+        52224706903
+      ],
+      "handRestarts": 0,
+      "runMinutes": 19,
+      "costUsd": 2.98
+    },
     {
       "issue": 9406,
       "title": "memory decay: a bad number of days is silently 30",
