@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T01:24:51.882Z",
+  "generatedAt": "2026-12-28T02:28:24.549Z",
   "running": 0,
   "all": {
-    "tried": 40,
-    "mergedAlone": 7,
+    "tried": 41,
+    "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 1,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 18,
+    "ratePercent": 20,
     "intervalPercent": [
-      9,
-      32
+      10,
+      34
     ]
   },
   "last30Days": {
-    "tried": 38,
-    "mergedAlone": 7,
+    "tried": 39,
+    "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 18,
+    "ratePercent": 21,
     "intervalPercent": [
-      9,
-      33
+      11,
+      36
     ]
   },
   "last7Days": {
-    "tried": 29,
-    "mergedAlone": 6,
+    "tried": 30,
+    "mergedAlone": 7,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 1,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 21,
+    "ratePercent": 23,
     "intervalPercent": [
-      10,
-      38
+      12,
+      41
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 6,
-    "mergedAlone": 3,
+    "tried": 7,
+    "mergedAlone": 4,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
     "prOpen": 1,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 50,
+    "ratePercent": 57,
     "intervalPercent": [
-      19,
-      81
+      25,
+      84
     ]
   },
   "reasons": [
@@ -185,6 +185,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9404,
+      "title": "connect start: a --url that is no web address still says it started",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9434,
+      "firstRunAt": "2026-12-28T01:50:28Z",
+      "runIds": [
+        52205073843
+      ],
+      "handRestarts": 0,
+      "runMinutes": 15,
+      "costUsd": 2.68
+    },
     {
       "issue": 9403,
       "title": "fix: --effort takes any word",
