@@ -1,16 +1,16 @@
 # Merge record
 
-Of 38 issues Shipwright tried in this repository since 2026-11-26, 6 merged with no help.
-Made from public GitHub data on 2026-12-27 11:24 UTC. 0 issue(s) running now are not counted yet.
+Of 40 issues Shipwright tried in this repository since 2026-11-26, 7 merged with no help.
+Made from public GitHub data on 2026-12-28 01:24 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 38 | 6 | 16% (7 to 30%) | 15 | 4 | 13 |
-| Last 30 days | 37 | 6 | 16% (8 to 31%) | 15 | 4 | 12 |
-| Last 7 days | 29 | 5 | 17% (8 to 35%) | 14 | 4 | 6 |
+| All | 40 | 7 | 18% (9 to 32%) | 19 | 1 | 13 |
+| Last 30 days | 38 | 7 | 18% (9 to 33%) | 19 | 1 | 11 |
+| Last 7 days | 29 | 6 | 21% (10 to 38%) | 18 | 1 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 4 | 2 | 50% (15 to 85%) | 0 | 2 | 0 |
+| Fresh set, picked from December 26, 2026 | 6 | 3 | 50% (19 to 81%) | 2 | 1 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -26,6 +26,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | an agent resolved a conflict with main in this change | 1 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
+| the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | 1 |
 | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | 1 |
 | The run failed before an agent started | 1 |
@@ -35,14 +36,16 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9403](https://github.com/sethdford/shipwright/issues/9403) fix: --effort takes any word (fresh set) | 2026-12-28 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | [#9433](https://github.com/sethdford/shipwright/pull/9433) | [1](https://github.com/sethdford/shipwright/actions/runs/52198580535) | 26 | $3.82 |
+| [#9402](https://github.com/sethdford/shipwright/issues/9402) dora trends and dora compare: a bad number of days is silently 7 (fresh set) | 2026-12-28 | Merged with no help |  | [#9431](https://github.com/sethdford/shipwright/pull/9431) | [1](https://github.com/sethdford/shipwright/actions/runs/52195410253) | 18 | $2.53 |
 | [#9401](https://github.com/sethdford/shipwright/issues/9401) checkpoint expire: a negative --hours deletes every checkpoint (fresh set) | 2026-12-27 | Merged with no help |  | [#9426](https://github.com/sethdford/shipwright/pull/9426) | [1](https://github.com/sethdford/shipwright/actions/runs/52094144862) | 21 | $2.64 |
-| [#9422](https://github.com/sethdford/shipwright/issues/9422) retro: build stops runs: already done: the goal is already met on the base, so there is nothing to cha... | 2026-12-27 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | [#9425](https://github.com/sethdford/shipwright/pull/9425) | [1](https://github.com/sethdford/shipwright/actions/runs/52089071468) | 19 | $4.41 |
-| [#9400](https://github.com/sethdford/shipwright/issues/9400) checkpoint: a stage name with ../ writes outside the checkpoint folder (fresh set) | 2026-12-27 | Opened a PR; not merged | The mutation score was too low for the merge rule | [#9424](https://github.com/sethdford/shipwright/pull/9424) | [1](https://github.com/sethdford/shipwright/actions/runs/52087449350) | 25 | $2.99 |
-| [#9399](https://github.com/sethdford/shipwright/issues/9399) checkpoint save: an --iteration that isn't a whole number is saved as something else (fresh set) | 2026-12-27 | Opened a PR; not merged | The mutation score was too low for the merge rule | [#9421](https://github.com/sethdford/shipwright/pull/9421) | [1](https://github.com/sethdford/shipwright/actions/runs/52081200317) | 26 | $2.58 |
+| [#9422](https://github.com/sethdford/shipwright/issues/9422) retro: build stops runs: already done: the goal is already met on the base, so there is nothing to cha... | 2026-12-27 | Opened a PR; a person merged it | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | [#9425](https://github.com/sethdford/shipwright/pull/9425) | [1](https://github.com/sethdford/shipwright/actions/runs/52089071468) | 19 | $4.41 |
+| [#9400](https://github.com/sethdford/shipwright/issues/9400) checkpoint: a stage name with ../ writes outside the checkpoint folder (fresh set) | 2026-12-27 | Opened a PR; a person merged it | The mutation score was too low for the merge rule | [#9424](https://github.com/sethdford/shipwright/pull/9424) | [1](https://github.com/sethdford/shipwright/actions/runs/52087449350) | 25 | $2.99 |
+| [#9399](https://github.com/sethdford/shipwright/issues/9399) checkpoint save: an --iteration that isn't a whole number is saved as something else (fresh set) | 2026-12-27 | Opened a PR; a person merged it | The mutation score was too low for the merge rule | [#9421](https://github.com/sethdford/shipwright/pull/9421) | [1](https://github.com/sethdford/shipwright/actions/runs/52081200317) | 26 | $2.58 |
 | [#9398](https://github.com/sethdford/shipwright/issues/9398) checkpoint save: --tests-passing false saves the tests as passing (fresh set) | 2026-12-27 | Merged with no help |  | [#9419](https://github.com/sethdford/shipwright/pull/9419) | [1](https://github.com/sethdford/shipwright/actions/runs/52076010730) | 20 | $2.37 |
 | [#9396](https://github.com/sethdford/shipwright/issues/9396) retro: steward stops runs: steward stopped: fix round limit (3) reached; PR left open | 2026-12-27 | Stopped | The run stopped at the build stage |  | [2](https://github.com/sethdford/shipwright/actions/runs/52080569376) | 17 | $6.11 |
 | [#9397](https://github.com/sethdford/shipwright/issues/9397) retro: pr stops runs: push of feat/issue-9249-fuzz-bad-kind-seed-and-iterations-values rejected: or... | 2026-12-27 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52071204344) | 5 | $1.74 |
-| [#9250](https://github.com/sethdford/shipwright/issues/9250) heartbeat write: an issue number that isn't a number is saved as null | 2026-12-27 | Opened a PR; not merged | The change is over the size limit | [#9391](https://github.com/sethdford/shipwright/pull/9391) | [1](https://github.com/sethdford/shipwright/actions/runs/52063720171) | 33 | $2.45 |
+| [#9250](https://github.com/sethdford/shipwright/issues/9250) heartbeat write: an issue number that isn't a number is saved as null | 2026-12-27 | Opened a PR; a person merged it | The change is over the size limit | [#9391](https://github.com/sethdford/shipwright/pull/9391) | [1](https://github.com/sethdford/shipwright/actions/runs/52063720171) | 33 | $2.45 |
 | [#9249](https://github.com/sethdford/shipwright/issues/9249) fuzz: bad --kind, --seed and --iterations values are silently replaced | 2026-12-26 | Opened a PR; a person merged it | The run stopped at the intake stage (reading the issue, making the branch) | [#9378](https://github.com/sethdford/shipwright/pull/9378) | [3](https://github.com/sethdford/shipwright/actions/runs/51991388278) | 64 | $8.24 |
 | [#9248](https://github.com/sethdford/shipwright/issues/9248) roi: --days takes a negative number and shows one day instead | 2026-12-26 | Opened a PR; a person merged it | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | [#9371](https://github.com/sethdford/shipwright/pull/9371) | [1](https://github.com/sethdford/shipwright/actions/runs/51903976183) | 25 | $1.74 |
 | [#9339](https://github.com/sethdford/shipwright/issues/9339) cost show: print the average, trend and daily budget that the guide promises (as [#9344](https://github.com/sethdford/shipwright/issues/9344), [#9345](https://github.com/sethdford/shipwright/issues/9345), [#9346](https://github.com/sethdford/shipwright/issues/9346), [#9347](https://github.com/sethdford/shipwright/issues/9347)) | 2026-12-25 | Opened a PR; a person merged it | The change is over the size limit | [#9366](https://github.com/sethdford/shipwright/pull/9366) | [4](https://github.com/sethdford/shipwright/actions/runs/51821092049) | 166 | $11.32 |

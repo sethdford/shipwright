@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-27T11:24:13.957Z",
+  "generatedAt": "2026-12-28T01:24:51.882Z",
   "running": 0,
   "all": {
-    "tried": 38,
-    "mergedAlone": 6,
+    "tried": 40,
+    "mergedAlone": 7,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 15,
-    "prOpen": 4,
+    "mergedByPerson": 19,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 16,
+    "ratePercent": 18,
     "intervalPercent": [
-      7,
-      30
+      9,
+      32
     ]
   },
   "last30Days": {
-    "tried": 37,
-    "mergedAlone": 6,
+    "tried": 38,
+    "mergedAlone": 7,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 15,
-    "prOpen": 4,
+    "mergedByPerson": 19,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 12,
-    "ratePercent": 16,
+    "stopped": 11,
+    "ratePercent": 18,
     "intervalPercent": [
-      8,
-      31
+      9,
+      33
     ]
   },
   "last7Days": {
     "tried": 29,
-    "mergedAlone": 5,
+    "mergedAlone": 6,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 14,
-    "prOpen": 4,
+    "mergedByPerson": 18,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 6,
-    "ratePercent": 17,
+    "stopped": 4,
+    "ratePercent": 21,
     "intervalPercent": [
-      8,
-      35
+      10,
+      38
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 4,
-    "mergedAlone": 2,
+    "tried": 6,
+    "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 0,
-    "prOpen": 2,
+    "mergedByPerson": 2,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 0,
     "ratePercent": 50,
     "intervalPercent": [
-      15,
-      85
+      19,
+      81
     ]
   },
   "reasons": [
@@ -154,6 +154,12 @@
       ]
     },
     {
+      "why": "the review questions a locked acceptance test: [Gap]  fix \"x\" --repos /repos/api --effort low  should pass  effort: \"low\"  to  runRepoPipeline , but no test c",
+      "issues": [
+        9403
+      ]
+    },
+    {
       "why": "the review questions a locked acceptance test: [Gap] A build loop that prints  ✓ ALREADY_DONE accepted on iteration 1: <evidence>  with no branch changes must",
       "issues": [
         9422
@@ -180,6 +186,38 @@
   ],
   "issues": [
     {
+      "issue": 9403,
+      "title": "fix: --effort takes any word",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "the review questions a locked acceptance test: [Gap]  fix \"x\" --repos /repos/api --effort low  should pass  effort: \"low\"  to  runRepoPipeline , but no test c",
+      "pr": 9433,
+      "firstRunAt": "2026-12-28T00:56:47Z",
+      "runIds": [
+        52198580535
+      ],
+      "handRestarts": 0,
+      "runMinutes": 26,
+      "costUsd": 3.82
+    },
+    {
+      "issue": 9402,
+      "title": "dora trends and dora compare: a bad number of days is silently 7",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9431,
+      "firstRunAt": "2026-12-28T00:30:46Z",
+      "runIds": [
+        52195410253
+      ],
+      "handRestarts": 0,
+      "runMinutes": 18,
+      "costUsd": 2.53
+    },
+    {
       "issue": 9401,
       "title": "checkpoint expire: a negative --hours deletes every checkpoint",
       "group": "main",
@@ -200,7 +238,7 @@
       "title": "retro: build stops runs: already done: the goal is already met on the base, so there is nothing to cha...",
       "group": "main",
       "fresh": false,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "the review questions a locked acceptance test: [Gap] A build loop that prints  ✓ ALREADY_DONE accepted on iteration 1: <evidence>  with no branch changes must",
       "pr": 9425,
       "firstRunAt": "2026-12-27T09:36:23Z",
@@ -216,7 +254,7 @@
       "title": "checkpoint: a stage name with ../ writes outside the checkpoint folder",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The mutation score was too low for the merge rule",
       "pr": 9424,
       "firstRunAt": "2026-12-27T09:22:05Z",
@@ -232,7 +270,7 @@
       "title": "checkpoint save: an --iteration that isn't a whole number is saved as something else",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The mutation score was too low for the merge rule",
       "pr": 9421,
       "firstRunAt": "2026-12-27T08:25:43Z",
@@ -297,7 +335,7 @@
       "title": "heartbeat write: an issue number that isn't a number is saved as null",
       "group": "main",
       "fresh": false,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The change is over the size limit",
       "pr": 9391,
       "firstRunAt": "2026-12-27T05:36:48Z",
