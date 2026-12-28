@@ -45,3 +45,14 @@ test("prevent lists the failures that several issues met in that stage", async (
     "No failure of build came back in the last 30 days.",
   );
 });
+
+test.each(["-5", "abc", "0", "", "5abc", "Infinity"])(
+  'a usual time of "%s" is refused before anything is read or recorded',
+  async (usual) => {
+    const lines: string[] = [];
+    const untouchable = {} as WorkspaceStore;
+    const io = { out: () => {}, err: (l: string) => lines.push(l) };
+    expect(await runPredict(["anomaly", "build", "10", usual], untouchable, io)).toBe(1);
+    expect(lines).toEqual([`The usual time must be a number of seconds above 0, not "${usual}"`]);
+  },
+);
