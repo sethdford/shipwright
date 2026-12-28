@@ -26,6 +26,15 @@ describe("dora domain", () => {
     expect(parseDoraArgs(["bogus"]).ok).toBe(false);
   });
 
+  test("refuses a number of days that is not a safe whole number above 0", () => {
+    for (const bad of ["", " 7", "+7", "1e3", "0x10", "9007199254740992"]) {
+      expect(parseDoraArgs(["trends", bad])).toEqual({
+        ok: false,
+        error: `Invalid number of days: '${bad}' (must be a whole number, 1 or more)`,
+      });
+    }
+  });
+
   test("classifies all 5 DORA metric bands accurately", () => {
     expect(classifyDoraBand("lead_time", 0.5)).toBe("Elite");
     expect(classifyDoraBand("lead_time", 5)).toBe("High");
