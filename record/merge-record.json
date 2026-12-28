@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T03:30:20.158Z",
+  "generatedAt": "2026-12-28T04:29:27.470Z",
   "running": 0,
   "all": {
-    "tried": 42,
-    "mergedAlone": 8,
+    "tried": 43,
+    "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 2,
     "declined": 0,
     "stopped": 13,
-    "ratePercent": 19,
+    "ratePercent": 21,
     "intervalPercent": [
-      10,
-      33
+      11,
+      35
     ]
   },
   "last30Days": {
-    "tried": 40,
-    "mergedAlone": 8,
+    "tried": 41,
+    "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 2,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 20,
+    "ratePercent": 22,
     "intervalPercent": [
-      10,
-      35
+      12,
+      37
     ]
   },
   "last7Days": {
-    "tried": 31,
-    "mergedAlone": 7,
+    "tried": 32,
+    "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 2,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 23,
+    "ratePercent": 25,
     "intervalPercent": [
-      11,
-      40
+      13,
+      42
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 8,
-    "mergedAlone": 4,
+    "tried": 9,
+    "mergedAlone": 5,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
     "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 50,
+    "ratePercent": 56,
     "intervalPercent": [
-      22,
-      78
+      27,
+      81
     ]
   },
   "reasons": [
@@ -186,6 +186,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9406,
+      "title": "memory decay: a bad number of days is silently 30",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9438,
+      "firstRunAt": "2026-12-28T03:39:28Z",
+      "runIds": [
+        52218459332
+      ],
+      "handRestarts": 0,
+      "runMinutes": 17,
+      "costUsd": 2.58
+    },
     {
       "issue": 9405,
       "title": "worktree remove: says it removed a worktree that never existed",
