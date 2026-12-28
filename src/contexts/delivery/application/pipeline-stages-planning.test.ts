@@ -87,22 +87,22 @@ async function planningCall(stage: "plan" | "design", complexity: number): Promi
 }
 
 describe("planning agent turn limits", () => {
-  test("AC-1: plan agent with no role limit gets 15 turns, budget 2, timeout 600s", async () => {
+  test("AC-1: plan agent with no role limit gets 30 turns, budget 2, timeout 600s", async () => {
     const req = await planningCall("plan", 0);
-    expect(req.maxTurns).toBe(15);
+    expect(req.maxTurns).toBe(30);
     expect(req.maxBudgetUsd).toBe(2);
     expect(req.timeoutMs).toBe(600_000);
   });
 
-  test("AC-1: design agent with no role limit gets 15 turns, budget 2, timeout 600s", async () => {
+  test("AC-1: design agent with no role limit gets 30 turns, budget 2, timeout 600s", async () => {
     const req = await planningCall("design", 0);
-    expect(req.maxTurns).toBe(15);
+    expect(req.maxTurns).toBe(30);
     expect(req.maxBudgetUsd).toBe(2);
     expect(req.timeoutMs).toBe(600_000);
   });
 
-  test("AC-2: PLANNING_MAX_TURNS is 15", () => {
-    expect((planner as Any).PLANNING_MAX_TURNS).toBe(15);
+  test("AC-2: PLANNING_MAX_TURNS is 30", () => {
+    expect((planner as Any).PLANNING_MAX_TURNS).toBe(30);
   });
 
   test("AC-2: the team planner's planner and architect roles use the constant", () => {
@@ -113,17 +113,17 @@ describe("planning agent turn limits", () => {
     });
     const roles = plan.roles.filter((r) => r.role === "planner" || r.role === "architect");
     expect(roles.map((r) => r.role).sort()).toEqual(["architect", "planner"]);
-    for (const r of roles) expect(r.maxTurns).toBe(15);
+    for (const r of roles) expect(r.maxTurns).toBe(30);
   });
 
-  test("AC-2: a planner-builder-evaluator run gives the plan agent 15 turns", async () => {
+  test("AC-2: a planner-builder-evaluator run gives the plan agent 30 turns", async () => {
     const req = await planningCall("plan", 5);
-    expect(req.maxTurns).toBe(15);
+    expect(req.maxTurns).toBe(30);
   });
 
-  test("AC-2: a tournament run gives the design agent (architect) 15 turns", async () => {
+  test("AC-2: a tournament run gives the design agent (architect) 30 turns", async () => {
     const req = await planningCall("design", 9);
-    expect(req.maxTurns).toBe(15);
+    expect(req.maxTurns).toBe(30);
   });
 
   test("AC-3: a role's own limit of 4 wins over the default", () => {
@@ -133,10 +133,10 @@ describe("planning agent turn limits", () => {
     expect(limits.timeoutMs).toBe(600_000);
   });
 
-  test("AC-3: a role's own limit of 9 wins, and no role gives 15", () => {
+  test("AC-3: a role's own limit of 9 wins, and no role gives 30", () => {
     const fn = (stages as Any).planningLimits;
     expect(fn({ maxTurns: 9 }).maxTurns).toBe(9);
-    expect(fn(undefined).maxTurns).toBe(15);
-    expect(fn({}).maxTurns).toBe(15);
+    expect(fn(undefined).maxTurns).toBe(30);
+    expect(fn({}).maxTurns).toBe(30);
   });
 });

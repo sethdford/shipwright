@@ -115,7 +115,6 @@ describe("parseFailedTests", () => {
       ["bun", "sum.test.js"],
       ["vitest", "tests/a.test.ts"],
       ["pytest", "test_a.py"],
-      ["go", "a/a_test.go"],
     ] as const) {
       const { output } = RUNNERS[runner];
       expect(evaluateTestGateDiff(false, output, output, true, [locked]).passed).toBe(false);
@@ -157,16 +156,23 @@ describe("a Gradle build that this machine cannot start", () => {
 });
 
 describe("a locked Go test", () => {
-  const { output } = RUNNERS.go;
-  const verdict = (locked: string) =>
-    evaluateTestGateDiff(false, output, output, true, [locked]).verdict;
+  const old = "--- FAIL: TestOld (0.00s)\nFAIL\nFAIL\tx/a\t0.1s\nFAIL";
+  const both = `--- FAIL: TestNew (0.00s)\n${old}`;
+  const unrun = "FAIL\tx/a [build failed]\nFAIL";
+  const verdict = (now: string, base: string, locked = "lib/a/new_test.go") =>
+    evaluateTestGateDiff(false, now, base, true, [locked]).verdict;
 
-  test("is not forgiven, and neither is its package", () => {
-    expect(verdict("lib/a/new_test.go")).toBe("new-failures");
-    expect(verdict("new_test.go")).toBe("new-failures");
+  test("is not forgiven: the base runs without it", () => {
+    expect(verdict(both, old)).toBe("new-failures");
   });
 
-  test("leaves old failures in other packages forgiven", () => {
-    expect(verdict("lib/b/new_test.go")).toBe("preexisting");
+  test("leaves the old failures of its own package forgiven", () => {
+    expect(verdict(old, old)).toBe("preexisting");
+  });
+
+  test("never ran in a package that does not build, whatever the base did", () => {
+    expect(verdict(unrun, unrun)).toBe("new-failures");
+    expect(verdict(unrun, unrun, "new_test.go")).toBe("new-failures");
+    expect(verdict(unrun, unrun, "lib/b/new_test.go")).toBe("preexisting");
   });
 });

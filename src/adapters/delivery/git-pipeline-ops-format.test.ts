@@ -69,3 +69,18 @@ describe("detectTestRulesCmd", () => {
     expect(await ops().detectTestRulesCmd(repo({ "package.json": "{" }))).toBe("");
   });
 });
+
+describe("countLike", () => {
+  test("counts the tracked files of the same kinds", async () => {
+    const dir = repo({ "a.py": "", "b.py": "", "c.md": "", "new.py": "" });
+    const runner = new BunProcessRunner();
+    for (const args of [
+      ["init", "-q"],
+      ["add", "a.py", "b.py", "c.md"],
+    ])
+      await runner.run({ argv: ["git", "-C", dir, ...args], timeoutMs: 10_000 });
+    expect(await ops().countLike(dir, ["a.py"])).toBe(2);
+    expect(await ops().countLike(dir, ["a.py", "c.md"])).toBe(3);
+    expect(await ops().countLike(dir, [])).toBe(0);
+  });
+});

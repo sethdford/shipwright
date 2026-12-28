@@ -38,12 +38,14 @@ The same for both:
 - Model `claude-opus-5-5` for every call, effort `high`, Claude Code 2.1.358.
 - 100 minutes for a try, 4 CPUs and 12 GB of memory. The benchmark's own limits are 50 minutes, 1 CPU and 4 GB, so these
   results are **not comparable with its leaderboard**, only with each other.
-- No network but the model's own addresses, and no web tools. The packages of Go and Rust projects are fetched
+- No network but the model's own addresses, and no web tools. Both know those addresses from the start, because on some
+  machines the closed network never answered a question for them. The packages of Go and Rust projects are fetched
   before the clock starts, because some images lack them.
 - The same machines, in the same job, taking turns at who goes first.
 
 One difference is needed: Shipwright's container is allowed to start a sandbox, because its agents refuse to work
-without one. That sandbox only takes rights away.
+without one. That sandbox only takes rights away. On Ubuntu, run
+`scripts/ci/agent-sandbox-setup.sh` on the machine first: Ubuntu keeps the sandbox from starting, in containers too.
 
 ## What counts
 
@@ -88,7 +90,8 @@ Only a person starts it: the workflow [Public benchmark](../../.github/workflows
 the account behind `CLAUDE_CODE_OAUTH_TOKEN` and stops at the budget it is given. Each of its 20 parts gets its tasks' share
 of the budget and starts no new try after 3.7 hours. To go on, start it again with the number of the earlier run.
 
-On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 and Bun:
+On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 and Bun. Install Harbor
+with `pip` in a virtual environment: with `pipx` it does not find the contestants.
 
 ```bash
 bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: measured

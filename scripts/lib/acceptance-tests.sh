@@ -173,8 +173,8 @@ shipwright writes your answer (any change you make is undone and the answer reje
 ...
 \`\`\`
 
-Always give "run": the argv that runs ONE of your test files ({file} is its path), such as
-["bun","test","{file}"] or ["bash","{file}"]. It is used when the test command can't run one file.
+Always give "run": the argv that runs ONE of your test files from the root folder ({file} is its path), such as
+["bun","test","{file}"], or in a monorepo ["pnpm","exec","vitest","run","--root","packages/core","{file}"].
 
 Only if the change has no behavior a test can observe (documentation, comments, CI or editor
 configuration), answer instead with just:

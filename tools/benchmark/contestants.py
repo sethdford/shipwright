@@ -32,6 +32,18 @@ done
 [ ! -f Cargo.lock ] || timeout 600 cargo fetch --locked || true
 """
 
+# On some of GitHub's machines the closed network never answered a question for the model's address, for the
+# whole try. So both contestants know the addresses before it closes. It still decides by name what to let through.
+KEEP_ADDRESSES = """
+for host in api.anthropic.com platform.claude.com claude.ai; do
+    for wait in 1 5 15; do
+        address="$(getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')"
+        [ -z "$address" ] || { echo "$address $host" >>/etc/hosts; break; }
+        sleep "$wait"
+    done
+done
+"""
+
 # Every tool that works without a person and without the web, on every file of the container. Harbor's own
 # default skips all permission checks instead. Shipwright's rule is that no agent does, and with these
 # the only thing left that Claude Code refuses is to change git's and its own settings by hand.
@@ -60,6 +72,7 @@ class PlainClaude(ClaudeCode):
     async def install(self, environment: BaseEnvironment) -> None:
         await super().install(environment)
         await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+        await self.exec_as_root(environment, command=KEEP_ADDRESSES)
 
 
 class Shipwright(BaseInstalledAgent):
@@ -94,6 +107,7 @@ class Shipwright(BaseInstalledAgent):
             ),
         )
         await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+        await self.exec_as_root(environment, command=KEEP_ADDRESSES)
 
     @override
     @with_prompt_template

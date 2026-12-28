@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { MAX_DIFF_CHARS, type PipelineGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
@@ -229,6 +229,13 @@ export class GitPipelineOps implements PipelineGitPort {
   async filesUnlike(cwd: string, baseSha: string): Promise<readonly string[] | null> {
     const r = await this.git(cwd, ["diff", "--name-only", "-z", baseSha]);
     return r.exitCode === 0 ? r.stdout.split("\0").filter(Boolean) : null;
+  }
+
+  async countLike(cwd: string, files: readonly string[]): Promise<number> {
+    const kinds = new Set(files.map((f) => `*${extname(f) || f}`));
+    if (kinds.size === 0) return 0;
+    const r = await this.git(cwd, ["ls-files", "-z", "--", ...kinds]);
+    return r.exitCode === 0 ? r.stdout.split("\0").filter(Boolean).length : 0;
   }
 
   async putBack(cwd: string, files: readonly string[]): Promise<void> {

@@ -1,0 +1,10 @@
+# With sandbox.compose.yaml: tries the sandbox in a container with the rights that Shipwright's gets.
+# The workflow runs this first, because a machine that refuses it would only waste the paid tries.
+services:
+  main:
+    image: debian:12
+    volumes: ["../../scripts/lib/agent-sandbox.sh:/agent-sandbox.sh:ro"]
+    command:
+      - bash
+      - -ec
+      - apt-get update -qq && apt-get install -qq -y bubblewrap socat >/dev/null && bash /agent-sandbox.sh check

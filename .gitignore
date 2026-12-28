@@ -64,3 +64,4 @@ native/*/target/
 native/*/Cargo.lock
 !native/zk-prover-rs/Cargo.lock
 website/src/data/merge-record.json
+__pycache__/

@@ -51,6 +51,10 @@ export async function runTry(t: Try): Promise<Trial | null> {
   const folder = join(t.jobs, t.name);
   if (existsSync(folder)) renameSync(folder, `${folder}.broken-${Date.now()}`);
   const env = { ...process.env, PYTHONPATH: import.meta.dir };
-  await Bun.spawn([...harborArgv(t)], { env, stdout: "ignore", stderr: "inherit" }).exited;
-  return trialsIn(folder)[0] ?? null;
+  const harbor = Bun.spawn([...harborArgv(t)], { env, stdout: "pipe", stderr: "inherit" });
+  const said = await new Response(harbor.stdout).text();
+  await harbor.exited;
+  const trial = trialsIn(folder)[0] ?? null;
+  if (!trial) console.error(`Harbor said: ${said.slice(-2000)}`);
+  return trial;
 }

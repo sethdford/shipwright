@@ -2429,7 +2429,7 @@ Before the first build, the pipeline writes acceptance tests for the issue, prov
 locks them. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
 3 tries. Tests over 75 lines go back to their writer once, because a change of at most 150 lines, tests
-included, can merge without a person. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
+included, can merge without a person. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
 to v15.0.1 accept the flag but skip the step. See
 [How a Change Earns Its PR](/shipwright/guides/verification/) and the
 [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
@@ -7057,7 +7057,7 @@ DESCRIPTION
 OPTIONS
   --test-cmd CMD   The project's test command; a per-file command is derived from it when its shape is
                    known (bun test, vitest, jest, pytest, go test, cargo test, mvn, gradle, npm test, ...).
-  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem},
+  --command JSON   A configured per-file argv, e.g. '["bun","test","{file}"]' ({file} {dir} {stem} {module},
                    {tests} for a pattern of the file's Go tests).
   --also JSON      More test files that must pass, e.g. '["src/a.test.ts"]'. Only those of the same kind as
                    a locked test are run.

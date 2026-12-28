@@ -1,5 +1,5 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
-import { parseFailedTests } from "./failed-tests";
+import { couldNotRun, parseFailedTests } from "./failed-tests";
 import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 import { quoteField, readField } from "./state-field";
@@ -86,11 +86,14 @@ function isGoPackageOf(suite: string, path: string): boolean {
   return folder === undefined || suite.split("/").at(-1) === folder;
 }
 
-/** Whether a failing test is in a locked acceptance test, by path or by file name. */
+/**
+ * Whether a failing test is in a locked acceptance test, by path or by file name. Go never says the file.
+ * The base runs without the locked tests, so a Go test that fails there by name is another one.
+ */
 function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
   const suite = /^(\S+?)(?:::| > )/.exec(test)?.[1] ?? test;
   return lockedTests.some((path) => {
-    if (path.endsWith("_test.go")) return isGoPackageOf(suite, path);
+    if (path.endsWith("_test.go")) return couldNotRun(test) && isGoPackageOf(suite, path);
     const base = path.slice(path.lastIndexOf("/") + 1);
     return suite === path || suite === base || suite === base.split(".", 1)[0];
   });

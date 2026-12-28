@@ -21,6 +21,9 @@ on:
       continue_run:
         description: "The number of an earlier run of this workflow to go on with; empty to start anew"
         default: ""
+      shipwright_again:
+        description: "Pilot only: tasks, with spaces between, that Shipwright plays again after a fix"
+        default: ""
 
 concurrency:
   group: public-benchmark
@@ -57,7 +60,17 @@ jobs:
         run: |
           bun install --frozen-lockfile --ignore-scripts
           npm install -g @anthropic-ai/claude-code@2.1.358
-          pipx install harbor==0.31.0
+          # Not with pipx: it starts Harbor in a mode that ignores PYTHONPATH, where the contestants are.
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.31.0
+          echo "$RUNNER_TEMP/harbor/bin" >>"$GITHUB_PATH"
+
+      # Ubuntu keeps bwrap from working, in containers too. Without it Shipwright's agents refuse to start.
+      - name: Let the sandbox start, and try it in a container
+        run: |
+          scripts/ci/agent-sandbox-setup.sh
+          docker compose -f tools/benchmark/sandbox.compose.yaml -f tools/benchmark/sandbox-check.compose.yaml \
+            run --rm main
 
       # Tools of the runner that no task uses: a compiled project can take 20 GB.
       - name: Make room on the disk
@@ -83,6 +96,19 @@ jobs:
           path: ${{ runner.temp }}/jobs
           run-id: ${{ inputs.continue_run }}
           github-token: ${{ github.token }}
+
+      # Never for the measured tasks: there every valid try counts, whatever it shows.
+      - name: Forget Shipwright's earlier tries
+        if: inputs.shipwright_again != '' && inputs.set == 'pilot' && steps.tasks.outputs.share != '0'
+        env:
+          AGAIN: ${{ inputs.shipwright_again }}
+        run: |
+          for task in "$RUNNER_TEMP"/part/tasks/*; do
+            name="$(basename "$task")"
+            if [[ " $AGAIN " == *" $name "* ]]; then
+              rm -rf "$RUNNER_TEMP/jobs/$name"--shipwright--*
+            fi
+          done
 
       - name: Play both contestants
         if: steps.tasks.outputs.share != '0'

@@ -625,6 +625,8 @@ describe("agentEnv", () => {
       LANG: "en",
       CLAUDE_CODE_OAUTH_TOKEN: "tok",
       CLAUDE_AGENT_SDK_CLIENT_APP: "shipwright",
+      pnpm_config_verify_deps_before_run: "false",
+      TURBO_ENV_MODE: "loose",
     });
   });
 

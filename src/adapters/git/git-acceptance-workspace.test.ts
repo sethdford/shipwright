@@ -139,6 +139,20 @@ describe("acceptance tests on a real repository with bun test", () => {
     );
   }, 120_000);
 
+  test("packages in a subfolder are no change of the project, an ignored conftest.py is", async () => {
+    const ws = ports().ws;
+    const head = await ws.headCommit();
+    writeFileSync(join(repo, ".gitignore"), "node_modules/\nconftest.py\n");
+    for (const dir of ["server/node_modules/typescript", "server/tests"]) {
+      mkdirSync(join(repo, dir), { recursive: true });
+    }
+    writeFileSync(join(repo, "server/node_modules/typescript/package.json"), '{"test": "x"}\n');
+    writeFileSync(join(repo, "server/tests/conftest.py"), "x = 1\n");
+    const diff = await ws.diffSince(head.ok ? head.value : "");
+    expect(diff.ok && diff.value).toContain("server/tests/conftest.py");
+    expect(diff.ok && diff.value).not.toContain("node_modules/typescript");
+  });
+
   test("writes stay inside the repository and never overwrite", async () => {
     const ws = ports().ws;
     expect((await ws.writeText("../escape.test.ts", "x")).ok).toBe(false);
