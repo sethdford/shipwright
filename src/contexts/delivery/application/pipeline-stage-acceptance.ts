@@ -2,6 +2,7 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
 import { notRedMessage } from "../domain/acceptance-not-red";
+import { HIGH_RISK_NOTE } from "../domain/high-risk-paths";
 import type { AcceptanceMode, PipelineState } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { decisionBrief } from "../domain/test-objection";
@@ -61,7 +62,7 @@ const SIZE_NOTE =
 const sizeRule = (ctx: StageContext) =>
   ctx.opts.noGithub
     ? { maxTestLines: 0, note: "" }
-    : { maxTestLines: MAX_TEST_LINES, note: SIZE_NOTE };
+    : { maxTestLines: MAX_TEST_LINES, note: `${SIZE_NOTE} ${HIGH_RISK_NOTE}` };
 
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
