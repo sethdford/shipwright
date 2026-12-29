@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-28T07:27:36.817Z",
+  "generatedAt": "2026-12-29T00:49:29.353Z",
   "running": 0,
   "all": {
-    "tried": 47,
-    "mergedAlone": 11,
+    "tried": 48,
+    "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 3,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 23,
+    "ratePercent": 25,
     "intervalPercent": [
-      14,
-      37
-    ]
-  },
-  "last30Days": {
-    "tried": 45,
-    "mergedAlone": 11,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 19,
-    "prOpen": 3,
-    "declined": 0,
-    "stopped": 12,
-    "ratePercent": 24,
-    "intervalPercent": [
-      14,
+      15,
       39
     ]
   },
-  "last7Days": {
-    "tried": 36,
-    "mergedAlone": 10,
+  "last30Days": {
+    "tried": 44,
+    "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 3,
     "declined": 0,
-    "stopped": 5,
-    "ratePercent": 28,
+    "stopped": 11,
+    "ratePercent": 27,
     "intervalPercent": [
       16,
-      44
+      42
+    ]
+  },
+  "last7Days": {
+    "tried": 36,
+    "mergedAlone": 11,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 18,
+    "prOpen": 3,
+    "declined": 0,
+    "stopped": 4,
+    "ratePercent": 31,
+    "intervalPercent": [
+      18,
+      47
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 12,
-    "mergedAlone": 7,
+    "tried": 13,
+    "mergedAlone": 8,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
     "prOpen": 3,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 58,
+    "ratePercent": 62,
     "intervalPercent": [
-      32,
-      81
+      36,
+      82
     ]
   },
   "reasons": [
@@ -193,6 +193,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9410,
+      "title": "dashboard start: a bad --port is ignored, and the dashboard starts on 8767",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9443,
+      "firstRunAt": "2026-12-29T00:32:21Z",
+      "runIds": [
+        52417670516
+      ],
+      "handRestarts": 0,
+      "runMinutes": 16,
+      "costUsd": 2.34
+    },
     {
       "issue": 9409,
       "title": "predict anomaly: a negative usual time gives the verdict normal",
