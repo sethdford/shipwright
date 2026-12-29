@@ -68,6 +68,31 @@ describe("runDashboardCli", () => {
     expect(out[0]).toContain("http://127.0.0.1:9090");
   });
 
+  it.each([
+    { args: [], env: undefined, code: 0, says: ":8767 " },
+    { args: [], env: "9001", code: 0, says: ":9001 " },
+    { args: ["--port", "9000"], env: "abc", code: 0, says: ":9000 " },
+    { args: [], env: "abc", code: 1, says: "SHIPWRIGHT_DASHBOARD_PORT: 'abc'" },
+    { args: ["--port"], env: undefined, code: 1, says: "--port: ''" },
+    { args: ["--port", ""], env: "9001", code: 1, says: "--port: ''" },
+    { args: ["--port", "1e3"], env: undefined, code: 1, says: "--port: '1e3'" },
+  ])("start $args with env port $env exits $code", async ({ args, env, code, says }) => {
+    const { ws, spawned } = createMockWorkspace();
+    const lines: string[] = [];
+    const io = { out: (l: string) => lines.push(l), err: (l: string) => lines.push(l) };
+    const withEnv = { ...ws, env: { SHIPWRIGHT_DASHBOARD_PORT: env } };
+    expect(await runDashboardCli(["start", ...args], withEnv, io, noDaemon)).toBe(code);
+    expect(lines.join("\n")).toContain(says);
+    expect(spawned).toHaveLength(code === 0 ? 1 : 0);
+  });
+
+  it("refuses a bad port even when a dashboard is already running", async () => {
+    const { ws, files } = createMockWorkspace(new Set(["9999"]));
+    files.set("/tmp/test-home/.shipwright/dashboard.pid", "9999\n");
+    const io = { out: () => {}, err: () => {} };
+    expect(await runDashboardCli(["start", "--port", "abc"], ws, io, noDaemon)).toBe(1);
+  });
+
   it("reports running status when pid is alive and clears stale pidfile when dead", async () => {
     const live = createMockWorkspace(new Set(["9999"]));
     live.files.set("/tmp/test-home/.shipwright/dashboard.pid", "9999\n");
