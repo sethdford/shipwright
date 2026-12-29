@@ -1,16 +1,16 @@
 # Merge record
 
-Of 49 issues Shipwright tried in this repository since 2026-11-26, 13 merged with no help.
-Made from public GitHub data on 2026-12-29 02:40 UTC. 0 issue(s) running now are not counted yet.
+Of 50 issues Shipwright tried in this repository since 2026-11-26, 13 merged with no help.
+Made from public GitHub data on 2026-12-29 03:34 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 49 | 13 | 27% (16 to 40%) | 19 | 3 | 14 |
-| Last 30 days | 45 | 13 | 29% (18 to 43%) | 18 | 3 | 11 |
-| Last 7 days | 37 | 12 | 32% (20 to 49%) | 18 | 3 | 4 |
+| All | 50 | 13 | 26% (16 to 40%) | 19 | 4 | 14 |
+| Last 30 days | 46 | 13 | 28% (17 to 43%) | 18 | 4 | 11 |
+| Last 7 days | 38 | 12 | 32% (19 to 47%) | 18 | 4 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 14 | 9 | 64% (39 to 84%) | 2 | 3 | 0 |
+| Fresh set, picked from December 26, 2026 | 15 | 9 | 60% (36 to 80%) | 2 | 4 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -26,6 +26,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The PR changed after its review (a fix round) | 2 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
+| the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93; Real adapter with both paths missing: for  memory capture /nofile /nodir , no test checks that stderr nam | 1 |
@@ -37,6 +38,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9412](https://github.com/sethdford/shipwright/issues/9412) cost check-budget: an estimate that isn't a number counts as within budget (fresh set) | 2026-12-29 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | [#9445](https://github.com/sethdford/shipwright/pull/9445) | [1](https://github.com/sethdford/shipwright/actions/runs/52436191216) | 28 | $3.03 |
 | [#9411](https://github.com/sethdford/shipwright/issues/9411) cost calculate: an unknown model gets the price of another one without a word (fresh set) | 2026-12-29 | Merged with no help |  | [#9444](https://github.com/sethdford/shipwright/pull/9444) | [1](https://github.com/sethdford/shipwright/actions/runs/52425644285) | 18 | $2.34 |
 | [#9410](https://github.com/sethdford/shipwright/issues/9410) dashboard start: a bad --port is ignored, and the dashboard starts on 8767 (fresh set) | 2026-12-29 | Merged with no help |  | [#9443](https://github.com/sethdford/shipwright/pull/9443) | [1](https://github.com/sethdford/shipwright/actions/runs/52417670516) | 16 | $2.34 |
 | [#9409](https://github.com/sethdford/shipwright/issues/9409) predict anomaly: a negative usual time gives the verdict normal (fresh set) | 2026-12-28 | Merged with no help |  | [#9442](https://github.com/sethdford/shipwright/pull/9442) | [1](https://github.com/sethdford/shipwright/actions/runs/52243012173) | 20 | $2.72 |

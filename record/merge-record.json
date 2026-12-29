@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-29T02:40:56.652Z",
+  "generatedAt": "2026-12-29T03:34:56.978Z",
   "running": 0,
   "all": {
-    "tried": 49,
+    "tried": 50,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 3,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 27,
+    "ratePercent": 26,
     "intervalPercent": [
       16,
       40
     ]
   },
   "last30Days": {
-    "tried": 45,
+    "tried": 46,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 3,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 29,
+    "ratePercent": 28,
     "intervalPercent": [
-      18,
+      17,
       43
     ]
   },
   "last7Days": {
-    "tried": 37,
+    "tried": 38,
     "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 3,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 4,
     "ratePercent": 32,
     "intervalPercent": [
-      20,
-      49
+      19,
+      47
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 14,
+    "tried": 15,
     "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
-    "prOpen": 3,
+    "prOpen": 4,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 64,
+    "ratePercent": 60,
     "intervalPercent": [
-      39,
-      84
+      36,
+      80
     ]
   },
   "reasons": [
@@ -156,6 +156,12 @@
       ]
     },
     {
+      "why": "the review questions a locked acceptance test: [Gap]  cost check-budget \"\"  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2",
+      "issues": [
+        9412
+      ]
+    },
+    {
       "why": "the review questions a locked acceptance test: [Gap]  fix \"x\" --repos /repos/api --effort low  should pass  effort: \"low\"  to  runRepoPipeline , but no test c",
       "issues": [
         9403
@@ -193,6 +199,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9412,
+      "title": "cost check-budget: an estimate that isn't a number counts as within budget",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "the review questions a locked acceptance test: [Gap]  cost check-budget \"\"  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2",
+      "pr": 9445,
+      "firstRunAt": "2026-12-29T02:50:28Z",
+      "runIds": [
+        52436191216
+      ],
+      "handRestarts": 0,
+      "runMinutes": 28,
+      "costUsd": 3.03
+    },
     {
       "issue": 9411,
       "title": "cost calculate: an unknown model gets the price of another one without a word",
