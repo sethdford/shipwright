@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-29T01:36:45.882Z",
-  "running": 1,
+  "generatedAt": "2026-12-29T02:40:56.652Z",
+  "running": 0,
   "all": {
-    "tried": 48,
-    "mergedAlone": 12,
+    "tried": 49,
+    "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 3,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 25,
+    "ratePercent": 27,
     "intervalPercent": [
-      15,
-      39
+      16,
+      40
     ]
   },
   "last30Days": {
-    "tried": 44,
-    "mergedAlone": 12,
+    "tried": 45,
+    "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 3,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 27,
+    "ratePercent": 29,
     "intervalPercent": [
-      16,
-      42
+      18,
+      43
     ]
   },
   "last7Days": {
-    "tried": 36,
-    "mergedAlone": 11,
+    "tried": 37,
+    "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 3,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 31,
+    "ratePercent": 32,
     "intervalPercent": [
-      18,
-      47
+      20,
+      49
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 13,
-    "mergedAlone": 8,
+    "tried": 14,
+    "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
     "prOpen": 3,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 62,
+    "ratePercent": 64,
     "intervalPercent": [
-      36,
-      82
+      39,
+      84
     ]
   },
   "reasons": [
@@ -198,16 +198,16 @@
       "title": "cost calculate: an unknown model gets the price of another one without a word",
       "group": "main",
       "fresh": true,
-      "outcome": "running",
+      "outcome": "merged_alone",
       "why": "",
-      "pr": null,
+      "pr": 9444,
       "firstRunAt": "2026-12-29T01:30:32Z",
       "runIds": [
         52425644285
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 18,
+      "costUsd": 2.34
     },
     {
       "issue": 9410,
