@@ -1,16 +1,16 @@
 # Merge record
 
-Of 50 issues Shipwright tried in this repository since 2026-11-26, 13 merged with no help.
-Made from public GitHub data on 2026-12-29 03:34 UTC. 0 issue(s) running now are not counted yet.
+Of 51 issues Shipwright tried in this repository since 2026-11-26, 13 merged with no help.
+Made from public GitHub data on 2026-12-29 04:36 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 50 | 13 | 26% (16 to 40%) | 19 | 4 | 14 |
-| Last 30 days | 46 | 13 | 28% (17 to 43%) | 18 | 4 | 11 |
-| Last 7 days | 38 | 12 | 32% (19 to 47%) | 18 | 4 | 4 |
+| All | 51 | 13 | 25% (16 to 39%) | 19 | 5 | 14 |
+| Last 30 days | 47 | 13 | 28% (17 to 42%) | 18 | 5 | 11 |
+| Last 7 days | 39 | 12 | 31% (19 to 46%) | 18 | 5 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 15 | 9 | 60% (36 to 80%) | 2 | 4 | 0 |
+| Fresh set, picked from December 26, 2026 | 16 | 9 | 56% (33 to 77%) | 2 | 5 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -20,10 +20,10 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The change is over the size limit | 3 |
 | The mutation score was too low for the merge rule | 3 |
+| The PR changed after its review (a fix round) | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | an agent resolved a conflict with main in this change | 2 |
 | The change touches a high-risk file | 2 |
-| The PR changed after its review (a fix round) | 2 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | The merge rule had no mutation score to go by | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | 1 |
@@ -38,6 +38,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9413](https://github.com/sethdford/shipwright/issues/9413) webhook secret: an unknown word prints the secret (fresh set) | 2026-12-29 | Opened a PR; not merged | The PR changed after its review (a fix round) | [#9446](https://github.com/sethdford/shipwright/pull/9446) | [1](https://github.com/sethdford/shipwright/actions/runs/52443868688) | 21 | $2.62 |
 | [#9412](https://github.com/sethdford/shipwright/issues/9412) cost check-budget: an estimate that isn't a number counts as within budget (fresh set) | 2026-12-29 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | [#9445](https://github.com/sethdford/shipwright/pull/9445) | [1](https://github.com/sethdford/shipwright/actions/runs/52436191216) | 28 | $3.03 |
 | [#9411](https://github.com/sethdford/shipwright/issues/9411) cost calculate: an unknown model gets the price of another one without a word (fresh set) | 2026-12-29 | Merged with no help |  | [#9444](https://github.com/sethdford/shipwright/pull/9444) | [1](https://github.com/sethdford/shipwright/actions/runs/52425644285) | 18 | $2.34 |
 | [#9410](https://github.com/sethdford/shipwright/issues/9410) dashboard start: a bad --port is ignored, and the dashboard starts on 8767 (fresh set) | 2026-12-29 | Merged with no help |  | [#9443](https://github.com/sethdford/shipwright/pull/9443) | [1](https://github.com/sethdford/shipwright/actions/runs/52417670516) | 16 | $2.34 |

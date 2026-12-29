@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-29T03:34:56.978Z",
+  "generatedAt": "2026-12-29T04:36:04.824Z",
   "running": 0,
   "all": {
-    "tried": 50,
+    "tried": 51,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 4,
+    "prOpen": 5,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 26,
+    "ratePercent": 25,
     "intervalPercent": [
       16,
-      40
+      39
     ]
   },
   "last30Days": {
-    "tried": 46,
+    "tried": 47,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 4,
+    "prOpen": 5,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 28,
     "intervalPercent": [
       17,
-      43
+      42
     ]
   },
   "last7Days": {
-    "tried": 38,
+    "tried": 39,
     "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
-    "prOpen": 4,
+    "prOpen": 5,
     "declined": 0,
     "stopped": 4,
-    "ratePercent": 32,
+    "ratePercent": 31,
     "intervalPercent": [
       19,
-      47
+      46
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 15,
+    "tried": 16,
     "mergedAlone": 9,
     "mergedAfterRestart": 0,
     "mergedByPerson": 2,
-    "prOpen": 4,
+    "prOpen": 5,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 60,
+    "ratePercent": 56,
     "intervalPercent": [
-      36,
-      80
+      33,
+      77
     ]
   },
   "reasons": [
@@ -115,6 +115,14 @@
       ]
     },
     {
+      "why": "The PR changed after its review (a fix round)",
+      "issues": [
+        9413,
+        9225,
+        9222
+      ]
+    },
+    {
       "why": "The run stopped at the steward stage (getting the pull request's checks green)",
       "issues": [
         357,
@@ -134,13 +142,6 @@
       "issues": [
         9247,
         9277
-      ]
-    },
-    {
-      "why": "The PR changed after its review (a fix round)",
-      "issues": [
-        9225,
-        9222
       ]
     },
     {
@@ -199,6 +200,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9413,
+      "title": "webhook secret: an unknown word prints the secret",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The PR changed after its review (a fix round)",
+      "pr": 9446,
+      "firstRunAt": "2026-12-29T03:49:01Z",
+      "runIds": [
+        52443868688
+      ],
+      "handRestarts": 0,
+      "runMinutes": 21,
+      "costUsd": 2.62
+    },
     {
       "issue": 9412,
       "title": "cost check-budget: an estimate that isn't a number counts as within budget",
