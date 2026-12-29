@@ -14,6 +14,18 @@ export const DEFAULT_MODEL_PRICING: ModelPricingTable = {
   haiku: { inputPerM: 0.1, outputPerM: 0.5 },
 };
 
+/** The tier a model name says it is, or undefined when it names none. */
+export function knownModelTier(model: string): ModelTier | undefined {
+  const m = model.trim().toLowerCase();
+  if (/(?:^|-)opus(?:-|$)/.test(m)) return "opus";
+  if (/(?:^|-)haiku(?:-|$)/.test(m)) return "haiku";
+  if (/(?:^|-)sonnet(?:-|$)/.test(m)) return "sonnet";
+  return undefined;
+}
+
+/** The tier whose price a model gets: an unknown one is priced as Sonnet. */
+export const resolveModelTier = (model: string): ModelTier => knownModelTier(model) ?? "sonnet";
+
 /** What a cached token costs, next to one that was not cached. */
 export const CACHE_WRITE_SHARE = 1.25;
 export const CACHE_READ_SHARE: Readonly<Record<ModelTier, number>> = {
