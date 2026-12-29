@@ -103,7 +103,7 @@ export type CostCommandRequest =
       readonly model: string;
     }
   | { readonly kind: "remaining-budget" }
-  | { readonly kind: "check-budget"; readonly estimatedUsd: number }
+  | { readonly kind: "check-budget"; readonly estimatedUsd: number; readonly raw: string }
   | { readonly kind: "efficiency"; readonly json: boolean }
   | {
       readonly kind: "update-pricing";
@@ -290,8 +290,10 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
     return ok({ kind: "calculate", ...counts.value, model: rest[2] || "sonnet" });
   }
   if (sub === "remaining-budget") return ok({ kind: "remaining-budget" });
-  if (sub === "check-budget")
-    return ok({ kind: "check-budget", estimatedUsd: parseNonNegNumber(rest[0], 0) });
+  if (sub === "check-budget") {
+    const raw = rest[0] ?? "0"; // a bad value stays NaN, which `runCost` refuses
+    return ok({ kind: "check-budget", raw, estimatedUsd: parseNonNegNumber(raw, Number.NaN) });
+  }
   if (sub === "efficiency") return ok({ kind: "efficiency", json: rest.includes("--json") });
   if (sub === "update-pricing") return parseUpdatePricingArgs(rest);
   return err(`Unknown command: ${sub}`);

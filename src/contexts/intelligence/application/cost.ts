@@ -56,6 +56,11 @@ async function handleCheckOrRemaining(
   req: Extract<CostCommandRequest, { kind: "check-budget" | "remaining-budget" }>,
   store: CostStore,
 ): Promise<CostRunOutcome> {
+  if (req.kind === "check-budget" && Number.isNaN(req.estimatedUsd)) {
+    // Not 1, which means "warn" here: a caller must not go on after a refused estimate (ADR-0007).
+    const stderr = `✗ Invalid estimate: '${req.raw}' (must be a number of US dollars, 0 or more)\n`;
+    return { exitCode: 3, stdout: "", stderr };
+  }
   const budget = await store.readBudget();
   const spent = await todaySpend(store);
   if (req.kind === "remaining-budget") {
