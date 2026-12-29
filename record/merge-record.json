@@ -2,8 +2,8 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-29T00:49:29.353Z",
-  "running": 0,
+  "generatedAt": "2026-12-29T01:36:45.882Z",
+  "running": 1,
   "all": {
     "tried": 48,
     "mergedAlone": 12,
@@ -193,6 +193,22 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9411,
+      "title": "cost calculate: an unknown model gets the price of another one without a word",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-29T01:30:32Z",
+      "runIds": [
+        52425644285
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
     {
       "issue": 9410,
       "title": "dashboard start: a bad --port is ignored, and the dashboard starts on 8767",

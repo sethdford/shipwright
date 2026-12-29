@@ -1,7 +1,7 @@
 # Merge record
 
 Of 48 issues Shipwright tried in this repository since 2026-11-26, 12 merged with no help.
-Made from public GitHub data on 2026-12-29 00:49 UTC. 0 issue(s) running now are not counted yet.
+Made from public GitHub data on 2026-12-29 01:36 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
@@ -37,6 +37,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9411](https://github.com/sethdford/shipwright/issues/9411) cost calculate: an unknown model gets the price of another one without a word (fresh set) | 2026-12-29 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52425644285) | 1 |  |
 | [#9410](https://github.com/sethdford/shipwright/issues/9410) dashboard start: a bad --port is ignored, and the dashboard starts on 8767 (fresh set) | 2026-12-29 | Merged with no help |  | [#9443](https://github.com/sethdford/shipwright/pull/9443) | [1](https://github.com/sethdford/shipwright/actions/runs/52417670516) | 16 | $2.34 |
 | [#9409](https://github.com/sethdford/shipwright/issues/9409) predict anomaly: a negative usual time gives the verdict normal (fresh set) | 2026-12-28 | Merged with no help |  | [#9442](https://github.com/sethdford/shipwright/pull/9442) | [1](https://github.com/sethdford/shipwright/actions/runs/52243012173) | 20 | $2.72 |
 | [#9441](https://github.com/sethdford/shipwright/issues/9441) retro: build stops runs: patch refused: protected path: docs/adr/0017-pr-steward.md; refused by the judge | 2026-12-28 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/52242985055) | 6 | $1.82 |
