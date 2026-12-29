@@ -1,13 +1,19 @@
 /** Pure F1 domain logic for `shipwright cost` (pricing, budgets, summaries, arg parsing). */
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
-import { DEFAULT_MODEL_PRICING, type ModelPricingTable, type ModelTier } from "./model-pricing";
+import {
+  DEFAULT_MODEL_PRICING,
+  type ModelPricingTable,
+  type ModelTier,
+  resolveModelTier,
+} from "./model-pricing";
 
 export {
   DEFAULT_MODEL_PRICING,
   type ModelPricingTable,
   type ModelRate,
   type ModelTier,
+  resolveModelTier,
 } from "./model-pricing";
 
 export interface CostRecord {
@@ -105,13 +111,6 @@ export type CostCommandRequest =
       readonly inputPerM?: number;
       readonly outputPerM?: number;
     };
-
-export function resolveModelTier(model: string): ModelTier {
-  const m = model.trim().toLowerCase();
-  if (/(?:^|-)opus(?:-|$)/.test(m)) return "opus";
-  if (/(?:^|-)haiku(?:-|$)/.test(m)) return "haiku";
-  return "sonnet";
-}
 
 export function calculateTokenCost(
   inputTokens: number,
