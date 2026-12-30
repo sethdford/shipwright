@@ -2,7 +2,7 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-29T06:51:52.282Z",
+  "generatedAt": "2026-12-30T06:51:42.259Z",
   "running": 0,
   "all": {
     "tried": 51,
@@ -19,31 +19,31 @@
     ]
   },
   "last30Days": {
-    "tried": 47,
-    "mergedAlone": 13,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 18,
-    "prOpen": 5,
-    "declined": 0,
-    "stopped": 11,
-    "ratePercent": 28,
-    "intervalPercent": [
-      17,
-      42
-    ]
-  },
-  "last7Days": {
-    "tried": 39,
+    "tried": 43,
     "mergedAlone": 12,
     "mergedAfterRestart": 0,
     "mergedByPerson": 18,
     "prOpen": 5,
     "declined": 0,
-    "stopped": 4,
-    "ratePercent": 31,
+    "stopped": 8,
+    "ratePercent": 28,
     "intervalPercent": [
-      19,
-      46
+      17,
+      43
+    ]
+  },
+  "last7Days": {
+    "tried": 34,
+    "mergedAlone": 12,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 14,
+    "prOpen": 5,
+    "declined": 0,
+    "stopped": 3,
+    "ratePercent": 35,
+    "intervalPercent": [
+      21,
+      52
     ]
   },
   "harder": {
