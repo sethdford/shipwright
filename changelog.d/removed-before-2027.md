@@ -1,0 +1,3 @@
+- Publishing to npmjs.com. Releases are published through GitHub only: the curl installer, Homebrew, `bun add -g github:sethdford/shipwright`, native programs and GitHub Packages. The old `shipwright-cli` package on npm stays at 3.3.0.
+- 72 commands that no run, workflow or dashboard page used, with the code only they needed: 71 stay. A removed command exits with 1 and says what to use instead. What a run checks does not change. The [full list](https://sethdford.github.io/shipwright/guides/removed-commands/) says why each one went (ADR-0090).
+- 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
