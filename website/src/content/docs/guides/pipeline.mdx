@@ -130,7 +130,8 @@ Before the first build, the pipeline writes acceptance tests for the issue, prov
 locks them. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
 3 tries. Tests over 75 lines go back to their writer once, because a change of at most 150 lines, tests
-included, can merge without a person. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
+included, can merge without a person. The engineer also hears which high-risk files make a change wait,
+and avoids them where the issue can be solved as well without. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
 to v15.0.1 accept the flag but skip the step. See
 [How a Change Earns Its PR](/shipwright/guides/verification/) and the
 [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).

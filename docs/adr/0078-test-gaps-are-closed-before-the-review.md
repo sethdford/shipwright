@@ -22,6 +22,8 @@ Weak tests are normal for agents. In TestSuiteBench (arXiv 2610.13065) Opus 5 wr
    left of the run's budget and at most $2.
 3. **Only added test lines land.** The patch goes through the judge (ADR-0011), and is refused when it touches
    anything that is not a test, deletes a line, touches a locked test, or makes the change too large for the rule.
+   Since 2026-12-31 the agent hears how many lines and files are left, and no round starts when no test would
+   fit: for #9408 and #9412 it wrote good tests that were thrown away for their size.
 4. **The new tests must be worth it**: in a fresh copy they pass on the change and catch at least one wrong version
    that nothing caught. Then the whole `test` stage runs again.
 5. **The round never fails a run.** Without a useful answer the change goes on as it was, and may wait for a person.

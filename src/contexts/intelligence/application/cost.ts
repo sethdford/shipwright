@@ -22,6 +22,7 @@ import {
 import { costTrend } from "../domain/cost-trend";
 import { githubRunCosts } from "../domain/github-spend";
 import { summarizeLearning } from "../domain/learning-summary";
+import { knownModelTier, resolveModelTier } from "../domain/model-pricing";
 import type { CostStore } from "../ports";
 
 export interface CostRunOutcome {
@@ -189,7 +190,10 @@ async function dispatchCost(req: CostCommandRequest, store: CostStore): Promise<
   if (req.kind === "calculate") {
     const { pricing } = await store.readPricing();
     const usd = calculateTokenCost(req.inputTokens, req.outputTokens, req.model, pricing);
-    return { exitCode: 0, stdout: `${usd.toFixed(4)}\n`, stderr: "" };
+    const stderr = knownModelTier(req.model)
+      ? ""
+      : `⚠ Unknown model '${req.model}': used the price of ${resolveModelTier(req.model)}\n`;
+    return { exitCode: 0, stdout: `${usd.toFixed(4)}\n`, stderr };
   }
   if (req.kind === "check-budget" || req.kind === "remaining-budget") {
     return handleCheckOrRemaining(req, store);

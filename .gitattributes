@@ -1,0 +1,2 @@
+# Two changes that each add a line keep both, instead of a conflict that an agent has to resolve (ADR-0049).
+CHANGELOG.md merge=union
