@@ -26,7 +26,7 @@ describe("quality view", () => {
   it("says what to run when nothing has been recorded", () => {
     const html = __test.render(empty());
     expect(html).toContain("shipwright scorecard --format json");
-    expect(html).toContain("PIPELINE_ATTEMPTS");
+    expect(html).toContain("No tournament builds in this period.");
     expect(html).toContain("advisory: no trained model");
   });
 

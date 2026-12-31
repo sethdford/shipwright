@@ -103,7 +103,7 @@ model, permission policy and time limit, and grades every run with hidden tests.
 | Arm kind | Runs |
 | --- | --- |
 | `claude-code` | `claude -p --output-format json --settings config/agent-permissions.json` |
-| `shipwright` | `shipwright pipeline start --local --headless`, with `attempts` mapped to `PIPELINE_ATTEMPTS` |
+| `shipwright` | `shipwright pipeline start --local --headless`, in a fresh checkout |
 | `command` | any agent CLI, from an argv template with `{model}` and `{problem_file}` |
 
 No arm gets a GitHub token. Arms can carry `SHIPWRIGHT_*` and `PIPELINE_*` variables, so the same

@@ -101,13 +101,13 @@ person**: the loop prints files and never commits, pushes or opens a PR.
    ```
 
 2. **Reflect.** An agent writes the rule, hypothesis, paths and keywords. `reflect` prints the
-   prompt (the log goes in as fenced, untrusted data); `apply-reflection` validates the JSON reply
-   and writes it into the draft, which stays `proposed`. `scripts/lib/lessons-loop.sh` runs both
-   steps; if the agent fails, the placeholder draft is kept.
+   prompt (the log goes in as fenced, untrusted data); `apply-reflection` checks the JSON reply
+   and prints the draft with it written in, still `proposed`. A reply that is not valid is refused.
 
    ```bash
-   source scripts/lib/lessons-loop.sh
-   lessons_draft_from_failures manifest.txt drafts/
+   shipwright governance reflect --draft drafts/L-0007.md > prompt.md
+   claude -p < prompt.md > reply.json
+   shipwright governance apply-reflection --draft drafts/L-0007.md --reply reply.json > drafts/L-0007.new.md
    ```
 
 3. **Trial.** Run the eval cases twice: once as the incumbent, once with the candidate lesson
@@ -126,7 +126,7 @@ person**: the loop prints files and never commits, pushes or opens a PR.
    section. Open a pull request either way, so the record stays.
 
    ```bash
-   shipwright governance promote --draft drafts/L-0007.md --verdict verdict.json \
+   shipwright governance promote --draft drafts/L-0007.new.md --verdict verdict.json \
      > .shipwright/lessons/L-0007.md
    ```
 
