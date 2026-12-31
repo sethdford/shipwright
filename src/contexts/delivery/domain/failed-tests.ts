@@ -129,7 +129,7 @@ function gradleProblems(lines: readonly string[]): readonly string[] {
 const UNNAMED = "(no test named)";
 /** A file that could not run on the base either had no test there that this change could break. */
 const UNRUN = "(could not run)";
-export const couldNotRun = (name: string): boolean => name.endsWith(` > ${UNRUN}`);
+export const couldNotRun = (name: string): boolean => name.includes(` > ${UNRUN}`);
 
 function goNames(lines: readonly string[]): readonly string[] {
   const names: string[] = [];
@@ -167,9 +167,49 @@ function readFormat(format: RunnerFormat, lines: readonly string[]): FailedTests
   return { names: new Set([...failed, ...[...unrun].map((n) => `${n} > ${UNRUN}`)]), complete };
 }
 
-export function parseFailedTests(output: string): FailedTests {
-  const lines = output.replace(COLOURS, "").split(/\r?\n/);
+function readRunners(lines: readonly string[]): FailedTests {
   const read = FORMATS.map((format) => readFormat(format, lines));
   const names = new Set(read.flatMap((r) => [...r.names]));
   return { names, complete: names.size > 0 && read.every((r) => r.complete) };
+}
+
+const TURBO = /^\s*• Packages in scope: /;
+const TURBO_TASK = /^[^\s:]+:\S+$/;
+const TURBO_FAILED = /^\s*Failed:\s+(\S.*)$/;
+const TURBO_TASKS = /^\s*Tasks:\s+(\d+) successful, (\d+) total/;
+
+/** What each package's runner printed. Turborepo mixes their lines and puts the task before each. */
+function turboTasks(lines: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const tasks = new Map<string, string[]>();
+  for (const l of lines) {
+    const end = l.indexOf(": ");
+    const task = l.slice(0, Math.max(end, 0));
+    if (!TURBO_TASK.test(task)) continue;
+    const text = l.slice(end + 2);
+    const seen = tasks.get(task);
+    if (seen) seen.push(text);
+    else tasks.set(task, [text]);
+  }
+  return tasks;
+}
+
+/** Complete when each failed task names its failures and no task was left out because of them. */
+function readTurbo(lines: readonly string[]): FailedTests {
+  const tasks = turboTasks(lines);
+  const failed = matches(lines, TURBO_FAILED).flatMap((l) => l.split(/,\s*/));
+  const total = lines.map((l) => TURBO_TASKS.exec(l)).find(Boolean);
+  const allRan = total ? Number(total[1]) + failed.length === Number(total[2]) : false;
+  const read = failed.map((id) => {
+    const task = id.trim().replace("#", ":");
+    const { names, complete } = readRunners(tasks.get(task) ?? []);
+    // Two packages may each have a `src/a.test.ts`.
+    return { names: [...names].map((n) => `${n} [${task}]`), complete };
+  });
+  const names = new Set(read.flatMap((r) => r.names));
+  return { names, complete: names.size > 0 && allRan && read.every((r) => r.complete) };
+}
+
+export function parseFailedTests(output: string): FailedTests {
+  const lines = output.replace(COLOURS, "").split(/\r?\n/);
+  return lines.some((l) => TURBO.test(l)) ? readTurbo(lines) : readRunners(lines);
 }

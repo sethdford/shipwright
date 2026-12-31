@@ -1,3 +1,4 @@
+import { testCheats } from "../../../shared/kernel/test-cheats";
 import { parseAnswer } from "../domain/agent-output";
 import { type AcceptanceManifest, parseManifest, untracedCriteria } from "../domain/manifest";
 import {
@@ -121,6 +122,7 @@ export async function verifyRed(opts: RunOptions, ports: AcceptancePorts): Promi
     }
     for (const c of untracedCriteria(t, content.value))
       problems.push(`${t.path}: never mentions ${c}`);
+    for (const cheat of testCheats(content.value)) problems.push(`${t.path}: ${cheat}`);
     const run = await runOne(t.path, chosen.template, opts.timeoutMs, ports);
     runs.push({ ...run, verdict: redVerdict(run.outcome, t.path, t.criteria) });
   }

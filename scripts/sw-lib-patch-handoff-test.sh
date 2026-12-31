@@ -80,6 +80,12 @@ expect_ok "a small source change passes the judge" handoff_judge "$T/p1.patch"
 mkdir -p "$T/agent/.claude/loop-logs" && echo log > "$T/agent/.claude/loop-logs/x.log"
 handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1b.patch"
 if grep -q '\.claude/' "$T/p1b.patch"; then assert_fail ".claude/ runtime state is never in the patch"; else assert_pass ".claude/ runtime state is never in the patch"; fi
+# lisette: insta left 1,594 of these beside its snapshots, and the judge refused the fix for its size.
+mkdir -p "$T/agent/crates/snapshots" && echo x > "$T/agent/crates/snapshots/a.snap.new" && echo y > "$T/agent/crates/snapshots/a.snap"
+expect_ok "exports beside snapshots that nobody accepted" handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1s.patch"
+if grep -q 'a\.snap\.new' "$T/p1s.patch"; then assert_fail "a snapshot that nobody accepted is left out"; else assert_pass "a snapshot that nobody accepted is left out"; fi
+if grep -q 'b/crates/snapshots/a\.snap$' "$T/p1s.patch"; then assert_pass "an accepted snapshot is delivered"; else assert_fail "an accepted snapshot is delivered"; fi
+rm -rf "$T/agent/crates"
 # Many projects ignore .claude/, and then `git add` refuses a pathspec that names it.
 printf '.claude/\n' > "$T/agent/.gitignore"
 expect_ok "exports from a repository that ignores .claude/" handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1c.patch"

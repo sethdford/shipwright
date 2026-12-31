@@ -47,6 +47,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `redteam scan` answers `no_match` instead of `pass` when no pattern matched, and lists what it did not check. The MCP tool `shipwright_redteam_scan` returns `matched` and `limits` instead of `clean`.
 - `prep` writes only commands that the project has, and `prep --check` finds those that it does not have.
 - `demo` shows a check whose program is not installed as not run, and no longer fails for it.
+- In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
+- An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
+- Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
 - `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
 - A review that says that nothing needs a `[Gap]` tag no longer makes the pull request wait for a person: the tag counts where a finding starts.
 - The dashboard's Quality page, opened a second time, says that it loads instead of showing the cards of the last visit and then replacing them. A late answer to an earlier visit is dropped.

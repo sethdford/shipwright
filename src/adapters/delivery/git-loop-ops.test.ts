@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { GitLoopOps } from "./git-loop-ops";
@@ -63,4 +63,17 @@ test("tests on the base commit find the installed packages, and leave them in pl
   const out = await ops.runBaseTests(repo, base, "cat code.txt node_modules/dep/index.js");
   expect(out?.trim()).toBe("oldinstalled");
   expect(existsSync(join(repo, "node_modules", "dep", "index.js"))).toBe(true);
+});
+
+// better-auth: each of 20 packages has its own node_modules, so on the base no test ran at all.
+test("tests on the base commit find the installed packages of every package", async () => {
+  const { repo, commit } = await repoWith({ ".gitignore": "node_modules" });
+  mkdirSync(join(repo, "packages", "a", "node_modules", "dep"), { recursive: true });
+  writeFileSync(join(repo, "packages", "a", "node_modules", "dep", "index.js"), "nested");
+  const base = await commit({ "code.txt": "old" });
+  const gate = resolve(import.meta.dir, "../../../scripts/lib/test-gate-exec.sh");
+  const ops = new GitLoopOps(new BunProcessRunner(), PROC_ENV, gate);
+
+  const out = await ops.runBaseTests(repo, base, "cat packages/a/node_modules/dep/index.js");
+  expect(out?.trim()).toBe("nested");
 });
