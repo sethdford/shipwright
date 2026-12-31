@@ -94,6 +94,11 @@ describe("planning agent turn limits", () => {
     expect(req.timeoutMs).toBe(600_000);
   });
 
+  test("the plan asks the builder for no check that its sandbox cannot pass (ADR-0092)", async () => {
+    const { prompt } = await planningCall("plan", 0);
+    expect(prompt).toContain("Leave out the whole test suite and the full CI check");
+  });
+
   test("AC-1: design agent with no role limit gets 30 turns, budget 2, timeout 600s", async () => {
     const req = await planningCall("design", 0);
     expect(req.maxTurns).toBe(30);

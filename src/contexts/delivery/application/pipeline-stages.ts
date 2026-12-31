@@ -38,6 +38,12 @@ import { BUILDER_TOOLS } from "./prompts";
 
 export type { StageContext, StageOutcome };
 
+/** The builder does what the plan says, so a full check in the plan is run in a sandbox where it fails (ADR-0092). */
+const PLAN_PROMPT = [
+  "Create a concise implementation plan with a Task Checklist and Definition of Done.",
+  "Both hold only what the builder can check in a shell without network, browser or open ports: the behaviour asked for, the tests of the changed parts by name, and quick checks such as types and lint. Leave out the whole test suite and the full CI check, also where the repository's guide asks for them: the run tests the change after the builder, and CI checks the pull request.",
+].join("\n");
+
 const AGENT_TIMEOUT_MS = 600_000;
 const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
 
@@ -70,7 +76,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
   const grounding = await loadPlanGrounding(state, ctx);
   const task = await ctx.ports.agent.runTask({
-    prompt: "Create a concise implementation plan with a Task Checklist and Definition of Done.",
+    prompt: PLAN_PROMPT,
     data: buildDataEnvelope(state, [grounding.text]),
     cwd: ctx.repoRoot,
     model: stageModel(state, "plan", ctx.opts.model, role?.model),

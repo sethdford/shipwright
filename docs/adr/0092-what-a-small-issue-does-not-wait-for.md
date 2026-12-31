@@ -36,7 +36,10 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes
    only what the pipeline measured itself (ADR-0047). A run that goes on elsewhere measures again.
 5. **`claude-review` does not run on pull requests that a run opened** (`feat/issue-*`).
-6. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+6. **A builder does not run the whole check.** It runs the tests of what it changed and the quick checks. The plan
+   and the definition of done ask for no more, and the builder is told that this holds also where a guide does. The
+   loop and the test stage run the test command after it, and CI runs the whole check on the pull request.
+7. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -51,4 +54,8 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - In all six runs of fresh issues whose builder's report was read (9398, 9399, 9401 to 9404), the builder ran
   `bun run check` or `check:fast`, which cannot pass in the sandbox, and then looked for the reason, some of them by
   running it on a copy of the base too. `AGENTS.md` now tells it which checks work there.
+  That was not enough. The plan for issue 9414 still put the full check in the definition of done, so its builder
+  ran it on the change and on the base. The agent took 7 minutes and the run 20. Point 6 is the answer to that.
+- A fault that only the whole check finds now shows after the builder: in the loop, in the test stage, or on the pull
+  request, where the steward repairs it.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.
