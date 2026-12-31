@@ -97,8 +97,18 @@ describe("checkArgs", () => {
     );
   });
 
-  test("leaves help requests and commands that refuse their own arguments alone", async () => {
-    expect(await refuse(["--bogus", "--help"])).toBeNull();
+  test("leaves commands that refuse their own arguments alone", async () => {
     expect(await refuse(["--bogus"], { refusesOwnArgs: true })).toBeNull();
+  });
+
+  test("runs only the help when --help or -h stands anywhere before --", async () => {
+    const help = { ok: true, value: ["--help"] } as const;
+    expect(await check(["forget", "--help"])).toEqual(help);
+    expect(await check(["forget", "-h", "--bogus"])).toEqual(help);
+    expect(await check(["forget", "--help"], { refusesOwnArgs: true })).toEqual(help);
+    expect(await check(["run", "--", "--help"])).toEqual({
+      ok: true,
+      value: ["run", "--", "--help"],
+    });
   });
 });

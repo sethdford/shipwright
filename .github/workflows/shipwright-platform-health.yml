@@ -39,26 +39,20 @@ jobs:
         id: scan
         run: |
           ./scripts/sw hygiene platform-refactor 2>&1 || true
-          if [[ -f .claude/platform-hygiene.json ]]; then
-            echo "hardcoded=$(jq -r '.counts.hardcoded // 0' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
-            echo "fallback=$(jq -r '.counts.fallback // 0' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
-            echo "todo=$(jq -r '.counts.todo // 0' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
-          else
-            echo "hardcoded=0" >> "$GITHUB_OUTPUT"
-            echo "fallback=0" >> "$GITHUB_OUTPUT"
-            echo "todo=0" >> "$GITHUB_OUTPUT"
-          fi
+          # A count that is missing is an error, never a zero.
+          echo "hardcoded=$(jq -er '.counts.hardcoded_fallbacks' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
+          echo "scripts=$(jq -er '.counts.scripts_scanned' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
 
       - name: Report
         env:
           HC: ${{ steps.scan.outputs.hardcoded }}
-          FB: ${{ steps.scan.outputs.fallback }}
-          TODO: ${{ steps.scan.outputs.todo }}
+          SCRIPTS: ${{ steps.scan.outputs.scripts }}
         run: |
-          [[ -z "$HC" || ! "$HC" =~ ^[0-9]+$ ]] && HC=0
-          [[ -z "$FB" || ! "$FB" =~ ^[0-9]+$ ]] && FB=0
-          [[ -z "$TODO" || ! "$TODO" =~ ^[0-9]+$ ]] && TODO=0
-          echo "Platform health: hardcoded=$HC fallback=$FB TODO=$TODO"
+          if [[ ! "$HC" =~ ^[0-9]+$ || ! "$SCRIPTS" =~ ^[0-9]+$ ]]; then
+            echo "::error::the platform scan gave no counts"
+            exit 1
+          fi
+          echo "Platform health: $HC hardcoded fallback(s) in $SCRIPTS scripts"
           THRESHOLD="${HARDCODED_THRESHOLD:-100}"
           [[ -z "$THRESHOLD" || ! "$THRESHOLD" =~ ^[0-9]+$ ]] && THRESHOLD=100
           if [[ "$HC" -gt "$THRESHOLD" ]]; then

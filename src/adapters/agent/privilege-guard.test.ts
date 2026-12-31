@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AGENT_SANDBOX, AGENT_SETTINGS } from "./agent-permissions";
+import { AGENT_SANDBOX, AGENT_SETTINGS, sandboxFor } from "./agent-permissions";
 import { assertAgentOptions } from "./privilege-guard";
 
 describe("assertAgentOptions (F9 runtime guard)", () => {
@@ -154,6 +154,16 @@ describe("assertAgentOptions accepts only the agent policy as settings and sandb
     expect(() =>
       assertAgentOptions({ ...dontAsk, settings: AGENT_SETTINGS, sandbox: AGENT_SANDBOX }),
     ).not.toThrow();
+  });
+
+  test("the sandbox must be the one for the tools and the environment of this call", () => {
+    const env = { HOME: "/h", CARGO_HOME: "/opt/cargo" };
+    const wide = sandboxFor(["Bash"], env);
+    const call = { ...dontAsk, env, sandbox: wide };
+    expect(() => assertAgentOptions({ ...call, allowedTools: ["Read", "Bash"] })).not.toThrow();
+    expect(() => assertAgentOptions({ ...call, allowedTools: ["Read"] })).toThrow(/F9/);
+    expect(() => assertAgentOptions({ ...call, allowedTools: ["Bash(git status)"] })).toThrow(/F9/);
+    expect(() => assertAgentOptions({ ...call, allowedTools: ["Bash"], env: {} })).toThrow(/F9/);
   });
 
   test("any other settings or sandbox is refused", () => {

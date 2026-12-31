@@ -270,5 +270,6 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     expect(httpErrors).toEqual([]);
     expect(externalRequests).toEqual([]);
     await ctx.close();
-  }, 20000);
+    // Seven real pages, beside another browser suite: 8 to 10 s on a usual runner, over 20 s on a slow one.
+  }, 60000);
 });

@@ -16,7 +16,7 @@ import {
 } from "../../contexts/learning";
 import { verifySpec } from "../../contexts/planning";
 import { BOUNDED_CONTEXTS, isBoundedContext, listCapabilities } from "../../contexts/platform";
-import { scanDiffAttackSurface } from "../../contexts/quality";
+import { scanDiffAttackSurface, scanLimits } from "../../contexts/quality";
 import { isTestFile } from "../../shared/kernel/test-path";
 import { needList, needNumber, needText } from "./mcp-args";
 
@@ -89,7 +89,12 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
       if (/dangerously-skip-permissions|bypassPermissions/.test(diff))
         hits.add("permission-bypass");
       if (/GH_TOKEN|GITHUB_TOKEN/.test(diff)) hits.add("token-exposure");
-      return { clean: hits.size === 0, findings: [...hits], candidates };
+      return {
+        matched: hits.size > 0,
+        findings: [...hits],
+        candidates,
+        limits: scanLimits(diff),
+      };
     },
   };
 }

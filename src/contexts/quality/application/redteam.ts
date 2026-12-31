@@ -4,6 +4,7 @@ import {
   parseRedteamArgs,
   renderRedteamHelp,
   scanDiffAttackSurface,
+  scanLimits,
 } from "../domain/redteam";
 import {
   buildSupplyChainLock,
@@ -33,8 +34,9 @@ async function handleScan(
   }
   const candidates = scanDiffAttackSurface(diff);
   const poc = pocCmd ? await port.runSandboxedPoc(pocCmd) : null;
-  const gate = evaluateExploitGate(candidates, poc);
-  const report = diff.trim() || poc ? gate : { ...gate, summary: "No changes to scan." };
+  const gate = evaluateExploitGate(candidates, poc, scanLimits(diff));
+  const report =
+    diff.trim() || poc ? gate : { ...gate, summary: "No changes to scan.", limits: [] };
   await port.recordEvent("redteam.scan", {
     verdict: report.verdict,
     candidates: candidates.length,
@@ -45,6 +47,7 @@ async function handleScan(
   } else {
     io.out(`▸ Redteam verdict: ${report.verdict} — ${report.summary}`);
     for (const c of candidates) io.out(`  [${c.severity}] ${c.file}:${c.line} (${c.category})`);
+    for (const limit of report.limits) io.out(`  Not checked: ${limit}`);
   }
   return report.verdict === "blocked_exploit_confirmed" ? 1 : 0;
 }
