@@ -11,6 +11,9 @@ export type NativeBinaryResult =
   | { readonly ok: true; readonly binaryPath: string }
   | { readonly ok: false; readonly binaryPath: string; readonly error: string };
 
+/** How long the first build of one of those programs may take on a slow or busy computer. */
+export const NATIVE_BUILD_MS = 90_000;
+
 const HARDENED = "RUSTFLAGS=-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now";
 
 const isExecutable = (ws: Host, path: string): Promise<boolean> =>
@@ -42,7 +45,7 @@ export async function resolveNativeBinary(ws: Host, crate: string): Promise<Nati
   const manifest = ["--manifest-path", `${folder}/Cargo.toml`, "--target-dir", targetDir];
   const cargo = ["cargo", "build", "--release", ...manifest];
   const argv = (await isLinuxHost(ws)) ? ["env", HARDENED, ...cargo] : cargo;
-  const build = await ws.run(argv, { timeoutMs: 90_000 }).catch(() => null);
+  const build = await ws.run(argv, { timeoutMs: NATIVE_BUILD_MS }).catch(() => null);
   if (build?.exitCode === 0) return { ok: true, binaryPath };
   const why = build?.stderr.trim() || "cargo unavailable";
   return { ok: false, binaryPath, error: `${crate} build failed: ${why}` };

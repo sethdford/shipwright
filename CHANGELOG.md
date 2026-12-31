@@ -41,6 +41,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
 - ADR-0032 no longer gives a 4.08 times lower cost and 0.00% false accepts as results: both came from simulated model answers.
 - `fast` and `hotfix` runs always failed at the pull request, because nothing is pushed that no reviewer approved and both had the review switched off. They have a review now (ADR-0098).
+- `shipwright demo` no longer fails on a slow computer because a Rust program was still being built. It waits for the build, and says when it stopped a stage for taking too long.
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
