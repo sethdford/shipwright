@@ -89,6 +89,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Homebrew gets new releases again. The tap had stayed on 2.2.1 because its update job was not allowed to push ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 - Pipelines and agents run from a `curl` or Homebrew install. The bundled command-line tool looked for its scripts in the wrong folder and had no Claude binary ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 - The built-in model prices were out of date: Opus $5/$25 is now $4/$20, Sonnet $3/$15 is now $2/$10, and Haiku $1/$5 is now $0.10/$0.50, or five times that for prompts of more than 100,000 tokens.
+Each change since the last release has a file in [`changelog.d/`](changelog.d/README.md).
 
 ---
 

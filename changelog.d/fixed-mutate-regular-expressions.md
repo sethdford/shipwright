@@ -1,0 +1,1 @@
+- Mutation tests also try wrong versions of a regular expression. A change of only an expression had no mutation score, and its pull request always waited for a person.
