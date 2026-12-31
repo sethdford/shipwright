@@ -57,6 +57,12 @@ export interface CommandRunner {
     cwd: string,
     timeoutMs: number,
   ): Promise<Result<CommandOutcome, AdapterError>>;
+  /** The same for a program and its arguments, which no shell reads: an argument may name a checked path. */
+  runArgv?(
+    argv: readonly string[],
+    cwd: string,
+    timeoutMs: number,
+  ): Promise<Result<CommandOutcome, AdapterError>>;
 }
 
 /** What the merge verifier needs to score one tournament candidate. */

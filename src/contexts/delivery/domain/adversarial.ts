@@ -37,7 +37,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 /** Only a new test file inside the project: an attack must not replace code, settings or git files. */
 export const isAttackPath = (path: string): boolean =>
-  /^[\w@.-]+(?:\/[\w@.-]+)*$/.test(path) &&
+  // A name that starts with a dash would be an option of the program that runs it.
+  /^(?!-)[\w@.-]+(?:\/[\w@.-]+)*$/.test(path) &&
   !path.split("/").some((part) => /^(?:\.{1,2}|\.git|node_modules)$/.test(part)) &&
   isTestPath(path);
 

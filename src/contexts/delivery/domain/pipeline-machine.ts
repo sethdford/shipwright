@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { trimChars } from "../../../shared/kernel/text";
 import { countsAfterRepair, stageSettled } from "../../../shared/kernel/verified-core";
+import { noArchitect } from "./design-rule";
 import type {
   PipelineEffect,
   PipelineEvent,
@@ -47,19 +48,9 @@ export function shouldSkipStage(
   return null;
 }
 
-/**
- * The router's small issue goes without a design: its team has no architect, and the plan is enough
- * (ADR-0092). When a person will approve the design it stays; a run that skips its gates asks no one,
- * so there a gate is no reason to write one.
- */
-function tooSmallForDesign({ id, gate }: StageDefinition, state: PipelineState): boolean {
-  const small = state.route?.tier === "xs" || state.route?.tier === "s";
-  return id === "design" && small && (gate !== "approve" || state.skipGates);
-}
-
 function skipReasonOf(next: StageDefinition, state: PipelineState): string | null {
   if (next.gate === "skip") return "gate:skip";
-  return tooSmallForDesign(next, state) ? "small issue" : shouldSkipStage(next.id, state);
+  return noArchitect(next, state) ? "no architect on the team" : shouldSkipStage(next.id, state);
 }
 
 function isSettled(state: PipelineState, id: StageId, enabled = true): boolean {

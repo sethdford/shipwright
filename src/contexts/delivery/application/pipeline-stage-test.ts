@@ -7,6 +7,7 @@ import { describeCoverage, readCoverage, readTestCounts } from "../domain/test-r
 import type { CommandOutcome } from "../ports";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
+import { tryJsonObject } from "./pipeline-stage-pcc";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
 // 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
@@ -14,11 +15,26 @@ export const TEST_TIMEOUT_MS = 1_800_000;
 
 const fullOutput = (o: CommandOutcome): string => o.output ?? o.tail;
 
-/** What the tests print on the commit where the branch left its base; null when that is unknown. */
+/**
+ * What the tests print on the commit where the branch left its base; null when that is unknown. A run
+ * asks once: after a repair it is still the same commit, and a slow suite can take twenty minutes.
+ */
 async function testsOnBase(state: PipelineState, ctx: StageContext, cmd: string) {
-  const { git, handoff, commands } = ctx.ports;
+  const { git, artifacts } = ctx.ports;
   const base = await git.forkPoint?.(ctx.repoRoot, state.baseBranch);
   if (!base) return null;
+  const file = `${ctx.repoRoot}/.claude/pipeline-artifacts/base-tests.json`;
+  const key = [state.runId, base, cmd].join(" ");
+  const raw = await artifacts.read(file);
+  const kept = tryJsonObject(raw.ok ? raw.value : undefined);
+  if (kept?.key === key && typeof kept.output === "string") return kept.output;
+  const output = await runOnBase(base, ctx, cmd);
+  if (output !== null) await artifacts.write(file, JSON.stringify({ key, output }));
+  return output;
+}
+
+async function runOnBase(base: string, ctx: StageContext, cmd: string): Promise<string | null> {
+  const { handoff, commands } = ctx.ports;
   const clone = await handoff.prepare(ctx.repoRoot, base);
   if (!clone.ok) return null;
   try {

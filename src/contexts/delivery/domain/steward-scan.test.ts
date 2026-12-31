@@ -52,6 +52,7 @@ test("a Google key ending in a dash before a quote still blocks", () => {
 test("near-misses are not secrets", () => {
   expect(rules(diff("a.ts", [`const id = "AKIA" + "SHORT";`]))).toEqual([]);
   expect(rules(diff("a.ts", ["const prefix = 'sk-ant-';"]))).toEqual([]);
+  expect(rules(diff("a.ts", [`const id = "AKIA${"IOSFODNN7"}EXAMPLE";`]))).toEqual([]);
   expect(rules(diff("a.ts", ["// rotate the ghp_ tokens yearly"]))).toEqual([]);
 });
 

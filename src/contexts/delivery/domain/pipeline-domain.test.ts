@@ -155,6 +155,20 @@ describe("decide() pure pipeline state machine", () => {
     expect(next("m", "approve", true).state.currentStage).toBe("design");
   });
 
+  test("a team without an architect makes no design, unless a person will look at it", () => {
+    const next = (teamTopology: string, gate: "auto" | "approve", skipGates: boolean) => {
+      const design = { id: "design" as const, enabled: true, gate, config: {} };
+      const build = { id: "build" as const, enabled: true, gate: "auto" as const, config: {} };
+      const state = makeState({ stages: [design, build], teamTopology, skipGates });
+      return decide(state, { type: "start" }).state;
+    };
+    expect(next("planner-builder-evaluator", "auto", false).currentStage).toBe("build");
+    expect(next("planner-builder-evaluator", "approve", true).currentStage).toBe("build");
+    expect(next("planner-builder-evaluator", "approve", false).status).toBe("waiting_approval");
+    expect(next("specialist-squad", "auto", false).currentStage).toBe("design");
+    expect(next("", "auto", false).currentStage).toBe("design");
+  });
+
   test("self-heals test failure by returning to build up to maxSelfHeal", () => {
     const s = makeState({ selfHealCount: 0, maxSelfHeal: 1 });
     const heal = decide(s, { type: "stage_failed", stage: "test", error: "1 failed" });
