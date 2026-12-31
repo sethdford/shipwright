@@ -32,6 +32,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
+- The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.
 - A run is told which high-risk files make a change wait for a person, and avoids them where it can. The comment on a pull request that waits names such files also when a review finding holds it; before, only the finding was named (ADR-0064).
 - `shipwright connect start` refuses a dashboard address that does not start with `http://` or `https://`, from `--url`, `DASHBOARD_URL` or the team config, and starts nothing. Before, it said it had started. An address without the scheme, such as `localhost:8767`, is now refused too.
 - The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).

@@ -66,6 +66,30 @@ export function refuseGapPatch(
     : `the change would have ${after.lines} lines in ${after.files.length} files, too many to merge without a person`;
 }
 
+/** Fewer lines than this hold no test worth paying an agent for. */
+const LEAST_LINES = 8;
+
+/** How many times `fits` holds in a row, counted from 1. */
+function howMany(fits: (n: number) => boolean): number {
+  let n = 0;
+  while (fits(n + 1)) n++;
+  return n;
+}
+
+/** What a patch may add before the change is too large to merge alone, or null when no test fits. */
+export function roomRule(change: ChangeSize, lockedTests: readonly string[]): string | null {
+  const { files, lines } = change;
+  if (!couldMergeAlone(change)) return null;
+  const more = howMany((n) => couldMergeAlone({ files, lines: lines + n }));
+  const newFiles = howMany((n) =>
+    couldMergeAlone({ lines, files: [...files, ...Array.from({ length: n }, (_, i) => `t${i}`)] }),
+  );
+  const open = files.filter((f) => mayBeTestFile(f) && !lockedTests.includes(f));
+  if (more < LEAST_LINES || (newFiles === 0 && open.length === 0)) return null;
+  const where = open.length > 0 ? ` These don't count as another file: ${open.join(", ")}.` : "";
+  return `## Room\nAdd at most ${more} lines, in at most ${newFiles} file(s) that the change does not touch yet.${where} A larger patch is thrown away, so test the gap that matters most first.`;
+}
+
 const FINISHED =
   "The change on this branch is finished and its tests pass. Do not change the code.";
 const RULES = [

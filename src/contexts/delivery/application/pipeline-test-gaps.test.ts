@@ -203,7 +203,10 @@ describe("closing test gaps", () => {
       [{ useful: false }, "catch none"],
       [{ green: false }, "catch none"],
       [{ patch: [ADDED, { path: "src/a.ts", added: 1, deleted: 1 }] }, "not a test"],
-      [{ lines: 148 }, "too many to merge"],
+      [
+        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 11, deleted: 0 }] },
+        "too many to merge",
+      ],
       [{}, "locked test", locked],
     ];
     for (const [over, why, before] of cases) {

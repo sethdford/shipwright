@@ -141,7 +141,7 @@ async function judgeEvidence(
   ctx: StageContext,
 ): Promise<MergeVerdict> {
   const loaded = await loadReceipt(headSha, ctx);
-  if (typeof loaded === "string") return refuse(loaded);
+  if (typeof loaded === "string") return refuse(loaded, ...highRiskReasons(scope.filesChanged));
   const { mutation: _claimed, ...receipt } = loaded.receipt;
   const input: TrustEvaluationInput = { ...scope, receipt, signed: loaded.signed };
   const first = askRule(input);
