@@ -20,7 +20,8 @@ them in a review and a check compares them with what they are made from.
 2. **Lines removed from a test still count.** A change that takes tests away stays as limited as before.
 3. **Generated docs do not count.** They are `.md`, `.mdx` or `.txt` files that `.gitattributes` marks
    `linguist-generated`, read from the base branch, so a change cannot mark its own files. The mark does nothing
-   for code. `.gitattributes` itself is now a high-risk path.
+   for code. `.gitattributes` itself is now a high-risk path. The merge rule asks for no mutation score of them
+   either (added after #9455 waited only for the generated `llms-full.txt`).
 4. **The proved rule and its limits stay as they are.** Only what is counted for `linesChanged` and
    `filesChanged` changed. Every file is still compared with the high-risk paths.
 5. **The review still has to see everything.** A diff over 32,000 characters waits for a person as before. So

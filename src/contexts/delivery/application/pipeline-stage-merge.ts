@@ -7,6 +7,7 @@ import { idempotencyKey } from "../../../shared/kernel/durability";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { err, ok } from "../../../shared/kernel/result";
 import { detectSpecSatisficing, openObligations } from "../../planning";
+import { notGenerated } from "../domain/change-size";
 import { highRiskReasons } from "../domain/high-risk-paths";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
@@ -147,9 +148,9 @@ async function judgeEvidence(
   const perfect = { scorePct: 100, killed: 1, survived: 0, total: 1, verdict: "pass" as const };
   const best = askRule({ ...input, receipt: { ...receipt, mutation: perfect } });
   if (!best.allowed) return best;
-  const { filesChanged } = scope;
+  const files = notGenerated(scope.filesChanged, scope.size);
   const testCmd = await resolvePipelineTestCmd(state, ctx);
-  const { summary, note } = await measureMutationScore(headSha, filesChanged, diff, testCmd, ctx);
+  const { summary, note } = await measureMutationScore(headSha, files, diff, testCmd, ctx);
   if (!summary) return refuse(`there is no mutation score: ${note}`);
   const last = askRule({ ...input, receipt: { ...receipt, mutation: summary } });
   return last.allowed || !note ? last : { ...last, reasons: [...last.reasons, note] };
