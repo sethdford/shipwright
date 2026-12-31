@@ -89,7 +89,7 @@ bun install && bun run dashboard:build && bun link
 bun add -g github:sethdford/shipwright#v20.0.1
 ```
 
-> `curl` and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now.
+> `curl` and Homebrew install the newest published release. Shipwright is published only through GitHub, so don't install `shipwright-cli` from npm: that is the old 3.3.0.
 
 ### Run
 
