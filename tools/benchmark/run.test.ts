@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { contestantsIn, harborArgv, MODEL } from "./harbor";
+import { contestantsIn, harborArgv, MODEL, signIn } from "./harbor";
 import { closeNetwork, shardOf } from "./prepare-tasks";
+import { overhead } from "./rehearse";
 import { playAll, type Slot, slotsFor } from "./run";
 import type { Trial } from "./trials";
 
@@ -96,6 +97,30 @@ test("other arms play only when they are named, and a wrong name starts nothing"
   expect(argv).toContain("contestants:ShipwrightThin ");
   expect(argv).toContain("sandbox.compose.yaml");
   expect(() => contestantsIn("shipwrong")).toThrow("no contestant is called shipwrong");
+});
+
+test("Pi plays with the same model and effort, a fixed version and nothing of Shipwright", () => {
+  const t = { task: "t", bundle: "b", jobs: "j", name: "n" };
+  const argv = harborArgv({ ...t, contestant: "plain-pi" }).join(" ");
+  expect(argv).toContain(`-m anthropic/${MODEL} --agent-timeout-multiplier 2 --override-cpus 4`);
+  expect(argv).toMatch(
+    /-a contestants:PlainPi --ak reasoning_effort=high --ak version=\d+\.\d+\.\d+$/,
+  );
+});
+
+test("only Pi gets the key that is Pi's", () => {
+  const env = { BENCH_PI_API_KEY: "pi", CLAUDE_CODE_OAUTH_TOKEN: "sub" };
+  expect(signIn("plain-pi", env).ANTHROPIC_API_KEY).toBe("pi");
+  for (const who of ["plain-claude", "shipwright"] as const)
+    expect(signIn(who, env)).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: "sub" });
+  expect(signIn("plain-pi", {}).ANTHROPIC_API_KEY).toBeUndefined();
+});
+
+test("a rehearsal says what a harness sends by itself", () => {
+  expect(overhead([12_400, 15_000])).toBe(
+    "asked the model 2 times: 12 KB the first time, 27 KB in all",
+  );
+  expect(overhead([])).toContain("0 times");
 });
 
 describe("prepare-tasks", () => {

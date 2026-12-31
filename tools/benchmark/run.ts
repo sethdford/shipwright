@@ -9,7 +9,7 @@
 import { readdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { CONTESTANTS, type ContestantName, contestantsIn, runTry } from "./harbor";
+import { CONTESTANTS, type ContestantName, contestantsIn, runTry, signIn } from "./harbor";
 import { type Trial, trialsIn } from "./trials";
 
 export interface Slot {
@@ -103,7 +103,14 @@ async function main(): Promise<number> {
   }
   const nameOf = (s: Slot) => `${s.task}--${s.contestant}--${s.n}`;
   const limits = { budgetUsd, deadlineMs: Date.now() + hours * 3_600_000 };
-  const slots = slotsFor(readdirSync(folder).sort(), tries, contestantsIn(values.contestants));
+  const who = contestantsIn(values.contestants);
+  if (who.includes("plain-pi") && !signIn("plain-pi", process.env).ANTHROPIC_API_KEY) {
+    console.error(
+      "plain-pi needs an API key in BENCH_PI_API_KEY: a subscription is for Claude Code",
+    );
+    return 2;
+  }
+  const slots = slotsFor(readdirSync(folder).sort(), tries, who);
   const stopped = await playAll(slots, limits, {
     play: (s) => {
       const task = join(folder, s.task);

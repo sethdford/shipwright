@@ -14,7 +14,7 @@ import { basename, join, resolve } from "node:path";
 import { z } from "zod";
 import { buildSteps, type KnownFix, knowsTheFix } from "../factory/foreign/rehearsal";
 import { type ModelCall, type ModelTurn, startModel } from "../factory/model-server";
-import { type ContestantName, contestantsIn, MODEL, runTry } from "./harbor";
+import { type ContestantName, contestantsIn, isPlain, MODEL, runTry } from "./harbor";
 import { closeNetwork } from "./prepare-tasks";
 
 /** For a machine whose own network settings the containers need too, such as a company's proxy. */
@@ -67,9 +67,9 @@ function fixOf(task: string): KnownFix {
   return { title: basename(task), patch: config.patch, acceptance };
 }
 
-/** What the scripted model says. Plain Claude Code asks for no plans or reviews, only for the fix. */
+/** What the scripted model says. A plain harness asks for no plans or reviews, only for the fix. */
 function engineerFor(fix: KnownFix, contestant: ContestantName): (call: ModelCall) => ModelTurn {
-  if (contestant !== "plain-claude") return knowsTheFix(fix);
+  if (!isPlain(contestant)) return knowsTheFix(fix);
   // It writes its log outside the project, as agents do: a refusal there would hold back this side.
   const [apply = "", run = ""] = buildSteps(fix);
   const steps = [apply, run.replaceAll(".git/tried.log", "/tmp/tried.log")];
@@ -88,6 +88,16 @@ function closedCopy(task: string, into: string, host: string): string {
   return copy;
 }
 
+/**
+ * What a harness sends by itself, which is paid again with each question. The script's answers are the same
+ * for all plain harnesses, so their numbers can be compared. A real model works longer, so these are no costs.
+ */
+export function overhead(sent: readonly number[]): string {
+  const kb = (n: number) => `${Math.round(n / 1000)} KB`;
+  const all = sent.reduce((a, b) => a + b, 0);
+  return `asked the model ${sent.length} times: ${kb(sent[0] ?? 0)} the first time, ${kb(all)} in all`;
+}
+
 /** Containers reach this machine at the address of Docker's bridge. */
 function bridge(): string {
   const ask = ["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"];
@@ -103,9 +113,11 @@ async function rehearse(
   const engineer = engineerFor(fixOf(task), contestant);
   const models = new Set<string>();
   const failures = new Set<string>();
+  const sent: number[] = [];
   const host = bridge();
   const model = startModel((call) => {
     models.add(call.model);
+    sent.push(call.sent);
     for (const e of call.errors) failures.add(e.slice(0, 300));
     for (const r of call.results) {
       if (/tests ended with [1-9]/.test(r)) failures.add(r.slice(-600));
@@ -115,6 +127,8 @@ async function rehearse(
   const name = `${basename(task)}--${contestant}`;
   const extra = [
     ...["--ae", `ANTHROPIC_BASE_URL=${model.url}`, "--ae", "ANTHROPIC_API_KEY=not-a-real-key"],
+    // Pi asks how to talk to any address but Anthropic's own.
+    ...(contestant === "plain-pi" ? ["--ak", "model_api=anthropic-messages"] : []),
     ...(EXTRA_COMPOSE ? ["--extra-docker-compose", EXTRA_COMPOSE] : []),
   ];
   const closed = closedCopy(task, join(jobs, contestant), host);
@@ -126,6 +140,7 @@ async function rehearse(
     `${good ? "✓" : "✗"} ${name}: ${trial?.outcome ?? "no trial"} (${trial?.ended}), ` +
       `$${trial?.costUsd}, ${trial?.minutes} min, models asked: ${[...models].join(", ")}`,
   );
+  console.log(`    ${overhead(sent)}`);
   for (const e of failures) console.log(`    a command of the engineer failed: ${e}`);
   return good;
 }

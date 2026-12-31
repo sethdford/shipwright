@@ -1,4 +1,4 @@
-# Four comparisons that wait for a budget
+# Five comparisons that wait for a budget
 
 Each has its arms, its main number and its stop line written here before the first paid run. They spend money, so a
 person starts them. The costs are estimates from the July pilot: plain Claude Code about $1.10 a try, and the thin arm is
@@ -85,3 +85,25 @@ Two more arms come later, one at a time and each on changes that chose nothing b
 - `--with lessons.txt`: the lessons that practice kept ([ADR-0102](../adr/0102-practice-on-merged-changes.md)). Each is left out
   on the change that taught it. Practising costs up to $12 for a change, and most of that is spent on changes that give no
   lesson.
+
+## 5. Is Claude Code the right harness to build on?
+
+Shipwright starts Claude Code for every agent. [HarnessTax](https://arxiv.org/abs/2612.05657) ran the same models in
+several harnesses: success hardly differed, and Pi, which has four tools and a short prompt, cost least. That was with
+other tasks, so it is a reason to measure and not a result for Shipwright.
+
+| | |
+| --- | --- |
+| Arms | `plain-claude`, `plain-pi` |
+| Tasks | the 50 of `learning`, once each. `plain-claude` is not played again: name the run of comparison 1 in `continue_run` |
+| Main number | cost per solved task, Pi divided by Claude Code |
+| Goes on when | Pi solves at most 2 tasks fewer and its cost per solved task is at most 70% of the other's. Then a thin Shipwright arm on Pi is worth building |
+| Stops when | either is not so: Shipwright stays on Claude Code |
+| Costs | about $55 if Pi costs as much as Claude Code; the budget stops it at $70 more than comparison 1 spent |
+
+As in comparison 1, 50 tasks cannot show that the two solve equally many. Pi needs an API key of its own in the secret
+`BENCH_PI_API_KEY`, because a Claude subscription is for Claude Code. No other contestant gets that key.
+
+A free rehearsal on `docker__docker-agent-2992` (December 31, 2026) shows where a difference could come from. With its
+first question Claude Code 2.1.358 sent 62 KB, and Pi 1.12.0 sent 12 KB: their own rules and tools, and the same issue.
+Those are characters and not dollars, and most of them are cheap to repeat.

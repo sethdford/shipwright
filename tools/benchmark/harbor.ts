@@ -6,12 +6,14 @@ import { type Trial, trialsIn } from "./trials";
 export const MODEL = "claude-opus-5-5";
 const EFFORT = "high";
 const CLAUDE_VERSION = "2.1.358";
+const PI_VERSION = "1.12.0";
 /** The two that the published rules compare. */
 export const CONTESTANTS = ["shipwright", "plain-claude"] as const;
 /** Every contestant and its class in contestants.py. The thin ones differ by one stage each (ADR-0098). */
 const CLASSES = {
   shipwright: "Shipwright",
   "plain-claude": "PlainClaude",
+  "plain-pi": "PlainPi",
   "shipwright-thin": "ShipwrightThin",
   "shipwright-thin-review": "ShipwrightThinReview",
   "shipwright-thin-locked": "ShipwrightThinLocked",
@@ -45,31 +47,46 @@ export interface Try {
   readonly extra?: readonly string[];
 }
 
+/** Harbor's own agents: another harness around the same model, with nothing of Shipwright in it. */
+const PLAIN: Partial<Record<ContestantName, string>> = {
+  "plain-claude": CLAUDE_VERSION,
+  "plain-pi": PI_VERSION,
+};
+
+export const isPlain = (name: ContestantName): boolean => PLAIN[name] !== undefined;
+
+function whoArgv(t: Try): readonly string[] {
+  const agent = ["-a", `contestants:${CLASSES[t.contestant]}`];
+  const version = PLAIN[t.contestant];
+  if (version)
+    return [...agent, "--ak", `reasoning_effort=${EFFORT}`, "--ak", `version=${version}`];
+  return [
+    ...[...agent, "--ak", `effort=${EFFORT}`, "--ak", `bundle=${resolve(t.bundle)}`],
+    ...["--extra-docker-compose", join(import.meta.dir, "sandbox.compose.yaml")],
+  ];
+}
+
 export function harborArgv(t: Try): readonly string[] {
-  const box = join(import.meta.dir, "sandbox.compose.yaml");
-  const who =
-    t.contestant !== "plain-claude"
-      ? [
-          ...["-a", `contestants:${CLASSES[t.contestant]}`, "--ak", `effort=${EFFORT}`],
-          ...["--ak", `bundle=${resolve(t.bundle)}`],
-          ...["--extra-docker-compose", box],
-        ]
-      : [
-          ...["-a", "contestants:PlainClaude", "--ak", `reasoning_effort=${EFFORT}`],
-          ...["--ak", `version=${CLAUDE_VERSION}`],
-        ];
   return [
     ...["harbor", "run", "-p", t.task, "-y", "-q", "-o", t.jobs, "--job-name", t.name],
     ...["-m", `anthropic/${MODEL}`],
-    ...[...MACHINE, ...who, ...(t.extra ?? [])],
+    ...[...MACHINE, ...whoArgv(t), ...(t.extra ?? [])],
   ];
+}
+
+/**
+ * Pi pays with a key of its own. The others never see that key, or Claude Code would leave its subscription for it.
+ */
+export function signIn(who: ContestantName, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const { BENCH_PI_API_KEY: key, ...rest } = env;
+  return who === "plain-pi" && key ? { ...rest, ANTHROPIC_API_KEY: key } : rest;
 }
 
 /** Null when Harbor wrote no result at all. An unfinished folder of the same name is moved aside. */
 export async function runTry(t: Try): Promise<Trial | null> {
   const folder = join(t.jobs, t.name);
   if (existsSync(folder)) renameSync(folder, `${folder}.broken-${Date.now()}`);
-  const env = { ...process.env, PYTHONPATH: import.meta.dir };
+  const env = { ...signIn(t.contestant, process.env), PYTHONPATH: import.meta.dir };
   const harbor = Bun.spawn([...harborArgv(t)], { env, stdout: "pipe", stderr: "inherit" });
   const said = await new Response(harbor.stdout).text();
   await harbor.exited;

@@ -118,6 +118,8 @@ jobs:
         env:
           SHARE: ${{ steps.tasks.outputs.share }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Only for plain-pi, which may not use the subscription. Empty unless somebody adds the secret.
+          BENCH_PI_API_KEY: ${{ secrets.BENCH_PI_API_KEY }}
           TRIES: ${{ inputs.tries }}
           BUDGET: ${{ inputs.budget }}
           CONTESTANTS: ${{ inputs.set != 'measured' && inputs.contestants || '' }}

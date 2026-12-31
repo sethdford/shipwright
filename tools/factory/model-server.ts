@@ -21,6 +21,8 @@ export interface ModelCall {
   readonly results: readonly string[];
   /** The outputs of commands that failed or were refused. */
   readonly errors: readonly string[];
+  /** How many characters the agent sent for this one question: its rules, its tools and all that was said. */
+  readonly sent: number;
 }
 interface Turn {
   readonly tokens?: { readonly input: number; readonly output: number };
@@ -32,6 +34,10 @@ export type ModelTurn =
   | (Turn & { readonly text: string })
   | { readonly status: number }
   | { readonly hang: true };
+
+/** What the agent calls its shell: `Bash` in Claude Code, `bash` in Pi. */
+const shellIn = (req: MessagesRequest): string =>
+  (req.tools ?? []).some((t) => (t as { name?: unknown }).name === "bash") ? "bash" : "Bash";
 
 const ONE_EACH = { input: 1, output: 1 };
 
@@ -54,7 +60,7 @@ function answer(req: MessagesRequest, turn: ModelTurn & Turn, index: number): Re
   const tokens = turn.tokens ?? ONE_EACH;
   const usage = { input_tokens: tokens.input, output_tokens: tokens.output };
   const input = form ?? { command, description: "scripted step" };
-  const name = form ? "StructuredOutput" : "Bash";
+  const name = form ? "StructuredOutput" : shellIn(req);
   const tool = { type: "tool_use", id: `toolu_step_${index}`, name };
   const stop_reason = usesTool ? "tool_use" : "end_turn";
   const base = { id: `msg_${index}`, type: "message", role: "assistant", model: req.model, usage };
@@ -98,6 +104,7 @@ export function callOf(req: MessagesRequest): ModelCall {
       .join("\n"),
     results: results.map((b) => textOf(b.content)),
     errors: results.filter((b) => b.is_error).map((b) => textOf(b.content)),
+    sent: JSON.stringify(req).length,
   };
 }
 
