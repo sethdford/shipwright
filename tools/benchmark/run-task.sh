@@ -33,7 +33,10 @@ git config --global user.email shipwright@example.com
 git checkout -q -B main
 
 arm=()
-[[ -z "${BENCH_TEMPLATE:-}" ]] || arm=(--pipeline "$BENCH_TEMPLATE")
+if [[ -n "${BENCH_TEMPLATE:-}" ]]; then
+    arm=(--pipeline "$BENCH_TEMPLATE")
+    export SHIPWRIGHT_TRANSCRIPTS="$logs/transcripts"
+fi
 started=$SECONDS
 code=0
 timeout --kill-after=30 "$limit_s" "$home_dir/shipwright/scripts/sw" pipeline start \

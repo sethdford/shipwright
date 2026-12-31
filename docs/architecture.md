@@ -369,6 +369,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
 - [0095 One question, one test run](adr/0095-one-question-one-test-run.md)
 - [0096 Lessons outlive the machine they were learned on](adr/0096-lessons-outlive-the-machine-they-were-learned-on.md)
+- [0097 A thin build, with every check outside it](adr/0097-a-thin-build-with-every-check-outside-it.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

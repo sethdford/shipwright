@@ -1,6 +1,7 @@
 import type { AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { CliAgentRunner } from "./cli-agent-runner";
 import { stoppableAgent } from "./stoppable-agent";
+import { transcriptKeeper } from "./transcripts";
 
 export const sandboxBackendOf = (env: Readonly<Record<string, string | undefined>>): string =>
   (env.SHIPWRIGHT_SANDBOX_BACKEND ?? "").trim().toLowerCase();
@@ -20,5 +21,8 @@ export function buildCliAgent(
         "Use srt (npm install -g @anthropic-ai/sandbox-runtime), or unset it to keep only Claude's own Bash sandbox.",
     );
   }
-  return stoppableAgent(new CliAgentRunner(runner, env, { srt: backend === "srt" }));
+  const keep = transcriptKeeper(env);
+  return stoppableAgent(
+    new CliAgentRunner(runner, env, { srt: backend === "srt", ...(keep ? { keep } : {}) }),
+  );
 }

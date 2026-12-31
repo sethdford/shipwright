@@ -84,6 +84,28 @@ The same words apply to plain Claude Code the other way round.
 
 So a win needs a lead of about 15 points, and "no difference shown" does not mean that there is none.
 
+## Other arms
+
+These answer which stages of Shipwright earn their cost ([ADR-0097](../adr/0097-a-thin-build-with-every-check-outside-it.md)).
+They play the `learning` set: 50 tasks of July, drawn at random from the 101 that are not in the pilot
+(`tools/benchmark/learning-tasks.txt`). Their results never count for the comparison above.
+
+| Arm | Stages |
+| --- | --- |
+| `shipwright-thin` | intake, one agent session, the project's tests |
+| `shipwright-thin-review` | the same and a review |
+| `shipwright-thin-locked` | the same as thin, with acceptance tests that are written and locked first |
+
+An arm always hands in its change, as plain Claude Code does, also when its run failed. It says separately whether it
+vouches for the change, and the report shows how often that word was right. Everything else is as above.
+
+```bash
+bun tools/benchmark/run.ts ~/bench/learning/tasks ~/bench/jobs ~/bench/shipwright.tar.gz --tries 1 --budget 50 \
+  --contestants plain-claude,shipwright-thin
+```
+
+The workflow takes the same names in `contestants`, and ignores them for the measured set.
+
 ## Run it
 
 Only a person starts it: the workflow [Public benchmark](../../.github/workflows/public-benchmark.yml) spends from
@@ -94,7 +116,7 @@ On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 a
 with `pip` in a virtual environment: with `pipx` it does not find the contestants.
 
 ```bash
-bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: measured
+bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: learning, measured
 bun tools/benchmark/bundle.ts ~/bench/shipwright.tar.gz         # packs the last commit
 bun tools/benchmark/run.ts ~/bench/pilot/tasks ~/bench/jobs ~/bench/shipwright.tar.gz --tries 1 --budget 50
 bun tools/benchmark/report.ts ~/bench/jobs

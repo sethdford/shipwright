@@ -3,6 +3,7 @@
  * write to the state branch, so each record is rebuilt from the fields it must have, and its text is
  * screened again before a later prompt can hold it. A record that does not fit is null.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { AttemptEnd, LessonRecord } from "./run-lessons";
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -107,14 +108,12 @@ function readLessonRecord(raw: unknown, repo: string, screen: Screen): LessonRec
 
 /** Records from several machines arrive file by file; lessons are folded in the order of time. */
 export const inOrderOfTime = (records: readonly LessonRecord[]): readonly LessonRecord[] =>
-  [...records].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  [...records].sort((a, b) => byCodeUnit(a.at, b.at));
 
 /** Two copies of one record are equal here, in whatever order their fields were written. */
 const lessonRecordKey = (r: LessonRecord): string =>
   JSON.stringify(r, (_, v: unknown) =>
-    isFields(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
+    isFields(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => byCodeUnit(a, b))) : v,
   );
 
 export interface LessonFile {

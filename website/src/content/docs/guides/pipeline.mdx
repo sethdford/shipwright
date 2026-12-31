@@ -73,12 +73,13 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 
 ## Pipeline Templates
 
-Pass a template with `--pipeline <name>` (default: `standard`). There are nine templates:
+Pass a template with `--pipeline <name>` (default: `standard`). There are ten templates:
 
 | Template     | Enabled stages | Approval gates                                   | Use Case                                                               |
 | ------------ | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `fast`       | 7              | none (all auto)                                  | Quick fixes                                                            |
-| `hotfix`     | 7              | none (all auto)                                  | Urgent production fixes                                                |
+| `thin`       | 6              | none (no merge stage: a person merges)           | One agent session builds; tests and a review judge it                  |
+| `fast`       | 8              | none (all auto)                                  | Quick fixes                                                            |
+| `hotfix`     | 8              | none (all auto)                                  | Urgent production fixes                                                |
 | `standard`   | 12             | plan, design, review, pr, merge                  | Normal feature work                                                    |
 | `tdd`        | 12             | plan, design, review, pr, merge                  | Test-first work on Sonnet                                              |
 | `full`       | 16             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |

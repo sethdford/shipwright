@@ -126,6 +126,10 @@ jobs:
           bun tools/benchmark/run.ts "$RUNNER_TEMP/part/tasks" "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/bundle.tar.gz" \
             --tries "$TRIES" --budget "$part_budget" --hours 3.7 --contestants "$CONTESTANTS"
 
+      - name: Turn the transcripts into numbers
+        if: always() && steps.tasks.outputs.share != '0'
+        run: bun tools/verifier/steps.ts "$RUNNER_TEMP"/jobs/*/
+
       # Agents can print their environment, and artifacts of a public repository are public.
       - name: Keep the results, without the account's token
         if: always()

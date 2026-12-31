@@ -52,6 +52,14 @@ CLAUDE_TOOLS = (
 )
 
 
+# Its change, for the verifier to learn from (ADR-0098). Reads the checkout and leaves it as it is, also git's index.
+KEEP_CHANGE = """
+cd "$(git rev-parse --show-toplevel)" || exit 0
+export GIT_INDEX_FILE=/tmp/bench-index
+{ git read-tree HEAD && git add -A . && git diff --cached --binary "$(cat /tmp/bench-base)"; } >/logs/agent/change.patch || true
+"""
+
+
 class PlainClaude(ClaudeCode):
     """Claude Code by itself: one prompt, the issue's text, until it says that it is done."""
 
@@ -72,7 +80,17 @@ class PlainClaude(ClaudeCode):
     async def install(self, environment: BaseEnvironment) -> None:
         await super().install(environment)
         await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+        await self.exec_as_agent(environment, command="git rev-parse HEAD >/tmp/bench-base")
         await self.exec_as_root(environment, command=KEEP_ADDRESSES)
+
+    @override
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            await self.exec_as_agent(environment, command=KEEP_CHANGE)
 
 
 class Shipwright(BaseInstalledAgent):

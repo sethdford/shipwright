@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Copies what may be published of a run: Harbor's verdicts, Shipwright's log and each change.
+# Copies what may be published of a run: Harbor's verdicts, Shipwright's log, each change and the agents' steps
+# as numbers. Never a transcript.
 #
 #   keep-results.sh <jobs folder> <new folder>
 #
@@ -18,5 +19,5 @@ while IFS= read -r file; do
     fi
     mkdir -p "$out/$(dirname "$file")"
     cp "$jobs/$file" "$out/$file"
-done < <(cd "$jobs" && find . -mindepth 3 \( -name result.json -o -name pipeline.log -o -name change.patch \) -type f)
+done < <(cd "$jobs" && find . -mindepth 3 \( -name result.json -o -name pipeline.log -o -name change.patch -o -name steps.json \) -type f)
 exit "$leaked"

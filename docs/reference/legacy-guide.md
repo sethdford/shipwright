@@ -650,7 +650,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `dashboard/server.ts`  |  5887 | Bun WebSocket dashboard server     |
 | `dashboard/public/`    |     — | Dashboard frontend (HTML/CSS/JS)   |
 | `install.sh`           |   128 | Interactive installer              |
-| `templates/pipelines/` |     — | 9 pipeline template JSON files     |
+| `templates/pipelines/` |     — | 10 pipeline template JSON files    |
 | `tmux/templates/`      |     — | 25 team composition JSON templates |
 
 ### Runtime State and Artifacts
