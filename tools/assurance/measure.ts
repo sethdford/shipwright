@@ -8,11 +8,12 @@ import { describeFinding, type Measured } from "./score";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const SONAR = join(ROOT, "tools/assurance/sonar");
-/** The same parts as `test:ts`: each runs in a process of its own. */
-const SUITES = {
+/** The parts of `test:ts` too: each runs in a process of its own. */
+export const SUITES = {
   contexts: ["./src/contexts", "./src/cli", "./src/shared"],
   adapters: ["./src/adapters"],
-  tools: ["./src/main.test.ts", "./src/shutdown.test.ts", "./src/testing", "./tools"],
+  whole: ["./src/main.test.ts", "./src/shutdown.test.ts", "./src/testing"],
+  tools: ["./tools"],
 } as const;
 
 export function sourceFiles(): readonly string[] {

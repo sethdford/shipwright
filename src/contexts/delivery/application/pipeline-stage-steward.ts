@@ -200,6 +200,13 @@ const learnedSoFar = (loop: Loop): Learned => ({
     : {}),
 });
 
+const FEW_CHECKS = 3;
+const SOON_S = 10;
+
+/** With few checks left it looks more often: only then can a look end the wait, and each one costs API requests. */
+const pauseS = (everyS: number, pending: number): number =>
+  pending > 0 && pending <= FEW_CHECKS ? Math.min(SOON_S, everyS) : everyS;
+
 /** Rounds of inspect -> act until the PR is green (done), stopped, or out of time. */
 async function watchPr(
   state: PipelineState,
@@ -218,16 +225,18 @@ async function watchPr(
   // round limit still bounds the whole stage.
   while (ctx.ports.now() - (loop.restartedAt ?? start) < waitMs) {
     const noChecksOk = !ctx.opts.ciMode && ctx.ports.now() - start >= NO_CHECKS_GRACE_MS;
+    let pending = 0;
     const report = await inspect(ports, pr, loop.history, noChecksOk, maxRounds, canMerge);
     if (!report.ok) {
       loop.errors += 1;
       if (loop.errors >= 3) return fail(`steward: cannot read PR #${pr}: ${report.error.message}`);
     } else {
       loop.errors = 0;
+      pending = report.value.checks.pending;
       const done = await act(state, ctx, ports, report.value, loop);
       if (done) return done;
     }
-    await sleep(ctx, setting("poll_interval_s", 30) * 1000);
+    await sleep(ctx, pauseS(setting("poll_interval_s", 30), pending) * 1000);
   }
   return fail(`steward: PR #${pr} not green after ${Math.round(waitMs / 60_000)} min; left open`);
 }

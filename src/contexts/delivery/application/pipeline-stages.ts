@@ -21,7 +21,7 @@ import { formatCandidate } from "./pipeline-format";
 import { buildSubtasksFirst } from "./pipeline-frontier-build";
 import { passesHiddenTests } from "./pipeline-hidden-tests";
 import { describeRepair } from "./pipeline-lessons";
-import { type PreparedAcceptance, prepareAcceptance } from "./pipeline-stage-acceptance";
+import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import {
   loadGroundingContext,
   loadPlanGrounding,
@@ -34,6 +34,7 @@ import {
 import { compareWithBase } from "./pipeline-stage-test";
 import { resolveBaseConflict } from "./pipeline-steward-rounds";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
+import { acceptanceFor, besideTests } from "./pipeline-tests-early";
 import { buildThin, isThin, refusalFor } from "./pipeline-thin-build";
 import { BUILDER_TOOLS } from "./prompts";
 
@@ -239,7 +240,7 @@ async function applyWinner(
 async function runBuild(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const caughtUp = await resolveBaseConflict(state, ctx);
   const testCmd = await resolvePipelineTestCmd(state, ctx);
-  const locked = await prepareAcceptance(state, ctx, testCmd);
+  const locked = await acceptanceFor(state, ctx, testCmd);
   if (!locked.ok) return locked;
   const built = await buildWithObjection(state, ctx, testCmd, locked.value, (tests) =>
     buildOnLock(state, ctx, testCmd, tests),
@@ -289,7 +290,7 @@ export async function runCoreStage(
   ctx: StageContext,
 ): Promise<StageResult | null> {
   if (stage === "intake") return runIntake(state, ctx);
-  if (stage === "plan") return runPlan(state, ctx);
+  if (stage === "plan") return besideTests(state, ctx, () => runPlan(state, ctx));
   if (stage === "design") return runDesign(state, ctx);
   if (stage === "build") return runBuild(state, ctx);
   return null;

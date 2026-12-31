@@ -185,6 +185,7 @@ The daemon configuration file at `.claude/daemon-config.json` controls all daemo
 | ------------------- | -------------- | -------------------------------- |
 | `watch_label`       | `"shipwright"` | GitHub label to watch for        |
 | `poll_interval`     | `60`           | Seconds between polls            |
+| `worker_lease_s`    | `120`          | Seconds without a sign of life after which another daemon takes over the work; at least 10, and never less than three polls |
 | `max_parallel`      | `2`            | Maximum concurrent pipeline jobs |
 | `pipeline_template` | `"autonomous"` | Default pipeline template        |
 | `base_branch`       | `"main"`       | Branch to create worktrees from  |

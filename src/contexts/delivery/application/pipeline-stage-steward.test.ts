@@ -91,6 +91,14 @@ describe("pipeline steward stage", () => {
     expect(st.ok && st.value.updates?.stewardDone).toBe(true);
   });
 
+  test("steward looks more often once few checks are left", async () => {
+    const many = Array.from({ length: 4 }, (_, i) => ({ ...pending, name: `t${i}`, jobId: i }));
+    const { ctx } = makeCtx(fakeSteward([many, [pending], [pass]]).ports);
+    const start = ctx.ports.now();
+    await runStewardStage(state(), ctx);
+    expect(ctx.ports.now() - start).toBe(40_000);
+  });
+
   test("steward fails closed with no ports, no PR URL, or checks that never go green", async () => {
     expect((await runStewardStage(state(), makeCtx(undefined).ctx)).ok).toBe(false);
     const s = fakeSteward([[pass]]);

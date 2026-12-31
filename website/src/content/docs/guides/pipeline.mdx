@@ -126,7 +126,7 @@ SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
 
 <Aside type="note" title="Acceptance tests run by default">
 Before the first build, the pipeline writes acceptance tests for the issue, proves that they fail, and
-locks them. The test stage starts by checking the locked files and requires them to pass. This adds
+locks them. On a new branch this happens while the plan is written, unless a person approves the plan or the build first. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
 3 tries. Tests over 200 lines go back to their writer once, because the review has to see the whole change. The engineer hears how large a change may be and which high-risk files make a change wait,
 and avoids them where the issue can be solved as well without. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
