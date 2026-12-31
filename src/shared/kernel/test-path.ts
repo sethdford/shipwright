@@ -10,7 +10,8 @@ const TEST_FILE = [
 const TEST_FOLDER = /(^|\/)(tests?|__tests__|spec|specs)\//i;
 const TEST_IN_SOME_LANGUAGE = /[._-](test|spec)\.(?!(json|ya?ml|toml|md|txt)$)[a-z0-9]+$/i;
 
-const isTestFile = (path: string): boolean => TEST_FILE.some((re) => re.test(path));
+/** A test by the name of the file itself, in a convention that Shipwright knows. */
+export const isTestFile = (path: string): boolean => TEST_FILE.some((re) => re.test(path));
 
 /** A test by a known convention, or any file in a folder of tests, such as a fixture. */
 export const isTestPath = (path: string): boolean => TEST_FOLDER.test(path) || isTestFile(path);

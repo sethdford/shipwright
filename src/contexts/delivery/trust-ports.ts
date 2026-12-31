@@ -1,10 +1,12 @@
 /** Ports for `shipwright trust` signed attestations & 3-tier risk evaluation (F2). */
 import type { Result } from "../../shared/kernel/result";
+import type { CountedSize } from "./domain/change-size";
 import type { AttestationSignature } from "./domain/proof-attestation";
 
 export interface GitDiffScope {
   readonly files: readonly string[];
-  readonly linesChanged: number;
+  /** What counts toward the size limit. */
+  readonly size: CountedSize;
 }
 
 export interface SigstoreSignRequest {

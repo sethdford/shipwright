@@ -31,7 +31,8 @@ code. Asking the rule without measuring one would have stopped every code change
 
 ## Consequences
 
-- These now wait for a person: more than 150 lines or 6 files, high-risk paths, changes to shell or other
+- These now wait for a person: more than 150 lines or 6 files (since [ADR-0097](0097-tests-do-not-count-toward-the-size-of-a-change.md)
+  without added test lines and generated docs), high-risk paths, changes to shell or other
   files without mutation support, projects whose tests don't run in a fresh clone, and PRs that the steward
   had to fix, because their receipt is about an earlier commit. (Since [ADR-0087](0087-a-pull-request-that-the-steward-changed-is-checked-again.md)
   such a PR is checked again and gets a new receipt.)

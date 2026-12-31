@@ -109,6 +109,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0093](0093-a-public-benchmark-with-its-rules-written-first.md) | Shipwright and plain Claude Code play one month of SWE-rebench by rules written before the first run, and the result is published either way | accepted | Quality |
 | [0094](0094-a-run-that-did-its-work-is-not-thrown-away.md) | A patch lands without the decision record it also changed, "already done" is an answer, and a retry that a gate refused is asked for again | accepted | Delivery, Platform |
 | [0095](0095-one-question-one-test-run.md) | A test of an adversarial round runs by itself, a run tests its base once, a team without an architect makes no design, and each stage prints its time and cost | accepted | Delivery |
+| [0097](0097-tests-do-not-count-toward-the-size-of-a-change.md) | Lines added to tests and generated docs do not count toward the 150 lines and 6 files that may merge without a person; lines removed from tests do | accepted | Delivery |
 
 ## How the records fit together
 
