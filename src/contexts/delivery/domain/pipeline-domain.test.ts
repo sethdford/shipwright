@@ -138,11 +138,11 @@ describe("decide() pure pipeline state machine", () => {
   });
 
   test("a small issue goes without a design, unless a person has to approve it", () => {
-    const next = (tier: "s" | "m", gate: "auto" | "approve") => {
+    const next = (tier: "s" | "m", gate: "auto" | "approve", skipGates = false) => {
       const design = { id: "design" as const, enabled: true, gate, config: {} };
       const build = { id: "build" as const, enabled: true, gate: "auto" as const, config: {} };
       const route = { tier, attempts: 1, budgetUsd: 5 };
-      return decide(makeState({ stages: [design, build], route, skipGates: false }), {
+      return decide(makeState({ stages: [design, build], route, skipGates }), {
         type: "start",
       });
     };
@@ -150,6 +150,9 @@ describe("decide() pure pipeline state machine", () => {
     expect(next("s", "auto").state.stageStatuses.design).toBe("skipped");
     expect(next("m", "auto").state.currentStage).toBe("design");
     expect(next("s", "approve").state.status).toBe("waiting_approval");
+    // On GitHub the gates are skipped, so nobody would read the design.
+    expect(next("s", "approve", true).state.stageStatuses.design).toBe("skipped");
+    expect(next("m", "approve", true).state.currentStage).toBe("design");
   });
 
   test("self-heals test failure by returning to build up to maxSelfHeal", () => {

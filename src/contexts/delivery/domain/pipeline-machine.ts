@@ -49,10 +49,12 @@ export function shouldSkipStage(
 
 /**
  * The router's small issue goes without a design: its team has no architect, and the plan is enough
- * (ADR-0092). A template that wants a person to approve the design keeps it.
+ * (ADR-0092). When a person will approve the design it stays; a run that skips its gates asks no one,
+ * so there a gate is no reason to write one.
  */
-function tooSmallForDesign({ id, gate }: StageDefinition, { route }: PipelineState): boolean {
-  return id === "design" && gate !== "approve" && (route?.tier === "xs" || route?.tier === "s");
+function tooSmallForDesign({ id, gate }: StageDefinition, state: PipelineState): boolean {
+  const small = state.route?.tier === "xs" || state.route?.tier === "s";
+  return id === "design" && small && (gate !== "approve" || state.skipGates);
 }
 
 function skipReasonOf(next: StageDefinition, state: PipelineState): string | null {

@@ -66,7 +66,7 @@ function runStep(body: string, given: Given) {
 }
 
 describe("the split job", () => {
-  const look = script(pipeline.split.steps, "Look for the label");
+  const look = script(pipeline["open-check"].steps, "Look for the label that allows a split");
   const split = script(pipeline.split.steps, "Split the issue");
 
   test("only a person's label, or a split that is under way, sends an issue there", () => {
@@ -75,6 +75,15 @@ describe("the split job", () => {
     expect(runStep(look, { labels: ["split:parent"] }).out).toEqual(["asked=true"]);
     expect(runStep(look, { labels: ["split:piece"] }).out).toEqual(["asked=false"]);
     expect(runStep(look, { labels: null })).toMatchObject({ code: 1, out: [] });
+  });
+
+  test("without the answer yes no machine is started for it, and the pipeline goes on", () => {
+    expect(pipeline["open-check"].outputs.split_asked).toBe(
+      "$" + "{{ steps.allowed.outputs.asked }}",
+    );
+    expect(pipeline.split.needs).toEqual(["open-check", "triage"]);
+    expect(pipeline.split.if).toContain("needs.open-check.outputs.split_asked == 'true'");
+    expect(pipeline.pipeline.if).toContain("needs.split.result == 'skipped'");
   });
 
   test("an issue that was split is not built whole, and a failure is no answer", () => {
