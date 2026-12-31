@@ -73,6 +73,18 @@ describe("fleet CLI command", () => {
     expect(fake.events).toContain("fleet.stopped");
   });
 
+  test("metrics says why it refuses a period, on stderr only", async () => {
+    for (const value of ["-5", "0"]) {
+      const io = captureIO();
+      const ctx = commandContext(io, undefined, {}, undefined, { fleet: makeFakeFleet().port });
+      expect(await fleetCommand.run(["metrics", "--period", value], ctx)).toBe(1);
+      expect(io.errLines).toEqual([
+        `✗ Invalid --period: '${value}' (must be a whole number of days, 1 or more)`,
+      ]);
+      expect(io.outLines).toEqual([]);
+    }
+  });
+
   test("start and status say the same, and no more, about a missing config", async () => {
     for (const command of ["start", "status"]) {
       const io = captureIO();
