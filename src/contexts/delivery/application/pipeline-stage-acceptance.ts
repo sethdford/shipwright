@@ -53,10 +53,10 @@ async function repoCommands(ctx: StageContext) {
   return { ...(formatCmd ? { formatCmd } : {}), ...(rulesCmd ? { rulesCmd } : {}) };
 }
 
-/** Half of the 150 lines that may merge without a person: the tests leave the rest to the code (ADR-0064). */
-const MAX_TEST_LINES = 75;
+/** Tests don't count toward the size limit (ADR-0097), but the review has to see the whole change. */
+const MAX_TEST_LINES = 200;
 const SIZE_NOTE =
-  "Size: a change of at most 150 lines (added plus removed) in 6 files, tests included, can merge without a person. Stay within that when the requirements allow it: no rewrites beyond them, and extra tests as rows of a table. Never leave out a requirement for it.";
+  "Size: a change of at most 150 lines (added plus removed) in 6 files can merge without a person. Lines added to test files don't count, and removed ones do. Stay within that when the requirements allow it: no rewrites beyond them, and extra tests as rows of a table. Never leave out a requirement for it.";
 
 /** A run that opens no pull request has none to keep small enough to merge by itself. */
 const sizeRule = (ctx: StageContext) =>

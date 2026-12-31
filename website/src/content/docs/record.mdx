@@ -21,7 +21,7 @@ Shipwright works on issues in its own repository. This page counts every one it 
 
 ## What it doesn't show
 
-- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk, so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
+- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk (since December 31, 2026, [added tests and generated docs don't count](/shipwright/guides/pipeline/#what-counts-toward-the-size)), so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 - It is one repository, and Shipwright's own. It says little about yours.
 - The pipeline changed often during this time, so older rows describe an older Shipwright.
 - "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.

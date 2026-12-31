@@ -5,6 +5,7 @@ import type { Result } from "../../shared/kernel/result";
 import type { LockedTestsRef, PipelineAcceptancePort } from "./acceptance-ports";
 import type { BaseMergePort } from "./base-merge-port";
 import type { PipelineDeployPort } from "./deploy-ports";
+import type { CountedSize } from "./domain/change-size";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { StageFailure, StageUsage } from "./domain/stage-usage";
 import type { WorkTier } from "./domain/team-planner";
@@ -110,8 +111,8 @@ export interface PipelineGitPort extends PipelineFormatPort {
   diffText?(cwd: string, baseBranch: string, maxChars?: number): Promise<string>;
   /** Untruncated list of all paths touched between baseBranch and HEAD (null on git error). */
   changedFiles?(cwd: string, baseBranch: string): Promise<readonly string[] | null>;
-  /** Lines added plus removed between baseBranch and HEAD; null when unknown (binary, git error). */
-  changedLines?(cwd: string, baseBranch: string): Promise<number | null>;
+  /** What counts toward the size limit between baseBranch and HEAD; null when unknown (binary, git error). */
+  countedSize?(cwd: string, baseBranch: string): Promise<CountedSize | null>;
 }
 
 export interface PipelineTemplateLoader {

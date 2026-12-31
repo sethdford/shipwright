@@ -44,7 +44,7 @@ describe("decompose split", () => {
     expect(second?.title).toBe("Subtask 2: Implementation phase (#7, piece 2 of 3)");
     expect(second?.body).toContain("- Core features working");
     expect(second?.body).toContain("Do only this piece");
-    expect(second?.body).toContain("tests included, changes at most 150 lines in 6 files");
+    expect(second?.body).toContain("pull request changes at most 150 lines in 6 files");
     expect(second?.body).toContain("<!-- shipwright-piece: parent=7 index=2 of=3 -->");
     expect(github.comments.join()).toContain("1. #100\n2. #101\n3. #102");
   });

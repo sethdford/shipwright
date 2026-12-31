@@ -17,6 +17,7 @@ import {
 import { verifySpec } from "../../contexts/planning";
 import { BOUNDED_CONTEXTS, isBoundedContext, listCapabilities } from "../../contexts/platform";
 import { scanDiffAttackSurface } from "../../contexts/quality";
+import { isTestFile } from "../../shared/kernel/test-path";
 import { needList, needNumber, needText } from "./mcp-args";
 
 function buildDiscoveryHandlers(): Record<string, McpToolHandler> {
@@ -95,12 +96,15 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
 
 function buildDeliveryHandlers(): Record<string, McpToolHandler> {
   return {
-    shipwright_trust_tier: (a) =>
-      evaluateTrustTier({
-        filesChanged: needList<string>(a, "files").map(String),
-        linesChanged: needNumber(a, "linesChanged"),
+    shipwright_trust_tier: (a) => {
+      const filesChanged = needList<string>(a, "files").map(String);
+      const files = filesChanged.filter((f) => !isTestFile(f)).length;
+      return evaluateTrustTier({
+        filesChanged,
+        size: { files, lines: needNumber(a, "linesChanged") },
         signed: Boolean(a.signed ?? false),
-      }),
+      });
+    },
   };
 }
 
