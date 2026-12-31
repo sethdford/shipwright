@@ -22,7 +22,12 @@ function record(files: Readonly<Record<string, string>>, size = "fast") {
   const { exitCode } = Bun.spawnSync(["bash", SCRIPT, log], {
     cwd: env.root,
     env: {
-      ...{ PATH: process.env.PATH ?? "", GITHUB_RUN_ID: "42", GITHUB_SHA: "abc" },
+      ...{
+        PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        HOME: env.home,
+        GITHUB_RUN_ID: "42",
+        GITHUB_SHA: "abc",
+      },
       ...{ GITHUB_REPOSITORY: "Own/Repo", ISSUE_NUMBER: "7", ISSUE_SIZE: size },
     },
   });

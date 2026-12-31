@@ -115,7 +115,8 @@ const importCopy: Handler = async (args, db, io) => {
     return 2;
   }
   const { kept } = await db.import(file);
-  io.out(`Imported ${file}.${kept ? ` What was there is kept in ${kept}` : ""}`);
+  const before = kept ? ` What was there is kept in ${kept}` : "";
+  io.out(`Imported ${file}.${before}`);
   return 0;
 };
 

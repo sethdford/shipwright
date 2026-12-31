@@ -83,8 +83,8 @@ function silentRuns(
   const limit = usualSilence(events);
   const held = new Set(facts.work.filter((w) => w.expiresAt > now).map((w) => w.runId));
   return runs.flatMap((run) => {
-    const quiet = now / 1000 - Date.parse(run.lastTs) / 1000;
-    if (run.status !== "running" || held.has(run.id) || !(quiet > limit)) return [];
+    const quiet = (now - (Date.parse(run.lastTs) || now)) / 1000;
+    if (run.status !== "running" || held.has(run.id) || quiet <= limit) return [];
     const where = run.lastStage ? ` in ${run.lastStage}` : "";
     return [
       {

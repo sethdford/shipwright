@@ -54,7 +54,8 @@ const studyLines = (s: SettingStudy): string[] => [
 
 function shareLine({ stage, model, time, money }: StageShare): string {
   const cost = money === null ? "" : `, ${percent(money)} of the money`;
-  return `    ${stage}: ${percent(time)} of the time${cost}${model ? ` (${model})` : ""}`;
+  const by = model ? ` (${model})` : "";
+  return `    ${stage}: ${percent(time)} of the time${cost}${by}`;
 }
 
 export function proposalLines(p: Proposal | null): string[] {

@@ -85,10 +85,12 @@ function actionLines(a: RunAction, days: number, nr: number): string[] {
   const { cause, lostSeconds, lostUsd, runsSince, aheadSeconds } = a;
   const issues = [...new Set(cause.runs.flatMap((r) => (r.issue === undefined ? [] : [r.issue])))];
   const usd = lostUsd > 0 ? ` and $${lostUsd.toFixed(2)}` : "";
+  const names = issues.map((i) => `#${i}`).join(", ");
+  const of = names ? ` (${names})` : "";
   const back = runsSince === 0 ? "in the newest run" : `${runsSince} run(s) ago`;
   return [
     `  ${nr}. ${cause.stage}: ${short(cause.reason)}`,
-    `     Stopped ${cause.runs.length} run(s), last ${back}; took ${minutes(lostSeconds)}${usd}${issues.length > 0 ? ` (${issues.map((i) => `#${i}`).join(", ")})` : ""}`,
+    `     Stopped ${cause.runs.length} run(s), last ${back}; took ${minutes(lostSeconds)}${usd}${of}`,
     `     Left alone, it will take about ${minutes(aheadSeconds)} of the next ${AHEAD_RUNS} runs`,
     `     ${nextStep(a, days)}`,
   ];

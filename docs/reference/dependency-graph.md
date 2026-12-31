@@ -171,6 +171,7 @@ flowchart LR
   adapters_integrations --> integrations
   adapters_integrations --> kernel
   adapters_learning --> adapters
+  adapters_learning --> adapters_delivery
   adapters_learning --> adapters_state
   adapters_learning --> kernel
   adapters_learning --> learning
@@ -195,6 +196,7 @@ flowchart LR
   adapters_orchestration --> orchestration
   adapters_platform --> adapters
   adapters_platform --> adapters_agent
+  adapters_platform --> adapters_durability
   adapters_platform --> adapters_process
   adapters_platform --> adapters_state
   adapters_platform --> kernel

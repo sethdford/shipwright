@@ -34,10 +34,13 @@ function scoreLines({ health_score, evidence, verdict }: VitalsReport): string[]
 
 function paceLines({ pace, evidence, pipeline }: VitalsReport): string[] {
   if (!evidence) return [];
-  const usual = `runs that ship take ${minutes(pace.usual_s)}, one in ten more than ${minutes(pace.slow_s)}`;
+  const usual =
+    pace.usual_s === null
+      ? "no run that shipped had it"
+      : `runs that ship take ${minutes(pace.usual_s)}, one in ten more than ${minutes(pace.slow_s)}`;
   const { to_finish_s: rest, fresh_start_s: fresh } = pace;
   return [
-    `    This stage:    ${minutes(pace.in_stage_s)} in ${pipeline.stage}; ${pace.usual_s === null ? "no run that shipped had it" : usual}`,
+    `    This stage:    ${minutes(pace.in_stage_s)} in ${pipeline.stage}; ${usual}`,
     `    To finish:     ${minutes(rest)} if it ships; a fresh start costs ${minutes(fresh)} for each run that ships`,
   ];
 }
@@ -53,6 +56,7 @@ export function renderVitalsDashboard(
     remaining === "unlimited"
       ? "no budget set"
       : `$${remaining} remaining ($${today_spent} spent today)`;
+  const failures = total === 0 ? "none" : `${total}, of ${unique} kind(s)`;
   const lead = status === "running" || status === "unknown" ? "Active" : `Ended (${status})`;
   return [
     "",
@@ -61,7 +65,7 @@ export function renderVitalsDashboard(
     "",
     ...scoreLines(report),
     ...paceLines(report),
-    `    Failures:      ${total === 0 ? "none" : `${total}, of ${unique} kind(s)`}`,
+    `    Failures:      ${failures}`,
     `    Budget:        ${budget}`,
     "",
     `  Advice:          ${report.recommended_action}`,

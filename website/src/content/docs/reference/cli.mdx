@@ -741,7 +741,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `cost` | Token usage, daily budget enforcement, cost efficiency, and model pricing |
 | `daemon` | Autonomous issue-watching pipeline daemon backed by durable WorkQueue &amp; RunJournal |
 | `dashboard` | Launch, build, stop, or inspect the Shipwright live web dashboard |
-| `db` | SQLite persistence layer administration — init, migrate, status, query, backup |
+| `db` | The database that runs write to: what is in it and wrong with it, copies, cleanup |
 | `decompose` | Issue complexity analysis and DAG wave scheduling |
 | `demo` | Twelve live checks of Shipwright itself, without an API key |
 | `docs` | Synchronize and check AUTO-generated markdown documentation sections |
@@ -765,14 +765,14 @@ Every command, generated from the code. The [generated reference](https://github
 | `loop` | Continuous autonomous Claude Code agent loop until goal &amp; tests pass |
 | `mcp-server` | Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP |
 | `memory` | Persistent repo &amp; cross-repo learning, patterns, ExpGraph (v9.0), and stage injection |
-| `model-route` | ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer |
+| `model-route` | The model for a stage, by what earlier runs shipped and cost with it; also cascades, AlphaEvolve and a reviewer of another family |
 | `mutate` | Run diff-scoped mutation testing to verify test suites catch injected bugs |
-| `optimize` | Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization |
+| `optimize` | What earlier runs say about the settings, one trial at a time to prove it, and workflow crystallization |
 | `pause` | Kill switch: pause dispatch on this machine |
 | `paused` | Exit 0 when dispatch is paused (flag or label), 1 when not |
 | `pipeline` | Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR) |
 | `pr` | Autonomous PR lifecycle management (review, merge, cleanup, status, patrol) |
-| `predict` | Predictive risk scoring, anomaly detection and EMA baselines |
+| `predict` | The odds of the next run, slow stages and failures that come back, from earlier runs |
 | `prep` | Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done |
 | `proof` | Run the changed app or live behavioral browser/HTTP probe as signed PR proof |
 | `prove` | Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel &amp; LRAT) |
@@ -795,7 +795,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `tournament` | Build stage tournament: parallel attempts, cross-tests, rubric and a blind judge |
 | `trust` | Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy |
 | `upgrade` | Detect and apply Shipwright updates from a repository checkout |
-| `vitals` | How healthy a pipeline run is, from its stages, build rounds and budget |
+| `vitals` | How likely a pipeline run is to ship, judged by earlier runs that were in the same place |
 | `webhook` | GitHub's webhooks: wake the daemon at once when there may be new work |
 | `worktree` | Git worktree management for multi-agent isolation |
 

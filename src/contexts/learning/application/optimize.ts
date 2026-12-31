@@ -22,8 +22,10 @@ export interface OptimizeIO {
   readonly err: (line: string) => void;
 }
 
-const reportPath = (ws: WorkspaceStore): string =>
-  `${ws.env.OPTIMIZATION_DIR || `${ws.home}/.shipwright/optimization`}/last-report.txt`;
+function reportPath(ws: WorkspaceStore): string {
+  const dir = ws.env.OPTIMIZATION_DIR || `${ws.home}/.shipwright/optimization`;
+  return `${dir}/last-report.txt`;
+}
 
 /** The trial that this repository has committed, read against its runs. Null when there is none. */
 async function trialHere(

@@ -113,7 +113,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0097](0097-tests-do-not-count-toward-the-size-of-a-change.md) | Lines added to tests and generated docs do not count toward the 150 lines and 6 files that may merge without a person; lines removed from tests do | accepted | Delivery |
 | [0098](0098-a-thin-build-with-every-check-outside-it.md) | One agent session can do the whole build, every check stands outside it, and the benchmark adds one stage at a time | accepted | Delivery |
 | [0099](0099-transcripts-stay-private-and-a-verifier-earns-its-word.md) | Transcripts are off by default and private, only numbers are published, and a verifier must win on hidden repositories before it may decide | accepted | Quality |
-| [0100](0100-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial |
+| [0100](0100-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial | accepted | Learning |
 
 ## How the records fit together
 
