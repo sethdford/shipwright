@@ -615,6 +615,15 @@ jobs:
       - name: Install TypeScript dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
+      # The builder's `bun run lint` then has Sonar's rules too, instead of the pull request finding them.
+      # Only a check that comes sooner: without it CI still finds them.
+      - name: Install Sonar's rules
+        continue-on-error: true
+        run: |
+          if [[ -f tools/assurance/sonar/package.json ]]; then
+            cd tools/assurance/sonar && bun install --frozen-lockfile --ignore-scripts
+          fi
+
       - name: Install Claude Code
         run: |
           npm install -g @anthropic-ai/claude-code@2.1.358

@@ -47,6 +47,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - In every repository, the plan and the build loop ask the builder only for the tests of what it changed and for quick checks. Plans asked for the whole suite and the full CI check, which a sandbox often cannot pass, and builders spent minutes on failures that were not theirs (ADR-0092).
 - A run on GitHub starts sooner: triage itself first asks whether the issue is open, instead of a job before it. The bash suites run three at a time in CI (ADR-0092).
+- `bun run lint` in this repository also runs Sonar's rules on the changed files, so the builder of a run sees a finding before the pull request does (ADR-0092).
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
 - The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.
 - `shipwright worktree remove` of a name that has no worktree says it does not exist and exits with 1. Before, it said it had removed it, and force-deleted the branch `loop/<name>` if there was one. If you deleted a worktree directory by hand, this command no longer deletes its branch: run `git worktree prune` and then `git branch -D loop/<name>`.
