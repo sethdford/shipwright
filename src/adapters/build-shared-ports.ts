@@ -15,6 +15,7 @@ import { buildFactPorts } from "./env/repo-facts";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
 import { GitRepoDocs } from "./git/git-repo-docs";
+import { GitRepoHistory } from "./git/git-repo-history";
 import { GhBacklogPort } from "./github/gh-backlog-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
@@ -65,6 +66,7 @@ function once<T>(make: () => T): () => T {
 }
 
 const repoDocs = once(() => new GitRepoDocs(new BunProcessRunner(), fileReader));
+const repoHistory = once(() => new GitRepoHistory(new BunProcessRunner()));
 const stdio = once(processStdio);
 
 function acceptance(root: string = process.cwd()): AcceptancePorts {
@@ -224,6 +226,7 @@ export function buildSharedPorts(
   return {
     files,
     repoDocs,
+    repoHistory,
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),

@@ -682,12 +682,13 @@ Alias: `shipwright gov`.
 | `governance brief [--issue F] [--paths F] [--failure-class C] [--no-lessons] [--no-governance] [--json]` | The brief for an agent prompt |
 | `governance check --changed F` | The review checklist for changed paths |
 | `governance list` | Every document and lesson with its status |
+| `governance rules [--write]` | Rules that the repository keeps, with evidence and exceptions; `--write` saves them for a person to merge |
 | `governance propose --log F --source T` | Draft a lesson from a failed run's log; exit 3 = already covered |
 | `governance mine --manifest F [--min N] [--limit N]` | Draft lessons from recurring failures |
 | `governance reflect --draft F` / `apply-reflection --draft F --reply F` | Have an agent write a draft's rule |
 | `governance promote --draft F --verdict F` | Promote (exit 0) or retire (exit 3) from a ratchet verdict |
 
-All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR.
+All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR. Only `rules --write` writes files, into your working tree.
 
 ---
 

@@ -18,6 +18,7 @@ interface World {
   readonly plan?: boolean;
   readonly args?: readonly string[];
   readonly facts?: ProvenFacts;
+  readonly broken?: readonly string[];
 }
 
 /** Plays a run of the thin template: what the builder was asked, and what became of its patch. */
@@ -28,6 +29,7 @@ async function runThin({
   plan = false,
   args = [],
   facts,
+  broken = [],
 }: World = {}) {
   const thin = { thin: true, max_minutes: 7 };
   const stages = TEMPLATE.stages.map((s) => {
@@ -53,7 +55,10 @@ async function runThin({
     parsed.value,
     {
       ...ports,
-      facts: { proven: async (_root, base) => (base === "main" ? (facts ?? null) : null) },
+      facts: {
+        brokenRules: async () => broken,
+        proven: async (_root, base) => (base === "main" ? (facts ?? null) : null),
+      },
       handoff: { ...ports.handoff, exportAndApply, protectedPaths: async () => ["docs/adr/*"] },
       agent: {
         ...ports.agent,
@@ -149,4 +154,12 @@ test("the builder is told what works, and a proven test command wins over a gues
   expect(given.asked[0]?.data).toContain("The whole suite runs with: make mine");
   const unknown = await runThin();
   expect(unknown.asked[0]?.data).not.toContain("What Works");
+});
+
+test("a change that breaks a rule goes back to the builder once, and then to the reviewers", async () => {
+  const { code, asked, out } = await runThin({ broken: ["rule-no-six: a.py imports six."] });
+  expect(asked).toHaveLength(2);
+  expect(asked[1]?.data).toContain("- rule-no-six: a.py imports six.");
+  expect(out).toContain("breaks 1 of this repository's rules");
+  expect(code).toBe(0);
 });

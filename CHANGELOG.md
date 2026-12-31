@@ -11,6 +11,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Shipwright finds out what works in a repository it does not know. It sets the last commit up in a clean copy, runs the commands that the project, its CI and its guides name, and tells agents only what worked, which tests fail already, and how to run one test file. A pipeline in its own worktree does this by itself before its first stage. A fact is held back as soon as a file under it changes (`SHIPWRIGHT_REPO_FACTS`, ADR-0100).
+- `shipwright governance rules` finds rules that a repository keeps: change notes, generated files, oldest supported versions and forbidden imports. Each comes with its evidence and the exceptions found. `--write` puts them where a person can review and merge them. A merged rule is held against each change that touches its paths, and holds only while its evidence is there (ADR-0101).
 - Python projects without a lockfile get their packages installed, with the extras and groups for tests that `pyproject.toml` names.
 - Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
 - The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).

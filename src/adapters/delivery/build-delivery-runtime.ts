@@ -23,6 +23,7 @@ import {
   rollbackCommand,
   ShellPipelinePreflight,
 } from "./budget-and-cost";
+import { foundRules } from "./found-rules";
 import { FsPipelineTemplateLoader } from "./fs-template-loader";
 import { GhPipelineReader } from "./gh-pipeline-reader";
 import { GitBaseMerge } from "./git-base-merge";
@@ -191,10 +192,14 @@ function checkoutPorts(
   const open = () => durability;
   const facts = () => buildFactPorts(env, shipwrightRoot, open);
   const environments = () => buildEnvPorts(env, shipwrightRoot, open);
+  const known = pipelineFacts(env, facts);
   const prove = factsMode(env) === "auto" ? facts : undefined;
   return {
     prepareCheckout: checkoutPreparer(env, environments, prove),
-    facts: pipelineFacts(env, facts),
+    facts: {
+      proven: async (...at) => (await known?.proven(...at)) ?? null,
+      brokenRules: foundRules(env, new BunProcessRunner()),
+    },
   };
 }
 

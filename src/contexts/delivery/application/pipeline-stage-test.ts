@@ -6,6 +6,7 @@ import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount } from "../domain/stage-settings";
 import { describeCoverage, readCoverage, readTestCounts } from "../domain/test-report";
 import type { CommandOutcome } from "../ports";
+import { brokenRulesNote } from "./pipeline-rules";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { tryJsonObject } from "./pipeline-stage-pcc";
@@ -106,6 +107,14 @@ async function withoutResult(
 const resultsJson = (command: string, output: string): string =>
   JSON.stringify({ command, summary: readTestCounts(output), coverage: readCoverage(output) });
 
+/** What is known in seconds, before a suite that can take twenty minutes. */
+async function checkFirst(state: PipelineState, ctx: StageContext) {
+  const locked = await runAcceptanceGate(state, ctx);
+  if (!locked.ok) return locked;
+  const message = await brokenRulesNote(state, ctx);
+  return message ? err<AdapterError>({ kind: "failed", message }) : locked;
+}
+
 export async function runTest(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const cmd = await resolvePipelineTestCmd(state, ctx);
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
@@ -115,7 +124,7 @@ export async function runTest(state: PipelineState, ctx: StageContext): Promise<
     await log(`${msg}\n`);
     return err({ kind: "failed", message: msg });
   }
-  const locked = await runAcceptanceGate(state, ctx);
+  const locked = await checkFirst(state, ctx);
   if (!locked.ok) {
     await log(`${locked.error.message}\n`);
     return locked;

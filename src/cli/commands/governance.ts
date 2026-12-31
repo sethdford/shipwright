@@ -12,13 +12,15 @@ import { classifyAndDecide } from "../../contexts/learning";
 import type { AgentFailureKind } from "../../shared/kernel/ports";
 import type { Command, CommandContext } from "../command";
 import { adapterFailure, isHelpRequest, usageError } from "../shared";
-import { envOff, type GovFlags, parseGovFlags, pathLines, SWITCH_FLAGS } from "./governance-flags";
+import { envOff, type GovFlags, parseGovFlags, pathLines } from "./governance-flags";
 import { LEARN_ALLOWED, LEARN_RUNNERS } from "./governance-learn";
+import { rules } from "./governance-rules";
 
 const SUBCOMMANDS = [
   "brief",
   "check",
   "list",
+  "rules",
   "propose",
   "mine",
   "reflect",
@@ -31,6 +33,7 @@ const usage = `USAGE
                                 [--failure-class C] [--fingerprint F] [--no-lessons] [--no-governance] [--json]
   shipwright governance check   --changed FILE [--root DIR] [--ref REF] [--json]
   shipwright governance list    [--root DIR] [--ref REF] [--json]
+  shipwright governance rules   [--root DIR] [--ref REF] [--write] [--json]
   shipwright governance propose --log FILE --source TEXT [--kind KIND] [--root DIR] [--ref REF] [--json]
   shipwright governance mine    --manifest FILE [--min N] [--limit N] [--root DIR] [--ref REF] [--json]
   shipwright governance reflect --draft FILE
@@ -48,6 +51,9 @@ DESCRIPTION
   check    The checklist a reviewer checks a change against: documents whose applies_to matches a changed path
            (--changed, one per line), then repository-wide policies and standards.
   list     Every document and lesson with its id, kind and status.
+  rules    Rules that the repository itself shows, each with its evidence and the exceptions found: change notes,
+           generated files, oldest supported versions, forbidden imports. --write puts them into
+           .shipwright/standards for a person to read and merge. Asks no model (ADR-0101).
   propose  Drafts a lesson (status: proposed) from a failed run's log, or names the lesson that already covers
            that failure. Writes nothing: the draft goes to stdout for a maintainer to finish and merge.
 
@@ -78,10 +84,13 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "--failure-class",
     "--fingerprint",
     "--trial",
-    ...SWITCH_FLAGS,
+    "--json",
+    "--no-lessons",
+    "--no-governance",
   ],
   check: ["--root", "--ref", "--changed", "--json"],
   list: ["--root", "--ref", "--json"],
+  rules: ["--root", "--ref", "--write", "--json"],
   propose: ["--root", "--ref", "--log", "--source", "--kind", "--json"],
 };
 
@@ -213,6 +222,7 @@ const RUNNERS: Readonly<Record<string, (ctx: CommandContext, flags: GovFlags) =>
     brief,
     check,
     list,
+    rules,
     propose,
   };
 

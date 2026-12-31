@@ -114,6 +114,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0098](0098-a-thin-build-with-every-check-outside-it.md) | One agent session can do the whole build, every check stands outside it, and the benchmark adds one stage at a time | accepted | Delivery |
 | [0099](0099-transcripts-stay-private-and-a-verifier-earns-its-word.md) | Transcripts are off by default and private, only numbers are published, and a verifier must win on hidden repositories before it may decide | accepted | Quality |
 | [0100](0100-only-a-command-that-ran-is-a-fact.md) | Only a command that ran is a fact about a repository, and it is held back as soon as a file under it changes | accepted | Platform |
+| [0101](0101-a-rule-comes-with-its-evidence.md) | Rules are found in a repository with their evidence and exceptions, a person merges them, and they hold only while the evidence is there | accepted | Governance |
 
 ## How the records fit together
 
@@ -214,7 +215,8 @@ person before its next agent stage.
 after the other and share one budget. Each is merged, or waits, under the same rule as any other (0047).
 
 **Repositories that nobody knows yet (0100).** Shipwright runs a repository's own commands in a clean copy and tells
-agents only what worked. A fact is held back as soon as a file under it changes.
+agents only what worked. A fact is held back as soon as a file under it changes. The rules that the repository keeps
+are found with their evidence, and hold once a person merged them (0101).
 
 ## Format
 

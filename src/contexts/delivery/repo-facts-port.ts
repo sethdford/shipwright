@@ -9,4 +9,6 @@ export interface ProvenFacts {
 export interface RepoFactsPort {
   /** The facts that still hold on the base branch; null when nothing is known. Never fails a run. */
   proven(repoRoot: string, baseBranch: string): Promise<ProvenFacts | null>;
+  /** The rules of the base branch that the branch's change breaks, one text each (ADR-0101). */
+  brokenRules?(repoRoot: string, baseBranch: string): Promise<readonly string[]>;
 }

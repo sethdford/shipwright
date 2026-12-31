@@ -6,7 +6,7 @@ import type {
   PipelinePorts,
   TrustPort,
 } from "../contexts/delivery";
-import type { RepoDocs } from "../contexts/governance";
+import type { RepoDocs, RepoHistory } from "../contexts/governance";
 import type {
   A2AClientPort,
   ConnectPort,
@@ -65,6 +65,7 @@ export interface CommandContext {
   readonly verifier: () => VerifierPorts;
   /** Governance documents and lessons from git (ADR-0010), built by main.ts. */
   readonly repoDocs: () => RepoDocs;
+  readonly repoHistory: () => RepoHistory;
   /** Agents, worktrees and the test runner for the build tournament, built on first call. */
   readonly delivery: () => DeliveryPorts;
   /** Acceptance-test ports for a repository root (default: the working directory), built by main.ts. */
