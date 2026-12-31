@@ -44,13 +44,27 @@ jobs:
             cargo build --release --manifest-path "native/${crate}/Cargo.toml"
           done
       - run: bun install --frozen-lockfile
-      - name: Install Sonar's rules
-        working-directory: tools/assurance/sonar
-        run: bun install --frozen-lockfile
       - name: The baseline was not loosened
         if: github.event_name == 'pull_request'
         run: bun tools/assurance/scorecard.ts --against "origin/$GITHUB_BASE_REF"
       - name: No command got worse
-        run: bun run scorecard
+        run: bun run scorecard --only tests
+
+  # Beside `scorecard`, because every pipeline run waits for the slowest job: on one machine the two
+  # slowed each other down, and it was the last check to end.
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5 # MEASURED_WITH in tools/assurance/measure.ts
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Install Sonar's rules
+        working-directory: tools/assurance/sonar
+        run: bun install --frozen-lockfile
+      - name: No command got worse
+        run: bun run scorecard --only sonar
       - name: At most 3% of the code is duplicated
         run: tools/assurance/sonar/node_modules/.bin/jscpd src --threshold 3 --ignore "**/*.test.ts,src/testing/**" --reporters console

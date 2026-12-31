@@ -5,17 +5,10 @@ description: Spec-first acceptance tests, tournament builds and the merge verifi
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
-<Aside type="caution" title="What the pipeline does with this today">
-This guide describes the design. Since the pipeline moved to TypeScript in v7.0:
-
-- The build stage writes, proves red and locks the acceptance tests, and the test stage starts by
-  running them. v7.0.0 to v15.0.1 accepted `--acceptance` but skipped this step.
-- `PIPELINE_ATTEMPTS` is not read. The router and team plan choose up to 3 attempts, and the first that passes is kept. The cross-test
-  tournament runs through `shipwright tournament`.
-- The merge verifier runs in `compound_quality` and `audit`, and reads `SHIPWRIGHT_VERIFY`, not
-  `SHIPWRIGHT_VERIFIER`.
-
-The [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads) lists the rest.
+<Aside type="note" title="What runs by itself">
+The acceptance tests and the merge verifier run in every pipeline. The tournament with cross-tests and a
+judge is a command of its own, `shipwright tournament`. The
+[switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads) lists what you can change.
 </Aside>
 
 Most pipeline PRs that never merged failed in the same few ways: the change did not do what the
@@ -99,10 +92,11 @@ your repository.
 
 ## 2. Tournament builds
 
-**Opt in** with `PIPELINE_ATTEMPTS=2` to `5` (or `defaults.attempts` in the pipeline config). A test
-command must be known. Run it directly with `shipwright tournament`.
+Run one with `shipwright tournament`. A pipeline builds once by default. With
+`SHIPWRIGHT_ROUTE_MODE=apply`, a large issue gets up to 3 attempts, and the first that passes is kept,
+without the steps below.
 
-Instead of one build loop, the pipeline runs N independent attempts and keeps the best one. On 2026
+Instead of one build loop, a tournament runs N independent attempts and keeps the best one. On 2026
 results, parallel attempts with comparative verification are the largest proven quality gain for
 coding agents, but only with a good selector. The selector is the point of this design.
 
@@ -112,23 +106,19 @@ coding agents, but only with a good selector. The selector is the point of this 
 | **Gate** | A candidate needs a non-empty patch that passes the repository's test command. |
 | **Cross-tests** | Every attempt's new tests run against every other attempt's patch. A suite counts as evidence only when its own author's patch passes it. |
 | **Rubric** | While the attempts build, a judge drafts 3 to 10 weighted, binary, repository-specific criteria from the task. Shipwright adds two fixed integrity criteria: no weakened tests, and no CI or test-config changes. Failing an integrity criterion scores the candidate 0. |
-| **Merge verifier** | The selection rule can add the verifier's probability to the composite at a quarter weight, but pipeline runs do not wire the verifier into the tournament yet, so today candidates are ranked on tests, cross-tests and the rubric. |
+| **Merge verifier** | The verifier's probability counts for a quarter of the score. `SHIPWRIGHT_VERIFIER=off` leaves it out. |
 | **Blind judge** | When finalists score within 0.15 of each other, one judge call compares them under shuffled letters. It must first challenge what every finalist assumes, and it may answer "none". |
-| **Result** | The pipeline runs the tournament in a disposable clone without credentials. The winner comes back as one judged patch, through the [patch handoff](/shipwright/guides/trust-boundary/), and nothing is pushed. Every worktree is removed. With `SW_PATCH_HANDOFF=false`, the winner is fast-forwarded onto the branch. `tournament.json` records each candidate's scores, the margin and a confidence level (low when the judge overruled the scores). |
+| **Result** | The winner is put on your branch, and nothing is pushed. `--no-adopt` leaves the branch alone. Every worktree is removed. The report has each candidate's scores, the margin and a confidence level (low when the judge overruled the scores). |
 
 ```bash
-# In the pipeline
-PIPELINE_ATTEMPTS=3 shipwright pipeline start --issue 42
-
-# Directly, without touching the branch
+# Three attempts, without touching the branch
 shipwright tournament --goal-file goal.md --test-cmd "bun test" \
   --setup-cmd "bun install" --attempts 3 --budget-usd 15 --no-adopt --format markdown
 ```
 
-**Budget.** `--budget-usd` (default $15, or `PIPELINE_TOURNAMENT_BUDGET_USD`) is split up front:
+**Budget.** `--budget-usd` (default $15) is split up front:
 80% shared by the attempts, 20% for the rubric, grading and judge. Every agent call carries its own
-cap, so the total cannot exceed the budget. Exit 3 means no attempt was good enough, and the build
-fails with `tournament_no_winner`.
+cap, so the total cannot exceed the budget. Exit 3 means no attempt was good enough.
 
 **Safety.** Builders get a subset of the agent permission policy, and task text, rubrics and
 patches only travel as data. Test and setup commands are operator configuration and run without
@@ -136,11 +126,11 @@ GitHub tokens in the environment.
 
 ## 3. Merge verifier
 
-**Advisory by default** (`SHIPWRIGHT_VERIFIER=advisory`). Design: [ADR-0012](https://github.com/sethdford/shipwright/blob/main/docs/adr/0012-learned-merge-verifier.md).
+**Advisory by default** (`SHIPWRIGHT_VERIFY=advisory`). Design: [ADR-0012](https://github.com/sethdford/shipwright/blob/main/docs/adr/0012-learned-merge-verifier.md).
 
 It predicts whether a change will **merge and stay merged** (not reverted within
-14 days). The pipeline asks it in the PR stage, before `gh pr create`, and adds a one-line note to
-the PR body.
+14 days). The pipeline asks it in the `compound_quality` and `audit` stages, before the pull
+request opens.
 
 **Features.** Diff size and spread, run output in the diff, plan-only changes, CI or test-config
 edits, tests added or weakened, model chatter in the title or summary, a conventional title, and a

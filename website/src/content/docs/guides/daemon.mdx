@@ -179,7 +179,7 @@ When `self_optimize` is enabled, the daemon reviews its own DORA metrics of the 
 | Condition                         | Adjustment                                                              |
 | --------------------------------- | ----------------------------------------------------------------------- |
 | Change failure rate over 40%      | Uses the `full` template                                                |
-| Change failure rate over 20%      | Uses `autonomous` instead of `fast` or `hotfix`, which have no review    |
+| Change failure rate over 20%      | Uses `autonomous` instead of `fast` or `hotfix`, which have no plan      |
 | Lead time over 2 hours            | Turns `auto_template` on                                                |
 | Lead time over 4 hours            | Also one more parallel job (up to `max_workers`) and polls twice as often |
 | Less than one change a day        | Advises a template with a merge stage                                   |

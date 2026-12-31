@@ -13,35 +13,27 @@ Build a system that improves **only through measured evidence** — where every 
 
 ## Current State (Shipped — Do NOT Re-File These)
 
-- **100/100 TypeScript DDD modular monolith (`100/100` bash commands ported, `71/71` parity-green, `29` legacy bash scripts deleted, `0` bash commands remaining, `0` baselined AST findings across all 26/26 hard-error rules, `0` Biome diagnostics)**: Strict TypeScript on Bun (`src/`) organized into 11 Clean Architecture bounded contexts (`delivery`, `governance`, `integrations`, `intelligence`, `learning`, `observability`, `orchestration`, `planning`, `platform`, `quality`, `teams`) with executable architecture fitness rules (F1–F12) and `scripts/sw` routing 100% of commands to `run_ts` (ADR-0001..0004, ADR-0008).
+- **All commands in TypeScript**: strict TypeScript on Bun (`src/`) in 11 Clean Architecture bounded contexts, with executable fitness rules (F1–F12) and no baselined findings. All 100 original bash command scripts are deleted; `scripts/` keeps the `sw` launcher and a few helpers (ADR-0001..0004, ADR-0008).
 - **Fewer commands (ADR-0090)**: 72 commands that no run used are removed, 71 stay. Do not propose to bring back `spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`, `sre`, `lead`, `immune`, `merge-train`, `self-play` or the packs of v16 to v18 without a run or a person that needs them.
 - **Event-Driven GitHub Webhooks (`#8825`), Playwright WCAG 2.1 AA / Reflow / Budget CI Gate (`#8704`) & Multi-Channel Release Distribution**: HMAC-SHA256 `POST /api/webhook/github` → durable `WorkQueue`, headless Chromium accessibility/reflow/budget CI, clean-room `bun run pack:verify`, GitHub Packages (`@sethdford/shipwright-cli`), standalone native Linux/macOS binaries, and Homebrew tarballs.
 - **Durable, fenced state (M1 SQLite + M3 PostgreSQL 16)**: `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with `FenceToken` + `IdempotencyKey` verified by contract tests, DST, and live Postgres 16 CI (`src/adapters/durability/sqlite/` & `postgres/`, ADR-0005, ADR-0026).
 - **Fail-closed safety controls**: `shipwright gates`, `breaker`, `budget`, `intake`, and `pause`/`resume` gate every dispatch in both daemon and CI workflows (ADR-0007).
 - **Proofs about the shipped rules (ADR-0027, ADR-0030, ADR-0046)**: `shipwright prove` checks `6/6` live Z3 theorems, 10 CVE patterns and the Lean 4 proofs of the rules that decide on leases, budgets, retries and merges.
-- **Control Plane Studio Dashboard & Modular Route Layer**: Operator views, 14 modular `dashboard/routes/*.ts` handlers, interactive HITL + SSE trace streaming, A2A v1.0 task server, native Shipwright MCP JSON-RPC 2.0 server, and M3 Postgres reader (`dashboard/server.ts` reduced `4,621 → 2,176` LOC).
+- **Control Plane Studio Dashboard & Modular Route Layer**: Operator views, 14 modular `dashboard/routes/*.ts` handlers, interactive HITL + SSE trace streaming, A2A v1.0 task server, native Shipwright MCP JSON-RPC 2.0 server, and M3 Postgres reader. `dashboard/server.ts` is a thin entry point of under 300 lines.
 
 ## Strategic Priorities
 
-### P0: Retire Legacy Bash Scripts (`parity-green` → `bash-deleted`)
-
-All `100/100` CLI commands now execute in TypeScript (`scripts/sw` → `run_ts`). Next phase: migrate remaining internal bash library callers to TypeScript ports and cleanly delete superseded `scripts/sw-*.sh` files once no test or helper references them.
-
-### P1: Finish Decomposing `dashboard/server.ts` (`2,176` → `< 600` LOC)
-
-`dashboard/server.ts` is down from `4,621 → 2,176` LOC and `routeRequest` from `2,436 → 411` LOC via 14 modular `dashboard/routes/*.ts` handlers. Remaining work: extract data-loading & WebSocket bootstrap helpers into `dashboard/services/` until `dashboard/server.ts` is a thin entry point (< 600 LOC).
-
-### P2: More issues that merge without help, in less time
+### P0: More issues that merge without help, in less time
 
 - 16 of 20 fresh issues merge alone, measured by the [merge record](https://sethdford.github.io/shipwright/record/)
 - A small issue is merged in under 10 minutes (median)
 
-### P3: Neuro-Symbolic & Rattle Formal Verification Expansion
+### P1: Neuro-Symbolic & Rattle Formal Verification Expansion
 
 - Expand `spec/rattle/shipwright_invariants/` to mirror `BREAKER-001`, `F10-001`, and `PCC-001`
 - Expand paired holdout evaluation corpora (`shipwright eval` / `bench`) and promote `shipwright route` policies only on paired-ratchet wins
 
-### P4: Distribution, Release Hygiene & Live Self-Hosting
+### P2: Distribution, Release Hygiene & Live Self-Hosting
 
 - Keep GitHub Packages (`@sethdford/shipwright-cli`), Homebrew tap (`sethdford/homebrew-shipwright`), GitHub Releases native binaries, Starlight docs, and `llms.txt` cleanly published and synchronized
 - Keep live GitHub Actions self-hosting (`Shipwright Dispatch`, `Shipwright Label Dispatch`, `Shipwright Pipeline`, `Shipwright Strategic Intelligence`, `M3 Postgres Durability E2E` with live Z3, parallelized `TypeScript check`, `Website Check` with Playwright WCAG/budget) green and fast
@@ -65,7 +57,7 @@ All `100/100` CLI commands now execute in TypeScript (`scripts/sw` → `run_ts`)
 
 The strategic agent should consider these data sources:
 
-- **Migration progress**: `docs/plans/port/progress.json` (`0` remaining `bash` entries; `71` `parity-green` legacy scripts ready for `bash-deleted` retirement), `tools/arch/arch-baseline.json`, `tools/arch/findings-baseline.json` (`{}`)
+- **Architecture debt**: `tools/arch/arch-baseline.json` and `tools/arch/findings-baseline.json` (`{}`)
 - **Delivery scorecard & eval ratchet**: `shipwright scorecard`, `shipwright eval`, `shipwright bench`
 - **Pipeline events & DORA metrics**: success/failure rates, stage durations, failure classes, lead time, MTTR, queue stability (`μ > λ`)
 - **Open issues & live CI**: active P1/P2 bugs, failing CI/E2E runs, recurring failure patterns

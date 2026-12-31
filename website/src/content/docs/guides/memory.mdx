@@ -1,18 +1,18 @@
 ---
 title: Persistent Memory
-description: A learning system that captures patterns, failures, and decisions from every pipeline — then injects that context into future runs.
+description: What a run learns from the failures it repairs, how later runs use it, and how to record notes of your own.
 ---
 
-The memory system (`shipwright memory`) gives Shipwright a persistent learning layer. After every pipeline, it captures what happened — failures, patterns, design decisions, and performance baselines. On the next run, that context is injected into the relevant stages so the agent avoids past mistakes and follows established conventions.
+The memory system (`shipwright memory`) gives Shipwright a persistent learning layer. A run that repairs a failure keeps the lesson, and later runs get the lessons that fit their task. You can also record conventions, decisions and baselines of your own.
 
 ## How It Works
 
-1. **Capture** — After each pipeline, Shipwright records failure patterns, codebase conventions, and design decisions
-2. **Analyze** — For failures, an AI-powered root cause analysis identifies the category and suggests fixes
-3. **Inject** — At the start of each pipeline stage, relevant memory is injected as context (e.g., "Known Fixes" during build, "Flaky Tests" during test)
-4. **Learn** — Failure deduplication tracks how often issues recur, surfacing the most impactful patterns
+Memory has two parts:
 
-## What Gets Captured
+- **[Lessons](#lessons-from-repaired-failures)** come from the runs themselves. A run keeps what went wrong and what fixed it, and later runs get the lessons that fit. There is nothing to do.
+- **Notes** are what you record with the [commands below](#pipeline-integration-commands): conventions, decisions, baselines and analyzed failures. A run does not read them by itself; `shipwright memory inject <stage>` prints the ones for a stage, for your own scripts and prompts.
+
+## What It Can Hold
 
 | Category      | What It Stores                                        | Example                                        |
 | ------------- | ----------------------------------------------------- | ---------------------------------------------- |
@@ -75,7 +75,7 @@ shipwright memory forget --all
 
 ## Stage-Specific Context Injection
 
-When a pipeline runs, each stage receives tailored context from memory:
+`shipwright memory inject <stage>` prints the notes that fit a stage:
 
 | Stage             | Injected Context                                             |
 | ----------------- | ------------------------------------------------------------ |
@@ -137,10 +137,8 @@ Memory is kept per repository in the run database, `~/.shipwright/durability.db`
 
 ## Tips
 
-- **Memory improves over time** — The first pipeline has no context, but each run adds learnings that improve future runs.
 - **Export before major refactors** — If you're restructuring the codebase, export memory first. The patterns file may need to be re-captured.
 - **Regression detection** — When a metric increases by more than 20% from its baseline, `shipwright memory metric` prints a warning.
-- **Cross-repo patterns** — Global memory captures review feedback across all repos, so common mistakes in one project inform reviews in another.
 
 ## What Runs Learn by Themselves
 

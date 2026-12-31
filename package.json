@@ -70,7 +70,7 @@
     "test:list": "bash scripts/sw-test-all.sh --list",
     "test:fast": "bash scripts/sw-test-all.sh --jobs 4",
     "typecheck": "tsc -p tsconfig.json && tsc -p dashboard/tsconfig.server.json && tsc -p dashboard/tsconfig.json",
-    "lint": "biome check src tools dashboard",
+    "lint": "biome check src tools dashboard && bun tools/assurance/sonar-changed.ts",
     "format": "biome check --write src tools dashboard",
     "arch": "depcruise src --config .dependency-cruiser.cjs && depcruise dashboard --config .dependency-cruiser.dashboard.cjs && bun tools/arch/ast-scan.ts && ast-grep test --skip-snapshot-tests --include-off && bun tools/arch/size-ratchet.ts && bun tools/arch/f10-fence-check.ts && bun tools/arch/workflow-injection.ts && bun tools/arch/workflow-fail-closed.ts && bun tools/arch/test-isolation.ts && bun tools/arch/test-completion.ts && bun tools/arch/runtime-state.ts && bun tools/arch/bash-feature-ratchet.ts && bun tools/arch/bash-reachability.ts && bun tools/arch/bash-functions.ts && bun tools/arch/e2e-gate.ts",
     "arch:tests": "bun tools/test-rules/test-rules.ts",

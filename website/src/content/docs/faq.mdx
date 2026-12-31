@@ -106,11 +106,11 @@ The run goes on with your defaults. Shipwright never blocks on a missing estimat
 
 ### How does cost intelligence work?
 
-Shipwright tracks token usage for every pipeline stage and records it to `~/.shipwright/costs.json`. You can set a daily budget with `shipwright cost budget set <amount>`, and the daemon auto-scaler will factor remaining budget into its worker count decisions. Use `shipwright cost show --by-stage` to see where tokens are spent across the pipeline, or `--by-issue` to compare cost per issue. Model pricing is built in for Opus, Sonnet, and Haiku.
+Shipwright tracks token usage for every pipeline stage and records it in the run database, `~/.shipwright/durability.db`. You can set a daily budget with `shipwright cost budget set <amount>`, and the daemon auto-scaler will factor remaining budget into its worker count decisions. Use `shipwright cost show --by-stage` to see where tokens are spent across the pipeline, or `--by-issue` to compare cost per issue. Model pricing is built in for Opus, Sonnet, and Haiku.
 
 ### What is persistent memory?
 
-Persistent memory captures learnings from every pipeline run -- failure patterns, root causes, design decisions, and codebase conventions. When a future pipeline starts, relevant memories are injected into the agent's context so it avoids repeating past mistakes. Memory is stored per-repo with optional cross-repo global sharing. Use `shipwright memory show` to view captured knowledge and `shipwright memory search <keyword>` to find specific entries.
+When a run repairs a failure, Shipwright keeps what went wrong and what fixed it as a lesson. Later runs in the same repository get the lessons that fit their task or their failure, and a lesson that does not help is retired. You can also record notes of your own. Use `shipwright memory show` to view captured knowledge and `shipwright memory search <keyword>` to find specific entries.
 
 ## Configuration
 

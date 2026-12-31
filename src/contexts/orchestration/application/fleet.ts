@@ -266,6 +266,10 @@ export async function runFleet(
     io.out(renderFleetHelp(version));
     return 0;
   }
+  if (parsed.kind === "invalid") {
+    io.err(`✗ ${parsed.message}`);
+    return 1;
+  }
   if (parsed.kind === "unknown") {
     io.err(`✗ Unknown command: ${parsed.raw}`);
     io.out("");

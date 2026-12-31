@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../core/api";
 import type { QualitySummary } from "../types/api";
-import { __test } from "./quality";
+import { __test, qualityView } from "./quality";
 
 const empty = (): QualitySummary => ({
   generatedAt: "2026-11-26T12:00:00Z",
@@ -26,7 +27,7 @@ describe("quality view", () => {
   it("says what to run when nothing has been recorded", () => {
     const html = __test.render(empty());
     expect(html).toContain("shipwright scorecard --format json");
-    expect(html).toContain("PIPELINE_ATTEMPTS");
+    expect(html).toContain("No tournament builds in this period.");
     expect(html).toContain("advisory: no trained model");
   });
 
@@ -53,5 +54,61 @@ describe("quality view", () => {
     expect(html).toContain("$4.00");
     expect(html).not.toContain("<b>x</b>");
     expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
+  });
+});
+
+describe("quality view, opened more than once", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const panel = () => document.getElementById("panel-quality") as HTMLElement;
+  const studio = () => panel().querySelector("[data-frontier-studio]");
+  let answers: ((q: QualitySummary) => void)[] = [];
+
+  beforeEach(() => {
+    answers = [];
+    document.body.innerHTML = '<div id="panel-quality"></div>';
+    vi.spyOn(api, "fetchQuality").mockImplementation(() => new Promise((r) => answers.push(r)));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+  });
+
+  afterEach(() => {
+    qualityView.destroy();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("does not show the last visit's cards while the new ones load", async () => {
+    qualityView.init();
+    answers[0]?.(empty());
+    await settle();
+    expect(studio()).toBeTruthy();
+
+    qualityView.destroy();
+    qualityView.init();
+    expect(studio()).toBeNull();
+    expect(panel().textContent).toContain("Loading quality data");
+
+    answers[1]?.(empty());
+    await settle();
+    expect(studio()).toBeTruthy();
+  });
+
+  it("ignores an answer to a visit that is over", async () => {
+    qualityView.init();
+    qualityView.destroy();
+    answers[0]?.(empty());
+    await settle();
+    expect(studio()).toBeNull();
+
+    qualityView.init();
+    qualityView.destroy();
+    qualityView.init();
+    answers[2]?.(empty());
+    await settle();
+    const shown = studio();
+    expect(shown).toBeTruthy();
+    answers[1]?.(empty());
+    await settle();
+    expect(studio()).toBe(shown);
   });
 });

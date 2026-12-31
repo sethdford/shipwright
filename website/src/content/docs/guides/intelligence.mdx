@@ -19,7 +19,7 @@ What Shipwright learns, it learns from every run by itself. There is nothing to 
 ## Adaptive Compute Router
 
 Design: [ADR-0014](https://github.com/sethdford/shipwright/blob/main/docs/adr/0014-adaptive-compute-router.md).
-Command: `shipwright route`. **Shadow mode by default.**
+Command: `shipwright route`. **On by default**: a run lets it pick the team for the size of the issue.
 
 Every pipeline run gets a difficulty estimate and a route from a static, versioned table,
 `routing-v1`. Per-difficulty allocation spends far less than giving every issue the same compute,
@@ -46,18 +46,18 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
 - **Tighten only** (ADR-0009 rule 3). History escalates a tier that failed more than half of at
   least 3 runs, but never cheapens one. A retry after a `budget` or `max_turns` failure moves up one
   tier. The remaining daily budget only lowers attempts and the cap, and at $0 the action is
-  `defer`. Values the caller set (`--pipeline`, `--model`, `--effort`, `PIPELINE_ATTEMPTS`) always
-  win.
+  `defer`. Values that the caller set, such as `--pipeline` and `--model`, always win.
 
-**Modes.** `shipwright route` reads `SHIPWRIGHT_ROUTER`. The pipeline reads `SHIPWRIGHT_ROUTE_MODE`
-instead and defaults to `size`: the router picks the team, and the cost cap and attempts stay. It has no `off`; `shadow` only logs ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
-`route` command's modes:
+**Modes.** Set `SHIPWRIGHT_ROUTE_MODE` for the pipeline
+([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)):
 
-| Mode              | Effect                                                                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apply` (default) | Decide, log, and use the route wherever the caller set nothing, and export `PIPELINE_ATTEMPTS` and `PIPELINE_TOURNAMENT_BUDGET_USD`. Only templates with plan and review are chosen. |
-| `shadow`          | Decide and log the route; the run is unchanged.                                                                                                                                      |
-| `off`             | Skip the router.                                                                                                                                                                     |
+| Mode | Effect on a run |
+| --- | --- |
+| `size` (default) | The router picks a smaller or a stronger team for the issue. The $12 budget and the single attempt stay, and so do models that the template names. |
+| `apply` | The run uses the whole route: team, model, effort, attempts and cost cap. |
+| `shadow` | The route is only written down. The run is unchanged. |
+
+The command `shipwright route decide` reads `SHIPWRIGHT_ROUTER` instead: `apply` (default) or `shadow`.
 
 The router is advice, not a gate: when it cannot run, the pipeline continues with its defaults.
 Budget enforcement stays with the cost gate.
@@ -67,9 +67,8 @@ shipwright route decide --goal "Fix flaky retry test" --json   # what would it p
 shipwright route stats                                         # runs, success rate, cost per success by tier
 ```
 
-Decisions and outcomes go to `~/.shipwright/routing/decisions.jsonl`, one JSON object per line,
-validated on read (a malformed line fails closed). Switching `apply` on by default, or changing any
-number in `routing-v1`, is a ratchet decision.
+Decisions and outcomes go to the run database, `~/.shipwright/durability.db`. Changing a number in
+`routing-v1` takes a win on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet).
 
 ## Repository World Model
 
@@ -230,7 +229,7 @@ shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 shipwright optimize report
 ```
 
-Shows last 7 days of metrics, template weights, model routing recommendations, and iteration model statistics.
+Shows how many of your runs succeeded, how often each template did, and how the agents used their context.
 
 ## Troubleshooting
 

@@ -145,7 +145,7 @@ function render(q: QualitySummary): string {
     section("Compute router", router(q.router)) +
     section(
       "Tournaments",
-      events(q.tournament, "No tournament builds. Set PIPELINE_ATTEMPTS=2..5 to run one.",
+      events(q.tournament, "No tournament builds in this period.",
         (r) => [day(r.ts), r.issue, r.attempts, r.winner, r.confidence, usd(r.cost_usd)],
         ["When", "Issue", "Attempts", "Winner", "Confidence", "Cost"]),
     ) +
@@ -168,19 +168,24 @@ function render(q: QualitySummary): string {
   );
 }
 
+/** Counts openings and closings, so that an answer to an earlier visit is dropped. */
+let visit = 0;
+
 function load(): void {
   const panel = document.getElementById("panel-quality");
   if (!panel) return;
+  const current = ++visit;
+  const show = (html: string): void => {
+    if (current !== visit) return;
+    panel.innerHTML = html;
+    mountFrontierStudio(panel);
+  };
+  // The answer replaces the whole panel, so the last visit's cards must not look ready until then.
+  panel.innerHTML = hint("Loading quality data...");
   api
     .fetchQuality(30)
-    .then((q) => {
-      panel.innerHTML = render(q);
-      mountFrontierStudio(panel);
-    })
-    .catch((e: Error) => {
-      panel.innerHTML = hint(`Could not load quality data: ${e.message}`);
-      mountFrontierStudio(panel);
-    });
+    .then((q) => show(render(q)))
+    .catch((e: Error) => show(hint(`Could not load quality data: ${e.message}`)));
 }
 
 export const qualityView: View = {
@@ -189,6 +194,7 @@ export const qualityView: View = {
   },
   render() {},
   destroy() {
+    visit++;
     closeHitlStream();
   },
 };

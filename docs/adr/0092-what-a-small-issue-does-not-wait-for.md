@@ -31,7 +31,8 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    Everything after the question stays where it was: the free engines and the diff audit come first, and only a
    test that fails, and that a second look finds fair, sends the change back.
 3. **The checks share their work evenly.** The factory runs in eight parts that start with the scenarios of over two
-   minutes, and the run that moves to another machine has a machine of its own.
+   minutes, and the run that moves to another machine has a machine of its own. Sonar's rules run beside the
+   tests of the scorecard, not on the same machine.
 4. **The merge rule takes the mutation score of the test stage** when the same process measured the same commit,
    diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes
    only what the pipeline measured itself (ADR-0047). A run that goes on elsewhere measures again.
@@ -41,7 +42,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    loop and the test stage run the test command after it, and CI runs the whole check on the pull request.
 7. **A run starts on two machines, not three.** Triage itself first asks whether the issue is open, and does nothing
    for a closed one. Waiting for a machine that only asked this took 15 to 25 seconds.
-8. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+8. **The builder's lint has Sonar's rules**, for the files that the change touches (`tools/assurance/sonar-changed.ts`).
+   They had only the pull request to show themselves on, and a repair there starts all checks again.
+9. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -60,4 +63,10 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
   ran it on the change and on the base. The agent took 7 minutes and the run 20. Point 6 is the answer to that.
 - A fault that only the whole check finds now shows after the builder: in the loop, in the test stage, or on the pull
   request, where the steward repairs it.
+- The first run with point 6, of issue 9415, had its pull request open after 6.5 minutes, against 16. Then a nested
+  ternary that only Sonar's rules refuse, and two tests that fail now and then, took two repair rounds, 14 minutes
+  and the merge without a person. Point 8 is for the first of them.
+- With points 6 and 7 the run of issue 9416 took 13 minutes. Its builder worked for 37 seconds. The checks took
+  3.8 minutes, and the scorecard was the last by half a minute. A round of more tests, because the review named two
+  gaps, took 2.3 minutes. It waited for a person because of a misread sentence in the review.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.

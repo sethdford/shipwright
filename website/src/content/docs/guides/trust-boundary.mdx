@@ -107,8 +107,8 @@ paths with `..`, absolute paths, `.git` or `.claude/` are never written (`tdd.pa
 stage's leftover changes and CI partial-work commits are judged too, and a refused leftover is kept in
 `leftover.patch` (`pr.leftover_refused`). A commit made during intake, plan, design or review is
 undone (`stage.head_moved`), so its content meets the next judge. Self-heal re-runs the build stage,
-so it is covered. A tournament (`PIPELINE_ATTEMPTS=2..5`) runs whole in one disposable clone without
-credentials, and its winner comes back through the same export, judge and apply as a single build.
+so it is covered. When a run makes several attempts, each has a disposable clone without credentials, and the one that
+is kept comes back through the same export, judge and apply as a single build.
 
 **Not covered yet:**
 

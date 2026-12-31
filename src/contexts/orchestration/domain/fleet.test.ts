@@ -30,6 +30,23 @@ describe("fleet domain", () => {
     expect(sessionNameFor("api")).toBe("shipwright-fleet-api");
   });
 
+  test("metrics refuses a period that is not a whole number above 0", () => {
+    const refused: [string[], string][] = [
+      [["--period", "-5"], "-5"],
+      [["--period=0"], "0"],
+      [["--period", "1e3"], "1e3"],
+      [["--period", "9007199254740993"], "9007199254740993"],
+      [["--period"], ""],
+      [["--period=", "--json"], ""],
+    ];
+    for (const [args, value] of refused) {
+      expect(parseFleetArgs(["metrics", ...args])).toEqual({
+        kind: "invalid",
+        message: `Invalid --period: '${value}' (must be a whole number of days, 1 or more)`,
+      });
+    }
+  });
+
   test("a repository is called by its folder, and by more when another has the same", () => {
     const paths = ["/a/work/api/", "/a/home/api", "/a/work/web", "/b/my.app", "/c/my-app"];
     const repos = paths.map((path) => ({ path }));

@@ -33,7 +33,7 @@ shipwright spec-check --file issue.md --emit-properties > spec.props.test.ts
 shipwright mutate --base main --min-score 80 --json
 ```
 
-Surviving mutants feed directly into the **ProofReceipt** and the [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) Temporal Failure Graph.
+Surviving mutants are listed with their file and line, so you can see which behavior no test checks.
 
 ## 4. Live Z3 SMT (`6/6`) & PatchGuard 10-CVE Proving
 
