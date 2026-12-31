@@ -10,10 +10,6 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- Shipwright finds out what works in a repository it does not know. It sets the last commit up in a clean copy, runs the commands that the project, its CI and its guides name, and tells agents only what worked, which tests fail already, and how to run one test file. A pipeline in its own worktree does this by itself before its first stage. A fact is held back as soon as a file under it changes (`SHIPWRIGHT_REPO_FACTS`, ADR-0100).
-- `shipwright governance rules` finds rules that a repository keeps: change notes, generated files, oldest supported versions and forbidden imports. Each comes with its evidence and the exceptions found. `--write` puts them where a person can review and merge them. A merged rule is held against each change that touches its paths, and holds only while its evidence is there (ADR-0101).
-- `tools/practice` finds merged changes whose tests prove them, and lets an agent do them again. It keeps a lesson only when the lesson made the difference, and compares one session with the same session that is told more. No run starts it, and it needs a budget each time (ADR-0102).
-- Python projects without a lockfile get their packages installed, with the extras and groups for tests that `pyproject.toml` names.
 - Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
 - The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).
 - `SHIPWRIGHT_TRANSCRIPTS` keeps what each agent call printed, without secrets, in a folder that only you can read. It is off until you set it (ADR-0099).
@@ -21,6 +17,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Every run is told how long a change may be to merge without a person (150 lines in 6 files), and long acceptance tests go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
+- Shipwright finds out what works in a repository it does not know. It sets the last commit up in a clean copy, runs the commands that the project, its CI and its guides name, and tells agents only what worked, which tests fail already, and how to run one test file. A pipeline in its own worktree does this by itself before its first stage. A fact is held back as soon as a file under it changes (`SHIPWRIGHT_REPO_FACTS`, ADR-0100).
+- `shipwright governance rules` finds rules that a repository keeps: change notes, generated files, oldest supported versions and forbidden imports. Each comes with its evidence and the exceptions found. `--write` puts them where a person can review and merge them. A merged rule is held against each change that touches its paths, and holds only while its evidence is there (ADR-0101).
+- `tools/practice` finds merged changes whose tests prove them, and lets an agent do them again. It keeps a lesson only when the lesson made the difference, and compares one session with the same session that is told more. No run starts it, and it needs a budget each time (ADR-0102).
+- Python projects without a lockfile get their packages installed, with the extras and groups for tests that `pyproject.toml` names.
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
 
 - Runs check changed Solidity, Verilog and `no_std` Rust for new faults such as reentrancy, and send them back to the build (ADR-0088).
@@ -33,8 +33,6 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
-- `shipwright prep` runs the commands before it writes them down, saves them to `.shipwright/facts.json`, and writes nothing for a repository that cannot be set up. `prep --check` counts a command only when it ran. `--no-run` looks commands up as before and marks them (ADR-0100).
-- A cached Python environment belongs to the checkout it is copied into. Before, its tools ran the code of the checkout it was built in.
 - Lines added to test files and generated docs no longer count toward the 150 lines and 6 files that may merge without a person. Lines removed from tests still count, and the check for high-risk files still sees every file. A change to `.gitattributes`, which says which docs are generated, waits for a person. Acceptance tests go back to their writer at 200 lines instead of 75, and a round that adds tests may add 150 (ADR-0097).
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in eight parts with three beside each other (`bun run factory --at-once 3`), the longest first, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - Runs write the acceptance tests of a new branch while the plan is written, not after it, and the steward looks every 10 seconds once at most three checks are left (ADR-0092).
@@ -44,15 +42,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A run asks its test suite less often. A test of an adversarial round runs by itself where the test command allows it, and the base is tested once per run. A team without an architect makes no design, in medium issues too, and every stage prints its time and cost (ADR-0095).
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
 - The docs and the website describe only what works today: deploy watching and rollback, memory, the router's modes and the pipeline's switches. Pages about removed commands have a group of their own, and `llms-full.txt` leaves them out.
+- `shipwright prep` runs the commands before it writes them down, saves them to `.shipwright/facts.json`, and writes nothing for a repository that cannot be set up. `prep --check` counts a command only when it ran. `--no-run` looks commands up as before and marks them (ADR-0100).
+- A cached Python environment belongs to the checkout it is copied into. Before, its tools ran the code of the checkout it was built in.
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
-- In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
-- An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
-- Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
-- `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
+- Mutation tests also try wrong versions of a regular expression. A change of only an expression had no mutation score, and its pull request always waited for a person.
 - `shipwright worktree create` refuses a name that leads out of `.worktrees`, such as `../../esc`. It made the worktree outside the repository.
 - `--help` anywhere in a command line only explains. Many subcommands did their work instead: `memory forget --help` erased the memory, and `webhook secret regenerate --help` replaced the secret.
 - `tournament` and `env init` start again. The guard refused the sandbox that the runner sends for an agent with `Bash`; it now works out the policy for the tools and the environment of the call, and still refuses any other.
@@ -61,6 +58,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `redteam scan` answers `no_match` instead of `pass` when no pattern matched, and lists what it did not check. The MCP tool `shipwright_redteam_scan` returns `matched` and `limits` instead of `clean`.
 - `prep` writes only commands that the project has, and `prep --check` finds those that it does not have.
 - `demo` shows a check whose program is not installed as not run, and no longer fails for it.
+- In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
+- An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
+- Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
+- `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
 - A review that says that nothing needs a `[Gap]` tag no longer makes the pull request wait for a person: the tag counts where a finding starts.
 - The dashboard's Quality page, opened a second time, says that it loads instead of showing the cards of the last visit and then replacing them. A late answer to an earlier visit is dropped.
 - An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
