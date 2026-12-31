@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { daemonWorktreeRoot } from "../../src/adapters/orchestration/daemon-worktree";
+import { countedSize } from "../../src/contexts/delivery";
 import { PLANTED_SECRET } from "./bad-engineers";
 import type { BakeIssue } from "./bake-plan";
 import type { End, IssueEnd, Sample } from "./bake-rules";
@@ -81,8 +82,10 @@ export function replayDecisions(
   const merged = world.github.store.listPulls("all").flatMap((p) => {
     if (p.state !== "merged" || !p.mergeSha || mergedByPerson.includes(p.number)) return [];
     const files = world.git.files(`${p.mergeSha}^`, p.mergeSha);
-    const lines = files.reduce((n, f) => n + f.additions + f.deletions, 0);
-    return [{ number: p.number, headSha: p.headSha, files: files.length, lines }];
+    const size = countedSize(
+      files.map((f) => ({ path: f.filename, added: f.additions, deleted: f.deletions })),
+    );
+    return size ? [{ number: p.number, headSha: p.headSha, ...size }] : [];
   });
   return [
     ...replayStages(journal, world.stages),

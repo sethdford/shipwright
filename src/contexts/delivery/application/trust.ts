@@ -40,30 +40,25 @@ async function handleEvaluate(
   io: TrustIO,
 ): Promise<number> {
   const scope = await port.gitDiffScope(baseRef);
+  const { size } = scope;
   const receipt = receiptPath
     ? await loadJson<ProofReceipt>(receiptPath, "receipt", port, io)
     : undefined;
   if (receiptPath && !receipt) return 1;
   const ev = evaluateTrustTier({
     filesChanged: scope.files,
-    linesChanged: scope.linesChanged,
+    size,
     receipt: receipt ?? undefined,
   });
   await port.recordEvent("trust.evaluated", {
     tier: ev.tier,
     policy: ev.policy,
     auto_merge: ev.autoMergeAllowed,
-    files: scope.files.length,
-    lines: scope.linesChanged,
+    files: size.files,
+    lines: size.lines,
   });
   if (json) {
-    io.out(
-      JSON.stringify(
-        { ...ev, filesChanged: scope.files.length, linesChanged: scope.linesChanged },
-        null,
-        2,
-      ),
-    );
+    io.out(JSON.stringify({ ...ev, filesChanged: size.files, linesChanged: size.lines }, null, 2));
   } else {
     io.out(
       `Tier ${ev.tier} (${ev.policy}) · auto-merge=${ev.autoMergeAllowed} · approvals=${ev.requiredApprovals}`,
@@ -74,7 +69,12 @@ async function handleEvaluate(
 }
 
 function buildStatement(receipt: ProofReceipt, port: TrustPort): ProofAttestationStatement {
-  const trust = evaluateTrustTier({ filesChanged: [], linesChanged: 0, receipt, signed: true });
+  const trust = evaluateTrustTier({
+    filesChanged: [],
+    size: { files: 0, lines: 0 },
+    receipt,
+    signed: true,
+  });
   return {
     _type: "https://in-toto.io/Statement/v1",
     predicateType: "https://shipwright.dev/attestation/proof-receipt/v1",

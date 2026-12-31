@@ -91,7 +91,10 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     inputSchema: obj(
       {
         files: { type: "array", items: { type: "string" } },
-        linesChanged: { type: "number" },
+        linesChanged: {
+          type: "number",
+          description: "Lines added plus removed, without the lines added to test files.",
+        },
         signed: { type: "boolean" },
       },
       ["files", "linesChanged"],

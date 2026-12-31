@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { couldMergeAlone, gapGoal, namedGapGoal, refuseGapPatch, roomRule } from "./test-gaps";
+import { couldMergeAlone, gapGoal, namedGapGoal, refuseGapPatch } from "./test-gaps";
 
-const change = { files: ["src/a.ts", "tests/a.test.ts"], lines: 100 };
+const change = { touched: ["src/a.ts", "tests/a.test.ts"], files: 1, lines: 100 };
 const add = (path: string, added: number | null = 10, deleted: number | null = 0) => ({
   path,
   added,
@@ -18,29 +18,24 @@ test("only added lines in tests may land", () => {
   expect(refuseGapPatch([add("tests/a.test.ts")], change, ["tests/a.test.ts"])).toContain("locked");
 });
 
-test("the change stays within the merge rule's size", () => {
-  expect(refuseGapPatch([add("tests/a.test.ts", 50)], change, [])).toBeNull();
-  expect(refuseGapPatch([add("tests/a.test.ts", 51)], change, [])).toContain(
-    "151 lines in 2 files",
-  );
-  const many = { files: ["1.ts", "2.ts", "3.ts", "4.ts", "5.ts", "6.ts"], lines: 6 };
-  expect(refuseGapPatch([add("7.test.ts")], many, [])).toContain("7 files");
+test("a patch may be as long as the review can see, whatever the change counts (ADR-0097)", () => {
+  const full = { ...change, files: 6, lines: 150 };
+  expect(refuseGapPatch([add("tests/a.test.ts", 150)], full, [])).toBeNull();
+  const two = [add("tests/a.test.ts", 100), add("tests/b.test.ts", 51)];
+  expect(refuseGapPatch(two, full, [])).toContain("151 lines, more than 150");
 });
 
-test("the room is what the merge rule leaves, and there is none without a place for a test (#9412)", () => {
-  expect(roomRule(change, [])).toContain("at most 50 lines, in at most 4 file(s)");
-  expect(roomRule(change, [])).toContain("another file: tests/a.test.ts.");
-  expect(roomRule({ ...change, lines: 143 }, [])).toBeNull();
-  const six = { files: ["1.ts", "2.ts", "3.ts", "4.ts", "5.ts", "a.test.ts"], lines: 79 };
-  expect(roomRule(six, [])).toContain("at most 71 lines, in at most 0 file(s)");
-  expect(roomRule(six, ["a.test.ts"])).toBeNull();
-  expect(roomRule({ files: ["a.sh"], lines: 1 }, [])).toBeNull();
+test("a test in a language that Shipwright doesn't know, or on a high-risk path, still counts", () => {
+  expect(refuseGapPatch([add("a.test.lua", 50)], change, [])).toBeNull();
+  expect(refuseGapPatch([add("a.test.lua", 51)], change, [])).toContain("151 lines in 2 files");
+  expect(refuseGapPatch([add("src/merge.test.ts")], change, [])).toContain("high-risk path");
 });
 
 test("a change that a person has to merge anyway is no candidate", () => {
   expect(couldMergeAlone(change)).toBe(true);
-  expect(couldMergeAlone({ files: ["src/auth.ts"], lines: 3 })).toBe(false);
-  expect(couldMergeAlone({ files: ["scripts/a.sh"], lines: 3 })).toBe(false);
+  expect(couldMergeAlone({ touched: ["src/auth.ts"], files: 1, lines: 3 })).toBe(false);
+  expect(couldMergeAlone({ touched: ["scripts/a.sh"], files: 1, lines: 3 })).toBe(false);
+  expect(couldMergeAlone({ ...change, lines: 151 })).toBe(false);
 });
 
 test("the agent sees the requirements and each wrong version", () => {

@@ -80,7 +80,7 @@ function checkout(s: Story, base: PipelinePorts) {
     headSha: async () => ok(head),
     diffText: async () => s.diff ?? DIFF,
     changedFiles: async () => ["docs/a.md"],
-    changedLines: async () => s.lines ?? 4,
+    countedSize: async () => ({ files: 1, lines: s.lines ?? 4 }),
   };
   const commands = {
     run: async () => {

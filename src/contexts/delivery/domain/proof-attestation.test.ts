@@ -36,7 +36,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
         "src/contexts/quality/domain/foo.ts",
         "src/contexts/quality/domain/foo.test.ts",
       ],
-      linesChanged: 48,
+      size: { files: 1, lines: 48 },
       receipt: GREEN_RECEIPT,
       signed: true,
     });
@@ -49,7 +49,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
   test("assigns Tier 1 when mutation score is below 80% or diff is medium", () => {
     const lowMut = evaluateTrustTier({
       filesChanged: ["src/a.ts"],
-      linesChanged: 30,
+      size: { files: 1, lines: 30 },
       receipt: {
         ...GREEN_RECEIPT,
         mutation: { scorePct: 65, killed: 13, survived: 7, total: 20, verdict: "warn" },
@@ -65,7 +65,12 @@ describe("proof-attestation & 3-tier trust policy", () => {
     const { verification } = GREEN_RECEIPT;
     const receipt = { ...GREEN_RECEIPT, verification: { ...verification, oldFailures: ["old"] } };
     for (const filesChanged of [["src/a.ts"], ["docs/a.md"]]) {
-      const res = evaluateTrustTier({ filesChanged, linesChanged: 5, receipt, signed: true });
+      const res = evaluateTrustTier({
+        filesChanged,
+        size: { files: 1, lines: 5 },
+        receipt,
+        signed: true,
+      });
       expect(res.autoMergeAllowed).toBe(false);
       expect(res.reasons.join()).toContain("1 test(s) that already failed on the base branch");
     }
@@ -91,7 +96,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
     for (const path of waits) {
       const v = evaluateTrustTier({
         filesChanged: [path],
-        linesChanged: 5,
+        size: { files: 1, lines: 5 },
         receipt: GREEN_RECEIPT,
         signed: true,
       });
@@ -99,7 +104,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
     }
     const plain = evaluateTrustTier({
       filesChanged: ["src/contexts/observability/domain/vitals.ts"],
-      linesChanged: 5,
+      size: { files: 1, lines: 5 },
       receipt: GREEN_RECEIPT,
       signed: true,
     });
@@ -109,7 +114,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
   test("escalates to Tier 2 on security/workflow paths or failed verification", () => {
     const wf = evaluateTrustTier({
       filesChanged: [".github/workflows/ci.yml"],
-      linesChanged: 5,
+      size: { files: 1, lines: 5 },
       receipt: GREEN_RECEIPT,
       signed: true,
     });
@@ -119,7 +124,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
 
     const redteamFail = evaluateTrustTier({
       filesChanged: ["src/a.ts"],
-      linesChanged: 10,
+      size: { files: 1, lines: 10 },
       receipt: GREEN_RECEIPT,
       redteamPassed: false,
     });
@@ -130,7 +135,7 @@ describe("proof-attestation & 3-tier trust policy", () => {
     expect(canonicalJson({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
     const trust = evaluateTrustTier({
       filesChanged: ["docs/readme.md"],
-      linesChanged: 4,
+      size: { files: 1, lines: 4 },
       receipt: GREEN_RECEIPT,
       signed: true,
     });

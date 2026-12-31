@@ -77,7 +77,7 @@ async function run(over: Partial<World> = {}, before: Record<string, string> = {
       headSha: async () => ok("a".repeat(40)),
       detectTestCmd: async () => "bun test",
       diffText: async () => DIFF,
-      changedLines: async () => w.lines,
+      countedSize: async () => ({ files: 1, lines: w.lines }),
       changedFiles: async (cwd: string) => (cwd === "/repo" ? w.files : w.patch.map((f) => f.path)),
       forkPoint: async () => null,
     },
@@ -204,8 +204,8 @@ describe("closing test gaps", () => {
       [{ green: false }, "catch none"],
       [{ patch: [ADDED, { path: "src/a.ts", added: 1, deleted: 1 }] }, "not a test"],
       [
-        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 11, deleted: 0 }] },
-        "too many to merge",
+        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 151, deleted: 0 }] },
+        "more than 150",
       ],
       [{}, "locked test", locked],
     ];

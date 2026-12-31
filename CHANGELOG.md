@@ -10,7 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- Every run is told how long a change may be to merge without a person (150 lines in 6 files, tests included), and acceptance tests over 75 lines go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
+- Every run is told how long a change may be to merge without a person (150 lines in 6 files), and long acceptance tests go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
@@ -24,6 +24,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
+- Lines added to test files and generated docs no longer count toward the 150 lines and 6 files that may merge without a person. Lines removed from tests still count, and the check for high-risk files still sees every file. A change to `.gitattributes`, which says which docs are generated, waits for a person. Acceptance tests go back to their writer at 200 lines instead of 75, and a round that adds tests may add 150 (ADR-0097).
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in six parts with three beside each other (`bun run factory --at-once 3`), the longest first,, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - A small issue is done sooner: it gets no design, and the agent that looks for faults starts beside the reviewer instead of after it. The merge stage no longer repeats the mutation tests of the same commit, and a pull request that a run opened does not wait for a second review that posted nothing (ADR-0092).
 - A run asks its test suite less often. A test of an adversarial round runs by itself where the test command allows it, and the base is tested once per run. A team without an architect makes no design, in medium issues too, and every stage prints its time and cost (ADR-0095).

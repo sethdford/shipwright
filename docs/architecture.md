@@ -368,6 +368,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0093 A public benchmark with its rules written first](adr/0093-a-public-benchmark-with-its-rules-written-first.md)
 - [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
 - [0095 One question, one test run](adr/0095-one-question-one-test-run.md)
+- [0097 Tests do not count toward the size of a change](adr/0097-tests-do-not-count-toward-the-size-of-a-change.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
-import { GitPipelineOps, sumNumstat } from "./git-pipeline-ops";
+import { GitPipelineOps } from "./git-pipeline-ops";
 
 const PROC_ENV = { PATH: "/usr/local/bin:/usr/bin:/bin", GIT_CONFIG_GLOBAL: "/dev/null" };
 let env: TestEnv | undefined;
@@ -30,19 +30,18 @@ function makeRepo(e: TestEnv) {
 }
 
 describe("evidence for the merge rule", () => {
-  test("changedLines counts added plus removed lines, and a binary file has no count", async () => {
+  test("countedSize counts added plus removed lines, and a binary file has no count", async () => {
     env = createTestEnv();
     const { repo, git } = makeRepo(env);
     const ops = new GitPipelineOps(new BunProcessRunner(), { ...PROC_ENV, HOME: env.home });
     writeFileSync(join(repo, "a.ts"), "one\n2\nthree\n");
     git("commit", "-qam", "change");
-    expect(await ops.changedLines(repo, "main")).toBe(3);
-    expect(await ops.changedLines(repo, "no-such-branch")).toBeNull();
+    expect(await ops.countedSize(repo, "main")).toEqual({ files: 1, lines: 3 });
+    expect(await ops.countedSize(repo, "no-such-branch")).toBeNull();
     writeFileSync(join(repo, "b.bin"), new Uint8Array([0, 1, 2, 0]));
     git("add", ".");
     git("commit", "-qm", "binary");
-    expect(await ops.changedLines(repo, "main")).toBeNull();
-    expect(sumNumstat("")).toBe(0);
+    expect(await ops.countedSize(repo, "main")).toBeNull();
   });
 
   test("a clone can use the installed packages, and cleanup leaves the originals", async () => {
