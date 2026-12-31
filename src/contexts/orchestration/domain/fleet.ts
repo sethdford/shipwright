@@ -54,7 +54,7 @@ export const FLEET_STATE_FILE = "fleet-state.json";
 export type FleetCommand =
   | { readonly kind: "start"; readonly configPath: string | null }
   | { readonly kind: "stop" }
-  | { readonly kind: "status" }
+  | { readonly kind: "status"; readonly configPath: string | null }
   | { readonly kind: "metrics"; readonly periodDays: number; readonly json: boolean }
   | { readonly kind: "discover"; readonly passThrough: readonly string[] }
   | { readonly kind: "init" }
@@ -107,7 +107,7 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
     case "stop":
       return { kind: "stop" };
     case "status":
-      return { kind: "status" };
+      return { kind: "status", configPath };
     case "metrics":
       return {
         kind: "metrics",
