@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runWorktreeAction } from "../../contexts/delivery";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -71,5 +72,28 @@ describe("GitAgentWorktree", () => {
     await adapter.deleteBranch(repo, "loop/a1");
     await adapter.removeDirIfEmpty(wtDir);
     expect(existsSync(wtDir)).toBe(false);
+  });
+
+  test("a forced remove still deletes the branch", async () => {
+    env = createTestEnv();
+    const runner = isolatedRunner(env.home);
+    const repo = join(env.root, "repo");
+    await initRepo(runner, repo);
+    const failingRemove: ProcessRunner = {
+      run: async (req) =>
+        req.argv[1] === "worktree" && req.argv[2] === "remove"
+          ? { exitCode: 1, stdout: "", stderr: "fatal: cannot remove", timedOut: false }
+          : runner.run(req),
+    };
+    const adapter = new GitAgentWorktree(failingRemove, repo);
+    await runWorktreeAction(adapter, { kind: "create", name: "b2" });
+    expect(await adapter.verifyBranch(repo, "loop/b2")).toBe(true);
+
+    const res = await runWorktreeAction(adapter, { kind: "remove", name: "b2" });
+
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout.join("\n")).toContain("forcing");
+    expect(existsSync(join(repo, ".worktrees", "b2"))).toBe(false);
+    expect(await adapter.verifyBranch(repo, "loop/b2")).toBe(false);
   });
 });

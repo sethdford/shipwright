@@ -11,7 +11,7 @@ const Numbers = z.object({
   ...{ testRuns: z.number(), lastTestsPassed: z.boolean().nullable(), editsAfterTests: z.number() },
 });
 export const Opinions = z.array(
-  z.object(Object.fromEntries(CRITERIA.map((c) => [c.id, z.number()]))),
+  z.object(Object.fromEntries(CRITERIA.map((c) => [c.id, z.number().nullable()]))),
 );
 
 export interface Labelled {
@@ -28,7 +28,7 @@ export interface Labelled {
   readonly testsPassed: boolean | null;
   readonly trajectory: Trajectory | null;
   /** One entry for each time that a reviewer scored the change, by criterion, from 0 to 10. */
-  readonly opinions: readonly Readonly<Record<string, number>>[];
+  readonly opinions: readonly Readonly<Record<string, number | null>>[];
 }
 
 const sign = (v: boolean | null): number => (v === null ? 0 : v ? 1 : -1);

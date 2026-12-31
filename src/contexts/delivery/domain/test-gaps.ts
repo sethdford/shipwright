@@ -1,15 +1,12 @@
 /** What the rounds that add tests ask for, and which of their patches may land (ADR-0078, ADR-0085). */
 
 import { mayBeTestFile } from "../../../shared/kernel/test-path";
+import { type ChangedFile, type CountedSize, countedSize } from "./change-size";
 import { isHighRiskPath } from "./high-risk-paths";
 import { mayAutoMerge } from "./proof-attestation";
 
-/** One file of a patch, as git counts it. `null` lines: git can't count them, as in a binary file. */
-export interface PatchFile {
-  readonly path: string;
-  readonly added: number | null;
-  readonly deleted: number | null;
-}
+/** One file of a patch. */
+export type PatchFile = Pick<ChangedFile, "path" | "added" | "deleted">;
 
 /** A small wrong version of the change that every test accepts. */
 export interface TestGap {
@@ -20,17 +17,20 @@ export interface TestGap {
   readonly description: string;
 }
 
-export interface ChangeSize {
-  readonly files: readonly string[];
-  readonly lines: number;
+/** What counts toward the limit, and every file that the change touches. */
+export interface ChangeSize extends CountedSize {
+  readonly touched: readonly string[];
 }
 
+/** A round adds at most this: the review and the audit have to see the whole change (`MAX_DIFF_CHARS`). */
+const MAX_PATCH_LINES = 150;
+
 /** Whether the merge rule could still say yes to a change of this size, if all its evidence were perfect. */
-export function couldMergeAlone({ files, lines }: ChangeSize): boolean {
+export function couldMergeAlone({ touched, files, lines }: ChangeSize): boolean {
   return mayAutoMerge({
-    highRiskFiles: files.filter(isHighRiskPath).length,
+    highRiskFiles: touched.filter(isHighRiskPath).length,
     linesChanged: lines,
-    filesChanged: files.length,
+    filesChanged: files,
     redteamFailed: false,
     hasReceipt: true,
     testsPassed: true,
@@ -45,7 +45,7 @@ export function couldMergeAlone({ files, lines }: ChangeSize): boolean {
 
 /**
  * Why the round's patch may not land, or null. It may only add lines to tests, never to a locked
- * one, and the change must stay small enough for the merge rule.
+ * one, and the merge rule must still be able to say yes.
  */
 export function refuseGapPatch(
   patch: readonly PatchFile[],
@@ -57,37 +57,14 @@ export function refuseGapPatch(
     if (lockedTests.includes(path)) return `it changes the locked test ${path}`;
     if (!added || deleted !== 0) return `it does more than add lines to ${path}`;
   }
-  const after: ChangeSize = {
-    files: [...new Set([...change.files, ...patch.map((f) => f.path)])],
-    lines: patch.reduce((sum, f) => sum + (f.added ?? 0), change.lines),
-  };
-  return couldMergeAlone(after)
+  const total = patch.reduce((sum, f) => sum + (f.added ?? 0), 0);
+  if (total > MAX_PATCH_LINES) return `it adds ${total} lines, more than ${MAX_PATCH_LINES}`;
+  const more = countedSize(patch) ?? { files: 0, lines: 0 };
+  const touched = [...change.touched, ...patch.map((f) => f.path)];
+  const [files, lines] = [change.files + more.files, change.lines + more.lines];
+  return couldMergeAlone({ touched, files, lines })
     ? null
-    : `the change would have ${after.lines} lines in ${after.files.length} files, too many to merge without a person`;
-}
-
-/** Fewer lines than this hold no test worth paying an agent for. */
-const LEAST_LINES = 8;
-
-/** How many times `fits` holds in a row, counted from 1. */
-function howMany(fits: (n: number) => boolean): number {
-  let n = 0;
-  while (fits(n + 1)) n++;
-  return n;
-}
-
-/** What a patch may add before the change is too large to merge alone, or null when no test fits. */
-export function roomRule(change: ChangeSize, lockedTests: readonly string[]): string | null {
-  const { files, lines } = change;
-  if (!couldMergeAlone(change)) return null;
-  const more = howMany((n) => couldMergeAlone({ files, lines: lines + n }));
-  const newFiles = howMany((n) =>
-    couldMergeAlone({ lines, files: [...files, ...Array.from({ length: n }, (_, i) => `t${i}`)] }),
-  );
-  const open = files.filter((f) => mayBeTestFile(f) && !lockedTests.includes(f));
-  if (more < LEAST_LINES || (newFiles === 0 && open.length === 0)) return null;
-  const where = open.length > 0 ? ` These don't count as another file: ${open.join(", ")}.` : "";
-  return `## Room\nAdd at most ${more} lines, in at most ${newFiles} file(s) that the change does not touch yet.${where} A larger patch is thrown away, so test the gap that matters most first.`;
+    : `the change would have ${lines} lines in ${files} files, or touch a high-risk path, and wait for a person`;
 }
 
 const FINISHED =
@@ -97,6 +74,7 @@ const RULES = [
   "- Only add lines to test files that are not locked, or add new test files. Change and delete nothing.",
   "- Test what the requirements ask for, by calling the code and checking what it does. Never read or search its source text.",
   "- When what the code does there looks like a bug, do not write a test that keeps it. Say so in your answer.",
+  `- Add at most ${MAX_PATCH_LINES} lines: a larger patch is thrown away.`,
   "- Be brief: one table of cases is better than many tests.",
 ];
 

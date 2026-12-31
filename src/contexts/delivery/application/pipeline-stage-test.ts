@@ -108,7 +108,9 @@ export async function runTest(state: PipelineState, ctx: StageContext): Promise<
     JSON.stringify({ passed, command: cmd, issue: state.issueNumber, oldFailures: old, coverage }),
   );
   if (coverage) ctx.emit(`  Coverage: ${coverage}`);
-  if (!passed && old.length === 0) return failure(tail, cmd, added, state.baseBranch);
+  // Without this the agent takes half a test log for a failing test.
+  const said = res.value.timedOut ? `The tests did not finish in time: ${cmd}\n${tail}` : tail;
+  if (!passed && old.length === 0) return failure(said, cmd, added, state.baseBranch);
   emitOldFailures(old, state.baseBranch, ctx);
   return ok({ updates: { lastTestCommand: cmd, testsPassed: true, oldFailures: old, coverage } });
 }

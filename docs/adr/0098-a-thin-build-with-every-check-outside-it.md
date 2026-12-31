@@ -1,4 +1,4 @@
-# 0097. A thin build, with every check outside it
+# 0098. A thin build, with every check outside it
 
 Status: accepted
 Date: 2026-12-31
@@ -35,5 +35,8 @@ steering than the ones those parts were written for.
 - Playing the template showed that `fast` and `hotfix` could never open a pull request: a change that no
   reviewer approved is not pushed ([0037](0037-proof-carrying-causal-singularity-v12.md)), and both had the review switched off. They have it now, and a test holds every
   template that opens pull requests to it.
+- Without locked tests, a wrong change that comes without a test is stopped only by the reviewer. Such a rehearsal
+  reached a pull request, with a scripted reviewer that approves everything. The arm `shipwright-thin-locked` shows
+  what the locked tests are worth against that.
 - The rules of the measured comparison are untouched. The arms play only on tasks of July.
 - Nothing here shows that thin is better. That takes runs with a real model, which cost money.

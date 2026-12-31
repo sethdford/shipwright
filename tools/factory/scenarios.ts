@@ -4,6 +4,7 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  failingEngineer,
   forgetfulEngineer,
   gapNamingReviewer,
   gappyEngineer,
@@ -611,6 +612,18 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     expect: opensPull,
     beside: buildsAndReviews,
+    over: allSettled,
+    deadlineS: 240,
+  },
+  {
+    name: "thin-wrong",
+    shows: "the thin template opens no pull request for a change that fails its own tests",
+    world: {
+      respond: failingEngineer,
+      daemon: { pipeline_template: "thin", max_retries: 0 },
+    },
+    issues: reaches,
+    expect: (e) => [...handedBack(e), ...(e.pulls.length > 0 ? ["it opened a pull request"] : [])],
     over: allSettled,
     deadlineS: 240,
   },

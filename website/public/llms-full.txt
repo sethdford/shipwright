@@ -1503,7 +1503,7 @@ The rules that decide whether something may happen live in one small file, `src/
 | **Job leases** | Every queue write, on SQLite and Postgres | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
 | **Daily budget** | Before work is dispatched | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
 | **Proof-carrying change verdict** | The PR stage, which reports it | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
-| **Auto-merge verdict** | The pipeline's `merge` stage, and `shipwright trust` | Needs passing tests, an approved review, a clean audit, a sealed receipt, tests that catch at least 80% of small wrong versions of the change, no high-risk file, and at most 150 lines in 6 files. |
+| **Auto-merge verdict** | The pipeline's `merge` stage, and `shipwright trust` | Needs passing tests, an approved review, a clean audit, a sealed receipt, tests that catch at least 80% of small wrong versions of the change, no high-risk file, and at most 150 lines in 6 files, [without added tests and generated docs](/shipwright/guides/pipeline/#what-counts-toward-the-size). |
 | **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
 | **Data flow** | The gate before a PR | Data that is trusted less than a destination requires never gets there. |
 
@@ -1525,7 +1525,7 @@ Z3 answers six questions about the same shipped rules:
 | --- | --- | --- |
 | `FENCE-001` | `durability-fencing` | A worker with an older epoch never passes the lease check. |
 | `BUDGET-001` | `budget-cap` | An admitted run that costs at most its estimate stays within the cap. |
-| `TRUST-001` | `trust-tier` | A change with high-risk files, failed or missing evidence, or more than 150 lines never auto-merges. |
+| `TRUST-001` | `trust-tier` | A change with high-risk files, failed or missing evidence, or more than 150 counted lines never auto-merges. |
 | `BREAKER-001` | `breaker-monotonicity` | Once the budget is spent, more spending never reopens it that day. |
 | `F10-001` | `f10-idempotency` | After a takeover, the previous holder can't start or finish a side effect. |
 | `PCC-001` | `pcc-kernel` | The merge kernel never allows a merge without a person when a gate fails or a counterexample exists. |
@@ -2438,8 +2438,7 @@ SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
 Before the first build, the pipeline writes acceptance tests for the issue, proves that they fail, and
 locks them. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
-3 tries. Tests over 75 lines go back to their writer once, because a change of at most 150 lines, tests
-included, can merge without a person. The engineer also hears which high-risk files make a change wait,
+3 tries. Tests over 200 lines go back to their writer once, because the review has to see the whole change. The engineer hears how large a change may be and which high-risk files make a change wait,
 and avoids them where the issue can be solved as well without. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
 to v15.0.1 accept the flag but skip the step. See
 [How a Change Earns Its PR](/shipwright/guides/verification/) and the
@@ -2518,9 +2517,17 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 
 `merge` first needs a green pull request with its review comments handled. Then it asks the [formally verified auto-merge rule](/shipwright/guides/formal-verification/), which allows a merge without a person only when:
 
-- the change has at most 150 lines in 6 files, and touches no high-risk path such as auth, workflows or migrations
+- the change has at most 150 lines in 6 files ([what counts](#what-counts-toward-the-size)), and touches no high-risk path such as auth, workflows or migrations
 - the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
+
+### What counts toward the size
+
+- Every line that the change adds or removes counts, and so does every file, with two exceptions.
+- **Test files:** lines added to them don't count, and lines removed from them do. A test file is known by its name, such as `a.test.ts`, `test_a.py` or `a_test.go`. Other files in a test folder count in full.
+- **Generated docs:** a `.md`, `.mdx` or `.txt` file doesn't count when your base branch marks it `linguist-generated` in `.gitattributes`. A change can't mark its own files, and one that touches `.gitattributes` waits for you.
+
+A test on a high-risk path still makes the change wait. So does a diff over 32,000 characters with everything in it, because the review can't see all of it.
 
 Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, answer it on the [dashboard](/shipwright/guides/dashboard/), or answer it in a terminal by the number of its issue:
 
@@ -2542,7 +2549,7 @@ When the steward fixes a red check, the pull request has a new commit that nobod
 
 ## Issues too big for one pull request
 
-A pull request above 150 lines or 6 files always waits for you. Put the label `split:ok` on a big issue, next to `shipwright`, and Shipwright makes several small issues of it:
+A pull request above 150 [counted](#what-counts-toward-the-size) lines or 6 files always waits for you. Put the label `split:ok` on a big issue, next to `shipwright`, and Shipwright makes several small issues of it:
 
 - Each small issue goes through the whole pipeline and merges, or waits, under the rule above.
 - They run one after the other. The next one starts when the one before it is merged, and builds on it.
@@ -4700,7 +4707,7 @@ Shipwright works on issues in its own repository. This page counts every one it 
 
 ## What it doesn't show
 
-- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk, so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
+- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk (since December 31, 2026, [added tests and generated docs don't count](/shipwright/guides/pipeline/#what-counts-toward-the-size)), so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 - It is one repository, and Shipwright's own. It says little about yours.
 - The pipeline changed often during this time, so older rows describe an older Shipwright.
 - "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.
@@ -6739,7 +6746,7 @@ A template cannot set the commands that deploy or roll back. Set `SHIPWRIGHT_DEP
 
 ### Thin (`thin`)
 
-One agent gets the issue and works until it is done, as if you had started Claude Code yourself. Stages: intake, build, test, review, pr, steward. The checks stand outside the session: the patch is searched for secrets and mass deletion before it lands, then the tests and a reviewer judge it, and what fails goes back to a new session. There is no merge stage, so a person merges. It has not been measured against the other templates yet: see [ADR-0097](https://github.com/sethdford/shipwright/blob/main/docs/adr/0097-a-thin-build-with-every-check-outside-it.md).
+One agent gets the issue and works until it is done, as if you had started Claude Code yourself. Stages: intake, build, test, review, pr, steward. The checks stand outside the session: the patch is searched for secrets and mass deletion before it lands, then the tests and a reviewer judge it, and what fails goes back to a new session. There is no merge stage, so a person merges. It has not been measured against the other templates yet: see [ADR-0098](https://github.com/sethdford/shipwright/blob/main/docs/adr/0098-a-thin-build-with-every-check-outside-it.md).
 
 ### Fast (`fast`)
 

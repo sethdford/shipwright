@@ -1,4 +1,4 @@
-/** What the thin template promises (ADR-0097): an agent that builds, one that reviews, and a pull request for a person. */
+/** What the thin template promises (ADR-0098): an agent that builds, one that reviews, and a pull request for a person. */
 import { roleOf } from "./engineer";
 import type { Rule } from "./rules";
 import type { World } from "./world";

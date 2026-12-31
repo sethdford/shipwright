@@ -52,7 +52,7 @@ CLAUDE_TOOLS = (
 )
 
 
-# Its change, for the verifier to learn from (ADR-0098). Reads the checkout and leaves it as it is, also git's index.
+# Its change, for the verifier to learn from (ADR-0099). Reads the checkout and leaves it as it is, also git's index.
 KEEP_CHANGE = """
 cd "$(git rev-parse --show-toplevel)" || exit 0
 export GIT_INDEX_FILE=/tmp/bench-index

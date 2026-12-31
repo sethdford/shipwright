@@ -86,7 +86,9 @@ So a win needs a lead of about 15 points, and "no difference shown" does not mea
 
 ## Other arms
 
-These answer which stages of Shipwright earn their cost ([ADR-0097](../adr/0097-a-thin-build-with-every-check-outside-it.md)).
+What is compared, and when it stops, is in [comparisons.md](comparisons.md).
+
+These answer which stages of Shipwright earn their cost ([ADR-0098](../adr/0098-a-thin-build-with-every-check-outside-it.md)).
 They play the `learning` set: 50 tasks of July, drawn at random from the 101 that are not in the pilot
 (`tools/benchmark/learning-tasks.txt`). Their results never count for the comparison above.
 
@@ -106,7 +108,7 @@ bun tools/benchmark/run.ts ~/bench/learning/tasks ~/bench/jobs ~/bench/shipwrigh
 
 The workflow takes the same names in `contestants`, and ignores them for the measured set.
 
-The graded changes also teach the verifier ([ADR-0098](../adr/0098-transcripts-stay-private-and-a-verifier-earns-its-word.md)):
+The graded changes also teach the verifier ([ADR-0099](../adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md)):
 
 ```bash
 bun tools/verifier/steps.ts ~/bench/jobs/*/                      # what the agents did, as numbers

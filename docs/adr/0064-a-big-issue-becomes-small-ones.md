@@ -23,6 +23,8 @@ every worker starts from the same base and has to pass all the acceptance tests.
    of the lines were tests, and #9250 waited for a person because of 6 lines. Since 2026-12-28 they also hear
    which files make a change wait, and avoid them when the requirements can be met as well without: #9403 waited
    because its engineer put 13 lines into a new file of the shared kernel. The rule itself is as it was.
+   Since 2026-12-31 added test lines no longer count, and tests go back at 200 lines instead of 75
+   ([ADR-0097](0097-tests-do-not-count-toward-the-size-of-a-change.md)).
 2. **One at a time.** `decompose advance` hands a piece to the pipeline when the one before it was closed as
    completed, so each is built on the merged work before it. When all are done it closes the big issue.
    `shipwright-dispatch.yml` calls it every 15 minutes.

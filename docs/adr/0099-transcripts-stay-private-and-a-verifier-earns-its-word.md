@@ -1,8 +1,8 @@
-# 0098. Transcripts stay private, and a verifier earns its word on hidden repositories
+# 0099. Transcripts stay private, and a verifier earns its word on hidden repositories
 
 Status: accepted
 Date: 2026-12-31
-Extends: [ADR-0012](0012-learned-merge-verifier.md), [ADR-0097](0097-a-thin-build-with-every-check-outside-it.md)
+Extends: [ADR-0012](0012-learned-merge-verifier.md), [ADR-0098](0098-a-thin-build-with-every-check-outside-it.md)
 
 ## Context
 
@@ -25,12 +25,12 @@ public.
    edits after it. `steps.ts` writes them, and only that file leaves the machine with the benchmark's results.
 4. **The verifier learns from changes that hidden tests graded** (`tools/verifier/`): their size, the project's own
    tests, the steps, and a reviewer's scores. The reviewer scores four statements separately, several times, and never
-   sees the hidden tests. How far its scores are apart counts too.
+   sees the hidden tests. It may say that the diff cannot tell. How far its scores are apart counts too.
 5. **It is judged on hidden repositories.** Each repository is scored by a model that never saw a change of it, and
    the rules were written before the first paid run:
    - Not clearly better than size and tests alone, with 95% certainty: **stop** the work on it.
    - Better, but it would have merged a wrong change, or fewer than 60 changes: it stays in the **shadow**.
-   - 60 or more it would have merged, none wrong: it **may decide**. Then at most about 1 in 20 is wrong, with 95%
+   - 60 or more it would have merged, from 10 repositories or more, none wrong: it **may decide**. Then at most about 1 in 20 is wrong, with 95%
      certainty.
 6. **No run asks it yet.** It gets a place in a run only when these rules say so.
 

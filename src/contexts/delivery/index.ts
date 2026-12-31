@@ -45,6 +45,7 @@ export type * from "./base-merge-port";
 export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/cegar-feedback";
+export * from "./domain/change-size";
 export * from "./domain/claim-dag";
 export * from "./domain/context-folding";
 export * from "./domain/critic-rubric";

@@ -8,7 +8,7 @@ const EFFORT = "high";
 const CLAUDE_VERSION = "2.1.358";
 /** The two that the published rules compare. */
 export const CONTESTANTS = ["shipwright", "plain-claude"] as const;
-/** Every contestant and its class in contestants.py. The thin ones differ by one stage each (ADR-0097). */
+/** Every contestant and its class in contestants.py. The thin ones differ by one stage each (ADR-0098). */
 const CLASSES = {
   shipwright: "Shipwright",
   "plain-claude": "PlainClaude",

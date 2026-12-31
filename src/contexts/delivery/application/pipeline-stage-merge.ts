@@ -74,13 +74,11 @@ async function loadScope(state: PipelineState, headSha: string, ctx: StageContex
   const { git } = ctx.ports;
   const head = await git.headSha(ctx.repoRoot);
   if (!head.ok || head.value !== headSha) return null;
-  const [files, lines] = await Promise.all([
+  const [files, size] = await Promise.all([
     git.changedFiles?.(ctx.repoRoot, state.baseBranch),
-    git.changedLines?.(ctx.repoRoot, state.baseBranch),
+    git.countedSize?.(ctx.repoRoot, state.baseBranch),
   ]);
-  return files && files.length > 0 && typeof lines === "number"
-    ? { filesChanged: files, linesChanged: lines }
-    : null;
+  return files && files.length > 0 && size ? { filesChanged: files, size } : null;
 }
 
 function askRule(input: TrustEvaluationInput): MergeVerdict {

@@ -22,7 +22,7 @@ export function transcriptFolder(env: Env): string | null {
 }
 
 /**
- * Keeps what each agent call printed, without secrets, in a file that only this user can read (ADR-0098).
+ * Keeps what each agent call printed, without secrets, in a file that only this user can read (ADR-0099).
  * Undefined when nobody asked. A disk that is full must not end a run, so a failure only says so.
  */
 export function transcriptKeeper(

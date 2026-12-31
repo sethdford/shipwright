@@ -1,5 +1,5 @@
 /**
- * What an agent did, from the messages of its session (ADR-0098). `redactTranscript` makes a copy that is
+ * What an agent did, from the messages of its session (ADR-0099). `redactTranscript` makes a copy that is
  * safer to keep; `trajectoryOf` reads numbers out of it, which hold nothing of the text. Pure.
  */
 import { REDACTED, redact } from "./proof/redact";

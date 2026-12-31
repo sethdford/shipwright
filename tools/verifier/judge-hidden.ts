@@ -1,5 +1,5 @@
 /**
- * Whether a verifier may be believed, by rules that were written before the first paid run (ADR-0098).
+ * Whether a verifier may be believed, by rules that were written before the first paid run (ADR-0099).
  * Each repository is judged by a model that never saw a change of it.
  */
 import { byCodeUnit } from "../../src/shared/kernel/order";
@@ -28,6 +28,8 @@ export interface Hidden {
   readonly auc: number | null;
   readonly wouldMerge: number;
   readonly wrongMerges: number;
+  /** Changes of one repository are alike, so many from one prove less. */
+  readonly mergeRepos: number;
   readonly scored: readonly Scored[];
 }
 
@@ -55,6 +57,7 @@ export function scoreHidden(data: readonly Labelled[], set: FeatureSet): Hidden 
   return {
     ...{ set, scored, auc: aucOf(scored), brier: mean(scored.map(miss)) },
     ...{ wouldMerge: merges.length, wrongMerges: merges.filter((s) => !s.solved).length },
+    mergeRepos: new Set(merges.map((s) => s.repo)).size,
   };
 }
 
@@ -87,13 +90,18 @@ function verdictOf(full: Hidden, g: Estimate): Pick<Judgement, "verdict" | "why"
       verdict: "stop",
       why: "on hidden repositories it is not clearly better than size and tests",
     };
-  const { wouldMerge, wrongMerges } = full;
+  const { wouldMerge, wrongMerges, mergeRepos } = full;
   if (wrongMerges > 0)
     return { verdict: "shadow", why: `it would have merged ${wrongMerges} wrong changes` };
   if (wouldMerge < RULE.minWouldMerge)
     return {
       verdict: "shadow",
       why: `it would have merged only ${wouldMerge} changes, and ${RULE.minWouldMerge} are needed`,
+    };
+  if (mergeRepos < RULE.minRepositories)
+    return {
+      verdict: "shadow",
+      why: `what it would have merged comes from only ${mergeRepos} repositories, and ${RULE.minRepositories} are needed`,
     };
   return { verdict: "may decide", why: `it would have merged ${wouldMerge} changes, all right` };
 }

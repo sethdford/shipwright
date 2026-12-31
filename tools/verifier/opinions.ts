@@ -19,13 +19,13 @@ import { tryFolders } from "./labels";
 const MAX_PATCH = 120_000;
 const CALL_USD = 1;
 const Opinion = z.object(
-  Object.fromEntries(CRITERIA.map((c) => [c.id, z.number().min(0).max(10)])),
+  Object.fromEntries(CRITERIA.map((c) => [c.id, z.number().min(0).max(10).nullable()])),
 );
 type Opinion = z.infer<typeof Opinion>;
 
 const ASK = [
   "You judge a change to a repository. The data holds the issue and the change as a diff.",
-  "Look for what is wrong before you score. Score each statement by itself from 0 (surely false) to 10 (surely true):",
+  "Look for what is wrong before you score. Score each statement by itself from 0 (surely false) to 10 (surely true), or null when the diff cannot tell:",
   ...CRITERIA.map((c) => `- ${c.id}: ${c.asks}`),
 ].join("\n");
 

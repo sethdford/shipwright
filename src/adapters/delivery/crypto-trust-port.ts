@@ -9,38 +9,26 @@ import {
 } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  AttestationSignature,
-  GitDiffScope,
-  SigstoreSignRequest,
-  SigstoreVerifyResult,
-  TrustPort,
+import {
+  type AttestationSignature,
+  countedSize,
+  type GitDiffScope,
+  type SigstoreSignRequest,
+  type SigstoreVerifyResult,
+  type TrustPort,
 } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { changedFileRows } from "../git/change-size";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
 import { type SigstoreBundle, signKeylessSigstoreBundle } from "./sigstore-bundle";
 import { verifySigstoreBundle } from "./sigstore-verify";
 
+const NO_SIZE = { files: 0, lines: 0 };
 const TRUST_STREAM = "delivery:trust";
-
-function parseNumstat(raw: string): GitDiffScope {
-  const files: string[] = [];
-  let linesChanged = 0;
-  for (const line of raw.split("\n")) {
-    const parts = line.split("\t");
-    if (parts.length < 3) continue;
-    const added = Number.parseInt(parts[0] ?? "0", 10) || 0;
-    const removed = Number.parseInt(parts[1] ?? "0", 10) || 0;
-    const path = parts.slice(2).join("\t").trim();
-    if (path) files.push(path);
-    linesChanged += added + removed;
-  }
-  return { files, linesChanged };
-}
 
 export class CryptoTrustPort implements TrustPort {
   private readonly artifacts = new NodeArtifactStore();
@@ -192,21 +180,22 @@ export class CryptoTrustPort implements TrustPort {
   }
 
   async gitDiffScope(baseRef: string): Promise<GitDiffScope> {
+    const git = (args: readonly string[], stdin?: string) =>
+      this.runner.run({
+        argv: ["git", ...args],
+        cwd: this.cwd(),
+        timeoutMs: 10_000,
+        ...(stdin === undefined ? {} : { stdin }),
+      });
     try {
-      const r = await this.runner.run({
-        argv: ["git", "diff", "--numstat", `${baseRef}...HEAD`],
-        cwd: this.cwd(),
-        timeoutMs: 10_000,
-      });
-      if (r.exitCode === 0 && r.stdout.trim()) return parseNumstat(r.stdout);
-      const wt = await this.runner.run({
-        argv: ["git", "diff", "--numstat"],
-        cwd: this.cwd(),
-        timeoutMs: 10_000,
-      });
-      return wt.exitCode === 0 ? parseNumstat(wt.stdout) : { files: [], linesChanged: 0 };
+      const branch = await changedFileRows(git, baseRef, [`${baseRef}...HEAD`]);
+      const rows = branch?.length ? branch : ((await changedFileRows(git, "HEAD", [])) ?? []);
+      const files = rows.flatMap((f) => (f.oldPath ? [f.oldPath, f.path] : [f.path]));
+      // A binary file has no line count; here it adds none, and the pipeline's merge stage refuses it.
+      const lines = rows.map((f) => ({ ...f, added: f.added ?? 0, deleted: f.deleted ?? 0 }));
+      return { files, size: countedSize(lines) ?? NO_SIZE };
     } catch {
-      return { files: [], linesChanged: 0 };
+      return { files: [], size: NO_SIZE };
     }
   }
 

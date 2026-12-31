@@ -1,5 +1,5 @@
 /**
- * The thin build (ADR-0097): one agent session, with the task and a shell, as a person would start it.
+ * The thin build (ADR-0098): one agent session, with the task and a shell, as a person would start it.
  * No loop, no plan, no brief. Whether the work is right is asked outside it, by the stages that follow.
  */
 import { ok, type Result } from "../../../shared/kernel/result";

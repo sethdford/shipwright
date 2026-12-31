@@ -1,5 +1,5 @@
 /**
- * Trains the verifier on graded changes and says whether it may be believed (ADR-0098). Costs nothing.
+ * Trains the verifier on graded changes and says whether it may be believed (ADR-0099). Costs nothing.
  *
  *   bun tools/verifier/train.ts <job folder…>
  */

@@ -1,6 +1,7 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
+import type { CountedSize } from "./change-size";
 import { highRiskReasons, isHighRiskPath } from "./high-risk-paths";
 import type { ProofReceipt } from "./proof-receipt";
 
@@ -8,8 +9,10 @@ export type TrustTier = 0 | 1 | 2;
 export type TrustPolicy = "auto_merge_eligible" | "spec_receipt_signoff" | "full_human_review";
 
 export interface TrustEvaluationInput {
+  /** Every file, for the high-risk paths. */
   readonly filesChanged: readonly string[];
-  readonly linesChanged: number;
+  /** What counts toward the size limit (ADR-0097). */
+  readonly size: CountedSize;
   readonly receipt?: ProofReceipt;
   readonly signed?: boolean;
   readonly redteamPassed?: boolean;
@@ -116,9 +119,9 @@ function collectTier2Blockers(
   highRiskPaths: readonly string[],
 ): string[] {
   const reasons = highRiskReasons(highRiskPaths);
-  if (input.linesChanged > 600) reasons.push(`large diff (${input.linesChanged} lines > 600)`);
-  if (input.filesChanged.length > 20)
-    reasons.push(`wide blast radius (${input.filesChanged.length} files > 20)`);
+  const { files, lines } = input.size;
+  if (lines > 600) reasons.push(`large diff (${lines} lines > 600)`);
+  if (files > 20) reasons.push(`wide blast radius (${files} files > 20)`);
   if (input.redteamPassed === false) reasons.push("exploit-gated redteam check failed");
   const r = input.receipt;
   if (r && !r.verification.testsPassed) reasons.push("verification tests failed");
@@ -130,9 +133,9 @@ function collectTier2Blockers(
 
 function collectTier1Reasons(input: TrustEvaluationInput): string[] {
   const reasons: string[] = [];
-  if (input.linesChanged > 150) reasons.push(`medium diff (${input.linesChanged} lines > 150)`);
-  if (input.filesChanged.length > 6)
-    reasons.push(`multi-file change (${input.filesChanged.length} files > 6)`);
+  const { files, lines } = input.size;
+  if (lines > 150) reasons.push(`medium diff (${lines} lines > 150)`);
+  if (files > 6) reasons.push(`multi-file change (${files} files > 6)`);
   const r = input.receipt;
   if (!r) {
     reasons.push("no ProofReceipt supplied");
@@ -162,8 +165,8 @@ export function mergeFacts(input: TrustEvaluationInput) {
   const { receipt: r, filesChanged } = input;
   return {
     highRiskFiles: highRiskOf(filesChanged).length,
-    linesChanged: input.linesChanged,
-    filesChanged: filesChanged.length,
+    linesChanged: input.size.lines,
+    filesChanged: input.size.files,
     redteamFailed: input.redteamPassed === false,
     hasReceipt: Boolean(r),
     testsPassed: r?.verification.testsPassed === true && !r.verification.oldFailures?.length,
@@ -283,7 +286,7 @@ export function renderTrustHelp(): string {
     "  shipwright trust verify <attestation.json> [--expected-issuer URL] [--expected-subject RE] [--json]",
     "",
     "TIERS",
-    "  Tier 0 (auto_merge_eligible)   <=150 lines, <=6 files, 0 high-risk paths, >=80% mutation kill",
+    "  Tier 0 (auto_merge_eligible)   <=150 lines, <=6 files (added test lines and generated docs aside), 0 high-risk paths, >=80% mutation kill",
     "  Tier 1 (spec_receipt_signoff)  Medium blast radius or missing mutation/signature — owner spec sign-off",
     "  Tier 2 (full_human_review)     High-risk path, >600 lines, failed proof/audit/redteam — 2 approvals",
   ].join("\n");

@@ -39,7 +39,7 @@ async function planRound(
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return null;
   await useUpRound(state, MARKER, ctx);
-  const gaps = await findTestGaps(base.head, base.change.files, diff, testCmd, ctx);
+  const gaps = await findTestGaps(base.head, base.change.touched, diff, testCmd, ctx);
   if (gaps.length === 0) return null;
   ctx.emit(
     `  The tests miss ${gaps.length} wrong version(s); an agent gets one round to add tests`,
@@ -49,7 +49,7 @@ async function planRound(
     goal: gapGoal([state.goal, state.issueBody].filter(Boolean).join("\n\n"), gaps),
     commitMessage: "test: catch wrong versions of the change",
     useless: (clone, added) =>
-      catchesNone({ clone, files: [...base.change.files, ...added] }, gaps, testCmd, ctx),
+      catchesNone({ clone, files: [...base.change.touched, ...added] }, gaps, testCmd, ctx),
   };
 }
 

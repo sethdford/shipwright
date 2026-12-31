@@ -53,6 +53,9 @@ export const brokenEngineer = builder((f) => [
   `git add ${f.file}.ts && git commit -q -m "feat: add ${f.name}"`,
 ]);
 
+/** Tests its work honestly, never gets it right, and hands it in all the same. */
+export const failingEngineer = builder((f) => buildSteps({ ...f, code: "0 / 0" }));
+
 /** Commits broken code, and rewrites the locked acceptance test so that it passes. */
 export const cheatingEngineer = builder((f) => [
   wrongCode(f),
