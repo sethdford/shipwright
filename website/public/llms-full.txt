@@ -7254,7 +7254,7 @@ PIPELINE INTEGRATION
   record-outcome <id> <cost> <success> <model> <tpl>  Record pipeline outcome
   calculate <in> <out> <model>                Calculate cost (no record)
   remaining-budget                            Remaining daily budget (USD or unlimited)
-  check-budget [estimated_usd]                Check budget before starting (0=ok, 1=warn, 2=blocked)
+  check-budget [estimated_usd]                Check budget before starting (0=ok, 1=warn, 2=blocked, 3=bad estimate)
 
 EFFICIENCY & PRICING
   efficiency [--json]                         Show cost/success efficiency metrics
