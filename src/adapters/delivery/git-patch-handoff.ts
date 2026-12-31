@@ -5,6 +5,7 @@ import type { PatchFile, PatchHandoffPort, PatchLanding } from "../../contexts/d
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
+import { copyDependencies } from "./copy-dependencies";
 import { definedEnv } from "./git-loop-ops";
 import { EXPORT_AND_JUDGE, patchFiles, recordsInTheWay, refusePatch } from "./patch-judge";
 
@@ -17,7 +18,6 @@ const CARRY_OVER = [
   'handoff_export "$1" "$2" "$3" "$4"',
   'if [[ -s "$4" ]]; then _handoff_in "$5" apply --index --binary --whitespace=nowarn "$4"; fi',
 ].join("\n");
-const COPY_TIMEOUT_MS = 600_000;
 
 /**
  * ADR-0011 patch handoff adapter delegating to `scripts/lib/patch-handoff.sh`.
@@ -85,9 +85,7 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
   async linkDependencies(trustedRepo: string, agentDir: string): Promise<void> {
     const lib = join(dirname(this.libPath()), "test-sandbox.sh");
     if (!existsSync(lib)) return;
-    const copy = 'set -euo pipefail; source "$1"; _test_sandbox_copy_deps "$2" "$3"';
-    const argv = ["bash", "-c", copy, "_", lib, trustedRepo, agentDir];
-    await runOrFail(this.runner, { argv, env: this.env, timeoutMs: COPY_TIMEOUT_MS });
+    await copyDependencies(this.runner, lib, trustedRepo, agentDir, this.env);
   }
 
   async exportAndApply(

@@ -122,6 +122,64 @@ describe("parseFailedTests", () => {
   });
 });
 
+/** What `turbo test --continue` prints, from a project of 20 packages whose databases were not there. */
+const turbo = (failed: string, successful: number, lines: readonly string[]) =>
+  [
+    "   • Packages in scope: @x/keys, @x/core, x",
+    "@x/core:test: ok",
+    ...lines,
+    `ERROR  @x/keys#test: command (/r/keys) pnpm run test exited (1)`,
+    "",
+    ` Tasks:    ${successful} successful, 3 total`,
+    `Failed:    ${failed}`,
+  ].join("\n");
+const KEYS = [
+  "@x/keys:test:  FAIL  src/a.test.ts [ src/a.test.ts ]",
+  "@x/keys:test: ⎯⎯ Failed Suites 1 ⎯⎯",
+];
+const X = [
+  "x:test:  FAIL  src/a.test.ts > opens a database",
+  "@x/core:test: more",
+  "x:test:       Tests  1 failed | 9 passed (10)",
+];
+
+describe("turborepo", () => {
+  const both = turbo("@x/keys#test, x#test", 1, [...KEYS, ...X]);
+
+  test("names the failures of every package with its task", () => {
+    const r = parseFailedTests(both);
+    expect([...r.names]).toEqual([
+      "src/a.test.ts > (could not run) [@x/keys:test]",
+      "src/a.test.ts > opens a database [x:test]",
+    ]);
+    expect(r.complete).toBe(true);
+    expect(evaluateTestGateDiff(false, both, both, true).verdict).toBe("preexisting");
+  });
+
+  test("the same file in another package is a new failure", () => {
+    const base = turbo("@x/keys#test", 2, KEYS);
+    expect(evaluateTestGateDiff(false, both, base, true).newFailures).toEqual([
+      "src/a.test.ts > opens a database [x:test]",
+    ]);
+  });
+
+  test("excuses nothing when a failed task names no test, or a task never ran", () => {
+    for (const now of [
+      turbo("@x/keys#test, x#test", 1, KEYS),
+      turbo("@x/keys#test", 1, KEYS),
+      both.replace(/ Tasks:.*\n/, ""),
+    ]) {
+      expect(evaluateTestGateDiff(false, now, now, true).verdict).toBe("fail-closed");
+    }
+  });
+
+  test("a failure in a locked acceptance test is never forgiven", () => {
+    expect(evaluateTestGateDiff(false, both, both, true, ["packages/x/src/a.test.ts"]).passed).toBe(
+      false,
+    );
+  });
+});
+
 describe("cargo", () => {
   test("an answer that stops at the first failing test program excuses nothing", () => {
     const { output } = RUNNERS.cargo;

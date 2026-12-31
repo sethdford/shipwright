@@ -3094,7 +3094,8 @@ another was found. Now the trusted side never runs git in a directory the agent 
    clone, so they are judged with the build.
 2. **Export.** The agent's directory is read as plain files through a scratch git directory the
    pipeline owns. The agent's `.git` is never used, and attributes come from the empty tree.
-   `.claude/` is never part of the patch.
+   `.claude/` is never part of the patch, and neither are the snapshots that Rust's insta writes for a
+   person to accept (`*.snap.new`).
 3. **Judge.** Refused: symlinks, submodules, binary changes (by default), protected paths
    (workflows, agent policy and settings, architecture rules, ADRs, `.gitattributes`, the boundary's
    own scripts) and unusual quoted paths. File, added-line and deleted-line budgets apply.

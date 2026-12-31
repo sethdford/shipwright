@@ -96,7 +96,8 @@ function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
   return lockedTests.some((path) => {
     if (path.endsWith("_test.go")) return couldNotRun(test) && isGoPackageOf(suite, path);
     const base = path.slice(path.lastIndexOf("/") + 1);
-    return suite === path || suite === base || suite === base.split(".", 1)[0];
+    // A package of a larger project names its files from its own folder.
+    return path === suite || path.endsWith(`/${suite}`) || suite === base.split(".", 1)[0];
   });
 }
 
