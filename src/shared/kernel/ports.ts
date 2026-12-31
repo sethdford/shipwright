@@ -167,6 +167,8 @@ export interface WorkspaceStore {
   readonly receiptKeys?: ReceiptKeyring;
   /** What happened in Shipwright's runs, oldest first. */
   runEvents(): Promise<readonly RunEvent[]>;
+  /** The repository that `cwd` is in, as run events name it. Undefined outside of one. */
+  repoName?(): Promise<string | undefined>;
   readText(path: string): Promise<string | null>;
   writeText(path: string, content: string, mode?: number): Promise<void>;
   /** Adds to the end of a file, which stays whole when several processes add at once. */

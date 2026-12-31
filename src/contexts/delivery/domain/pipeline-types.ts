@@ -4,6 +4,8 @@ import type { RouteChoice } from "./team-planner";
 /** ADR-0015: `enforce` blocks, `warn` only reports, `off` writes and runs no acceptance tests. */
 export type AcceptanceMode = "enforce" | "warn" | "off";
 
+import type { TrialArm } from "../../../shared/kernel/model-trial";
+
 export type StageId =
   | "intake"
   | "spec_generation"
@@ -133,6 +135,13 @@ export interface PipelineState {
   readonly complexity: number;
   readonly routeDecisionId: string;
   readonly teamTopology: string;
+  /** The model trial that this run is part of, and its side (ADR-0103). */
+  readonly trial?: {
+    readonly id: string;
+    readonly arm: TrialArm;
+    readonly stage: StageId;
+    readonly model: string;
+  };
   /** The router's choice for this run; absent when the router only watches (shadow mode, ADR-0014). */
   readonly route?: RouteChoice;
   readonly templateDefaults: Readonly<Record<string, unknown>>;

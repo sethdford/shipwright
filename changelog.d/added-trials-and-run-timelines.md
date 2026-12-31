@@ -1,0 +1,2 @@
+- The last event of a run says what each of its stages took, what it cost and which model did it, and a run that GitHub cancelled or timed out leaves an event too (`pipeline.stopped`). Before, nothing about a run's stages outlived the machine it ran on (ADR-0103).
+- `shipwright optimize propose` and `trial`: a cheaper model for one stage on every second run, and no verdict before both sides have all their runs. You start it by committing `.shipwright/trial.json` (ADR-0103).

@@ -24,6 +24,7 @@ import {
 } from "./pipeline-orchestrator";
 import { buildResumedState } from "./pipeline-resume";
 import { DORA_EVENTS_STREAM } from "./pipeline-run-outcome";
+import { joinTrial } from "./pipeline-timeline";
 
 export type { PipelineRunResult };
 
@@ -67,7 +68,8 @@ async function handleStart(
   const runId = newRunId("pipeline", ports.now());
   const initial = buildInitialState(runId, tplRes.value.template, opts, {}, "");
   const resolved = resolveAcceptance(opts, tplRes.value.template);
-  return runOrchestrator(rootRes.value, tplRes.value.template, resolved, initial, ports, emit);
+  const state = await joinTrial(initial, opts, ports, rootRes.value, emit);
+  return runOrchestrator(rootRes.value, tplRes.value.template, resolved, state, ports, emit);
 }
 
 async function handleResume(
@@ -99,7 +101,8 @@ async function handleResume(
   const { template } = tplRes.value;
   const initial = await buildResumedState(rootRes.value, template, mergedOpts, parsed, ports);
   if (!initial.ok) return initial;
-  return runOrchestrator(rootRes.value, template, mergedOpts, initial.value, ports, emit);
+  const state = await joinTrial(initial.value, opts, ports, rootRes.value, emit);
+  return runOrchestrator(rootRes.value, template, mergedOpts, state, ports, emit);
 }
 
 async function handleAbort(

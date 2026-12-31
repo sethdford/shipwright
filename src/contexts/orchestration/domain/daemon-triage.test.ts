@@ -106,10 +106,12 @@ describe("daemon-triage", () => {
   test("follows earlier runs only when a reviewed template clearly did better", () => {
     const learned = (weights: Record<string, ReturnType<typeof did>>) =>
       selectPipelineTemplate({ ...base, weights });
-    expect(learned({ autonomous: did(5, 0.4), tdd: did(5, 0.8) })).toBe("tdd");
+    expect(learned({ autonomous: did(20, 0.4), tdd: did(20, 0.8) })).toBe("tdd");
+    // Five runs on each side can differ that much by luck.
+    expect(learned({ autonomous: did(5, 0.4), tdd: did(5, 0.8) })).toBe("autonomous");
     expect(learned({ autonomous: did(5, 0.4), tdd: did(2, 1) })).toBe("autonomous");
-    expect(learned({ autonomous: did(5, 0.8), tdd: did(5, 0.8) })).toBe("autonomous");
-    expect(learned({ autonomous: did(5, 0.4), fast: did(9, 1) })).toBe("autonomous");
-    expect(learned({ tdd: did(5, 0.8) })).toBe("autonomous");
+    expect(learned({ autonomous: did(20, 0.8), tdd: did(20, 0.8) })).toBe("autonomous");
+    expect(learned({ autonomous: did(5, 0.4), fast: did(20, 1) })).toBe("autonomous");
+    expect(learned({ tdd: did(20, 0.8) })).toBe("autonomous");
   });
 });

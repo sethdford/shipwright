@@ -26,6 +26,7 @@ import {
   scoreChange,
 } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
+import { pastRuns } from "../../shared/kernel/past-runs";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { ok, type Result } from "../../shared/kernel/result";
 import { gateUntrustedInput } from "../agent/untrusted";
@@ -161,9 +162,10 @@ function paceHooks(
       const events = await RunHistoryReader.fromEnv(env)
         .events()
         .catch(() => []);
-      const usual = usualStageSeconds(ofRepo(events, await repoName(repoRoot)), stage);
+      const usual = usualStageSeconds(pastRuns(ofRepo(events, await repoName(repoRoot))), stage);
       if (usual === null) return null;
-      return { level: detectDurationAnomaly(seconds, usual).status, usualSeconds: usual };
+      const { status } = detectDurationAnomaly(seconds, usual);
+      return { level: status === "unknown" ? "normal" : status, usualSeconds: usual };
     },
   };
 }

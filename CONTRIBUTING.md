@@ -20,7 +20,7 @@ src/
 └── cli/                         # Thin CLI subcommands wired in src/main.ts (71 commands)
 dashboard/                       # Control Plane Studio frontend (dashboard/src/) + modular server routes (dashboard/routes/)
 tools/arch/                      # Executable fitness rules (F1–F12), ast-grep rules, size ratchet
-docs/                            # Architecture docs, ADRs (ADR-0001 to ADR-0102), switches, generated CLI reference
+docs/                            # Architecture docs, ADRs (ADR-0001 to ADR-0103), switches, generated CLI reference
 website/                         # Astro + Starlight documentation site & llms.txt generator
 ```
 

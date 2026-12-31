@@ -97,8 +97,8 @@ export interface HarnessPorts {
   readonly githubApp?: import("../contexts/integrations").GithubAppPort;
   readonly redteam?: RedteamPort;
   readonly retro?: import("../contexts/learning").RetroStore;
-  readonly optimize?: import("../contexts/learning").OptimizeStore;
   readonly hygiene?: import("../contexts/platform").HygienePort;
+  readonly runDatabase?: import("../contexts/platform").RunDatabase;
   readonly workspace?: WorkspaceStore;
   readonly a2a?: import("../contexts/integrations").A2AClientPort;
   readonly browserProbe?: import("../contexts/quality").BrowserHttpProbePort;
@@ -115,8 +115,8 @@ function frontierPorts(ports: HarnessPorts) {
     githubApp: given(ports.githubApp, "GitHub App port"),
     redteam: given(ports.redteam, "redteam ports"),
     retro: given(ports.retro, "retro ports"),
-    optimize: given(ports.optimize, "optimize ports"),
     hygiene: given(ports.hygiene, "hygiene ports"),
+    runDatabase: given(ports.runDatabase, "run database"),
     workspace: given(ports.workspace, "workspace store"),
     a2a: given(ports.a2a, "a2a ports"),
     browserProbe: given(ports.browserProbe, "browser HTTP probe"),

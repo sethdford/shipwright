@@ -132,11 +132,11 @@ describe("what `status` reads", () => {
 
   test("the database: its counts, and nothing when it cannot be read", async () => {
     expect(await reader().readDatabaseStatus()).toBeNull();
-    state("shipwright.db", "12345");
+    state("durability.db", "12345");
     world.state.answer = ({ argv }) => ({
-      stdout: argv.at(-1)?.includes("PRAGMA")
+      stdout: argv.at(-1)?.includes("journal_mode")
         ? "wal\n"
-        : argv.at(-1)?.includes("events")
+        : argv.at(-1) === "SELECT COUNT(*) FROM journal_entries;"
           ? "7"
           : "x",
     });

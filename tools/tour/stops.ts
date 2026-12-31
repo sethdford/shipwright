@@ -94,7 +94,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "heartbeat list", says: /^\[\]$/ },
   { argv: "setup --help", says: /onboarding wizard/ },
   { argv: "init --help", says: /Shipwright Init/ },
-  { argv: "db health", says: /Database not initialized/ },
+  { argv: "db health", says: /^Healthy: / },
   { argv: "session tour --dry-run --no-launch", code: 1, says: /Not inside a tmux session/ },
   { argv: "webhook status", says: /NOT set, so every event is refused/ },
   { argv: "a2a discover http://127.0.0.1:1 --allow-loopback", code: 1, says: /Unable to connect/ },

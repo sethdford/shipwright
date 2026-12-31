@@ -100,7 +100,7 @@ export function buildInitialState(
 /** The run's team. Every stage gets the same one, because the router's choice is kept in the state. */
 export function resolveTeamPlan(
   state: PipelineState,
-  ctx: StageContext,
+  ctx: Pick<StageContext, "opts">,
 ): ReturnType<typeof planTeam> {
   const { route } = state;
   const attempts = Math.max(route?.attempts ?? 0, ctx.opts.agents > 1 ? ctx.opts.agents : 0);

@@ -116,6 +116,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0100](0100-only-a-command-that-ran-is-a-fact.md) | Only a command that ran is a fact about a repository, and it is held back as soon as a file under it changes | accepted | Platform |
 | [0101](0101-a-rule-comes-with-its-evidence.md) | Rules are found in a repository with their evidence and exceptions, a person merges them, and they hold only while the evidence is there | accepted | Governance |
 | [0102](0102-practice-on-merged-changes.md) | An agent can practise on merged changes that hidden tests judge; a lesson is kept only when it made the difference, and no run does this by itself | accepted | Learning |
+| [0103](0103-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial | accepted | Learning |
 
 ## How the records fit together
 
@@ -204,7 +205,8 @@ on (0096).
 **A thin build (0098).** One agent session can do the whole build, and every check stands outside it. The public
 benchmark (0093) can add one stage at a time to it, to show which ones earn their cost.
 What its agents did is kept privately and published as numbers, and a verifier that learns from graded changes has to
-win on repositories it never saw before it may decide anything (0099).
+win on repositories it never saw before it may decide anything (0099). Commands that give odds or advice count what
+earlier runs did, and a cheaper model needs a trial (0103).
 
 **Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
 (0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).

@@ -9,11 +9,14 @@ import {
   type ModelProvider,
   type PipelineStage,
   planCertifiedCascade,
+  recordsForStage,
   runAlgoEvolveCommand,
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
 import { optionValue } from "../../shared/kernel/flags";
+import { TRIAL_STAGES } from "../../shared/kernel/model-trial";
+import { type PastRun, pastRunsHere } from "../../shared/kernel/past-runs";
 import { asksForHelp } from "../asks-for-help";
 import type { Command, CommandContext } from "../command";
 
@@ -64,7 +67,7 @@ function renderCascadeOutput(
   );
   if (samples === 0) {
     ctx.io.out(
-      "  Risk: not certified, no measured answers (give --cal-samples and --cal-failures)\n",
+      "  Risk: not certified, no run used this model here (or give --cal-samples and --cal-failures)\n",
     );
   } else {
     ctx.io.out(
@@ -77,20 +80,27 @@ function renderCascadeOutput(
   if (decision) ctx.io.out(`  Decision: ${decision.action} -> ${decision.selectedModel}\n`);
 }
 
+/** From a published study, until runs with the cheaper model say how often it fails here. */
+const ASSUMED_ESCALATION = 0.2233;
+
 function runCascadeSubcommand(
   args: readonly string[],
   ctx: CommandContext,
   stage: PipelineStage,
   tier: ComplexityTier,
   providers: readonly ModelProvider[],
+  past: readonly PastRun[],
 ): number {
+  const { fastCandidate } = planCertifiedCascade(stage, tier, providers);
+  const record = recordsForStage(past, stage).find((r) => r.model === fastCandidate.id);
   const risk = {
-    calFailures: numFlag(args, "--cal-failures", 0),
-    calSamples: numFlag(args, "--cal-samples", 0),
+    calFailures: numFlag(args, "--cal-failures", record ? record.runs - record.shipped : 0),
+    calSamples: numFlag(args, "--cal-samples", record?.runs ?? 0),
     alpha: numFlag(args, "--alpha", 0.05),
     delta: numFlag(args, "--delta", 0.01),
   };
-  const escalationRate = numFlag(args, "--escalation-rate", 0.2233);
+  const measured = risk.calSamples > 0 ? risk.calFailures / risk.calSamples : ASSUMED_ESCALATION;
+  const escalationRate = numFlag(args, "--escalation-rate", measured);
   const plan = planCertifiedCascade(stage, tier, providers, { ...risk, escalationRate });
   const verifierRaw = optionValue(args, "--verifier-passed");
   const decision =
@@ -111,6 +121,11 @@ function runCascadeSubcommand(
   });
   return 0;
 }
+
+const howToLearn = (stage: PipelineStage): string =>
+  (TRIAL_STAGES as readonly string[]).includes(stage)
+    ? `To learn whether a cheaper model can do it: shipwright optimize propose ${stage} <model>`
+    : "This stage checks work, so its model is not tried out on real runs.";
 
 function renderPlan(
   ctx: CommandContext,
@@ -133,6 +148,7 @@ function renderPlan(
     `Cross-family reviewer: ${review.reviewerProvider}/${review.reviewerModel} (independent=${review.independentFamily})\n`,
   );
   if (!review.independentFamily) ctx.io.out(`${review.rationale}\n`);
+  if (decision.basis === "catalog") ctx.io.out(`${howToLearn(decision.stage)}\n`);
   if (notSetUp.length > 0) ctx.io.out(`Not set up here: ${notSetUp.join(", ")}\n`);
 }
 
@@ -140,7 +156,7 @@ export const modelRouteCommand: Command = {
   name: "model-route",
   aliases: [],
   summary:
-    "ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer",
+    "The model for a stage, by what earlier runs shipped and cost with it; also cascades, AlphaEvolve and a reviewer of another family",
   usage:
     "shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]",
   moreFlags: [
@@ -174,8 +190,9 @@ export const modelRouteCommand: Command = {
       ctx.io.err(`Invalid --stage (${stage}) or --tier (${tier})\n`);
       return 2;
     }
-    if (sub === "cascade") return runCascadeSubcommand(args, ctx, stage, tier, providers);
-    const decision = selectModelForStage(stage, tier, providers);
+    const past = await pastRunsHere(ctx.workspace());
+    if (sub === "cascade") return runCascadeSubcommand(args, ctx, stage, tier, providers, past);
+    const decision = selectModelForStage(stage, tier, providers, past);
     const author = (optionValue(args, "--author-provider") ?? decision.provider) as ModelProvider;
     const review = selectCrossFamilyReviewer(
       PROVIDERS.has(author) ? author : decision.provider,

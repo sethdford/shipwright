@@ -12,120 +12,120 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**71 of 71 commands and 34 of 35 shared areas meet the bar.**
+**71 of 71 commands and 35 of 35 shared areas meet the bar.**
 
 ## Commands
 
 | Command | Meets the bar | Lines tested | Sonar findings | Proved rules |
 | --- | --- | --- | --- | --- |
-| `a2a` | yes | 85.7% | 0 | yes |
-| `acceptance` | yes | 97.3% | 0 | |
-| `agent-card` | yes | 100% | 0 | |
+| `a2a` | yes | 98.6% | 0 | yes |
+| `acceptance` | yes | 97.6% | 0 | |
+| `agent-card` | yes | 99.1% | 0 | |
 | `auth` | yes | 100% | 0 | |
-| `bench` | yes | 91.8% | 0 | |
-| `breaker` | yes | 96.3% | 0 | |
+| `bench` | yes | 92% | 0 | |
+| `breaker` | yes | 100% | 0 | |
 | `budget` | yes | 100% | 0 | yes |
-| `capabilities` | yes | 87.3% | 0 | |
-| `checkpoint` | yes | 89.4% | 0 | |
+| `capabilities` | yes | 96.6% | 0 | |
+| `checkpoint` | yes | 92.4% | 0 | |
 | `cleanup` | yes | 80.3% | 0 | |
-| `connect` | yes | 90.6% | 0 | |
-| `cost` | yes | 92.2% | 0 | |
-| `daemon` | yes | 96% | 0 | yes |
-| `dashboard` | yes | 84.6% | 0 | |
-| `db` | yes | 86.2% | 0 | |
-| `decompose` | yes | 97.8% | 0 | |
-| `demo` | yes | 96.4% | 0 | |
+| `connect` | yes | 90.7% | 0 | |
+| `cost` | yes | 97.9% | 0 | |
+| `daemon` | yes | 98.2% | 0 | yes |
+| `dashboard` | yes | 96.4% | 0 | |
+| `db` | yes | 96.6% | 0 | |
+| `decompose` | yes | 98.9% | 0 | |
+| `demo` | yes | 97% | 0 | |
 | `docs` | yes | 100% | 0 | |
-| `doctor` | yes | 84.8% | 0 | |
-| `dora` | yes | 97.4% | 0 | |
-| `env` | yes | 94.3% | 0 | |
-| `eval` | yes | 92.2% | 0 | yes |
+| `doctor` | yes | 88.9% | 0 | |
+| `dora` | yes | 97.6% | 0 | |
+| `env` | yes | 94.4% | 0 | |
+| `eval` | yes | 91.7% | 0 | yes |
 | `failure` | yes | 96% | 0 | |
-| `fix` | yes | 94.5% | 0 | |
-| `fleet` | yes | 88.9% | 0 | |
-| `gates` | yes | 98.6% | 0 | yes |
+| `fix` | yes | 95% | 0 | |
+| `fleet` | yes | 92.8% | 0 | |
+| `gates` | yes | 100% | 0 | yes |
 | `github-app` | yes | 100% | 0 | |
-| `governance` | yes | 99.1% | 0 | |
-| `heartbeat` | yes | 93.2% | 0 | |
+| `governance` | yes | 99% | 0 | |
+| `heartbeat` | yes | 97.5% | 0 | |
 | `hygiene` | yes | 100% | 0 | |
 | `init` | yes | 93.4% | 0 | |
 | `intake` | yes | 100% | 0 | |
 | `launchd` | yes | 85.3% | 0 | |
-| `ledger` | yes | 83.1% | 0 | |
+| `ledger` | yes | 83.3% | 0 | |
 | `logs` | yes | 93.1% | 0 | |
-| `loop` | yes | 94.5% | 0 | yes |
-| `mcp-server` | yes | 95.4% | 0 | yes |
-| `memory` | yes | 87.2% | 0 | |
-| `model-route` | yes | 94% | 0 | |
-| `mutate` | yes | 94% | 0 | |
-| `optimize` | yes | 87.5% | 0 | |
+| `loop` | yes | 97% | 0 | yes |
+| `mcp-server` | yes | 93.5% | 0 | yes |
+| `memory` | yes | 90.8% | 0 | |
+| `model-route` | yes | 96.9% | 0 | |
+| `mutate` | yes | 94.7% | 0 | |
+| `optimize` | yes | 92.5% | 0 | |
 | `pause` | yes | 100% | 0 | |
 | `paused` | yes | 100% | 0 | |
-| `pipeline` | yes | 96.3% | 0 | yes |
-| `pr` | yes | 88.8% | 0 | |
-| `predict` | yes | 89.5% | 0 | |
-| `prep` | yes | 86.8% | 0 | |
-| `proof` | yes | 93.4% | 0 | |
-| `prove` | yes | 82.1% | 0 | |
+| `pipeline` | yes | 98% | 0 | yes |
+| `pr` | yes | 94.4% | 0 | |
+| `predict` | yes | 97.6% | 0 | |
+| `prep` | yes | 99.2% | 0 | |
+| `proof` | yes | 93.5% | 0 | |
+| `prove` | yes | 81.4% | 0 | |
 | `ps` | yes | 99.4% | 0 | |
-| `redteam` | yes | 91.6% | 0 | |
-| `regression` | yes | 99.6% | 0 | |
-| `release` | yes | 87.1% | 0 | |
+| `redteam` | yes | 92.4% | 0 | |
+| `regression` | yes | 99.7% | 0 | |
+| `release` | yes | 86.5% | 0 | |
 | `remote` | yes | 100% | 0 | |
-| `replay` | yes | 91.3% | 0 | |
+| `replay` | yes | 91.9% | 0 | |
 | `resume` | yes | 100% | 0 | |
-| `retro` | yes | 95% | 0 | |
+| `retro` | yes | 98.3% | 0 | |
 | `review-rerun` | yes | 100% | 0 | |
-| `route` | yes | 86.4% | 0 | |
+| `route` | yes | 89.7% | 0 | |
 | `scorecard` | yes | 100% | 0 | |
 | `session` | yes | 100% | 0 | |
 | `setup` | yes | 94.7% | 0 | |
 | `spec-check` | yes | 96.9% | 0 | |
-| `status` | yes | 94.2% | 0 | |
-| `strategic` | yes | 91.3% | 0 | |
+| `status` | yes | 95.9% | 0 | |
+| `strategic` | yes | 98.1% | 0 | |
 | `tournament` | yes | 97.3% | 0 | |
-| `trust` | yes | 99.6% | 0 | yes |
+| `trust` | yes | 100% | 0 | yes |
 | `upgrade` | yes | 100% | 0 | |
-| `vitals` | yes | 93.7% | 0 | |
-| `webhook` | yes | 94.1% | 0 | |
-| `worktree` | yes | 87.8% | 0 | |
+| `vitals` | yes | 99.3% | 0 | |
+| `webhook` | yes | 99.2% | 0 | |
+| `worktree` | yes | 89.7% | 0 | |
 
 ## Code that no single command owns
 
 | Area | Meets the bar | Lines tested | Sonar findings |
 | --- | --- | --- | --- |
 | `src/adapters` | yes | 100% | 0 |
-| `src/adapters/a2a` | yes | 95.6% | 0 |
-| `src/adapters/agent` | yes | 92.8% | 0 |
+| `src/adapters/a2a` | yes | 97.3% | 0 |
+| `src/adapters/agent` | yes | 94.3% | 0 |
 | `src/adapters/bench` | yes | 88.6% | 0 |
-| `src/adapters/delivery` | yes | 81.3% | 0 |
-| `src/adapters/durability` | yes | 88.2% | 0 |
-| `src/adapters/env` | yes | 93.9% | 0 |
-| `src/adapters/git` | yes | 87.4% | 0 |
-| `src/adapters/github` | yes | 87.5% | 0 |
-| `src/adapters/integrations` | yes | 88.7% | 0 |
-| `src/adapters/learning` | yes | 95.3% | 0 |
-| `src/adapters/observability` | yes | 89.7% | 0 |
-| `src/adapters/orchestration` | yes | 91.5% | 0 |
-| `src/adapters/platform` | yes | 95.7% | 0 |
-| `src/adapters/process` | yes | 94.9% | 0 |
+| `src/adapters/delivery` | yes | 85.6% | 0 |
+| `src/adapters/durability` | yes | 91.7% | 0 |
+| `src/adapters/env` | yes | 94.1% | 0 |
+| `src/adapters/git` | yes | 94% | 0 |
+| `src/adapters/github` | yes | 92.8% | 0 |
+| `src/adapters/integrations` | yes | 82.3% | 0 |
+| `src/adapters/learning` | yes | 100% | 0 |
+| `src/adapters/observability` | yes | 93.4% | 0 |
+| `src/adapters/orchestration` | yes | 91.9% | 0 |
+| `src/adapters/platform` | yes | 88.1% | 0 |
+| `src/adapters/process` | yes | 95.2% | 0 |
 | `src/adapters/proof` | yes | 87% | 0 |
-| `src/adapters/quality` | yes | 89.2% | 0 |
-| `src/adapters/state` | yes | 82.4% | 0 |
+| `src/adapters/quality` | yes | 85.6% | 0 |
+| `src/adapters/state` | yes | 86.3% | 0 |
 | `src/cli` | yes | 100% | 0 |
-| `src/cli.ts` | no | 77.7% | 0 |
+| `src/cli.ts` | yes | 82.1% | 0 |
 | `src/cli/commands` | yes | 100% | 0 |
-| `src/contexts/delivery` | yes | 97.2% | 0 |
+| `src/contexts/delivery` | yes | 98.8% | 0 |
 | `src/contexts/governance` | yes | 100% | 0 |
 | `src/contexts/integrations` | yes | 100% | 0 |
-| `src/contexts/intelligence` | yes | 94.7% | 0 |
-| `src/contexts/learning` | yes | 90.8% | 0 |
+| `src/contexts/intelligence` | yes | 96.3% | 0 |
+| `src/contexts/learning` | yes | 100% | 0 |
 | `src/contexts/observability` | yes | 100% | 0 |
-| `src/contexts/orchestration` | yes | 96.9% | 0 |
-| `src/contexts/planning` | yes | 94.9% | 0 |
+| `src/contexts/orchestration` | yes | 100% | 0 |
+| `src/contexts/planning` | yes | 100% | 0 |
 | `src/contexts/platform` | yes | 100% | 0 |
-| `src/contexts/quality` | yes | 91.9% | 0 |
+| `src/contexts/quality` | yes | 94.5% | 0 |
 | `src/contexts/teams` | yes | 100% | 0 |
-| `src/main.ts` | yes | 88.1% | 0 |
+| `src/main.ts` | yes | 86.8% | 0 |
 | `src/shared/kernel` | yes | 100% | 0 |
-| `src/shutdown.ts` | yes | 96.4% | 0 |
+| `src/shutdown.ts` | yes | 95.6% | 0 |

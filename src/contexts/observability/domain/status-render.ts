@@ -235,7 +235,7 @@ function renderOptionalSections(data: HumanStatusData): string[] {
     const mb = (db.size_bytes / 1048576).toFixed(1);
     lines.push(
       "",
-      "  DATABASE  ~/.shipwright/shipwright.db",
+      "  DATABASE  ~/.shipwright/durability.db",
       RULE,
       `  ● SQLite  v${db.schema_version} WAL=${db.wal_mode} ${mb}MB`,
       `    events:${db.events}  runs:${db.runs}  costs:${db.costs}`,

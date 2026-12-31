@@ -463,9 +463,9 @@ Passing tests don't show that the app works. `shipwright proof run` starts the a
     and monitoring. Each stage has configurable quality gates.
   </Card>
   <Card title="Predictive Risk" icon="warning">
-    Risk isn't just path-based classification. `shipwright predict risk` scores
-    what a wrong change would cost, from the words of the issue: database
-    schemas, sign-in, secrets, rewrites, and work that runs at the same time.
+    `shipwright predict risk` gives the odds that the next run ships, counted
+    from what earlier runs of the same size and try did in your repository,
+    with how sure that is. Before ten runs have ended it says that it does not know.
   </Card>
   <Card title="Self-Healing Builds" icon="setting">
     When tests fail, the pipeline re-enters the build loop with error context.
@@ -1183,6 +1183,7 @@ Under **Notifications**, add the URL of a webhook and choose what it hears. It a
 | Event | When |
 | --- | --- |
 | `pipeline.completed`, `pipeline.failed` | A run ended |
+| `pipeline.stopped` | GitHub cancelled the run or its time was up |
 | `pipeline.waiting` | A run stopped and needs your answer |
 | `stage.failed` | A stage failed; the run may still repair it (only with **All**) |
 | `alert` | Something needs a look: a stage that has not moved for 30 minutes, a budget above 80%, a long queue, more than 3 failures in an hour. Each is told once until it is over |
@@ -1773,8 +1774,9 @@ What Shipwright learns, it learns from every run by itself. There is nothing to 
 
 - **[Compute router](#adaptive-compute-router)**: sizes an issue and picks the team, the model and the effort
 - **[Repository world model](#repository-world-model)**: tells agents which files an issue is most likely about
-- **[Self-optimize](#self-optimization)**: learns from finished runs which template works best
-- **[Predictive analytics](#predictive-analytics)**: risk of a change, and stages that take longer than usual
+- **[Self-optimize](#self-optimization)**: learns from finished runs which template works best, and tries a cheaper model on every second run
+- **[Predictive analytics](#predictive-analytics)**: the odds that a run ships, and stages that take longer than usual
+- **[What to fix first](#what-to-fix-first)**: what stops your runs, by what it will cost next
 
 ## Adaptive Compute Router
 
@@ -1871,7 +1873,7 @@ With `auto_template`, the daemon chooses the template for an issue from the last
 | -------------------------------------------------------------------- | ---------------------------------------------------------- |
 | The red team broke a change in one of the last 10 runs               | Uses `enterprise`                                          |
 | The last 10 runs score under 60 (at least 5 runs)                    | Uses `full`                                                |
-| Another template shipped more often than yours (at least 3 runs each) | Uses that one                                              |
+| Another template shipped more often than yours, with 95% certainty   | Uses that one                                              |
 | Several issues met the same failure in the last 30 days              | Its patrol reports the failure, from 3 issues on by default |
 
 A run that ships at once scores 100, one that had to repair itself 50, and a failed one 0. The `template_map` always goes first.
@@ -1879,11 +1881,29 @@ A run that ships at once scores 100, one that had to repair itself 50, and a fai
 ### Looking at It Yourself
 
 ```bash
-shipwright optimize report   # template success rates of your runs
-shipwright optimize tune     # the same, also saved to ~/.shipwright/optimization/
+shipwright optimize report
 ```
 
-`shipwright optimize analyze-outcome <state-file>` adds a run that is not in the history, such as one from another machine.
+This compares the templates, teams and models that your runs had, and says how sure each difference is:
+
+```text
+team
+  builder-evaluator (usual): 25 of 27 runs shipped, 19 min, $3.09 for each
+  planner-builder-evaluator: 12 of 18 runs shipped, 40 min, $7.48 for each; ships less: -26 points (95% interval -49 to -3)
+```
+
+Runs did not get their settings by chance: bigger issues get bigger teams. So a difference is a reason to try something, not a proof.
+
+### Prove a Cheaper Model With a Trial
+
+```bash
+shipwright optimize propose           # the cheaper model that is most worth trying
+shipwright optimize propose --write   # writes .shipwright/trial.json
+```
+
+Commit that file and every second run uses the other model for that one stage. `shipwright optimize trial` says how it stands. There is no verdict before both sides have all their runs, 20 or more each, because an early look finds what it hopes for. Then it says **adopt**, **drop** or **keep**. Nothing changes until you change the template. Reviews and tests are never on trial. A run with `--model` takes no part.
+
+Design: [ADR-0103](https://github.com/sethdford/shipwright/blob/main/docs/adr/0103-commands-judge-by-past-runs.md).
 
 ### Model Routing
 
@@ -1898,31 +1918,42 @@ After each iteration of the build loop, Shipwright writes down how the agent use
 - **Cached input**: how much of the input the model had read before, which costs a tenth. `shipwright dora ai` shows the share.
 
 ```bash
-shipwright optimize tune  # Includes context efficiency analysis
+shipwright optimize context-efficiency
 ```
 
 Context efficiency events are also visible in the dashboard via the `/api/context-efficiency` endpoint.
 
 ## Predictive Analytics
 
-`shipwright predict` scores how costly a wrong change would be, and finds durations that are out of line.
+`shipwright predict` and `shipwright vitals` count what earlier runs of your repository did. They say how many runs an answer rests on, and give none before ten have ended.
 
-### Pre-Pipeline Risk Assessment
+### The Odds of the Next Run
 
 ```bash
-shipwright predict risk "Rewrite auth token storage, with a database migration"
-shipwright predict risk --issue 42
+shipwright predict risk --issue 42 --size standard
 ```
-
-Returns:
 
 ```json
 {
-  "risk_score": 90,
-  "level": "critical",
-  "factors": ["database-schema", "security-sensitive", "high-complexity"]
+  "risk_score": 16,
+  "level": "low",
+  "chance_to_ship": 84,
+  "interval": [62, 96],
+  "reasons": ["15 of the last 20 runs shipped", "13 of the 15 first tries like this one shipped"],
+  "usual_seconds": 1108,
+  "usual_cost_usd": 2.86
 }
 ```
+
+`--size` is `fast`, `standard` or `full`, as the triage says it. `impact` in the answer is another question: what a wrong change could cost, from the words of the issue. On GitHub a run whose level is `high` or `critical` gets the `autonomous` template and five more tries.
+
+### A Run at Work
+
+```bash
+shipwright vitals --issue 42
+```
+
+This looks at the earlier runs that were in the same stage for as long, and says how many of them shipped, what the stage usually takes, and what is left. `abort` means that going on costs more time for each run that ships than starting again. It is advice: nothing stops a run because of it.
 
 ### Slow Stages
 
@@ -1938,7 +1969,7 @@ It needs 5 earlier runs of the stage, and says nothing about a stage of under a 
 shipwright predict anomaly build 900
 ```
 
-Returns `normal`, `warning` (over twice the usual time) or `critical` (over three times). `shipwright predict baseline` keeps a baseline of your own for a metric.
+Returns `normal`, `warning` (over twice the usual time), `critical` (over three times), or `unknown` when too few runs had the stage. `shipwright predict baseline` keeps a baseline of your own for a metric.
 
 ### Failures That Come Back
 
@@ -1947,6 +1978,14 @@ shipwright predict prevent test
 ```
 
 Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
+
+## What to Fix First
+
+```bash
+shipwright retro actions
+```
+
+Lists what stopped your runs in the last 14 days (`--days` for more), by the time it will probably cost in the next 20 runs: how often it happened, how long those runs took, and how many runs have ended well since. Each cause comes with a next step. One that stayed away for longer than luck allows is listed as probably gone.
 
 ## Work From Your Strategy
 
@@ -1969,15 +2008,15 @@ The older adversarial review and developer simulation modules were retired with 
 ### Self-Optimize
 
 ```bash
-shipwright optimize analyze-outcome <state-file> # Record pipeline outcome
-shipwright optimize tune                        # Run full optimization
-shipwright optimize report                      # Show 7-day report
+shipwright optimize report                      # Compare the settings of past runs
+shipwright optimize propose [<stage> <model>]   # A trial of a cheaper model
+shipwright optimize trial                       # How the trial stands
 ```
 
 ### Predict
 
 ```bash
-shipwright predict risk <issue_json>                 # Pre-pipeline risk assessment
+shipwright predict risk --issue <n> [--size <size>]  # The odds that the next run ships
 shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 ```
 
@@ -1989,7 +2028,7 @@ shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 shipwright optimize report
 ```
 
-Shows how many of your runs succeeded, how often each template did, and how the agents used their context.
+Shows how many of your runs succeeded, how each setting did, and where the time and the money went.
 
 ## Troubleshooting
 
@@ -4525,29 +4564,31 @@ The intelligence layer provides AI-powered analysis and optimization. All intell
 
 ### `shipwright optimize`
 
-Self-optimization and learning system. Analyzes outcomes, tunes template weights, and evolves routing decisions.
+Compares the settings that earlier runs had, says where their time and money went, and proves one change at a time with a trial. It never changes a setting by itself.
 
-| Subcommand                            | Description                             |
-| ------------------------------------- | --------------------------------------- |
-| `shipwright optimize analyze-outcome` | Analyze completed pipeline outcome      |
-| `shipwright optimize tune`            | Full outcome analysis and model tuning  |
-| `shipwright optimize report`          | Show optimization learnings and metrics |
+| Subcommand | Description |
+| --- | --- |
+| `shipwright optimize report` | Settings compared, with how sure each difference is, and one thing to try next |
+| `shipwright optimize tune` | The same, also saved to `~/.shipwright/optimization/last-report.txt` |
+| `shipwright optimize propose [<stage> <model>]` | A trial of a cheaper model. `--write` puts it into `.shipwright/trial.json`; it starts when you commit that file |
+| `shipwright optimize trial` | How the trial stands. No verdict before both sides have all their runs |
+| `shipwright optimize quality-index` | How many of the last 10 runs shipped |
+| `shipwright optimize context-efficiency` | How full the model's context gets |
 
 **Examples:**
 
 ```bash
-shipwright optimize analyze-outcome .claude/pipeline-state.md
-shipwright optimize tune
 shipwright optimize report
+shipwright optimize propose build sonnet --write
 ```
 
 ### `shipwright predict`
 
-Predictive analytics for risk assessment, anomaly detection, and proactive codebase patrol.
+What earlier runs say about the next one. Everything is counted from the runs of your repository; nothing asks a model.
 
 | Subcommand                    | Description                                |
 | ----------------------------- | ------------------------------------------ |
-| `shipwright predict risk`     | Pre-pipeline risk assessment               |
+| `shipwright predict risk`     | The odds that the next run ships           |
 | `shipwright predict anomaly`  | Compare a stage with its usual time        |
 | `shipwright predict baseline` | Keep a baseline of your own for a metric   |
 | `shipwright predict prevent`  | Failures of a stage that issues met again  |
@@ -4555,7 +4596,7 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 **Examples:**
 
 ```bash
-shipwright predict risk "Rewrite the payment flow"
+shipwright predict risk --issue 42 --size standard
 shipwright predict anomaly build 900
 ```
 
@@ -4675,7 +4716,7 @@ All **71 CLI commands** are written in TypeScript (`src/cli/commands/`). For the
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright mutate [--base REF] [--min-score N]` | Diff-scoped mutation testing gate enriching `ProofReceipt` | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright model-route [--stage S] [--author-provider P] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and the reviewer it would pick from another company | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright model-route [--stage S] [--author-provider P] [--json]` | The model for a stage (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama): the default, unless earlier runs prove another one, and the reviewer it would pick from another company | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (38 catalog entries, each with its side-effect class) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`) with 8 MCP tools, each listed in `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
@@ -4703,7 +4744,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `cost` | Token usage, daily budget enforcement, cost efficiency, and model pricing |
 | `daemon` | Autonomous issue-watching pipeline daemon backed by durable WorkQueue &amp; RunJournal |
 | `dashboard` | Launch, build, stop, or inspect the Shipwright live web dashboard |
-| `db` | SQLite persistence layer administration — init, migrate, status, query, backup |
+| `db` | The database that runs write to: what is in it and wrong with it, copies, cleanup |
 | `decompose` | Issue complexity analysis and DAG wave scheduling |
 | `demo` | Twelve live checks of Shipwright itself, without an API key |
 | `docs` | Synchronize and check AUTO-generated markdown documentation sections |
@@ -4727,14 +4768,14 @@ Every command, generated from the code. The [generated reference](https://github
 | `loop` | Continuous autonomous Claude Code agent loop until goal &amp; tests pass |
 | `mcp-server` | Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP |
 | `memory` | Persistent repo &amp; cross-repo learning, patterns, ExpGraph (v9.0), and stage injection |
-| `model-route` | ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer |
+| `model-route` | The model for a stage, by what earlier runs shipped and cost with it; also cascades, AlphaEvolve and a reviewer of another family |
 | `mutate` | Run diff-scoped mutation testing to verify test suites catch injected bugs |
-| `optimize` | Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization |
+| `optimize` | What earlier runs say about the settings, one trial at a time to prove it, and workflow crystallization |
 | `pause` | Kill switch: pause dispatch on this machine |
 | `paused` | Exit 0 when dispatch is paused (flag or label), 1 when not |
 | `pipeline` | Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR) |
 | `pr` | Autonomous PR lifecycle management (review, merge, cleanup, status, patrol) |
-| `predict` | Predictive risk scoring, anomaly detection and EMA baselines |
+| `predict` | The odds of the next run, slow stages and failures that come back, from earlier runs |
 | `prep` | Run a repository's own commands in a clean copy and write agent files from what worked |
 | `proof` | Run the changed app or live behavioral browser/HTTP probe as signed PR proof |
 | `prove` | Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel &amp; LRAT) |
@@ -4757,7 +4798,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `tournament` | Build stage tournament: parallel attempts, cross-tests, rubric and a blind judge |
 | `trust` | Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy |
 | `upgrade` | Detect and apply Shipwright updates from a repository checkout |
-| `vitals` | How healthy a pipeline run is, from its stages, build rounds and budget |
+| `vitals` | How likely a pipeline run is to ship, judged by earlier runs that were in the same place |
 | `webhook` | GitHub's webhooks: wake the daemon at once when there may be new work |
 | `worktree` | Git worktree management for multi-agent isolation |
 
@@ -6373,10 +6414,10 @@ shipwright dashboard <start|stop|status|build|feed|help>
 
 ## `db`
 
-SQLite persistence layer administration — init, migrate, status, query, backup
+The database that runs write to: what is in it and wrong with it, copies, cleanup
 
 ```text
-shipwright db <init|migrate|status|query|export|import|cleanup|health|help>
+shipwright db <init|migrate|status|query|export|import|cleanup|health|help> [--yes]
 ```
 
 ## `decompose`
@@ -6842,7 +6883,7 @@ Also accepts: `--demo`, `--file <path>`, `--json`
 
 ## `model-route`
 
-ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer
+The model for a stage, by what earlier runs shipped and cost with it; also cascades, AlphaEvolve and a reviewer of another family
 
 ```text
 shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
@@ -6860,15 +6901,15 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `optimize`
 
-Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization
+What earlier runs say about the settings, one trial at a time to prove it, and workflow crystallization
 
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|context-efficiency|crystallize|help>
+shipwright optimize <report|tune|propose|trial|quality-index|context-efficiency|crystallize|help>
 ```
 
-Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
+Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`, `--runs <n>`, `--write`
 
 ## `pause`
 
@@ -6932,7 +6973,7 @@ shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
 
 ## `predict`
 
-Predictive risk scoring, anomaly detection and EMA baselines
+The odds of the next run, slow stages and failures that come back, from earlier runs
 
 ```text
 shipwright predict <risk|anomaly|baseline|prevent|help>
@@ -7056,7 +7097,7 @@ Autonomous sprint retrospective analysis, history, and improvement actions
 shipwright retro <summary|actions|history|runs|generate|help> [options]
 ```
 
-Also accepts: `--version`
+Also accepts: `--version`, `--days <n>`
 
 ## `review-rerun`
 
@@ -7251,7 +7292,7 @@ shipwright upgrade [--repo-path <dir>] [--apply]
 
 ## `vitals`
 
-How healthy a pipeline run is, from its stages, build rounds and budget
+How likely a pipeline run is to ship, judged by earlier runs that were in the same place
 
 ```text
 USAGE
@@ -7262,17 +7303,19 @@ OPTIONS
   --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
   --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
   --json                Output raw JSON instead of dashboard
-  --score               Output only the health score (0-100)
+  --score               Output only the score: 0-100, or "unknown" or "ended"
   --verdict             Output only the verdict
   --budget              Output only budget trajectory (ok/warn/stop)
   --help                Show this help
 
-SIGNALS
-  Read from the run history: every finished stage and every tested round of the build loop.
-  Momentum       (35%)  Stage advancement, build rounds, diff growth
-  Convergence    (30%)  Whether what failed before works now
-  Budget         (20%)  Remaining budget vs burn rate
-  Error Maturity (15%)  Unique errors vs total errors
+HOW IT JUDGES
+  The score is the chance that this run ships. It counts what became of the last 20 runs of this
+  repository that had been in the same stage for as long. Below 10 ended runs it is "unknown".
+  continue   as likely to ship as usual
+  warn       less likely, or slower in this stage than nine in ten runs that shipped
+  intervene  less than half as likely as a new run
+  abort      and going on costs more time for each run that ships than starting again
+  It is advice: nothing stops a run because of it.
 ```
 
 ## `webhook`

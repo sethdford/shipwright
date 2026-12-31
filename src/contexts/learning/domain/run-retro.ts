@@ -4,6 +4,7 @@
  * them (application/retro-file.ts, ADR-0055).
  */
 import { fnv1a } from "../../../shared/kernel/fnv";
+import { STOPPED, verdictOnRun } from "../../../shared/kernel/past-runs";
 import { normalizeErrorLine } from "./fingerprint";
 
 /** The fields of a `pipeline.completed` event that the retro reads. */
@@ -20,7 +21,11 @@ export interface RetroRunEvent {
   readonly outcome?: string;
   readonly failed_stage?: string;
   readonly reason?: string;
+  readonly duration_s?: number;
+  readonly cost_usd?: number;
 }
+
+export const NO_REASON = "no reason recorded";
 
 export interface RetroRunRef {
   readonly runId: string;
@@ -28,6 +33,8 @@ export interface RetroRunRef {
   readonly prUrl?: string;
   readonly ghRunId?: string;
   readonly mainSha?: string;
+  readonly seconds?: number;
+  readonly costUsd?: number;
 }
 
 export interface RetroCause {
@@ -42,15 +49,6 @@ export interface RetroCause {
   /** When the newest of the runs stopped. */
   readonly lastEpoch: number;
 }
-
-/** Outcomes that are not a problem to fix: the run shipped, or it waits for a person on purpose. */
-const NOT_A_PROBLEM = new Set(["merged", "waiting_for_person", "finished_without_merge"]);
-
-/** Somebody closed the issue: the run stopped because it was told to. */
-const CLOSED_ISSUE = /^issue #\d+ is closed\b/;
-
-/** The build found the goal already met: an answer for a person, not a fault (ADR-0094). */
-const ALREADY_DONE = /^(?:build: )?already done: /;
 
 /**
  * The line of a run's reason that says what went wrong. Tool output often opens with noise
@@ -71,14 +69,8 @@ export function telling(reason: string, stage: string): string {
 const retroKey = (stage: string, reason: string) => `${stage}: ${normalizeErrorLine(reason)}`;
 
 /** False for a run that shipped, waits on purpose, or stopped nowhere (its PR is open, no merge stage). */
-function stoppedByFault(e: RetroRunEvent): boolean {
-  const outcome = e.outcome ?? "failed";
-  if (NOT_A_PROBLEM.has(outcome)) return false;
-  if (outcome === "pr_open" && !e.failed_stage) return false;
-  const reason = e.reason ?? "";
-  if (e.failed_stage === "build" && ALREADY_DONE.test(reason)) return false;
-  return !(e.failed_stage === "intake" && CLOSED_ISSUE.test(reason));
-}
+export const stoppedByFault = (e: RetroRunEvent): boolean =>
+  verdictOnRun({ ...e, outcome: e.outcome ?? "failed" }) === "failed";
 
 const runRef = (e: RetroRunEvent): RetroRunRef => ({
   runId: e.run_id ?? "?",
@@ -86,22 +78,37 @@ const runRef = (e: RetroRunEvent): RetroRunRef => ({
   prUrl: e.pr_url,
   ghRunId: e.gh_run_id,
   mainSha: e.main_sha,
+  seconds: e.duration_s,
+  costUsd: e.cost_usd,
 });
 
+/**
+ * `withStopped` adds the runs that were cancelled or timed out on GitHub. Nobody knows what those were
+ * doing, so they are something for a person to look at and never an issue.
+ */
 export function findRetroCauses(
   events: readonly RetroRunEvent[],
   sinceEpoch: number,
+  withStopped = false,
 ): RetroCause[] {
   const byKey = new Map<string, RetroCause>();
   for (const e of events) {
     const at = e.ts_epoch ?? 0;
-    if (e.type !== "pipeline.completed" || at < sinceEpoch || !stoppedByFault(e)) continue;
-    const outcome = e.outcome ?? "failed";
+    const cut = withStopped && e.type === STOPPED;
+    if ((e.type !== "pipeline.completed" && !cut) || at < sinceEpoch || !stoppedByFault(e))
+      continue;
+    const outcome = cut ? "stopped" : (e.outcome ?? "failed");
     const stage = e.failed_stage || "unknown";
-    const reason = telling(e.reason || "no reason recorded", stage);
+    const reason = telling(e.reason || NO_REASON, stage);
     const key = retroKey(stage, reason);
     const seen = byKey.get(key);
-    const first = { id: fnv1a(key), stage, reason, outcome, fixable: outcome !== "infra_blocked" };
+    const first = {
+      id: fnv1a(key),
+      stage,
+      reason,
+      outcome,
+      fixable: !cut && outcome !== "infra_blocked",
+    };
     byKey.set(key, {
       ...(seen ?? first),
       runs: [...(seen?.runs ?? []), runRef(e)],

@@ -1,0 +1,3 @@
+- `predict risk`, `vitals`, `model-route`, `optimize` and `retro actions` judge by what earlier runs of the repository did, with how sure they are, and say so when they know too little. They counted words or used made-up weights before. `VITALS_WEIGHT_*` and `optimize analyze-outcome` are gone (ADR-0103).
+- `shipwright db` and `shipwright doctor` look after the database that runs write to, `~/.shipwright/durability.db` or the shared Postgres. They find damage, runs that fell silent and GitHub writes that nobody confirmed. `db cleanup` shows what it would delete until you add `--yes`, and never deletes how a run went.
+- The daemon changes the template of an issue only when another one shipped more often with 95% certainty, not after three runs.

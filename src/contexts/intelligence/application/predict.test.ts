@@ -1,27 +1,26 @@
 import { expect, test } from "bun:test";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { RunEvent } from "../../../shared/kernel/run-history";
+import { endedRun, manyRuns } from "../../../testing/past-runs";
 import { runPredict } from "./predict";
 
 const at = new Date().toISOString();
 const history: readonly RunEvent[] = [
-  ...[90, 100, 100, 110, 400].map((duration_s) => ({
-    ...{ type: "stage.completed", stage: "build", ts: at, ts_epoch: 0, duration_s },
-  })),
+  ...[90, 100, 100, 110, 400].map((s, i) => endedRun(9 - i, true, {}, [["build", s / 60]])),
   ...["a", "b"].map((runId) => ({
     ...{ type: "learning.run-lesson", kind: "failure", ts: at, ts_epoch: 0, at, runId },
     ...{ signature: "s", stage: "test", symptom: "adds | expected 3" },
   })),
 ];
 
-async function say(args: string[], baselines: string | null = null) {
+async function say(args: string[], baselines: string | null = null, events = history) {
   const lines: string[] = [];
   const ws = {
     ...{ home: "/h", cwd: "/r", env: {} },
     readText: async () => baselines,
     writeText: async () => {},
     appendText: async () => {},
-    runEvents: async () => history,
+    runEvents: async () => events,
   } as unknown as WorkspaceStore;
   await runPredict(args, ws, { out: (l) => lines.push(l), err: (l) => lines.push(l) });
   return lines.join("\n");
@@ -32,7 +31,7 @@ test("a stage is compared with what it usually took, unless a person keeps a bas
     ...{ status: "warning", baseline: 100 },
   });
   expect(JSON.parse(await say(["anomaly", "plan", "250"]))).toMatchObject({
-    ...{ status: "normal", baseline: 0 },
+    ...{ status: "unknown", baseline: null },
   });
   expect(JSON.parse(await say(["anomaly", "build", "250"], '{"build":50}'))).toMatchObject({
     ...{ status: "critical", baseline: 50 },
@@ -61,4 +60,19 @@ test("a typed usual time wins over a stored baseline, and exactly twice it is no
   expect(JSON.parse(await say(["anomaly", "build", "10", "5"], '{"build":50}'))).toEqual({
     ...{ status: "normal", ratio: 2, value: 10, baseline: 5 },
   });
+});
+
+test("risk gives odds from earlier runs, and none before ten have ended", async () => {
+  const few = JSON.parse(await say(["risk", "Fix a typo"]));
+  expect(few).toMatchObject({ level: "unknown", risk_score: null });
+  // Small issues ship, big ones do not.
+  const runs = manyRuns(20, (i, ago) =>
+    endedRun(ago, i % 2 === 0, { size: i % 2 === 0 ? "fast" : "full" }, [["build", 10, 2]]),
+  );
+  const small = JSON.parse(await say(["risk", "Fix a typo", "--size", "fast"], null, runs));
+  const big = JSON.parse(await say(["risk", "--size", "full", "Fix a typo", "--json"], null, runs));
+  expect(small).toMatchObject({ level: "low", usual_seconds: 600, usual_cost_usd: 2 });
+  expect(big.level).toBe("critical");
+  expect(small.chance_to_ship).toBeGreaterThan(80);
+  expect(await say(["risk", "Fix a typo", "--size", "huge"])).toContain("--size takes fast");
 });

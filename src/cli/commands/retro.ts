@@ -22,7 +22,7 @@ export const retroCommand: Command = {
   aliases: [],
   summary: "Autonomous sprint retrospective analysis, history, and improvement actions",
   usage: "shipwright retro <summary|actions|history|runs|generate|help> [options]",
-  moreFlags: ["--version"],
+  moreFlags: ["--version", "--days <n>"],
   async run(args, ctx) {
     const io = {
       out: (line: string) => ctx.io.out(`${line}\n`),
