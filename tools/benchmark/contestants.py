@@ -1,20 +1,25 @@
-"""The two contestants in Harbor, the tool that runs the public SWE-rebench tasks.
+"""The contestants in Harbor, the tool that runs the public SWE-rebench tasks.
 
 Harbor agents are Python classes, so this is the one Python file here. `Shipwright` only installs the
 bundle (`bundle.ts`), starts `run-task.sh` in the task's container and reads back what that wrote.
-`PlainClaude` is Harbor's own Claude Code agent with the settings that docs/benchmark/public.md states.
+`PlainClaude` is Harbor's own Claude Code agent with the settings that docs/benchmark/public.md states, and
+`PlainPi` is Harbor's own agent for Pi, a small harness of another maker, for a comparison of harnesses.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import override
 
 from harbor.agents.installed.base import (
+    ApiError,
     ApiUsageLimitError,
     BaseInstalledAgent,
     with_prompt_template,
 )
 from harbor.agents.installed.claude_code import ClaudeCode
+from harbor.agents.installed.node_install import nvm_node_install_snippet
+from harbor.agents.installed.pi import Pi
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
@@ -91,6 +96,65 @@ class PlainClaude(ClaudeCode):
             await super().run(instruction, environment, context)
         finally:
             await self.exec_as_agent(environment, command=KEEP_CHANGE)
+
+
+def last_model_error(log: str) -> str:
+    """What the model's side said when Pi's last question to it failed, or "". Pi itself then ends as if all were well."""
+    said = ""
+    for line in log.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("type") != "message_end":
+            continue
+        message = event.get("message") or {}
+        if message.get("role") == "assistant":
+            failed = message.get("stopReason") == "error"
+            said = (message.get("errorMessage") or "no reason given") if failed else ""
+    return said
+
+
+class PlainPi(Pi):
+    """Pi by itself, with the four tools it starts with: read, write, edit and bash. It has no permission rules.
+
+    It signs in with ANTHROPIC_API_KEY only: a subscription's token is for Claude Code.
+    """
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "plain-pi"
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        # As in Harbor's own agent, but some images set XDG_CONFIG_HOME: nvm then lands where Harbor does not look.
+        await self.ensure_system_dependencies(environment, ("curl",))
+        node = f"unset XDG_CONFIG_HOME; {nvm_node_install_snippet()}"
+        package = f"@earendil-works/pi-coding-agent@{self._version}"
+        await self.exec_as_agent(
+            environment, command=f"{node} && npm install -g --ignore-scripts {package} && pi --version"
+        )
+        await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+        await self.exec_as_agent(environment, command="git rev-parse HEAD >/tmp/bench-base")
+        await self.exec_as_root(environment, command=KEEP_ADDRESSES)
+
+    @override
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            await self.exec_as_agent(environment, command=KEEP_CHANGE)
+        await environment.download_dir("/logs/agent", self.logs_dir)
+        log = self.logs_dir / self._OUTPUT_FILENAME
+        why = last_model_error(log.read_text() if log.exists() else "")
+        if re.search(r"^(401|403|429)\b|credit balance|usage limit", why):
+            raise ApiUsageLimitError(f"the model account stopped the run: {why[:300]}")
+        # A 400 is Pi's own bad question, so it counts against Pi.
+        if why and not why.startswith("400"):
+            raise ApiError(f"the model did not answer: {why[:300]}")
 
 
 class Shipwright(BaseInstalledAgent):

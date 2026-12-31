@@ -99,7 +99,11 @@ They play the `learning` set: 50 tasks of July, drawn at random from the 101 tha
 | `shipwright-thin-locked` | the same as thin, with acceptance tests that are written and locked first |
 | `shipwright-thin-attack` | the same as thin, and an agent that tries to break the change with tests that are then run |
 
-An arm always hands in its change, as plain Claude Code does, also when its run failed. It says separately whether it
+Another arm has nothing of Shipwright in it. `plain-pi` is [Pi](https://github.com/badlogic/pi-mono) 1.12.0, a small harness of another
+maker, with the same model, effort, machine and closed network as plain Claude Code. It answers whether Shipwright stands on the right harness.
+Pi has no permission rules: it may run every command in its container. It signs in only with an API key, in `BENCH_PI_API_KEY`.
+
+An arm of Shipwright always hands in its change, as plain Claude Code does, also when its run failed. It says separately whether it
 vouches for the change, and the report shows how often that word was right. Everything else is as above.
 
 ```bash
@@ -138,4 +142,5 @@ bun tools/benchmark/report.ts ~/bench/jobs
 
 `bun tools/benchmark/rehearse.ts <bundle> <task>…` plays whole tasks for free: a scripted model hands in the
 known fix, so it shows whether a contestant gets through the container, the closed network and the grader. It says nothing
-about how many issues Shipwright solves.
+about how many issues Shipwright solves. It also prints how much each contestant sent to the model, which shows the size of a harness's own rules
+and tools. Compare that only between the plain ones: they get the same scripted answers.
