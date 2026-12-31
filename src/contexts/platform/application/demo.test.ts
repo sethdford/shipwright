@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { NATIVE_BUILD_MS } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { memoryKeyring } from "../../../testing/memory-keyring";
 import { DEMO_HELP_TEXT } from "../domain/demo";
@@ -137,5 +138,30 @@ describe("runDemo", () => {
     expect(parsed.totalCount).toBe(12);
     // The help lists every stage, and the docs take their count from it (tools/docs/facts.ts).
     expect(DEMO_HELP_TEXT.match(/^ *\d+\. /gm)).toHaveLength(12);
+  });
+
+  it("gives a stage that may build a Rust program more time than the build", async () => {
+    const ws = createDemoMockWorkspace();
+    const limits = new Map<string, number>();
+    const run: WorkspaceStore["run"] = (argv, opts) => {
+      limits.set(argv[3] ?? "", opts?.timeoutMs ?? 0);
+      return ws.run(argv, opts);
+    };
+    await runDemo(["--json"], { ...ws, run }, { out: () => {}, err: () => {} });
+    for (const command of ["dual-kernel", "binary", "tcb"]) {
+      expect(limits.get(command)).toBeGreaterThan(NATIVE_BUILD_MS);
+    }
+  });
+
+  it("says that a stage was stopped, instead of showing counts that nobody made", async () => {
+    const ws = createDemoMockWorkspace();
+    const run: WorkspaceStore["run"] = async (argv, opts) =>
+      argv[3] === "dual-kernel"
+        ? { exitCode: 143, stdout: "", stderr: "", timedOut: true }
+        : ws.run(argv, opts);
+    const out: string[] = [];
+    const code = await runDemo([], { ...ws, run }, { out: (t) => out.push(t), err: () => {} });
+    expect(code).toBe(1);
+    expect(out.join("\n")).toContain("stopped: it took too long");
   });
 });
