@@ -1,6 +1,7 @@
 import {
   defaultWorktreeBranch,
   isSafeWorktreePath,
+  leavesWorktreeDir,
   renderWorktreeList,
   renderWorktreeStatus,
   type WorktreeAction,
@@ -30,6 +31,9 @@ async function createOne(
 ): Promise<WorktreeOutput> {
   const branch = customBranch ?? defaultWorktreeBranch(name);
   const dir = worktreeDirOf(repoRoot);
+  if (leavesWorktreeDir(dir, name)) {
+    return out([], [`✗ Worktree name '${name}' leads out of ${dir}. Nothing was created.`], 1);
+  }
   const target = `${dir}/${name}`;
   if (await port.dirExists(target)) {
     return out([`⚠ Worktree '${name}' already exists at ${target}`]);

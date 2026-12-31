@@ -3,6 +3,7 @@ import {
   defaultWorktreeBranch,
   formatAheadBehind,
   isSafeWorktreePath,
+  leavesWorktreeDir,
   parseWorktreeArgs,
   renderWorktreeList,
   renderWorktreeStatus,
@@ -18,6 +19,19 @@ describe("worktree domain", () => {
     expect(isSafeWorktreePath("/repo/.worktrees", "/repo/.worktrees")).toBe(false);
     expect(isSafeWorktreePath("/repo/.worktrees", "/repo/.worktrees/../etc")).toBe(false);
     expect(isSafeWorktreePath("/repo/.worktrees", "/other/agent-1")).toBe(false);
+  });
+
+  test.each([
+    ["agent-1", false],
+    ["v1..2", false],
+    ["a/../b", false],
+    ["/abs", false],
+    ["..", true],
+    ["../../esc", true],
+    ["a/../../up", true],
+    ["../.worktrees-x", true],
+  ])("leavesWorktreeDir(%s) is %p", (name, leaves) => {
+    expect(leavesWorktreeDir("/repo/.worktrees", name)).toBe(leaves);
   });
 
   test("parseWorktreeArgs handles all commands and errors", () => {
