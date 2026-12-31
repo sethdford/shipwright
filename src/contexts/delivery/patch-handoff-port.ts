@@ -22,7 +22,7 @@ export interface PatchHandoffPort {
     baseSha: string,
     agentDir: string,
     commitMessage: string,
-    refuse?: (files: readonly PatchFile[]) => string | null,
+    refuse?: (files: readonly PatchFile[], patch: string) => string | null,
   ): Promise<Result<PatchLanding, AdapterError>>;
   /**
    * A new clone at `head` with the work of `agentDir`, which was made on `baseSha`. Fails when it does

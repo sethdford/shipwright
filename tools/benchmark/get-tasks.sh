@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads one part of the benchmark's tasks and closes their network for the contestants.
 #
-#   get-tasks.sh pilot|measured <part>/<parts> <new folder>
+#   get-tasks.sh pilot|learning|measured <part>/<parts> <new folder>
 #
 # Prints which share of all tasks this part has, for its share of the budget. It can be 0.
 set -euo pipefail
@@ -9,19 +9,19 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set="$1" part="$2" out="$3"
 case "$set" in
-    pilot) dataset="ibragim-badertdinov/swe-rebench-07-2026" ;;
+    pilot | learning) dataset="ibragim-badertdinov/swe-rebench-07-2026" ;;
     measured) dataset="ibragim-badertdinov/swe-rebench-11-2026@2026-11" ;;
-    *) echo "get-tasks: the set is pilot or measured, not $set" >&2; exit 2 ;;
+    *) echo "get-tasks: the set is pilot, learning or measured, not $set" >&2; exit 2 ;;
 esac
 
 work="$(mktemp -d)"
 harbor dataset download "$dataset" --output-dir "$work" >&2
 from="$(find "$work" -mindepth 2 -maxdepth 3 -name task.toml -print -quit)"
 from="$(dirname "$(dirname "$from")")"
-if [[ "$set" == pilot ]]; then
-    mkdir "$work/pilot"
-    while read -r task; do mv "$from/$task" "$work/pilot/"; done <"$here/pilot-tasks.txt"
-    from="$work/pilot"
+if [[ -f "$here/$set-tasks.txt" ]]; then
+    mkdir "$work/$set"
+    while read -r task; do mv "$from/$task" "$work/$set/"; done <"$here/$set-tasks.txt"
+    from="$work/$set"
 fi
 
 mkdir -p "$out"

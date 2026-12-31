@@ -2,11 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { compare, estimate } from "./compare";
 import { renderComparison } from "./report";
 import type { Outcome, Trial } from "./trials";
+import { renderVouching, vouchingOf } from "./vouching";
 
 const tries = (agent: string, task: string, outcomes: readonly Outcome[], costUsd = 1): Trial[] =>
   outcomes.map((outcome) => ({
     ...{ task, agent, model: "m", outcome, ended: "finished" },
-    ...{ costUsd: costUsd as number | null, minutes: 5 },
+    ...{ costUsd: costUsd as number | null, minutes: 5, vouched: null },
   }));
 
 /** `good` tasks solved out of `all`, one try at each. */
@@ -73,4 +74,18 @@ test("the report says a loss as plainly as a win", () => {
   expect(lost).toContain("**Plain Claude Code solves more, and the two ranges do not overlap.**");
   expect(lost).toContain("| Tries solved | 40 of 100 | 70 of 100 |");
   expect(lost).toContain("−30.0");
+});
+
+test("vouching counts only valid tries of one that says whether it is sure", () => {
+  const said = (outcome: Outcome, vouched: boolean | null): Trial[] =>
+    tries("shipwright-thin", "a", [outcome]).map((t) => ({ ...t, vouched }));
+  const all = [
+    ...said("solved", true),
+    ...said("wrong", true),
+    ...said("solved", false),
+    ...said("invalid", true),
+    ...said("solved", null),
+  ];
+  expect(vouchingOf(all)).toEqual({ vouched: 2, right: 1, solved: 2, judged: 3 });
+  expect(renderVouching(all)).toContain("vouched for 2 of 3 changes");
 });

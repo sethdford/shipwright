@@ -35,7 +35,7 @@
     },
     {
       "id": "review",
-      "enabled": false,
+      "enabled": true,
       "gate": "auto",
       "config": {}
     },

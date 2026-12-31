@@ -2,7 +2,7 @@
  * Plays benchmark tasks from start to end without a model: a scripted engineer that knows each fix
  * works as each contestant in the task's own container, and the benchmark grades the result.
  *
- *   bun tools/benchmark/rehearse.ts <bundle.tar.gz> <task folder…> [--only shipwright|plain-claude]
+ *   bun tools/benchmark/rehearse.ts <bundle.tar.gz> <task folder…> [--only <contestant>]
  *
  * It costs nothing, so whatever goes wrong is the harness's or Shipwright's own fault. It needs
  * Docker, `harbor` in the PATH and tasks whose config.json has the fix, as those of July 2026 do.
@@ -14,7 +14,7 @@ import { basename, join, resolve } from "node:path";
 import { z } from "zod";
 import { buildSteps, type KnownFix, knowsTheFix } from "../factory/foreign/rehearsal";
 import { type ModelCall, type ModelTurn, startModel } from "../factory/model-server";
-import { CONTESTANTS, type ContestantName, MODEL, runTry } from "./harbor";
+import { type ContestantName, contestantsIn, MODEL, runTry } from "./harbor";
 import { closeNetwork } from "./prepare-tasks";
 
 /** For a machine whose own network settings the containers need too, such as a company's proxy. */
@@ -69,7 +69,7 @@ function fixOf(task: string): KnownFix {
 
 /** What the scripted model says. Plain Claude Code asks for no plans or reviews, only for the fix. */
 function engineerFor(fix: KnownFix, contestant: ContestantName): (call: ModelCall) => ModelTurn {
-  if (contestant === "shipwright") return knowsTheFix(fix);
+  if (contestant !== "plain-claude") return knowsTheFix(fix);
   // It writes its log outside the project, as agents do: a refusal there would hold back this side.
   const [apply = "", run = ""] = buildSteps(fix);
   const steps = [apply, run.replaceAll(".git/tried.log", "/tmp/tried.log")];
@@ -132,12 +132,11 @@ async function rehearse(
 
 async function main(args: string[]): Promise<number> {
   const at = args.indexOf("--only");
-  const only = at < 0 ? undefined : args.splice(at, 2)[1];
-  const contestants = CONTESTANTS.filter((c) => !only || c === only);
+  const contestants = contestantsIn(at < 0 ? "" : (args.splice(at, 2)[1] ?? ""));
   const [bundle, ...tasks] = args;
-  if (!bundle || tasks.length === 0 || contestants.length === 0) {
+  if (!bundle || tasks.length === 0) {
     console.error(
-      "Usage: rehearse.ts <bundle.tar.gz> <task folder…> [--only shipwright|plain-claude]",
+      "Usage: rehearse.ts <bundle.tar.gz> <task folder…> [--only <contestant,contestant…>]",
     );
     return 2;
   }

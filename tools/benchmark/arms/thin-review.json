@@ -1,0 +1,37 @@
+{
+  "name": "thin-review",
+  "description": "The thin arm with a review after the tests",
+  "defaults": {},
+  "acceptance": {
+    "mode": "off"
+  },
+  "stages": [
+    {
+      "id": "intake",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "build",
+      "enabled": true,
+      "gate": "auto",
+      "config": {
+        "thin": true,
+        "max_minutes": 60
+      }
+    },
+    {
+      "id": "test",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "review",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    }
+  ]
+}

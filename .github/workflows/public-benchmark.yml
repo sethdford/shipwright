@@ -3,14 +3,14 @@ name: Public benchmark
 # Shipwright against plain Claude Code on SWE-rebench, by the rules in docs/benchmark/public.md.
 # It spends real money from the account behind CLAUDE_CODE_OAUTH_TOKEN, so only a person starts it, and
 # it stops at the budget. `pilot` plays July's tasks, which Shipwright was tried on; `measured` plays
-# November's, which count. Name an earlier run in `continue_run` to go on where that one stopped.
+# November's, which count; `learning` plays 50 others of July, to compare arms. Name an earlier run in `continue_run` to go on where that one stopped.
 on:
   workflow_dispatch:
     inputs:
       set:
         description: "Which tasks"
         type: choice
-        options: [pilot, measured]
+        options: [pilot, learning, measured]
         default: pilot
       tries:
         description: "How often each contestant tries each task"
@@ -20,6 +20,9 @@ on:
         default: "100"
       continue_run:
         description: "The number of an earlier run of this workflow to go on with; empty to start anew"
+        default: ""
+      contestants:
+        description: "Not for measured: who plays, with commas between, such as plain-claude,shipwright-thin"
         default: ""
       shipwright_again:
         description: "Pilot only: tasks, with spaces between, that Shipwright plays again after a fix"
@@ -117,10 +120,11 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TRIES: ${{ inputs.tries }}
           BUDGET: ${{ inputs.budget }}
+          CONTESTANTS: ${{ inputs.set != 'measured' && inputs.contestants || '' }}
         run: |
           part_budget="$(jq -n --arg all "$BUDGET" --argjson share "$SHARE" '($all | tonumber) * $share')"
           bun tools/benchmark/run.ts "$RUNNER_TEMP/part/tasks" "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/bundle.tar.gz" \
-            --tries "$TRIES" --budget "$part_budget" --hours 3.7
+            --tries "$TRIES" --budget "$part_budget" --hours 3.7 --contestants "$CONTESTANTS"
 
       # Agents can print their environment, and artifacts of a public repository are public.
       - name: Keep the results, without the account's token

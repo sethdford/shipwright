@@ -34,6 +34,7 @@ import {
 import { compareWithBase } from "./pipeline-stage-test";
 import { resolveBaseConflict } from "./pipeline-steward-rounds";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
+import { buildThin, isThin, refusalFor } from "./pipeline-thin-build";
 import { BUILDER_TOOLS } from "./prompts";
 
 export type { StageContext, StageOutcome };
@@ -125,6 +126,16 @@ interface CandidateAttempt {
   readonly alreadyDone?: string;
 }
 
+async function buildIn(clone: string, state: PipelineState, ctx: StageContext, b: BuildContext) {
+  if (isThin(state)) {
+    ctx.emit("  One agent works on the task in a fresh clone");
+    return buildThin(state, ctx, clone, b);
+  }
+  const req = await buildLoopRequest(state, ctx, clone, b);
+  ctx.emit("  Starting the build loop in a fresh clone");
+  return ctx.ports.loopRunner.runBuildLoop(req);
+}
+
 async function runSingleCandidate(
   state: PipelineState,
   ctx: StageContext,
@@ -135,10 +146,8 @@ async function runSingleCandidate(
   if (!cloneRes.ok) return cloneRes;
   // The agent and its test gate run in this clone, and it has no packages of its own.
   await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, cloneRes.value);
-  const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
-  ctx.emit("  Starting the build loop in a fresh clone");
-  const built = await ctx.ports.loopRunner.runBuildLoop(req);
-  ctx.emit(`  Build loop ${built.ok ? "finished" : "failed"}; judging its patch`);
+  const built = await buildIn(cloneRes.value, state, ctx, b);
+  ctx.emit(`  Build ${built.ok ? "finished" : "failed"}; judging its patch`);
   if (!built.ok) {
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
@@ -206,7 +215,9 @@ async function applyWinner(
     });
   }
   const msg = `build: ${state.goal}`;
-  const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, b.baseSha, dir, msg);
+  const refuse = refusalFor(state);
+  const { handoff } = ctx.ports;
+  const applied = await handoff.exportAndApply(ctx.repoRoot, b.baseSha, dir, msg, refuse);
   if (!applied.ok) return applied;
   ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
   for (const path of applied.value.leftOut ?? [])
@@ -254,7 +265,7 @@ async function buildWhole(
 ): Promise<StageResult> {
   const clones: string[] = [];
   try {
-    const { attempts } = resolveTeamPlan(state, ctx);
+    const attempts = isThin(state) ? 1 : resolveTeamPlan(state, ctx).attempts;
     const picked = await runTournamentCandidates(state, ctx, build, attempts, clones);
     if (!picked.ok) return picked;
     const { winner, usage } = picked.value;

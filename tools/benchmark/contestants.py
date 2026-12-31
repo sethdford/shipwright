@@ -78,6 +78,9 @@ class PlainClaude(ClaudeCode):
 class Shipwright(BaseInstalledAgent):
     """`shipwright pipeline start` on the task's own checkout, as a person would type it."""
 
+    # A template of arms/, or none for the default one. See docs/benchmark/public.md, "Other arms".
+    ARM: str | None = None
+
     def __init__(self, logs_dir: Path, bundle: str, effort: str = "high", **kwargs):
         super().__init__(logs_dir, **kwargs)
         self._bundle = Path(bundle)
@@ -99,6 +102,8 @@ class Shipwright(BaseInstalledAgent):
         )
         await environment.upload_file(self._bundle, f"{HOME}/bundle.tar.gz")
         await environment.upload_file(HERE / "run-task.sh", f"{HOME}/run-task.sh")
+        if self.ARM:
+            await environment.upload_file(HERE / "arms" / f"{self.ARM}.json", f"{HOME}/arm.json")
         await self.exec_as_root(
             environment,
             command=(
@@ -121,6 +126,8 @@ class Shipwright(BaseInstalledAgent):
         env = {k: v for k in SIGN_IN if (v := self._get_env(k))}
         env["BENCH_MODEL"] = (self.model_name or "").removeprefix("anthropic/")
         env["BENCH_EFFORT"] = self._effort
+        if self.ARM:
+            env["BENCH_TEMPLATE"] = f"{HOME}/arm.json"
         try:
             await self.exec_as_agent(
                 environment, command=f"bash {HOME}/run-task.sh {goal}", env=env
@@ -136,3 +143,36 @@ class Shipwright(BaseInstalledAgent):
     def _result(self) -> dict:
         file = self.logs_dir / "result.json"
         return json.loads(file.read_text()) if file.exists() else {}
+
+
+class ShipwrightThin(Shipwright):
+    """One agent session and the project's tests. It hands in its change and says whether it vouches for it."""
+
+    ARM = "thin"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin"
+
+
+class ShipwrightThinReview(Shipwright):
+    """The thin arm and one stage more: a review."""
+
+    ARM = "thin-review"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-review"
+
+
+class ShipwrightThinLocked(Shipwright):
+    """The thin arm and one stage more: acceptance tests that are written and locked before the build."""
+
+    ARM = "thin-locked"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-locked"
