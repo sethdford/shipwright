@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { failedTestNames, type RepoFactsPort } from "../../contexts/delivery";
 import { deriveTemplate, renderRun } from "../../contexts/planning";
 import {
@@ -110,6 +112,12 @@ export function buildFactPorts(
   };
 }
 
+/** A tool inside the checkout, such as `.venv/bin/python`, is there only where the packages were installed. */
+function runsHere(root: string, { command }: { readonly command: string }): boolean {
+  const program = command.split(" ").find((word) => word !== "env" && !word.includes("=")) ?? "";
+  return !program.includes("/") || existsSync(join(root, program));
+}
+
 export type FactsMode = "auto" | "read" | "off";
 
 /** `auto` proves an unfamiliar repository by itself, `read` only uses what is known, `off` does neither. */
@@ -133,7 +141,10 @@ export function pipelineFacts(
           (await knownFacts(p, root, `origin/${baseBranch}`)) ??
           (await knownFacts(p, root, baseBranch));
         if (!known) return null;
-        const facts = screenFacts({ ...known.facts, commands: [...known.current] });
+        const facts = screenFacts({
+          ...known.facts,
+          commands: known.current.filter((c) => runsHere(root, c)),
+        });
         return {
           testCmd: provenTest(facts.commands)?.command ?? "",
           note: factsNote(known.commit, facts.commands),

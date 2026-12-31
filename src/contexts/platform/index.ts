@@ -14,7 +14,7 @@ export { computeKey, loadRecipe } from "./application/env-run";
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { type HygienePort, runHygiene } from "./application/hygiene";
 export { runInit } from "./application/init";
-export { ensureFacts, type FactPorts, knownFacts } from "./application/known-facts";
+export { ensureFacts, type FactPorts, factsInTree, knownFacts } from "./application/known-facts";
 export { runPrep } from "./application/prep";
 export { type ProveOutcome, proveRepo } from "./application/prove-repo";
 export { runRelease } from "./application/release";

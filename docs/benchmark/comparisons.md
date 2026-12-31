@@ -1,4 +1,4 @@
-# Three comparisons that wait for a budget
+# Four comparisons that wait for a budget
 
 Each has its arms, its main number and its stop line written here before the first paid run. They spend money, so a
 person starts them. The costs are estimates from the July pilot: plain Claude Code about $1.10 a try, and the thin arm is
@@ -53,3 +53,35 @@ runs fill both groups.
 | Ends when | both groups have 20 runs |
 | Stops when | runs with lessons finish less often: `SHIPWRIGHT_RUN_LESSONS=off` |
 | Costs | nothing beyond the runs that happen anyway. Filling it on purpose takes about 100 runs, because only one in five goes without |
+
+## 4. Does it help to tell the agent what Shipwright found out?
+
+One agent session does a merged change again, once as it is and once with the pack: the commands that work, the tests
+that fail already and the rules that the repository keeps ([ADR-0100](../adr/0100-only-a-command-that-ran-is-a-fact.md),
+[ADR-0101](../adr/0101-a-rule-comes-with-its-evidence.md)). The tests that came with the change judge, and the agent never sees
+them.
+
+| | |
+| --- | --- |
+| Arms | one session, and the same session with the pack |
+| Tasks | 8 repositories with 5 merged changes each: attrs, Express, fd and urfave/cli, and the first four others that a person names and that `find` gives 5 changes for. No repository of the November 2026 set |
+| Main number | changes that only one of the two solved, with the exact sign test: 10 of 12 are enough, 9 of 12 are not |
+| Goes on when | the pack helps, or no difference is shown and it costs no more |
+| Stops when | the pack has solved 3 fewer |
+| Costs | $90 to $175 (a guess from the July pilot). It cannot go over its budget of $240: no call may cost more than $3 |
+
+```bash
+bun tools/practice/run.ts find attrs,express,fd,cli,… --limit 5      # free: finds the 40 changes
+bun tools/practice/run.ts compare attrs,express,fd,cli,… --limit 5 --with pack --budget 240
+```
+
+Each is a full clone in which `shipwright prep` ran. The rules in the pack are the ones that were found, without a person
+who left any out. 40 changes can show a large effect only.
+
+Two more arms come later, one at a time and each on changes that chose nothing before:
+
+- `--with outline`: every source file with what it defines, made fresh for each task. One study found that such an outline
+  helps when it is always current. This one is not made again after each edit of the agent.
+- `--with lessons.txt`: the lessons that practice kept ([ADR-0102](../adr/0102-practice-on-merged-changes.md)). Each is left out
+  on the change that taught it. Practising costs up to $12 for a change, and most of that is spent on changes that give no
+  lesson.
