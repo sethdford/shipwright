@@ -86,9 +86,9 @@ export function fleetName(path: string, repos: readonly FleetRepoConfig[]): stri
   return lastFolders(path, depth);
 }
 
-/** `fleet metrics` over `raw` days: a whole number above 0, and 7 when no period is given. */
-function metricsCommand(raw: string | undefined, json: boolean): FleetCommand {
-  const periodDays = raw === undefined ? 7 : /^\d+$/.test(raw) ? Number(raw) : 0;
+/** `fleet metrics` over `raw` days: a whole number above 0. */
+function metricsCommand(raw: string, json: boolean): FleetCommand {
+  const periodDays = /^\d+$/.test(raw) ? Number(raw) : 0;
   if (Number.isSafeInteger(periodDays) && periodDays > 0) {
     return { kind: "metrics", periodDays, json };
   }
@@ -107,8 +107,8 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
   const flags = readFlags(words, ["--config", "--period"]);
   if (flags.has("--help", "-h")) return { kind: "help" };
   const configPath = flags.value("--config") ?? null;
-  // `readFlags` drops an option without a value: that one is empty, not left out.
-  const period = flags.value("--period") ?? (words.includes("--period") ? "" : undefined);
+  // 7 days when left out. `readFlags` drops an option without a value: that one is empty, not left out.
+  const period = flags.value("--period") ?? (words.includes("--period") ? "" : "7");
   switch (sub) {
     case "help":
     case "--help":
