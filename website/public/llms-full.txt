@@ -4581,7 +4581,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   </TabItem>
 </Tabs>
 
-The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now.
+The `curl` installer and Homebrew install the newest published release. Shipwright is published only through GitHub, so don't install `shipwright-cli` from npm: that is the old 3.3.0.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.
 
@@ -4632,7 +4632,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   </TabItem>
 </Tabs>
 
-The `curl` installer and Homebrew install the newest published release. The npm package `shipwright-cli` is still 3.3.0, so don't use it for now. Check the result with `shipwright --version`.
+The `curl` installer and Homebrew install the newest published release. Shipwright is published only through GitHub, so don't install `shipwright-cli` from npm: that is the old 3.3.0. Check the result with `shipwright --version`.
 
 ## See It Work Without an API Key
 
@@ -6947,7 +6947,7 @@ v8 to v15 add commands and one new gate. They don't remove any command that 7.0 
 
 ### 1. Check how you installed
 
-The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Use one of the ways under [Apply Upgrade](#apply-upgrade) instead. The Homebrew tap was stuck on 2.2.1 for a long time, so run `brew update` first if you installed with Homebrew.
+Shipwright is published only through GitHub. The `shipwright-cli` package on npm stays at 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Use one of the ways under [Apply Upgrade](#apply-upgrade) instead. The Homebrew tap was stuck on 2.2.1 for a long time, so run `brew update` first if you installed with Homebrew.
 
 ### 2. Expect a new gate before every pull request (v12)
 

@@ -48,7 +48,7 @@
     "SECURITY.md"
   ],
   "publishConfig": {
-    "access": "public"
+    "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
     "prepack": "bun run dashboard:prod",
