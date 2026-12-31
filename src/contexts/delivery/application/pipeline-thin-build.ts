@@ -39,10 +39,9 @@ async function planOf(state: PipelineState, ctx: StageContext): Promise<string> 
   return plan.ok ? `## Plan\n${plan.value}` : "";
 }
 
+const LOCKED = "## Locked Tests\nThe change must pass these tests, and must not alter them:";
 const lockedNote = (tests: readonly string[]): string =>
-  tests.length === 0
-    ? ""
-    : `## Locked Tests\nThe change must pass these tests, and must not alter them:\n${tests.map((t) => `- ${t}`).join("\n")}`;
+  tests.length === 0 ? "" : [LOCKED, ...tests.map((t) => `- ${t}`)].join("\n");
 
 async function taskText(state: PipelineState, ctx: StageContext, b: BuildContext): Promise<string> {
   const [lessons, untouchable, plan] = await Promise.all([

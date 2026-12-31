@@ -2,6 +2,7 @@
  * What an agent did, from the messages of its session (ADR-0099). `redactTranscript` makes a copy that is
  * safer to keep; `trajectoryOf` reads numbers out of it, which hold nothing of the text. Pure.
  */
+import { anyOf } from "../../../shared/kernel/text";
 import { REDACTED, redact } from "./proof/redact";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
@@ -64,8 +65,15 @@ interface Message {
 }
 
 const EDITS = new Set(["Edit", "Write", "NotebookEdit", "MultiEdit"]);
-const RUNS_TESTS =
-  /\b(?:pytest|unittest|vitest|jest|mocha|ctest|(?:go|cargo|bun|npm|pnpm|yarn|deno|mvn|make|dotnet|swift|mix|rake|tox|nox) (?:[\w:./-]+ )*test\S*|(?:gradle|gradlew)\b[^|;&]*\btest\S*|cargo nextest)/i;
+const RUNS_TESTS = anyOf(
+  [
+    /\b(?:pytest|unittest|vitest|jest|mocha|ctest|cargo nextest)/i,
+    /\b(?:go|cargo|bun|npm|pnpm|yarn|deno) (?:[\w:./-]+ )*test/i,
+    /\b(?:mvn|make|dotnet|swift|mix|rake|tox|nox) (?:[\w:./-]+ )*test/i,
+    /\bgradlew?\b[^|;&]*\btest/i,
+  ],
+  "i",
+);
 
 const blocksOf = (m: Message): readonly Block[] =>
   Array.isArray(m.message?.content) ? (m.message.content as Block[]) : [];
