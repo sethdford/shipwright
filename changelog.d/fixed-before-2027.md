@@ -1,0 +1,40 @@
+- `shipwright worktree create` refuses a name that leads out of `.worktrees`, such as `../../esc`. It made the worktree outside the repository.
+- `--help` anywhere in a command line only explains. Many subcommands did their work instead: `memory forget --help` erased the memory, and `webhook secret regenerate --help` replaced the secret.
+- `tournament` and `env init` start again. The guard refused the sandbox that the runner sends for an agent with `Bash`; it now works out the policy for the tools and the environment of the call, and still refuses any other.
+- The regression workflow can report. `regression check` has a real `--json`, and the workflow warns when nothing was compared. Fewer files or functions count as a regression only when more than 20% are gone.
+- The platform health workflow reads the counts that `hygiene platform-refactor` writes, and fails when there are none. It always said 0.
+- `redteam scan` answers `no_match` instead of `pass` when no pattern matched, and lists what it did not check. The MCP tool `shipwright_redteam_scan` returns `matched` and `limits` instead of `clean`.
+- `prep` writes only commands that the project has, and `prep --check` finds those that it does not have.
+- `demo` shows a check whose program is not installed as not run, and no longer fails for it.
+- In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
+- An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
+- Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
+- `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
+- A review that says that nothing needs a `[Gap]` tag no longer makes the pull request wait for a person: the tag counts where a finding starts.
+- The dashboard's Quality page, opened a second time, says that it loads instead of showing the cards of the last visit and then replacing them. A late answer to an earlier visit is dropped.
+- An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
+- ADR-0032 no longer gives a 4.08 times lower cost and 0.00% false accepts as results: both came from simulated model answers.
+- `fast` and `hotfix` runs always failed at the pull request, because nothing is pushed that no reviewer approved and both had the review switched off. They have a review now (ADR-0098).
+- `shipwright demo` no longer fails on a slow computer because a Rust program was still being built. It waits for the build, and says when it stopped a stage for taking too long.
+- On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
+- The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
+- In every repository, the plan and the build loop ask the builder only for the tests of what it changed and for quick checks. Plans asked for the whole suite and the full CI check, which a sandbox often cannot pass, and builders spent minutes on failures that were not theirs (ADR-0092).
+- A run on GitHub starts sooner: triage itself first asks whether the issue is open, instead of a job before it. The bash suites run three at a time in CI, and Sonar's rules have a machine of their own: `bun run scorecard --only sonar` or `--only tests` checks one half (ADR-0092).
+- `bun run lint` in this repository also runs Sonar's rules on the changed files, so the builder of a run sees a finding before the pull request does (ADR-0092).
+- An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
+- The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.
+- `shipwright worktree remove` of a name that has no worktree says it does not exist and exits with 1. Before, it said it had removed it, and force-deleted the branch `loop/<name>` if there was one. If you deleted a worktree directory by hand, this command no longer deletes its branch: run `git worktree prune` and then `git branch -D loop/<name>`.
+- A run is told which high-risk files make a change wait for a person, and avoids them where it can. The comment on a pull request that waits names such files also when a review finding holds it; before, only the finding was named (ADR-0064).
+- `shipwright connect start` refuses a dashboard address that does not start with `http://` or `https://`, from `--url`, `DASHBOARD_URL` or the team config, and starts nothing. Before, it said it had started. An address without the scheme, such as `localhost:8767`, is now refused too.
+- The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).
+- A finished patch is no longer refused whole because it also changed a decision record in `docs/adr/`: that file is left out and named, and the engineer is told the protected paths first (ADR-0094).
+- A run that finds the work already done says so on the issue instead of calling it invalid, and closes it when the run retro filed it (ADR-0094).
+- A retry that a closed safety gate refused is asked for again, for up to a day (ADR-0094).
+- On GitHub Actions, a retry after the pull request goes on with that pull request, at the stage that failed. It used to build everything again and was then always refused at the push (ADR-0089).
+- A check that turned red on the base branch after a pull request opened is no longer blamed on that pull request.
+- Auto-retry names the real cause of a failure, and leaves closed issues alone.
+- The steward reads the log of a failed check again. Newer versions of `gh` refuse to print a log that has colours, so on GitHub every fix round had to guess what was wrong.
+- The `curl` installer works again. It stopped with "CYAN: unbound variable" before it downloaded anything, and left out most of the release. It now checks the download, tries the new version before it replaces the old one, and leaves no old files behind ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Homebrew gets new releases again. The tap had stayed on 2.2.1 because its update job was not allowed to push ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- Pipelines and agents run from a `curl` or Homebrew install. The bundled command-line tool looked for its scripts in the wrong folder and had no Claude binary ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
+- The built-in model prices were out of date: Opus $5/$25 is now $4/$20, Sonnet $3/$15 is now $2/$10, and Haiku $1/$5 is now $0.10/$0.50, or five times that for prompts of more than 100,000 tokens.
