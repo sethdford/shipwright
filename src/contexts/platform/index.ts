@@ -1,5 +1,5 @@
 export { runCleanup } from "./application/cleanup";
-export { runDb } from "./application/db";
+export { type RunDatabase, runDb, type Spared } from "./application/db";
 export { runDemo } from "./application/demo";
 export { runDocs } from "./application/docs";
 export { runDoctor } from "./application/doctor";
@@ -46,6 +46,7 @@ export {
   relPathProblem,
   renderRecipe,
 } from "./domain/env-recipe";
+export type { DatabaseFacts, OpenWork } from "./domain/run-database";
 export { type RepoFile, surveySources } from "./domain/source-survey";
 export type {
   CacheEntry,

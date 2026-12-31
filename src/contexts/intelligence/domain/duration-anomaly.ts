@@ -1,10 +1,11 @@
 /** How far a stage's time is from its usual time, for `shipwright predict` (F1: no I/O). */
 
 export interface AnomalyCheckResult {
-  readonly status: "normal" | "warning" | "critical";
-  readonly ratio: number;
+  /** `unknown` without a usual time to compare with. */
+  readonly status: "normal" | "warning" | "critical" | "unknown";
+  readonly ratio: number | null;
   readonly value: number;
-  readonly baseline: number;
+  readonly baseline: number | null;
 }
 
 function statusFor(value: number, baseline: number) {
@@ -15,7 +16,7 @@ function statusFor(value: number, baseline: number) {
 
 export function detectDurationAnomaly(value: number, baseline: number | null): AnomalyCheckResult {
   if (!baseline || baseline <= 0) {
-    return { status: "normal", ratio: 1, value, baseline: baseline ?? 0 };
+    return { status: "unknown", ratio: null, value, baseline: null };
   }
   const ratio = Number((value / baseline).toFixed(2));
   const status = statusFor(value, baseline);

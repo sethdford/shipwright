@@ -128,7 +128,7 @@ show_help() {
     echo -e "  ${CYAN}trust${RESET} / ${CYAN}proof${RESET}         Signed receipt of a change & proof that the app runs"
     echo ""
     echo -e "${BOLD}INTELLIGENCE, LEARNING & OBSERVABILITY${RESET}"
-    echo -e "  ${CYAN}model-route${RESET} <cmd>     Multi-model ROI routing & AlphaEvolve selection"
+    echo -e "  ${CYAN}model-route${RESET} <cmd>     The model for a stage, by what earlier runs prove"
     echo -e "  ${CYAN}memory${RESET} <cmd>          Code-invalidated ExpGraph memory & lesson recall"
     echo -e "  ${CYAN}dashboard${RESET} / ${CYAN}dora${RESET}      Control Plane Studio UI, 5 DORA & DX Core 4 KPIs"
     echo -e "  ${CYAN}status${RESET} / ${CYAN}vitals${RESET} / ${CYAN}cost${RESET} Fleet snapshot, health score & what each pull request cost"

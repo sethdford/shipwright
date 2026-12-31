@@ -36,6 +36,7 @@ export class FsStatusReader implements StatusReader {
     private readonly homeDir: string,
     private readonly history: RunHistoryReader = new RunHistoryReader(homeDir),
     private readonly clock: () => Date = () => new Date(),
+    private readonly stateDir: string = join(homeDir, ".shipwright"),
   ) {}
 
   private async isPidAlive(pid: number): Promise<boolean> {
@@ -192,15 +193,21 @@ export class FsStatusReader implements StatusReader {
   }
 
   async readDatabaseStatus(): Promise<DatabaseStatusRecord | null> {
-    const dbPath = join(this.homeDir, ".shipwright", "shipwright.db");
+    const dbPath = join(this.stateDir, "durability.db");
     if (!existsSync(dbPath)) return null;
     const wal = await this.querySqlite(dbPath, "PRAGMA journal_mode;");
     if (wal === null) return null;
     const [verRaw, eventsRaw, runsRaw, costsRaw] = await Promise.all([
-      this.querySqlite(dbPath, "SELECT MAX(version) FROM _schema;"),
-      this.querySqlite(dbPath, "SELECT COUNT(*) FROM events;"),
-      this.querySqlite(dbPath, "SELECT COUNT(*) FROM pipeline_runs;"),
-      this.querySqlite(dbPath, "SELECT COUNT(*) FROM cost_entries;"),
+      this.querySqlite(dbPath, "PRAGMA user_version;"),
+      this.querySqlite(dbPath, "SELECT COUNT(*) FROM journal_entries;"),
+      this.querySqlite(
+        dbPath,
+        "SELECT COUNT(DISTINCT run_id) FROM journal_entries WHERE type = 'pipeline.started';",
+      ),
+      this.querySqlite(
+        dbPath,
+        "SELECT COUNT(*) FROM journal_entries WHERE type = 'cost.recorded';",
+      ),
     ]);
     const int = (v: string | null) => {
       const n = Number.parseInt(v ?? "0", 10);

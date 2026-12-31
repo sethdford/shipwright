@@ -59,12 +59,7 @@ export type {
   TrackerConfigRecord,
   WorktreePipelineMeta,
 } from "./domain/status-types";
-export type {
-  BudgetConfigRecord,
-  ProgressRecord,
-  ProgressSnapshotEntry,
-} from "./domain/vitals";
-export { resolveVitalsWeights } from "./domain/vitals";
+export type { BudgetConfigRecord } from "./domain/vitals";
 export { parseVitalsArgs } from "./domain/vitals-args";
 export type { LedgerPorts, RunIndexPort, RunLedgerPort } from "./ledger-ports";
 export type {

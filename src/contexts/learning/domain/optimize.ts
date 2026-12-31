@@ -1,218 +1,113 @@
 /**
- * Learning & self-tuning domain (`shipwright optimize` / `self-optimize`).
- * Pure domain (F1): no I/O or Node/Bun built-ins.
+ * What the past runs say about the settings a run can have (`shipwright optimize`). Runs were not put
+ * into these groups by chance, so a difference is a reason to try something, not a proof: only a trial
+ * proves it (`trial.ts`). Pure (F1).
  */
-import type { RunSummary } from "../../../shared/kernel/run-summary";
+import { type Interval, quantile, rateDifference } from "../../../shared/kernel/odds";
+import { groupBy } from "../../../shared/kernel/order";
+import type { PastRun, PastStage } from "../../../shared/kernel/past-runs";
 
-export interface OutcomeRecord {
-  readonly ts: string;
-  readonly issue: string;
-  readonly template: string;
-  readonly result: "success" | "failure";
-  readonly labels: string;
-  readonly model: string;
-  readonly iterations: number;
-  readonly cost: number;
-  /** Unknown for a run that nobody scored. */
-  readonly complexity?: number;
-  readonly stages: readonly string[];
+/** Fewer runs than this in a group say nothing. */
+export const MIN_GROUP = 10;
+/** Where time and money go now, not long ago. */
+const RECENT_RUNS = 20;
+
+export interface Group {
+  readonly value: string;
+  readonly runs: number;
+  readonly shipped: number;
+  readonly usualSeconds: number | null;
+  /** What all its runs cost for each one that shipped. Null while a cost is unknown. */
+  readonly costPerShippedUsd: number | null;
 }
 
-export interface TemplateWeightsPayload {
-  readonly updated_at: string;
-  readonly weights: Readonly<
-    Record<
-      string,
-      { readonly weight: number; readonly success_rate: number; readonly runs: number }
-    >
-  >;
+export type Verdict = "too few runs" | "ships more" | "ships less" | "no clear difference";
+
+export interface Comparison extends Group, Interval {
+  /** Share of runs that shipped, minus that of the usual value. */
+  readonly gain: number;
+  readonly verdict: Verdict;
 }
 
-export interface IterationModelPayload {
-  readonly updated_at: string;
-  readonly [complexityBucket: string]: number | string;
+export interface SettingStudy {
+  readonly setting: string;
+  readonly usual: Group;
+  readonly others: readonly Comparison[];
 }
 
-export interface ContextEfficiencyReport {
-  readonly status: "no_data" | "healthy" | "high_utilization" | "high_trim";
-  readonly avgUtilizationPct: number;
-  readonly avgTrimRatioPct: number;
-  readonly samples: number;
-  readonly recommendation: string;
-}
-
-export function renderOptimizeHelp(): string {
-  return [
-    "shipwright self-optimize — Learning & Self-Tuning System",
-    "",
-    "USAGE:",
-    "  shipwright optimize <command> [args]",
-    "",
-    "COMMANDS:",
-    "  analyze-outcome <state-file>   Analyze a completed pipeline outcome",
-    "  tune                           Run full optimization analysis",
-    "  report                         Show optimization report (last 7 days)",
-    "  quality-index                  Show quality trend (last 10 snapshots)",
-    "  context-efficiency             Analyze context budget usage and recommend tuning",
-    "  help                           Show this help",
-  ].join("\n");
-}
-
-export function parsePipelineStateOutcome(text: string, nowIso: string): OutcomeRecord {
-  const get = (key: string, fallback: string) =>
-    new RegExp(`^${key}:\\s*(.+)$`, "m").exec(text)?.[1]?.trim() ?? fallback;
-  const issue = get("issue", "unknown").replace(/^#/, "");
-  const template = get("template", "standard");
-  const rawStatus = get("status", "success").toLowerCase();
-  const result = rawStatus === "success" || rawStatus === "completed" ? "success" : "failure";
-  const iterations = Math.max(1, Number.parseInt(get("iterations", "1"), 10) || 1);
-  const cost = Number.parseFloat(get("cost", "0").replace(/^\$/, "")) || 0;
-  const complexity = Math.max(1, Number.parseInt(get("complexity", "5"), 10) || 5);
-  const model = get("model", "sonnet");
-  const labels = get("labels", "");
-  const stages: string[] = [];
-  for (const m of text.matchAll(/^\s{2}([a-z0-9_-]+):\s*(\w+)/gm)) {
-    if (m[1]) stages.push(`${m[1]}:${m[2]}`);
-  }
+export function groupOf(value: string, runs: readonly PastRun[]): Group {
+  const shipped = runs.filter((run) => run.shipped);
+  const cost = runs.reduce((sum, run) => sum + run.costUsd, 0);
+  const known = shipped.length > 0 && runs.every((run) => run.costUsd > 0);
   return {
-    ts: nowIso,
-    issue,
-    template,
-    result,
-    labels,
-    model,
-    iterations,
-    cost,
-    complexity,
-    stages,
+    value,
+    runs: runs.length,
+    shipped: shipped.length,
+    usualSeconds: quantile(
+      shipped.map((run) => run.endedAt - run.startedAt),
+      0.5,
+    ),
+    costPerShippedUsd: known ? cost / shipped.length : null,
   };
 }
 
-/** What the finished runs say, for every issue that has no recorded outcome of its own. */
-export function outcomesOfRuns(
-  runs: readonly RunSummary[],
-  recorded: readonly OutcomeRecord[],
-): readonly OutcomeRecord[] {
-  const known = new Set(recorded.map((outcome) => outcome.issue));
-  return runs.flatMap((run) => {
-    if (run.status !== "success" && run.status !== "failure") return [];
-    if (run.issue !== undefined && known.has(run.issue)) return [];
-    return [
-      {
-        ts: run.lastTs,
-        issue: run.issue ?? run.id,
-        template: run.pipeline ?? "standard",
-        result: run.status,
-        labels: "",
-        model: run.model ?? "",
-        iterations: run.selfHealCycles + 1,
-        cost: run.costUsd,
-        stages: run.stages,
-      },
-    ];
+const asRate = (g: Group) => ({ wins: g.shipped, runs: g.runs });
+
+function verdictOf(a: Group, b: Group, { low, high }: Interval): Verdict {
+  if (Math.min(a.runs, b.runs) < MIN_GROUP) return "too few runs";
+  if (low > 0) return "ships more";
+  return high < 0 ? "ships less" : "no clear difference";
+}
+
+export function compareWith(usual: Group, other: Group): Comparison {
+  const difference = rateDifference(asRate(other), asRate(usual));
+  return { ...other, ...difference, verdict: verdictOf(other, usual, difference) };
+}
+
+const modelOf = (stage: string) => (run: PastRun) =>
+  run.stages.findLast((s) => s.stage === stage && s.model)?.model;
+
+const SETTINGS: readonly (readonly [string, (run: PastRun) => string | undefined])[] = [
+  ["template", (run) => run.template],
+  ["team", (run) => run.topology],
+  ["model of plan", modelOf("plan")],
+  ["model of build", modelOf("build")],
+  ["model of review", modelOf("review")],
+];
+
+/** Every setting that had more than one value, compared with its most frequent one. */
+export function studySettings(past: readonly PastRun[]): readonly SettingStudy[] {
+  return SETTINGS.flatMap(([setting, valueIn]) => {
+    const byValue = groupBy(past, valueIn);
+    const [usual, ...others] = [...byValue]
+      .flatMap(([value, runs]) => (value ? [groupOf(value, runs)] : []))
+      .toSorted((a, b) => b.runs - a.runs);
+    if (!usual || others.length === 0) return [];
+    return [{ setting, usual, others: others.map((other) => compareWith(usual, other)) }];
   });
 }
 
-export function computeTemplateWeights(
-  outcomes: readonly OutcomeRecord[],
-  nowIso: string,
-): TemplateWeightsPayload {
-  const stats = new Map<string, { runs: number; ok: number }>();
-  for (const o of outcomes) {
-    const cur = stats.get(o.template) ?? { runs: 0, ok: 0 };
-    cur.runs += 1;
-    if (o.result === "success") cur.ok += 1;
-    stats.set(o.template, cur);
-  }
-  const weights: Record<string, { weight: number; success_rate: number; runs: number }> = {};
-  for (const [tpl, s] of stats) {
-    const rate = s.runs > 0 ? Math.round((s.ok / s.runs) * 1000) / 1000 : 0.5;
-    const weight = Math.round((0.5 + rate) * 100) / 100;
-    weights[tpl] = { weight, success_rate: rate, runs: s.runs };
-  }
-  return { updated_at: nowIso, weights };
+export interface StageShare {
+  readonly stage: string;
+  readonly model: string | null;
+  /** Share of the time and of the money of the recent runs, from 0 to 1. */
+  readonly time: number;
+  readonly money: number | null;
 }
 
-export function computeIterationModel(
-  outcomes: readonly OutcomeRecord[],
-  nowIso: string,
-): IterationModelPayload {
-  const buckets = new Map<string, number[]>();
-  for (const o of outcomes) {
-    if (o.complexity === undefined) continue;
-    const bucket = `complexity_${o.complexity}`;
-    const list = buckets.get(bucket) ?? [];
-    list.push(o.iterations);
-    buckets.set(bucket, list);
-  }
-  const out: Record<string, number | string> = { updated_at: nowIso };
-  for (const [bucket, vals] of buckets) {
-    out[bucket] = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
-  }
-  return out as IterationModelPayload;
-}
-
-function recommendationFor(status: "high_utilization" | "high_trim" | "healthy") {
-  if (status === "high_utilization")
-    return "The model's context window gets almost full — split the work into smaller issues, or use a model with a larger window.";
-  if (status === "high_trim")
-    return "Much of the test output is cut before the agent sees it — make the test command quieter.";
-  return "The context window has room, and little of the test output is cut.";
-}
-
-function statusFor(avgUtilizationPct: number, avgTrimRatioPct: number) {
-  if (avgUtilizationPct >= 85) return "high_utilization";
-  if (avgTrimRatioPct >= 30) return "high_trim";
-  return "healthy";
-}
-
-export function analyzeContextEfficiency(
-  events: readonly Readonly<Record<string, unknown>>[],
-): ContextEfficiencyReport {
-  // How full the model's context window got; the older log called it `utilization_pct`.
-  const filled = (e: Readonly<Record<string, unknown>>) =>
-    e.budget_utilization ?? e.utilization_pct;
-  const ctxEvs = events.filter((e) => filled(e) !== undefined || typeof e.trim_ratio === "number");
-  if (ctxEvs.length === 0) {
-    return {
-      status: "no_data",
-      avgUtilizationPct: 0,
-      avgTrimRatioPct: 0,
-      samples: 0,
-      recommendation: "No context-efficiency telemetry events recorded yet.",
-    };
-  }
-  const avgUtilizationPct =
-    Math.round(
-      (ctxEvs.reduce((s, e) => s + (Number(filled(e) ?? 0) || 0), 0) / ctxEvs.length) * 10,
-    ) / 10;
-  const avgTrimRatioPct =
-    Math.round(
-      (ctxEvs.reduce((s, e) => s + (Number(e.trim_ratio ?? 0) || 0), 0) / ctxEvs.length) * 10,
-    ) / 10;
-  const status = statusFor(avgUtilizationPct, avgTrimRatioPct);
-  const recommendation = recommendationFor(status);
-  return { status, avgUtilizationPct, avgTrimRatioPct, samples: ctxEvs.length, recommendation };
-}
-
-export function renderOptimizeReport(
-  outcomes: readonly OutcomeRecord[],
-  weights: TemplateWeightsPayload,
-  ctxEff: ContextEfficiencyReport,
-): string {
-  const total = outcomes.length;
-  const ok = outcomes.filter((o) => o.result === "success").length;
-  const rate = total > 0 ? Math.round((ok / total) * 100) : 0;
-  const lines = [
-    "Shipwright Self-Optimization Report",
-    `  Outcomes analyzed:   ${total} (${ok} succeeded, ${rate}% pass rate)`,
-    `  Templates tracked:   ${Object.keys(weights.weights).length}`,
-    `  Context efficiency:  ${ctxEff.status} — ${ctxEff.recommendation}`,
-  ];
-  for (const [tpl, w] of Object.entries(weights.weights)) {
-    lines.push(
-      `  - template=${tpl}: weight=${w.weight}, success=${Math.round(w.success_rate * 100)}% (n=${w.runs})`,
-    );
-  }
-  return lines.join("\n");
+/** Where the time and the money of the last runs went, the most expensive stage first. */
+export function shareOfStages(past: readonly PastRun[]): readonly StageShare[] {
+  const stages = past.slice(-RECENT_RUNS).flatMap((run) => run.stages);
+  const sum = (list: readonly PastStage[], of: (s: PastStage) => number | null) =>
+    list.reduce((total, s) => total + (of(s) ?? 0), 0);
+  const [allTime, allMoney] = [sum(stages, (s) => s.seconds), sum(stages, (s) => s.costUsd)];
+  if (allTime === 0) return [];
+  return [...groupBy(stages, (s) => s.stage)]
+    .map(([stage, own]) => ({
+      stage,
+      model: own.findLast((s) => s.model)?.model ?? null,
+      time: sum(own, (s) => s.seconds) / allTime,
+      money: allMoney > 0 ? sum(own, (s) => s.costUsd) / allMoney : null,
+    }))
+    .toSorted((a, b) => (b.money ?? 0) - (a.money ?? 0) || b.time - a.time);
 }

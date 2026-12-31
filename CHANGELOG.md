@@ -10,6 +10,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- The last event of a run says what each of its stages took, what it cost and which model did it, and a run that GitHub cancelled or timed out leaves an event too (`pipeline.stopped`). Before, nothing about a run's stages outlived the machine it ran on (ADR-0100).
+- `shipwright optimize propose` and `trial`: a cheaper model for one stage on every second run, and no verdict before both sides have all their runs. You start it by committing `.shipwright/trial.json` (ADR-0100).
 - Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
 - The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).
 - `SHIPWRIGHT_TRANSCRIPTS` keeps what each agent call printed, without secrets, in a folder that only you can read. It is off until you set it (ADR-0099).
@@ -29,6 +31,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
+- `predict risk`, `vitals`, `model-route`, `optimize` and `retro actions` judge by what earlier runs of the repository did, with how sure they are, and say so when they know too little. They counted words or used made-up weights before. `VITALS_WEIGHT_*` and `optimize analyze-outcome` are gone (ADR-0100).
+- `shipwright db` and `shipwright doctor` look after the database that runs write to, `~/.shipwright/durability.db` or the shared Postgres. They find damage, runs that fell silent and GitHub writes that nobody confirmed. `db cleanup` shows what it would delete until you add `--yes`, and never deletes how a run went.
+- The daemon changes the template of an issue only when another one shipped more often with 95% certainty, not after three runs.
 - Lines added to test files and generated docs no longer count toward the 150 lines and 6 files that may merge without a person. Lines removed from tests still count, and the check for high-risk files still sees every file. A change to `.gitattributes`, which says which docs are generated, waits for a person. Acceptance tests go back to their writer at 200 lines instead of 75, and a round that adds tests may add 150 (ADR-0097).
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in eight parts with three beside each other (`bun run factory --at-once 3`), the longest first, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - Runs write the acceptance tests of a new branch while the plan is written, not after it, and the steward looks every 10 seconds once at most three checks are left (ADR-0092).

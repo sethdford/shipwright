@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { pastRuns } from "../../../shared/kernel/past-runs";
 import { type RunEvent, toRunEvents } from "../../../shared/kernel/run-history";
+import { endedRun, manyRuns } from "../../../testing/past-runs";
 import { ofRepo, recurringSymptoms, usualStageSeconds } from "./run-patterns";
 
 const NOW = Date.parse("2026-12-25T12:00:00Z");
@@ -16,10 +18,12 @@ test("every event of a run knows the repository that its start named", () => {
 });
 
 test("the usual time of a stage is the median of its last twenty", () => {
-  const took = (seconds: number[]): RunEvent[] =>
-    seconds.map((duration_s, i) => ({
-      ...{ type: "stage.completed", ts: "", ts_epoch: i, stage: "build", duration_s },
-    }));
+  const took = (seconds: number[]) =>
+    pastRuns(
+      manyRuns(seconds.length, (i, ago) =>
+        endedRun(ago, true, {}, [["build", (seconds[i] ?? 0) / 60]]),
+      ),
+    );
   expect(usualStageSeconds(took([60, 60, 60, 60]), "build")).toBeNull();
   expect(usualStageSeconds(took([60, 900, 70, 80, 65]), "build")).toBe(70);
   const older = Array.from({ length: 30 }, () => 1);

@@ -4,7 +4,7 @@ export { runMemory } from "./application/memory";
 export * from "./application/memory-lessons";
 export type { MemoryRunOutcome } from "./application/memory-outcome";
 export { memoryView } from "./application/memory-view";
-export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
+export { type OptimizeIO, runOptimize } from "./application/optimize";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export {
   type EarlierRetro,
@@ -53,19 +53,6 @@ export {
   renderMemoryShow,
   renderMemoryStats,
 } from "./domain/memory-render";
-export {
-  analyzeContextEfficiency,
-  type ContextEfficiencyReport,
-  computeIterationModel,
-  computeTemplateWeights,
-  type IterationModelPayload,
-  type OutcomeRecord,
-  outcomesOfRuns,
-  parsePipelineStateOutcome,
-  renderOptimizeHelp,
-  renderOptimizeReport,
-  type TemplateWeightsPayload,
-} from "./domain/optimize";
 export * from "./domain/ouroboros-evolver";
 export {
   extractLessonFromFeedback,
@@ -79,9 +66,7 @@ export {
 } from "./domain/postmortem-memory";
 export {
   analyzeSprintEvents,
-  generateImprovementActions,
   type RetroEvent,
-  renderRetroActions,
   renderRetroHelp,
   renderRetroHistory,
   renderRetroSummary,

@@ -1,4 +1,5 @@
 /** Extended diagnostic sections for `shipwright doctor`. */
+
 import type { DoctorPort } from "../doctor-ports";
 import {
   evaluateDiskSpaceGb,
@@ -8,6 +9,7 @@ import {
   parseHeartbeatCounts,
   parseTrackerConfig,
 } from "../domain/doctor";
+import { findingsOf, megabytes } from "../domain/run-database";
 import type { DoctorReporter } from "./doctor-checks";
 
 export async function checkEnvAndTerminal(port: DoctorPort, rep: DoctorReporter): Promise<void> {
@@ -141,20 +143,24 @@ export async function checkGithubAndDashboard(
 
 export async function checkDatabase(port: DoctorPort, rep: DoctorReporter): Promise<void> {
   rep.section("DATABASE HEALTH");
-  if (!port.commandExists("sqlite3")) {
-    rep.warn("sqlite3 not installed — DB features disabled");
-    return;
+  try {
+    const db = port.runDatabase();
+    const facts = await db.facts();
+    if (!facts.exists) {
+      rep.pass(`No run database yet; the first run makes ${facts.place}`);
+      return;
+    }
+    const events = facts.damage ? [] : await db.events();
+    const findings = findingsOf(facts, events, db.now());
+    if (!facts.damage) rep.pass(`Run database: ${facts.place}, ${megabytes(facts.bytes)}`);
+    for (const { level, text, next } of findings) {
+      const line = `Run database: ${text}. Next: ${next}`;
+      if (level === "bad") rep.fail(line);
+      else rep.warn(line);
+    }
+  } catch (error) {
+    rep.fail(`Run database: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const ver = await port.runCommand("sqlite3", ["--version"]);
-  rep.pass(`sqlite3 ${(ver.stdout.trim().split(" ")[0] ?? "unknown").trim()}`);
-  const dbPath = `${port.home()}/.shipwright/shipwright.db`;
-  if (!port.fileExists(dbPath)) {
-    rep.warn("Database not initialized — run: shipwright db init");
-    return;
-  }
-  rep.pass(`Database exists: ${dbPath}`);
-  const bytes = port.fileSizeBytes(dbPath) ?? 0;
-  rep.pass(`Database size: ${(bytes / 1048576).toFixed(1)} MB`);
 }
 
 async function checkClaudeCli(port: DoctorPort, rep: DoctorReporter): Promise<void> {

@@ -1,12 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  computeTemplateWeights,
-  ofRepo,
-  outcomesOfRuns,
-  recentQuality,
-  recurringSymptoms,
-} from "../../contexts/learning";
+import { ofRepo, recentQuality, recurringSymptoms } from "../../contexts/learning";
 import {
   type DaemonActiveJobView,
   type DaemonCompletedJobView,
@@ -18,10 +12,11 @@ import {
   type TemplateWeight,
   toDaemonEvent,
 } from "../../contexts/orchestration";
+import { groupBy } from "../../shared/kernel/order";
+import { pastRuns } from "../../shared/kernel/past-runs";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import type { RunEvent } from "../../shared/kernel/run-history";
-import { summarizeRuns } from "../../shared/kernel/run-summary";
 import type { RunHistoryReader } from "../state/run-history-reader";
 
 function readJsonFile(path: string): unknown | null {
@@ -125,13 +120,13 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   }
 
   async readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null> {
-    const outcomes = outcomesOfRuns(summarizeRuns(await this.ownHistory()), []);
-    if (outcomes.length === 0) return null;
-    const { weights } = computeTemplateWeights(outcomes, "");
+    const runs = pastRuns(await this.ownHistory());
+    if (runs.length === 0) return null;
+    const byTemplate = groupBy(runs, (run) => run.template ?? "standard");
     return Object.fromEntries(
-      Object.entries(weights).map(([template, { runs, success_rate }]) => [
+      [...byTemplate].map(([template, own]) => [
         template,
-        { sampleSize: runs, successRate: success_rate },
+        { sampleSize: own.length, successRate: own.filter((r) => r.shipped).length / own.length },
       ]),
     );
   }

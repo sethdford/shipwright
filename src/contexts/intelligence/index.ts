@@ -51,6 +51,7 @@ export {
   type RepoModel,
 } from "./domain/model";
 export { CACHE_READ_SHARE, CACHE_WRITE_SHARE, longPromptFactor } from "./domain/model-pricing";
+export type { ModelRecord } from "./domain/model-record";
 export {
   type ComplexityTier,
   configuredProviders,
@@ -58,6 +59,7 @@ export {
   inferProviderFromModel,
   type ModelProvider,
   type PipelineStage,
+  recordsForStage,
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "./domain/model-router";

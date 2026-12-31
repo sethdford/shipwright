@@ -1,103 +1,142 @@
-/** Application use case for `shipwright optimize` (self-optimize). */
+/** Application use case for `shipwright optimize`: it reads runs, proposes one trial, and reads its result. */
 import {
-  analyzeContextEfficiency,
-  computeIterationModel,
-  computeTemplateWeights,
-  type OutcomeRecord,
-  parsePipelineStateOutcome,
-  renderOptimizeHelp,
+  type ModelTrial,
+  parseTrial,
+  TRIAL_FILE,
+  TRIAL_MIN_RUNS,
+} from "../../../shared/kernel/model-trial";
+import { type PastRun, pastRunsHere } from "../../../shared/kernel/past-runs";
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import { analyzeContextEfficiency } from "../domain/context-use";
+import {
+  OPTIMIZE_HELP,
+  proposalLines,
   renderOptimizeReport,
-} from "../domain/optimize";
-
-export interface OptimizeStore {
-  readText(path: string): Promise<string | null>;
-  readOutcomes(): Promise<readonly OutcomeRecord[]>;
-  appendOutcome(record: OutcomeRecord): Promise<void>;
-  readEvents(): Promise<readonly Readonly<Record<string, unknown>>[]>;
-  saveOptimizationTexts(files: {
-    readonly templateWeightsJson: string;
-    readonly iterationModelJson: string;
-    readonly lastReportText: string;
-  }): Promise<void>;
-  nowIso(): string;
-}
+  trialLines,
+} from "../domain/optimize-render";
+import { makeTrial, proposeTrial, readTrial, runsNeeded, type TrialResult } from "../domain/trial";
 
 export interface OptimizeIO {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 }
 
-async function handleAnalyzeOutcome(
-  statePath: string | undefined,
-  store: OptimizeStore,
-  io: OptimizeIO,
-): Promise<number> {
-  if (!statePath) {
-    io.err("Error: state file path required");
+const reportPath = (ws: WorkspaceStore): string =>
+  `${ws.env.OPTIMIZATION_DIR || `${ws.home}/.shipwright/optimization`}/last-report.txt`;
+
+/** The trial that this repository has committed, read against its runs. Null when there is none. */
+async function trialHere(
+  ws: WorkspaceStore,
+  past: readonly PastRun[],
+): Promise<Result<TrialResult | null, string>> {
+  const text = await ws.readText(`${ws.cwd}/${TRIAL_FILE}`);
+  if (text === null) return ok(null);
+  const trial = parseTrial(text);
+  return trial.ok ? ok(readTrial(trial.value, past)) : trial;
+}
+
+async function handleReport(ws: WorkspaceStore, io: OptimizeIO, save: boolean): Promise<number> {
+  const past = await pastRunsHere(ws);
+  const trial = await trialHere(ws, past);
+  if (!trial.ok) io.err(trial.error);
+  const report = renderOptimizeReport(past, trial.ok ? trial.value : null);
+  if (save) await ws.writeText(reportPath(ws), report);
+  io.out(report);
+  return trial.ok ? 0 : 1;
+}
+
+async function handleTrial(ws: WorkspaceStore, io: OptimizeIO): Promise<number> {
+  const trial = await trialHere(ws, await pastRunsHere(ws));
+  if (!trial.ok) {
+    io.err(trial.error);
     return 1;
   }
-  const text = await store.readText(statePath);
-  if (text === null) {
-    io.err(`Error: state file not found: ${statePath}`);
-    return 1;
-  }
-  const rec = parsePipelineStateOutcome(text, store.nowIso());
-  await store.appendOutcome(rec);
-  io.out(JSON.stringify(rec));
+  io.out(
+    trial.value
+      ? trialLines(trial.value).join("\n")
+      : `No trial here: ${TRIAL_FILE} does not exist. Start with: shipwright optimize propose`,
+  );
   return 0;
 }
 
-async function handleTune(store: OptimizeStore, io: OptimizeIO): Promise<number> {
-  const outcomes = await store.readOutcomes();
-  const events = await store.readEvents();
-  const now = store.nowIso();
-  const weights = computeTemplateWeights(outcomes, now);
-  const iterModel = computeIterationModel(outcomes, now);
-  const ctxEff = analyzeContextEfficiency(events);
-  const report = renderOptimizeReport(outcomes, weights, ctxEff);
-  await store.saveOptimizationTexts({
-    templateWeightsJson: JSON.stringify(weights, null, 2),
-    iterationModelJson: JSON.stringify(iterModel, null, 2),
-    lastReportText: report,
-  });
-  io.out(report);
+function askedTrial(
+  args: readonly string[],
+  past: readonly PastRun[],
+): Result<ModelTrial | null, string> {
+  const at = args.indexOf("--runs");
+  const runs = at < 0 ? runsNeeded(past) : Number(args[at + 1]);
+  if (!Number.isInteger(runs) || runs < TRIAL_MIN_RUNS) {
+    return err(`--runs takes a whole number from ${TRIAL_MIN_RUNS} up`);
+  }
+  const [stage, model] = args.filter((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1));
+  if (!stage && !model) {
+    const best = proposeTrial(past);
+    return ok(best && { ...best.trial, runs });
+  }
+  // The same check that a run makes when it reads the file.
+  const typed = makeTrial(stage as ModelTrial["stage"], model as ModelTrial["model"], runs);
+  const checked = parseTrial(JSON.stringify(typed));
+  return checked.ok ? checked : err(checked.error.replace(`${TRIAL_FILE}: `, ""));
+}
+
+async function handlePropose(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: OptimizeIO,
+): Promise<number> {
+  const past = await pastRunsHere(ws);
+  const asked = askedTrial(args, past);
+  if (!asked.ok) {
+    io.err(asked.error);
+    return 2;
+  }
+  if (!asked.value) {
+    io.out(proposalLines(null).join("\n"));
+    return 0;
+  }
+  const text = `${JSON.stringify(asked.value, null, 2)}\n`;
+  if (!args.includes("--write")) {
+    io.out(text.trimEnd());
+    io.out(`Nothing was written. Add --write to put this into ${TRIAL_FILE}.`);
+    return 0;
+  }
+  if ((await ws.readText(`${ws.cwd}/${TRIAL_FILE}`)) !== null) {
+    io.err(`${TRIAL_FILE} already holds a trial. Read it with: shipwright optimize trial`);
+    return 1;
+  }
+  await ws.writeText(`${ws.cwd}/${TRIAL_FILE}`, text);
+  io.out(`Wrote ${TRIAL_FILE}. The trial starts when you commit it, and ends when you delete it.`);
+  return 0;
+}
+
+async function handleQualityIndex(ws: WorkspaceStore, io: OptimizeIO): Promise<number> {
+  const last = (await pastRunsHere(ws)).slice(-10);
+  if (last.length === 0) {
+    io.out("Quality Index: no data (no runs recorded)");
+    return 1;
+  }
+  const shipped = last.filter((run) => run.shipped).length;
+  io.out(`Quality Index: ${Math.round((shipped / last.length) * 100)}% (last ${last.length} runs)`);
   return 0;
 }
 
 export async function runOptimize(
   args: readonly string[],
-  store: OptimizeStore,
+  ws: WorkspaceStore,
   io: OptimizeIO,
 ): Promise<number> {
   const sub = args[0] ?? "help";
   if (sub === "help" || sub === "--help" || sub === "-h") {
-    io.out(renderOptimizeHelp());
+    io.out(OPTIMIZE_HELP);
     return 0;
   }
-  if (sub === "analyze-outcome") return handleAnalyzeOutcome(args[1], store, io);
-  if (sub === "tune") return handleTune(store, io);
-  if (sub === "report") {
-    const outcomes = await store.readOutcomes();
-    const weights = computeTemplateWeights(outcomes, store.nowIso());
-    const ctxEff = analyzeContextEfficiency(await store.readEvents());
-    io.out(renderOptimizeReport(outcomes, weights, ctxEff));
-    return 0;
-  }
+  if (sub === "tune" || sub === "report") return handleReport(ws, io, sub === "tune");
+  if (sub === "trial") return handleTrial(ws, io);
+  if (sub === "propose") return handlePropose(args.slice(1), ws, io);
+  if (sub === "quality-index") return handleQualityIndex(ws, io);
   if (sub === "context-efficiency") {
-    const ctxEff = analyzeContextEfficiency(await store.readEvents());
-    io.out(JSON.stringify(ctxEff, null, 2));
-    return 0;
-  }
-  if (sub === "quality-index") {
-    const outcomes = await store.readOutcomes();
-    const last = outcomes.slice(-10);
-    const ok = last.filter((o) => o.result === "success").length;
-    if (last.length === 0) {
-      io.out("Quality Index: no data (no runs recorded)");
-      return 1;
-    }
-    const score = Math.round((ok / last.length) * 100);
-    io.out(`Quality Index: ${score}% (last ${last.length} runs)`);
+    io.out(JSON.stringify(analyzeContextEfficiency(await ws.runEvents()), null, 2));
     return 0;
   }
   io.err(`Unknown command: ${sub}`);

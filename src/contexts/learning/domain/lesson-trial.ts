@@ -4,6 +4,7 @@
  * run counts from the moment a lesson first matched, so both groups are alike until then.
  */
 import { fnv1a } from "../../../shared/kernel/fnv";
+import { rateDifference } from "../../../shared/kernel/odds";
 import type { LessonRecord } from "./run-lessons";
 
 export const CONTROL_ONE_IN = 5;
@@ -43,18 +44,7 @@ function group(runs: readonly Finished[]): TrialGroup {
   };
 }
 
-const rate = (g: TrialGroup): number => (g.runs === 0 ? 0 : g.successes / g.runs);
-
-/** Wilson's 95% interval for a success rate. */
-function wilson(g: TrialGroup): { readonly low: number; readonly high: number } {
-  if (g.runs === 0) return { low: 0, high: 1 };
-  const z = 1.96;
-  const [p, n] = [rate(g), g.runs];
-  const mid = p + (z * z) / (2 * n);
-  const half = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  const scale = 1 + (z * z) / n;
-  return { low: (mid - half) / scale, high: (mid + half) / scale };
-}
+const asRate = (g: TrialGroup) => ({ wins: g.successes, runs: g.runs });
 
 export function evaluateLessonTrial(records: readonly LessonRecord[]): LessonTrial {
   const groupOf = new Map<string, "shown" | "control">();
@@ -68,10 +58,7 @@ export function evaluateLessonTrial(records: readonly LessonRecord[]): LessonTri
   const runsOf = (g: "shown" | "control") =>
     [...results].filter(([id]) => groupOf.get(id) === g).map(([, r]) => r);
   const [shown, control] = [group(runsOf("shown")), group(runsOf("control"))];
-  const [s, c] = [wilson(shown), wilson(control)];
-  const gain = rate(shown) - rate(control);
-  const low = gain - Math.hypot(rate(shown) - s.low, c.high - rate(control));
-  const high = gain + Math.hypot(s.high - rate(shown), rate(control) - c.low);
+  const { gain, low, high } = rateDifference(asRate(shown), asRate(control));
   const enough = Math.min(shown.runs, control.runs) >= MIN_RUNS_PER_GROUP;
   const verdict = enough ? verdictOf(low, high) : "too few runs";
   return { shown, control, gain, low, high, verdict };
@@ -86,7 +73,7 @@ const percent = (x: number): string => `${Math.round(x * 100)}%`;
 
 export function renderLessonTrial(t: LessonTrial): string {
   const row = (name: string, g: TrialGroup) =>
-    `  ${name.padEnd(17)}${String(g.runs).padStart(4)} runs  ${percent(rate(g)).padStart(4)} succeeded  ${g.repairsPerRun.toFixed(1)} repairs  $${g.costPerRun.toFixed(2)} per run`;
+    `  ${name.padEnd(17)}${String(g.runs).padStart(4)} runs  ${percent(g.runs > 0 ? g.successes / g.runs : 0).padStart(4)} succeeded  ${g.repairsPerRun.toFixed(1)} repairs  $${g.costPerRun.toFixed(2)} per run`;
   const points = (x: number) => (x * 100).toFixed(0);
   const verdict =
     t.verdict === "too few runs"

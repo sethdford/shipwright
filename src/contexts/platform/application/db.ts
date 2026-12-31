@@ -1,177 +1,176 @@
-/**
- * Port of `scripts/sw-db.sh` (F2 — uses WorkspaceStore port only).
- */
-import type { WorkspaceStore } from "../../../shared/kernel/ports";
+/** `shipwright db`: looks after the database that runs write to. Uses the `RunDatabase` port only (F2). */
+import type { RunEvent } from "../../../shared/kernel/run-history";
+import { summarizeRuns } from "../../../shared/kernel/run-summary";
+import {
+  type DatabaseFacts,
+  findingsOf,
+  isRunStatus,
+  megabytes,
+  RUN_STATUSES,
+  renderDatabase,
+  renderFindings,
+  renderRunRow,
+  spareRuns,
+} from "../domain/run-database";
 import type { PlatformIO } from "./platform-io";
 
+/** What a cleanup takes away, or would take away. */
+export interface Spared {
+  readonly entries: number;
+  readonly signals: number;
+  readonly bytes: number;
+}
+
+export interface RunDatabase {
+  facts(): Promise<DatabaseFacts>;
+  events(): Promise<readonly RunEvent[]>;
+  now(): number;
+  /** Creates the database, or brings its layout up to date. */
+  open(): Promise<void>;
+  /** Writes a full copy to a new file. */
+  export(target: string): Promise<void>;
+  /** Puts a copy in the place of what is there, and names the file that keeps what was there. */
+  import(file: string): Promise<{ readonly kept?: string }>;
+  spare(runIds: readonly string[], apply: boolean): Promise<Spared>;
+}
+
 const HELP_TEXT = [
-  "shipwright db — SQLite Persistence Layer",
+  "shipwright db — looks after the database that runs write to",
   "",
   "USAGE",
   "  shipwright db <command> [options]",
   "",
   "COMMANDS",
-  "  init                Initialize database schema (creates DB, enables WAL)",
-  "  migrate             Apply schema migrations",
-  "  status              Show database stats, sync status, recent runs",
-  "  query [status]      Query pipeline runs by status",
-  "  export [file]       Export a full copy of the database",
-  "  import <file>       Restore a copy made by export",
-  "  cleanup [days]      Delete events and costs older than N days (default 30)",
-  "  health              Run database health checks",
+  "  status              What is in it, and what is wrong with it",
+  "  health              The same check, for scripts: exit 1 when something is wrong",
+  `  query [status]      The runs, newest last (${RUN_STATUSES})`,
+  "  init, migrate       Create it, or bring its layout up to date",
+  "  export [file]       Write a full copy to a new file",
+  "  import <file>       Put a copy in its place; what was there is kept beside it",
+  "  cleanup [days]      Show what runs older than N days (default 30) no longer need; --yes deletes it",
   "  help                Show this help",
+  "",
+  "The database is ~/.shipwright/durability.db, or the one that SHIPWRIGHT_DATABASE_URL names.",
+  "A cleanup never deletes how a run went: predict, vitals, optimize, model-route and retro learn from it.",
 ].join("\n");
 
-const SCHEMA_SQL = [
-  "PRAGMA journal_mode=WAL;",
-  "CREATE TABLE IF NOT EXISTS _schema (version INTEGER PRIMARY KEY, created_at TEXT, applied_at TEXT);",
-  "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, job_id TEXT, payload TEXT, ts INTEGER);",
-  "CREATE TABLE IF NOT EXISTS jobs (job_id TEXT PRIMARY KEY, issue INTEGER, status TEXT, stage TEXT, updated_at TEXT);",
-  "CREATE TABLE IF NOT EXISTS costs (id INTEGER PRIMARY KEY AUTOINCREMENT, issue INTEGER, cost_usd REAL, ts INTEGER);",
-  "CREATE TABLE IF NOT EXISTS heartbeats (job_id TEXT PRIMARY KEY, issue INTEGER, stage TEXT, updated_at TEXT);",
-  "INSERT OR REPLACE INTO _schema (version, created_at, applied_at) VALUES (1, datetime('now'), datetime('now'));",
-].join(" ");
+type Handler = (args: readonly string[], db: RunDatabase, io: PlatformIO) => Promise<number>;
 
-function dbPath(ws: WorkspaceStore): string {
-  return ws.env.DB_FILE || `${ws.home}/.shipwright/shipwright.db`;
-}
-
-interface SqlResult {
-  readonly ok: boolean;
-  readonly out: string;
-  readonly err: string;
-}
-
-async function execSql(ws: WorkspaceStore, sql: string): Promise<SqlResult> {
-  const file = dbPath(ws);
-  await ws.run(["mkdir", "-p", file.slice(0, file.lastIndexOf("/"))], { timeoutMs: 2_000 });
-  const r = await ws.run(["sqlite3", file, sql], { timeoutMs: 5_000 });
-  return { ok: r.exitCode === 0, out: r.stdout.trim(), err: r.stderr.trim() };
-}
-
-async function handleExport(ws: WorkspaceStore, target: string, io: PlatformIO): Promise<number> {
-  if (!(await ws.exists(dbPath(ws)))) {
-    io.err(`No database to export at ${dbPath(ws)}`);
-    return 1;
+const status: Handler = async (_args, db, io) => {
+  const facts = await db.facts();
+  if (!facts.exists) {
+    io.out(`No run database yet at ${facts.place}. The first run makes it.`);
+    return 0;
   }
-  const quoted = target.replaceAll("'", "''");
-  const res = await execSql(ws, `VACUUM INTO '${quoted}';`);
-  if (!res.ok) {
-    io.err(`Export failed: ${res.err}`);
-    return 1;
+  const events = facts.damage ? [] : await db.events();
+  const findings = findingsOf(facts, events, db.now());
+  if (!facts.damage) io.out(renderDatabase(facts, events, db.now()));
+  io.out(findings.length === 0 ? "✓ Nothing is wrong." : renderFindings(findings).join("\n"));
+  return findings.some((f) => f.level === "bad") ? 1 : 0;
+};
+
+const health: Handler = async (_args, db, io) => {
+  const facts = await db.facts();
+  const events = facts.exists && !facts.damage ? await db.events() : [];
+  const findings = findingsOf(facts, events, db.now());
+  if (findings.length === 0) {
+    io.out(facts.exists ? `Healthy: ${facts.place}` : `No run database yet at ${facts.place}`);
+    return 0;
   }
-  io.out(`Exported database backup to ${target}`);
+  io.err(renderFindings(findings).join("\n"));
+  return 1;
+};
+
+const query: Handler = async (args, db, io) => {
+  const [, wanted] = args;
+  if (wanted !== undefined && !isRunStatus(wanted)) {
+    io.err(`db query: the status is one of ${RUN_STATUSES}`);
+    return 2;
+  }
+  const runs = summarizeRuns(await db.events()).filter((run) => !wanted || run.status === wanted);
+  io.out(runs.length === 0 ? "No matching runs." : runs.map(renderRunRow).join("\n"));
   return 0;
-}
+};
 
-/** Restores a file written by `db export`; the current database is kept beside it. */
-async function handleImport(
-  file: string | undefined,
-  ws: WorkspaceStore,
-  io: PlatformIO,
-): Promise<number> {
+const init: Handler = async (_args, db, io) => {
+  await db.open();
+  const { place, schema } = await db.facts();
+  io.out(`Run database ready: ${place} (layout ${schema})`);
+  return 0;
+};
+
+const stamp = (now: number): string => new Date(now).toISOString().slice(0, 19).replace(/\D/g, "");
+
+const exportCopy: Handler = async (args, db, io) => {
+  const target = args[1] ?? `shipwright-runs-${stamp(db.now())}.db`;
+  await db.export(target);
+  io.out(`Copied the run database to ${target}`);
+  return 0;
+};
+
+const importCopy: Handler = async (args, db, io) => {
+  const [, file] = args;
   if (!file) {
-    io.err("Please provide a file to import");
-    return 1;
+    io.err("db import: name the file to import");
+    return 2;
   }
-  const check = await ws.run(["sqlite3", "-readonly", file, "PRAGMA integrity_check;"]);
-  const tables = await ws.run(["sqlite3", "-readonly", file, "SELECT COUNT(*) FROM events;"]);
-  if (check.exitCode !== 0 || check.stdout.trim() !== "ok" || tables.exitCode !== 0) {
-    io.err(`Not a Shipwright database backup: ${file}`);
-    return 1;
-  }
-  if (await ws.exists(dbPath(ws))) {
-    const kept = `${dbPath(ws)}.before-import-${Date.now()}`;
-    if ((await handleExport(ws, kept, io)) !== 0) return 1;
-  }
-  const restored = await execSql(ws, `.restore ${JSON.stringify(file)}`);
-  if (!restored.ok) {
-    io.err(`Import failed: ${restored.err}`);
-    return 1;
-  }
-  io.out(`Imported database backup from ${file}`);
+  const { kept } = await db.import(file);
+  io.out(`Imported ${file}.${kept ? ` What was there is kept in ${kept}` : ""}`);
   return 0;
-}
+};
 
-async function handleCleanup(raw: string, ws: WorkspaceStore, io: PlatformIO): Promise<number> {
-  const days = Number(raw);
+const cleanup: Handler = async (args, db, io) => {
+  const days = Number(args.slice(1).find((arg) => !arg.startsWith("--")) ?? "30");
   if (!Number.isInteger(days) || days <= 0) {
-    io.err("Usage: shipwright db cleanup [days]");
-    return 1;
+    io.err("db cleanup: the days are a whole number above 0");
+    return 2;
   }
-  const cutoff = Math.floor(Date.now() / 1000) - days * 86_400;
-  const res = await execSql(
-    ws,
-    `DELETE FROM events WHERE ts < ${cutoff}; SELECT changes(); DELETE FROM costs WHERE ts < ${cutoff}; SELECT changes();`,
+  const apply = args.includes("--yes");
+  const runs = spareRuns(await db.events(), db.now() / 1000 - days * 86_400);
+  const { entries, signals, bytes } = await db.spare(runs, apply);
+  if (entries + signals === 0) {
+    io.out(`Nothing to delete: no run that ended more than ${days} days ago holds spare data.`);
+    return 0;
+  }
+  const what = `${entries} saved step(s) and ${signals} used signal(s) of ${runs.length} run(s), ${megabytes(bytes)}`;
+  io.out(
+    apply
+      ? `Deleted ${what}. How the runs went is kept.`
+      : `Would delete ${what}. Those runs could not be resumed after that; how they went is kept.\nTo do it: shipwright db cleanup ${days} --yes`,
   );
-  if (!res.ok) {
-    io.err(`Cleanup failed: ${res.err}`);
-    return 1;
-  }
-  const [events = "0", costs = "0"] = res.out.split("\n");
-  io.out(`Deleted ${events} event(s) and ${costs} cost record(s) older than ${days} days.`);
   return 0;
-}
+};
 
-async function handleDbMutation(
-  sub: string,
-  args: readonly string[],
-  ws: WorkspaceStore,
-  io: PlatformIO,
-): Promise<number | null> {
-  if (sub === "init" || sub === "migrate") {
-    const r = await execSql(ws, SCHEMA_SQL);
-    if (!r.ok) {
-      io.err("sqlite3 unavailable or schema init failed");
-      return 1;
-    }
-    io.out(`Database initialized at ${dbPath(ws)} (WAL mode, schema v1)`);
-    return 0;
-  }
-  if (sub === "export")
-    return handleExport(ws, args[1] || `${ws.home}/.shipwright/shipwright-backup.db`, io);
-  if (sub === "import") return handleImport(args[1], ws, io);
-  if (sub === "cleanup") return handleCleanup(args[1] ?? "30", ws, io);
-  return null;
-}
-
-async function handleHealth(ws: WorkspaceStore, io: PlatformIO): Promise<number> {
-  if (!(await ws.exists(dbPath(ws)))) {
-    io.out(`Database not initialized (${dbPath(ws)})`);
-    return 0;
-  }
-  const check = await execSql(ws, "PRAGMA integrity_check;");
-  if (!check.ok || check.out !== "ok") {
-    io.err(`Database damaged: ${dbPath(ws)}: ${check.err || check.out}`);
-    return 1;
-  }
-  io.out(`Database healthy: ${dbPath(ws)}`);
-  return 0;
-}
+const HANDLERS: ReadonlyMap<string, Handler> = new Map([
+  ["status", status],
+  ["health", health],
+  ["query", query],
+  ["init", init],
+  ["migrate", init],
+  ["export", exportCopy],
+  ["import", importCopy],
+  ["cleanup", cleanup],
+]);
 
 export async function runDb(
   args: readonly string[],
-  ws: WorkspaceStore,
+  db: () => RunDatabase,
   io: PlatformIO,
 ): Promise<number> {
   const sub = args[0] ?? "help";
-  if (sub === "help" || sub === "--help" || sub === "-h") {
+  if (["help", "--help", "-h"].includes(sub)) {
     io.out(HELP_TEXT);
     return 0;
   }
-  if (sub === "status" || sub === "health") return handleHealth(ws, io);
-  if (sub === "query") {
-    const status = args[1] ?? "";
-    const sql = status
-      ? `SELECT job_id, issue, status FROM jobs WHERE status='${status.replace(/[^a-zA-Z0-9_-]/g, "")}';`
-      : "SELECT job_id, issue, status FROM jobs;";
-    const r = await execSql(ws, sql);
-    if (!r.ok) io.err(`Query failed: ${r.err}`);
-    else io.out(r.out || "No matching runs.");
-    return r.ok ? 0 : 1;
+  const handler = HANDLERS.get(sub);
+  if (!handler) {
+    io.err(`Unknown command: ${sub}`);
+    return 1;
   }
-  const mut = await handleDbMutation(sub, args, ws, io);
-  if (mut !== null) return mut;
-  io.err(`Unknown command: ${sub}`);
-  return 1;
+  try {
+    return await handler(args, db(), io);
+  } catch (error) {
+    io.err(`db ${sub} failed: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
 }

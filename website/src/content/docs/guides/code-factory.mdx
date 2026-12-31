@@ -152,9 +152,9 @@ Passing tests don't show that the app works. `shipwright proof run` starts the a
     and monitoring. Each stage has configurable quality gates.
   </Card>
   <Card title="Predictive Risk" icon="warning">
-    Risk isn't just path-based classification. `shipwright predict risk` scores
-    what a wrong change would cost, from the words of the issue: database
-    schemas, sign-in, secrets, rewrites, and work that runs at the same time.
+    `shipwright predict risk` gives the odds that the next run ships, counted
+    from what earlier runs of the same size and try did in your repository,
+    with how sure that is. Before ten runs have ended it says that it does not know.
   </Card>
   <Card title="Self-Healing Builds" icon="setting">
     When tests fail, the pipeline re-enters the build loop with error context.

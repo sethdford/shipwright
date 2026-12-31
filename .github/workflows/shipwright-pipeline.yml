@@ -336,9 +336,17 @@ jobs:
           echo "Complexity: $COMPLEXITY"
           echo "Reason: $REASON"
 
+      - name: Read how earlier runs went
+        if: steps.skip.conclusion == 'skipped' && steps.triage.outputs.approved == 'true'
+        # Without them the next step says "unknown" and changes nothing.
+        continue-on-error: true
+        run: scripts/ci/state-sync.sh restore
+
       - name: Predictive risk assessment
         if: steps.skip.conclusion == 'skipped' && steps.triage.outputs.approved == 'true'
         id: risk
+        env:
+          ISSUE_SIZE: ${{ steps.triage.outputs.complexity }}
         run: |
           # Advisory only — never blocks the pipeline
           set +e
@@ -347,7 +355,7 @@ jobs:
           RISK_SCORE="0"
 
           if [[ -f "./src/cli.ts" ]] && command -v bun >/dev/null 2>&1; then
-            RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
+            RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --size "$ISSUE_SIZE" 2>/dev/null || echo "{}")
             RISK_LEVEL=$(echo "$RISK_OUTPUT" | jq -r '.level // "unknown"' 2>/dev/null || echo "unknown")
             RISK_SCORE=$(echo "$RISK_OUTPUT" | jq -r '.risk_score // "0"' 2>/dev/null || echo "0")
 
@@ -1014,34 +1022,10 @@ jobs:
 
           exit $PIPELINE_EXIT
 
-      - name: Pipeline vitals health check
-        if: always() && steps.claim_check.outputs.skip != 'true' && steps.pipeline.outputs.exit_code == '0'
-        id: vitals
-        run: |
-          set +e
-
-          HEALTH_SCORE="N/A"
-          HEALTH_VERDICT="unknown"
-
-          if [[ -x "./scripts/sw" ]]; then
-            VITALS_OUTPUT=$(./scripts/sw vitals --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
-            HEALTH_SCORE=$(echo "$VITALS_OUTPUT" | jq -r '.health_score // "N/A"' 2>/dev/null || echo "N/A")
-            HEALTH_VERDICT=$(echo "$VITALS_OUTPUT" | jq -r '.verdict // "unknown"' 2>/dev/null || echo "unknown")
-
-            echo "Vitals: score=$HEALTH_SCORE verdict=$HEALTH_VERDICT"
-          else
-            echo "Vitals script not found — skipping health check"
-          fi
-
-          echo "health_score=$HEALTH_SCORE" >> "$GITHUB_OUTPUT"
-          echo "health_verdict=$HEALTH_VERDICT" >> "$GITHUB_OUTPUT"
-
       - name: Comment on issue — pipeline result
         if: always() && steps.claim_check.outputs.skip != 'true'
         env:
           EXIT_CODE: ${{ steps.pipeline.outputs.exit_code }}
-          HEALTH_SCORE: ${{ steps.vitals.outputs.health_score }}
-          HEALTH_VERDICT: ${{ steps.vitals.outputs.health_verdict }}
         run: |
           # Extract current/failed stage from pipeline state
           LAST_STAGE=""
@@ -1097,10 +1081,6 @@ jobs:
             done <<< "$STAGE_COMMENTS"
           fi
 
-          # Read vitals output
-          HEALTH_SCORE="${HEALTH_SCORE:-N/A}"
-          HEALTH_VERDICT="${HEALTH_VERDICT:-unknown}"
-
           if [[ "$EXIT_CODE" == "0" ]]; then
             # --- Success comment ---
             HEADLINE="✅ **Pipeline Completed Successfully**"
@@ -1111,8 +1091,6 @@ jobs:
           ${HEADLINE}
 
           ${STAGE_TIMELINE}
-
-          | Health Score | ${HEALTH_SCORE} / 100 (${HEALTH_VERDICT}) |
 
           [View full run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
           <!-- SHIPWRIGHT-RESULT: 0:${LAST_STAGE}:${GITHUB_RUN_ID} -->
@@ -1222,19 +1200,13 @@ jobs:
 
       # The TS pipeline's own record of a run lives in a database that ends with this runner. Its
       # pipeline.completed event (outcome, failed stage, reason) goes into the shared event log,
-      # which the run retro reads (shipwright-retro.yml, ADR-0055).
+      # which the run retro reads (shipwright-retro.yml, ADR-0055). It also tells what each stage took, and
+      # a run that was cancelled gets an event too: later runs are judged by both (ADR-0100).
       - name: Add the run outcome to the shared event log
         if: always() && steps.claim_check.outputs.skip != 'true'
-        run: |
-          OUTCOME_FILE=".claude/pipeline-artifacts/run-outcome.json"
-          if [[ ! -f "$OUTCOME_FILE" ]]; then
-            echo "No run outcome was written (the run waits for a person, or stopped before the end)"
-            exit 0
-          fi
-          mkdir -p "$HOME/.shipwright"
-          if ! jq -ce --arg gh_run "$GITHUB_RUN_ID" --arg main_sha "$GITHUB_SHA" '. + {gh_run_id: $gh_run, main_sha: $main_sha}' "$OUTCOME_FILE" >> "$HOME/.shipwright/events.jsonl"; then
-            echo "::warning::the run outcome could not be read; the run retro will not see this run"
-          fi
+        env:
+          ISSUE_SIZE: ${{ needs.triage.outputs.complexity }}
+        run: scripts/ci/run-outcome.sh "$HOME/.shipwright/events.jsonl"
 
       # What this run learned is in its database too. One file for each run goes to the state branch (ADR-0096).
       - name: Save what this run learned

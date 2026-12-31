@@ -562,29 +562,31 @@ The intelligence layer provides AI-powered analysis and optimization. All intell
 
 ### `shipwright optimize`
 
-Self-optimization and learning system. Analyzes outcomes, tunes template weights, and evolves routing decisions.
+Compares the settings that earlier runs had, says where their time and money went, and proves one change at a time with a trial. It never changes a setting by itself.
 
-| Subcommand                            | Description                             |
-| ------------------------------------- | --------------------------------------- |
-| `shipwright optimize analyze-outcome` | Analyze completed pipeline outcome      |
-| `shipwright optimize tune`            | Full outcome analysis and model tuning  |
-| `shipwright optimize report`          | Show optimization learnings and metrics |
+| Subcommand | Description |
+| --- | --- |
+| `shipwright optimize report` | Settings compared, with how sure each difference is, and one thing to try next |
+| `shipwright optimize tune` | The same, also saved to `~/.shipwright/optimization/last-report.txt` |
+| `shipwright optimize propose [<stage> <model>]` | A trial of a cheaper model. `--write` puts it into `.shipwright/trial.json`; it starts when you commit that file |
+| `shipwright optimize trial` | How the trial stands. No verdict before both sides have all their runs |
+| `shipwright optimize quality-index` | How many of the last 10 runs shipped |
+| `shipwright optimize context-efficiency` | How full the model's context gets |
 
 **Examples:**
 
 ```bash
-shipwright optimize analyze-outcome .claude/pipeline-state.md
-shipwright optimize tune
 shipwright optimize report
+shipwright optimize propose build sonnet --write
 ```
 
 ### `shipwright predict`
 
-Predictive analytics for risk assessment, anomaly detection, and proactive codebase patrol.
+What earlier runs say about the next one. Everything is counted from the runs of your repository; nothing asks a model.
 
 | Subcommand                    | Description                                |
 | ----------------------------- | ------------------------------------------ |
-| `shipwright predict risk`     | Pre-pipeline risk assessment               |
+| `shipwright predict risk`     | The odds that the next run ships           |
 | `shipwright predict anomaly`  | Compare a stage with its usual time        |
 | `shipwright predict baseline` | Keep a baseline of your own for a metric   |
 | `shipwright predict prevent`  | Failures of a stage that issues met again  |
@@ -592,7 +594,7 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 **Examples:**
 
 ```bash
-shipwright predict risk "Rewrite the payment flow"
+shipwright predict risk --issue 42 --size standard
 shipwright predict anomaly build 900
 ```
 
@@ -711,7 +713,7 @@ All **71 CLI commands** are written in TypeScript (`src/cli/commands/`). For the
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright mutate [--base REF] [--min-score N]` | Diff-scoped mutation testing gate enriching `ProofReceipt` | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright model-route [--stage S] [--author-provider P] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and the reviewer it would pick from another company | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright model-route [--stage S] [--author-provider P] [--json]` | The model for a stage (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama): the default, unless earlier runs prove another one, and the reviewer it would pick from another company | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (38 catalog entries, each with its side-effect class) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`) with 8 MCP tools, each listed in `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |

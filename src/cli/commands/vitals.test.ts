@@ -33,14 +33,14 @@ describe("vitals CLI command", () => {
     const ioJson = captureIO();
     const ctxJson = commandContext(ioJson, undefined, {}, undefined, { observability: fakeObs() });
     expect(await vitalsCommand.run(["--json"], ctxJson)).toBe(0);
-    expect(JSON.parse(ioJson.outLines.join("\n")).health_score).toBe(79);
+    expect(JSON.parse(ioJson.outLines.join("\n")).verdict).toBe("unknown");
 
     const ioScore = captureIO();
     const ctxScore = commandContext(ioScore, undefined, {}, undefined, {
       observability: fakeObs(),
     });
     expect(await vitalsCommand.run(["--score"], ctxScore)).toBe(0);
-    expect(ioScore.outLines).toEqual(["79"]);
+    expect(ioScore.outLines).toEqual(["unknown"]);
 
     const ioNone = captureIO();
     const ctxNone = commandContext(ioNone, undefined, {}, undefined, {

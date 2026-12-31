@@ -1,4 +1,6 @@
 /** What the history of runs says about the next one. Pure: an adapter reads the history. */
+import { quantile } from "../../../shared/kernel/odds";
+import type { PastRun } from "../../../shared/kernel/past-runs";
 import type { RunEvent } from "../../../shared/kernel/run-history";
 import { summarizeRuns } from "../../../shared/kernel/run-summary";
 import type { LessonRecord } from "./run-lessons";
@@ -90,11 +92,10 @@ export function recentQuality(events: readonly RunEvent[]): RecentQuality | null
 const USUAL_OF = 20;
 
 /** How many seconds a stage usually takes: the median of its last 20 good ones, or null. */
-export function usualStageSeconds(events: readonly RunEvent[], stage: string): number | null {
-  const took = events
-    .filter((e) => e.type === "stage.completed" && e.stage === stage)
-    .flatMap((e) => (typeof e.duration_s === "number" ? [e.duration_s] : []))
-    .slice(-USUAL_OF)
-    .toSorted((a, b) => a - b);
-  return took.length < MIN_RUNS ? null : (took[Math.floor(took.length / 2)] ?? null);
+export function usualStageSeconds(runs: readonly PastRun[], stage: string): number | null {
+  const took = runs
+    .flatMap((run) => run.stages)
+    .flatMap((s) => (s.stage === stage && s.ok && s.seconds !== null ? [s.seconds] : []))
+    .slice(-USUAL_OF);
+  return took.length < MIN_RUNS ? null : quantile(took, 0.5);
 }

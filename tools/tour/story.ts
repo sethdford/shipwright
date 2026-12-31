@@ -23,6 +23,7 @@ const VIEWS: Readonly<Record<string, Partial<Record<Fact, RegExp>>>> = {
   "fleet metrics": { shipped: /TOTAL +\d+ +(\d+)/, failed: /TOTAL +\d+ +\d+ +(\d+)/ },
   "retro summary": { shipped: /"succeeded":(\d+)/, failed: /"failed":(\d+)/ },
   "optimize report": { shipped: /\((\d+) succeeded/ },
+  "db status": { shipped: /\((\d+) shipped/, failed: /(\d+) failed,/ },
   "cost show": { spent: /Total spend: +\$([\d.]+)/ },
   "budget status": { spent: /\$([\d.]+) spent today/ },
 };

@@ -1,5 +1,7 @@
 /** Port interfaces for `shipwright doctor`. */
 
+import type { RunDatabase } from "./application/db";
+
 export interface DoctorIO {
   out(line: string): void;
   err(line: string): void;
@@ -40,6 +42,8 @@ export interface DoctorPort {
   copyFile(src: string, dest: string): boolean;
   appendText(path: string, line: string): boolean;
   pidAlive(pid: number): boolean;
+  /** The database that runs write to. */
+  runDatabase(): RunDatabase;
   emitEventLine(
     type: string,
     fields: Readonly<Record<string, string>>,
