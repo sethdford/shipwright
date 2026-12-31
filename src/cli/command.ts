@@ -25,7 +25,13 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, BacklogPort, DecomposePort, SplitPort } from "../contexts/planning";
-import type { CleanupPort, DoctorPort, EnvPorts, HygienePort } from "../contexts/platform";
+import type {
+  CleanupPort,
+  DoctorPort,
+  EnvPorts,
+  FactPorts,
+  HygienePort,
+} from "../contexts/platform";
 import type {
   BenchFactory,
   BrowserHttpProbePort,
@@ -73,6 +79,8 @@ export interface CommandContext {
   readonly bench: () => BenchFactory;
   /** Recipe, cache, executor and agent for `shipwright env` (ADR-0020), built on first call. */
   readonly environments: () => EnvPorts;
+  /** Proves what works in a repository (ADR-0100). */
+  readonly facts: () => FactPorts;
   /** Run-the-app proof adapters for the working directory (ADR-0019); null outDir = state dir. */
   readonly proof: (outDir: string | null) => ProofPorts;
   /** Git worktree operations for `shipwright worktree`, built on first call. */

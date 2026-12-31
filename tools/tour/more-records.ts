@@ -80,8 +80,9 @@ export const MORE_RECORDS: readonly Stop[] = [
 ];
 
 export const MORE_PROJECT: readonly Stop[] = [
-  { argv: "prep", says: /Generated: .*CLAUDE\.md/ },
-  { argv: "prep --check", says: /Grade [A-D]/ },
+  { argv: "prep", says: /✓ test: npm test[\s\S]*Generated: .*CLAUDE\.md/ },
+  { argv: "prep --no-run", says: /Skipping existing file/ },
+  { argv: "prep --check", says: /Commands last run on/ },
   { argv: "prep --force", says: /DEFINITION-OF-DONE\.md/ },
   { argv: "docs report", says: /0 AUTO section/ },
   { argv: "docs sync", says: /fresh/ },

@@ -1,190 +1,123 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { detectProject } from "../domain/project-commands";
+import { FACTS_PATH, type RepoFacts, renderFacts } from "../domain/repo-facts";
+import type { EnvPorts, TestKnowledge } from "../ports";
+import { factsInTree } from "./known-facts";
+import { checkPrep } from "./prep-check";
 import {
-  commandProblem,
-  detectProject,
-  guideCommands,
-  type ProjectFiles,
-  type ProjectStack,
-} from "../domain/project-commands";
+  HOOK_SCRIPT,
+  type PrepCommands,
+  renderDone,
+  renderGuide,
+  renderSettings,
+} from "./prep-files";
+import { type PrepIO, readProject } from "./prep-project";
+import { proveRepo } from "./prove-repo";
 
-export interface PrepIO {
-  out(line: string): void;
-  err(line: string): void;
+/** What it takes to run the project's commands. */
+export interface PrepPorts {
+  readonly env: EnvPorts;
+  readonly tests: TestKnowledge;
 }
 
 const HELP_TEXT = [
-  "shipwright prep — Prepare a repository with CLAUDE.md, hooks, settings, and Definition of Done",
+  "shipwright prep — Prove a repository's commands and write CLAUDE.md, settings, hooks and Definition of Done",
   "",
-  "USAGE: shipwright prep [--check] [--force] [--help]",
+  "USAGE: shipwright prep [--check] [--force] [--no-run] [--help]",
+  "",
+  "Sets the last commit up in a clean copy, runs the commands that the project names, and writes down",
+  "only what worked. The project's own code runs on this computer, as when you run its tests.",
   "",
   "OPTIONS:",
-  "  --check    Check the generated files, and that the commands in them exist here. Changes nothing",
+  "  --check    Grade the generated files: a command counts only when it ran. Changes nothing",
   "  --force    Overwrite existing generated files",
+  "  --no-run   Only look the commands up in the project's files, and mark them as not run",
   "  --help     Show this help message",
 ].join("\n");
 
-const PYTHON_FILES = [
-  "pyproject.toml",
-  "requirements.txt",
-  "requirements-dev.txt",
-  "setup.py",
-  "setup.cfg",
-  "tox.ini",
-];
-const MAKEFILES = ["GNUmakefile", "makefile", "Makefile"];
+/** A person waits for it and can stop it, so a slow suite gets its time. */
+const LIMITS = { commandMs: 30 * 60_000, totalMs: 90 * 60_000 };
 
-async function readProject(root: string, ws: WorkspaceStore): Promise<ProjectFiles> {
-  const names = await ws.listDir(root);
-  const read = async (name: string | undefined) =>
-    name && names.includes(name) ? ws.readText(`${root}/${name}`) : null;
-  const python = await Promise.all(PYTHON_FILES.map(read));
-  return {
-    names,
-    packageJson: await read("package.json"),
-    makefile: await read(MAKEFILES.find((name) => names.includes(name))),
-    python: python.filter((text) => text !== null).join("\n"),
-  };
+interface Writer {
+  readonly root: string;
+  readonly ws: WorkspaceStore;
+  readonly io: PrepIO;
+  readonly force: boolean;
 }
 
-const NOT_FOUND = "none found in this project";
-const shown = (command: string | null): string => (command ? `\`${command}\`` : NOT_FOUND);
-
-function renderClaudeMd(s: ProjectStack): string {
-  return [
-    "# Repository Agent Guide",
-    "",
-    "## Stack",
-    `- Language: ${s.language}`,
-    `- Package Manager: ${s.packageManager}`,
-    `- Framework: ${s.framework}`,
-    "",
-    "## Commands",
-    `- Test: ${shown(s.testCmd)}`,
-    `- Build: ${shown(s.buildCmd)}`,
-    `- Lint: ${shown(s.lintCmd)}`,
-    "",
-    "## Conventions",
-    "- Run tests before committing changes.",
-    "- Keep modules focused and well-typed.",
-    "",
-  ].join("\n");
-}
-
-function renderSettingsJson(s: ProjectStack): string {
-  const commands = [s.testCmd, s.buildCmd, s.lintCmd].filter((command) => command !== null);
-  return `${JSON.stringify(
-    {
-      permissions: {
-        allow: [...commands.map((command) => `Bash(${command})`), "Read", "Edit"],
-        deny: ["Bash(rm -rf /)"],
-      },
-    },
-    null,
-    2,
-  )}\n`;
-}
-
-function renderDodMd(s: ProjectStack): string {
-  return [
-    "# Definition of Done",
-    "",
-    ...(s.testCmd ? [`- [ ] All tests pass (${shown(s.testCmd)})`] : []),
-    ...(s.buildCmd ? [`- [ ] Build succeeds cleanly (${shown(s.buildCmd)})`] : []),
-    ...(s.lintCmd ? [`- [ ] Lint and type checks pass (${shown(s.lintCmd)})`] : []),
-    "- [ ] Changes are scoped, documented, and free of secrets",
-    "",
-  ].join("\n");
-}
-
-const HOOK_SCRIPT = [
-  "#!/usr/bin/env bash",
-  "set -euo pipefail",
-  'echo "shipwright post-edit verification hook ready"',
-  "",
-].join("\n");
-
-async function writeIfAllowed(
-  path: string,
-  content: string,
-  force: boolean,
-  ws: WorkspaceStore,
-  io: PrepIO,
-  mode?: number,
-): Promise<void> {
-  if (!force && (await ws.exists(path))) {
-    io.out(`Skipping existing file: ${path}`);
+async function writeIfAllowed(w: Writer, name: string, content: string, mode?: number) {
+  const path = `${w.root}/${name}`;
+  if (!w.force && (await w.ws.exists(path))) {
+    w.io.out(`Skipping existing file: ${path}`);
     return;
   }
-  await ws.writeText(path, content, mode);
-  io.out(`Generated: ${path}`);
+  await w.ws.writeText(path, content, mode);
+  w.io.out(`Generated: ${path}`);
 }
 
-function gradeFor(score: number) {
-  if (score >= 90) return "A";
-  if (score >= 75) return "B";
-  if (score >= 50) return "C";
-  return "D";
+async function writeFiles(w: Writer, c: PrepCommands): Promise<void> {
+  await writeIfAllowed(w, ".claude/CLAUDE.md", renderGuide(c));
+  await writeIfAllowed(w, ".claude/settings.json", renderSettings(c));
+  await writeIfAllowed(w, ".claude/DEFINITION-OF-DONE.md", renderDone(c));
+  await writeIfAllowed(w, ".claude/hooks/post-edit-check.sh", HOOK_SCRIPT, 0o755);
 }
 
-/** What is wrong with the commands that the guide gives to agents, one line each. */
-function guideProblems(guide: string, files: ProjectFiles): readonly string[] {
-  const commands = guideCommands(guide);
-  const wrong = commands.flatMap((command) => {
-    const problem = commandProblem(command, files);
-    return problem ? [`${command}: ${problem}`] : [];
-  });
-  return /^- Test: `/m.test(guide) ? wrong : [...wrong, "no test command is given"];
+function report(facts: RepoFacts, io: PrepIO): void {
+  for (const { role, command, result, seconds, failing } of facts.commands) {
+    const known = failing.length > 0 ? `; ${failing.length} tests fail without any change` : "";
+    io.out(`  ✓ ${role}: ${command} (${result}, ${Math.round(seconds)} s${known})`);
+  }
+  for (const { role, command, why } of facts.refused) io.out(`  ✗ ${role}: ${command}: ${why}`);
 }
 
-async function runCheck(root: string, ws: WorkspaceStore, io: PrepIO): Promise<number> {
-  const expected = [
-    `${root}/.claude/CLAUDE.md`,
-    `${root}/.claude/settings.json`,
-    `${root}/.claude/DEFINITION-OF-DONE.md`,
-    `${root}/.claude/hooks/post-edit-check.sh`,
-  ];
-  const missing: string[] = [];
-  for (const path of expected) if (!(await ws.exists(path))) missing.push(`missing: ${path}`);
-  const guide = await ws.readText(`${root}/.claude/CLAUDE.md`);
-  const wrong = guide === null ? [] : guideProblems(guide, await readProject(root, ws));
-  // A command that does not work costs a run as much as a missing file does.
-  const checks = expected.length + (guide === null ? 0 : guideCommands(guide).length);
-  const problems = [...missing, ...wrong];
-  const score = Math.round((Math.max(0, checks - problems.length) / checks) * 100);
-  io.out(`Repository Prep Audit — Score: ${score}/100 (Grade ${gradeFor(score)})`);
-  for (const problem of problems) io.out(`  ✗ ${problem}`);
-  io.out("Read, not run: the commands are looked up in the project's files.");
-  return 0;
+type Tried = { readonly facts: RepoFacts | null } | "cannot be set up";
+
+/** Runs the commands. A folder without a commit has nothing to copy, so its commands are only looked up. */
+async function tryCommands(root: string, io: PrepIO, ports: PrepPorts): Promise<Tried> {
+  const say = (line: string) => io.out(line);
+  const proven = await proveRepo(ports.env, ports.tests, { root, ref: "HEAD", ...LIMITS, say });
+  if (!proven.ok) {
+    io.out(`The commands were not run: ${proven.why}`);
+    return { facts: null };
+  }
+  const { setup } = proven.facts;
+  if (setup.works) {
+    report(proven.facts, io);
+    return { facts: proven.facts };
+  }
+  io.err(`This repository cannot be set up, so nothing was written.\n${setup.why}`);
+  io.err("Write a recipe with `shipwright env init`, or see what works without running: --no-run");
+  return "cannot be set up";
 }
 
 export async function runPrep(
   args: readonly string[],
   ws: WorkspaceStore,
   io: PrepIO,
+  ports: () => PrepPorts,
 ): Promise<number> {
   if (args.includes("help") || args.includes("--help") || args.includes("-h")) {
     io.out(HELP_TEXT);
     return 0;
   }
   const root = ws.cwd;
-  if (args.includes("--check") || args.includes("check")) return runCheck(root, ws, io);
+  if (args.includes("--check") || args.includes("check")) {
+    return checkPrep(root, ws, io, await factsInTree(ports().env, root));
+  }
   const force = args.includes("--force") || args.includes("-f");
+  const tried = args.includes("--no-run") ? { facts: null } : await tryCommands(root, io, ports());
+  if (tried === "cannot be set up") return 1;
+  const { facts } = tried;
   const stack = detectProject(await readProject(root, ws));
-  await writeIfAllowed(`${root}/.claude/CLAUDE.md`, renderClaudeMd(stack), force, ws, io);
-  await writeIfAllowed(`${root}/.claude/settings.json`, renderSettingsJson(stack), force, ws, io);
-  await writeIfAllowed(`${root}/.claude/DEFINITION-OF-DONE.md`, renderDodMd(stack), force, ws, io);
-  await writeIfAllowed(
-    `${root}/.claude/hooks/post-edit-check.sh`,
-    HOOK_SCRIPT,
-    force,
-    ws,
-    io,
-    0o755,
-  );
-  if (stack.testCmd === null) {
-    io.out(
-      "No test command found. Add one to .claude/CLAUDE.md, or agents cannot check their work.",
-    );
+  await writeFiles({ root, ws, io, force }, { stack, facts });
+  if (facts) {
+    // Always the newest: old facts next to new ones would only be held back.
+    await ws.writeText(`${root}/${FACTS_PATH}`, renderFacts(facts));
+    io.out(`Generated: ${root}/${FACTS_PATH} (commit it, and every run knows what works here)`);
+  }
+  const tested = facts ? facts.commands.some((c) => c.role === "test") : stack.testCmd !== null;
+  if (!tested) {
+    io.out("No test command works here yet. Without one, agents cannot check their work.");
   }
   return 0;
 }

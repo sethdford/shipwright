@@ -829,10 +829,10 @@ shipwright predict <risk|anomaly|baseline|prevent|help>
 
 ## `prep`
 
-Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done
+Run a repository's own commands in a clean copy and write agent files from what worked
 
 ```text
-shipwright prep [--check] [--force] [--help]
+shipwright prep [--check] [--force] [--no-run] [--help]
 ```
 
 ## `proof`

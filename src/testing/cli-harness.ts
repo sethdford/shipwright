@@ -21,7 +21,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, BacklogPort, DecomposePort, SplitPort } from "../contexts/planning";
-import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
+import type { CleanupPort, DoctorPort, EnvPorts, FactPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   MutationPort,
@@ -69,6 +69,7 @@ export interface HarnessPorts {
   readonly stdio?: LineChannel;
   readonly acceptance?: (root?: string) => AcceptancePorts;
   readonly environments?: EnvPorts;
+  readonly facts?: FactPorts;
   readonly proof?: (outDir: string | null) => ProofPorts;
   readonly worktree?: AgentWorktreePort;
   readonly observability?: ObservabilityPorts;
@@ -176,6 +177,7 @@ export function commandContext(
     cost: given(ports.cost, "cost store"),
     stdio: given(ports.stdio, "a stdio channel"),
     environments: given(ports.environments, "environment ports"),
+    facts: given(ports.facts, "fact ports"),
     acceptance: (root) => given(ports.acceptance, "acceptance ports")()(root),
     proof: (outDir) => given(ports.proof, "proof ports")()(outDir),
     ...extraPorts(ports),

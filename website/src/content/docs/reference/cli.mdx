@@ -437,7 +437,7 @@ See [Cost Intelligence guide](/shipwright/guides/cost/) for details.
 
 ### `shipwright prep`
 
-Analyze and prepare a repository for agent teams.
+Run a repository's own commands in a clean copy, and write the agent files from what worked.
 
 ```bash
 shipwright prep [flags]
@@ -448,10 +448,8 @@ shipwright prep [flags]
 | Flag            | Description                                               |
 | --------------- | --------------------------------------------------------- |
 | `--force`       | Overwrite existing files                                  |
-| `--check`       | Audit existing prep without writing (dry run)             |
-| `--update`      | Refresh auto-generated sections only, keeping your edits  |
-| `--interactive` | Interactive quality profile dialogue                      |
-| `--with-claude` | Deep analysis using Claude Code (slower, richer)          |
+| `--check`       | Grade the files; a command counts only when it ran        |
+| `--no-run`      | Only look the commands up, and mark them as not run       |
 
 See [Repo Preparation guide](/shipwright/guides/prep/) for details.
 
@@ -771,7 +769,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `pipeline` | Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR) |
 | `pr` | Autonomous PR lifecycle management (review, merge, cleanup, status, patrol) |
 | `predict` | Predictive risk scoring, anomaly detection and EMA baselines |
-| `prep` | Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done |
+| `prep` | Run a repository's own commands in a clean copy and write agent files from what worked |
 | `proof` | Run the changed app or live behavioral browser/HTTP probe as signed PR proof |
 | `prove` | Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel &amp; LRAT) |
 | `ps` | Show running agent process status across tmux windows |

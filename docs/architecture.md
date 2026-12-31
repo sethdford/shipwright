@@ -372,6 +372,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0097 Tests do not count toward the size of a change](adr/0097-tests-do-not-count-toward-the-size-of-a-change.md)
 - [0098 A thin build, with every check outside it](adr/0098-a-thin-build-with-every-check-outside-it.md)
 - [0099 Transcripts stay private, and a verifier earns its word on hidden repositories](adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md)
+- [0100 Only a command that ran is a fact about a repository](adr/0100-only-a-command-that-ran-is-a-fact.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

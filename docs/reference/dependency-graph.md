@@ -142,7 +142,10 @@ flowchart LR
   adapters_env --> adapters
   adapters_env --> adapters_delivery
   adapters_env --> adapters_process
+  adapters_env --> adapters_state
+  adapters_env --> delivery
   adapters_env --> kernel
+  adapters_env --> planning
   adapters_env --> platform
   adapters_git --> adapters
   adapters_git --> adapters_agent

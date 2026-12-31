@@ -173,3 +173,8 @@ export function parseFailedTests(output: string): FailedTests {
   const names = new Set(read.flatMap((r) => [...r.names]));
   return { names, complete: names.size > 0 && read.every((r) => r.complete) };
 }
+
+/** The names alone, for whoever only reports them. */
+export const failedTestNames = (output: string): readonly string[] => [
+  ...parseFailedTests(output).names,
+];

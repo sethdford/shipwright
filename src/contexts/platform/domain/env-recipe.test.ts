@@ -138,6 +138,23 @@ describe("detectRecipe", () => {
     expect(detectRecipe(["package.json"])?.keyFiles).toEqual(["package.json"]);
   });
 
+  test("a python project without a lockfile gets itself and what its tests need", () => {
+    const pyproject = [
+      "[project]",
+      'name = "x"',
+      "[project.optional-dependencies]",
+      'tests = ["hypothesis"]',
+      'docs = ["sphinx"]',
+      "[dependency-groups]",
+      'dev = ["ruff"]',
+    ].join("\n");
+    const r = detectRecipe(["pyproject.toml"], pyproject);
+    expect(r?.setup.at(-1)?.slice(5)).toEqual(["-e", ".[tests]", "--group", "dev", "pytest"]);
+    expect(detectRecipe(["setup.py"])?.setup.at(-1)?.slice(5)).toEqual(["-e", ".", "pytest"]);
+    // Only settings for a tool: nothing here can be installed.
+    expect(detectRecipe(["pyproject.toml"], "[tool.ruff]")).toBeNull();
+  });
+
   test("python venv keeps dependencies inside the repository", () => {
     const r = detectRecipe(["requirements.txt", "requirements-dev.txt"]);
     expect(r?.cache).toEqual([".venv"]);

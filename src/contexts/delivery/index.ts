@@ -60,6 +60,7 @@ export {
   wouldStopAt,
 } from "./domain/early-stop";
 export * from "./domain/explorer-packet";
+export { failedTestNames } from "./domain/failed-tests";
 export * from "./domain/invariant-probes";
 export {
   type LoopEffort,
@@ -229,6 +230,7 @@ export type {
   Workspaces,
   WriteOutcome,
 } from "./ports";
+export type { ProvenFacts, RepoFactsPort } from "./repo-facts-port";
 export type * from "./run-pulse-port";
 export type {
   GitDiffScope,

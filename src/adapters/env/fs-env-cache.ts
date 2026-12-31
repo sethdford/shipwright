@@ -6,6 +6,7 @@ import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { cowCopy, treeBytes } from "./cow-copy";
+import { relocateVenv } from "./relocate-venv";
 import { containedPath, swapIn } from "./safe-paths";
 
 const REPO_ID = /^[a-z0-9-]{1,80}$/;
@@ -65,9 +66,11 @@ export class FsEnvCache implements EnvCache {
     if (!to.ok) return to;
     try {
       const root = await realpath(dir);
-      return await swapIn(to.path, root, (tmp) =>
+      const swapped = await swapIn(to.path, root, (tmp) =>
         cowCopy(this.runner, this.options.platform, from, tmp),
       );
+      if (swapped.ok && (await exists(join(to.path, "pyvenv.cfg")))) await relocateVenv(to.path);
+      return swapped;
     } catch (cause) {
       return { ok: false as const, message: String(cause) };
     }

@@ -10,6 +10,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Shipwright finds out what works in a repository it does not know. It sets the last commit up in a clean copy, runs the commands that the project, its CI and its guides name, and tells agents only what worked, which tests fail already, and how to run one test file. A pipeline in its own worktree does this by itself before its first stage. A fact is held back as soon as a file under it changes (`SHIPWRIGHT_REPO_FACTS`, ADR-0100).
+- Python projects without a lockfile get their packages installed, with the extras and groups for tests that `pyproject.toml` names.
 - Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
 - The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).
 - `SHIPWRIGHT_TRANSCRIPTS` keeps what each agent call printed, without secrets, in a folder that only you can read. It is off until you set it (ADR-0099).
@@ -29,6 +31,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
+- `shipwright prep` runs the commands before it writes them down, saves them to `.shipwright/facts.json`, and writes nothing for a repository that cannot be set up. `prep --check` counts a command only when it ran. `--no-run` looks commands up as before and marks them (ADR-0100).
+- A cached Python environment belongs to the checkout it is copied into. Before, its tools ran the code of the checkout it was built in.
 - Lines added to test files and generated docs no longer count toward the 150 lines and 6 files that may merge without a person. Lines removed from tests still count, and the check for high-risk files still sees every file. A change to `.gitattributes`, which says which docs are generated, waits for a person. Acceptance tests go back to their writer at 200 lines instead of 75, and a round that adds tests may add 150 (ADR-0097).
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in eight parts with three beside each other (`bun run factory --at-once 3`), the longest first, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - A small issue is done sooner: it gets no design, and the agent that looks for faults starts beside the reviewer instead of after it. The merge stage no longer repeats the mutation tests of the same commit, and a pull request that a run opened does not wait for a second review that posted nothing (ADR-0092).

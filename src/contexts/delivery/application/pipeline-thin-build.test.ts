@@ -4,6 +4,7 @@ import { err, ok } from "../../../shared/kernel/result";
 import { makePipelinePorts, TEMPLATE } from "../../../testing/fake-pipeline-ports";
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import type { PatchHandoffPort } from "../patch-handoff-port";
+import type { ProvenFacts } from "../repo-facts-port";
 import { runPipelineCommand } from "./pipeline";
 
 const usage = { costUsd: 0.5, inputTokens: 1, outputTokens: 1, durationMs: 1 };
@@ -16,10 +17,18 @@ interface World {
   readonly testResults?: readonly boolean[];
   readonly plan?: boolean;
   readonly args?: readonly string[];
+  readonly facts?: ProvenFacts;
 }
 
 /** Plays a run of the thin template: what the builder was asked, and what became of its patch. */
-async function runThin({ fails, patch = ADDED, testResults, plan = false, args = [] }: World = {}) {
+async function runThin({
+  fails,
+  patch = ADDED,
+  testResults,
+  plan = false,
+  args = [],
+  facts,
+}: World = {}) {
   const thin = { thin: true, max_minutes: 7 };
   const stages = TEMPLATE.stages.map((s) => {
     if (s.id === "plan") return { ...s, enabled: plan };
@@ -44,6 +53,7 @@ async function runThin({ fails, patch = ADDED, testResults, plan = false, args =
     parsed.value,
     {
       ...ports,
+      facts: { proven: async (_root, base) => (base === "main" ? (facts ?? null) : null) },
       handoff: { ...ports.handoff, exportAndApply, protectedPaths: async () => ["docs/adr/*"] },
       agent: {
         ...ports.agent,
@@ -128,4 +138,15 @@ describe("a thin build", () => {
       expect(r.code).not.toBe(0);
     }
   });
+});
+
+test("the builder is told what works, and a proven test command wins over a guessed one", async () => {
+  const facts = { testCmd: "make proven", note: "## What Works In This Repository\n- Test: ok" };
+  const known = await runThin({ facts });
+  expect(known.asked[0]?.data).toContain("The whole suite runs with: make proven");
+  expect(known.asked[0]?.data).toContain("## What Works In This Repository");
+  const given = await runThin({ facts, args: ["--test-cmd", "make mine"] });
+  expect(given.asked[0]?.data).toContain("The whole suite runs with: make mine");
+  const unknown = await runThin();
+  expect(unknown.asked[0]?.data).not.toContain("What Works");
 });

@@ -11,6 +11,7 @@ import { commandAgent } from "./delivery/command-agent";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildPipelinePlace } from "./delivery/pipeline-place";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
+import { buildFactPorts } from "./env/repo-facts";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
 import { GitRepoDocs } from "./git/git-repo-docs";
@@ -228,6 +229,7 @@ export function buildSharedPorts(
     routing: once(() => buildRoutingPorts(env, durability())),
     cost: once(() => buildCostStore(env, durability())),
     environments: once(() => buildEnvPorts(env, durability)),
+    facts: once(() => buildFactPorts(env, REPO_ROOT, durability)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),

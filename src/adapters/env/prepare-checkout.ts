@@ -1,4 +1,10 @@
-import { type EnvPorts, type HydrateOutcome, hydrate } from "../../contexts/platform";
+import {
+  type EnvPorts,
+  ensureFacts,
+  type FactPorts,
+  type HydrateOutcome,
+  hydrate,
+} from "../../contexts/platform";
 
 /** Set by the daemon for a pipeline in a worktree of its own: `full`, or `restore` for a used one. */
 export const PREPARE_ENV = "SW_PREPARE_ENV";
@@ -28,6 +34,12 @@ function describe(o: HydrateOutcome): string {
   }
 }
 
+/** Finds out which commands work here, once for each state of the project's files (ADR-0100). */
+const learn = (facts: () => FactPorts, root: string): Promise<string> =>
+  Promise.resolve()
+    .then(() => ensureFacts(facts(), root, "HEAD"))
+    .catch((cause: unknown) => `  ⚠ The repository's commands were not tried: ${String(cause)}`);
+
 /**
  * Installs the project's packages into a daemon's fresh worktree, which git leaves without them
  * (ADR-0020). A worktree that an earlier try used may hold an agent's edits, so nothing is run
@@ -36,13 +48,16 @@ function describe(o: HydrateOutcome): string {
 export function checkoutPreparer(
   env: Readonly<Record<string, string | undefined>>,
   ports: () => EnvPorts,
+  facts?: () => FactPorts,
 ): ((repoRoot: string) => Promise<string>) | undefined {
   const mode = env[PREPARE_ENV];
   if ((mode !== "full" && mode !== "restore") || OFF.has(env.SW_ENV_CACHE ?? "")) return undefined;
   return async (repoRoot) => {
     const where = { root: repoRoot, dir: repoRoot, ref: "HEAD", worktree: false, detect: true };
-    return describe(
+    const said = describe(
       await hydrate(ports(), { ...where, restoreOnly: mode === "restore", trustWorktree: false }),
     );
+    const tried = facts && mode === "full" ? await learn(facts, repoRoot) : "";
+    return [said, tried].filter(Boolean).join("\n");
   };
 }

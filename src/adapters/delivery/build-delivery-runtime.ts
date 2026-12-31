@@ -6,6 +6,7 @@ import { buildCliAgent } from "../agent/build-cli-agent";
 import { secondReviewerOf } from "../agent/other-providers";
 import { buildEnvPorts } from "../env/build-env-ports";
 import { checkoutPreparer } from "../env/prepare-checkout";
+import { buildFactPorts, factsMode, pipelineFacts } from "../env/repo-facts";
 import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { FetchDaemonNotifier } from "../orchestration/fetch-daemon-notifier";
@@ -181,11 +182,21 @@ const OUTSIDE: Pick<PipelinePorts, "notify" | "sleep" | "httpStatus"> = {
   httpStatus,
 };
 
-const installer = (
+/** Packages for the checkout, and what works in the repository. */
+function checkoutPorts(
   env: Readonly<Record<string, string | undefined>>,
   shipwrightRoot: string,
   durability: Durability,
-) => checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot, () => durability));
+): Pick<PipelinePorts, "prepareCheckout" | "facts"> {
+  const open = () => durability;
+  const facts = () => buildFactPorts(env, shipwrightRoot, open);
+  const environments = () => buildEnvPorts(env, shipwrightRoot, open);
+  const prove = factsMode(env) === "auto" ? facts : undefined;
+  return {
+    prepareCheckout: checkoutPreparer(env, environments, prove),
+    facts: pipelineFacts(env, facts),
+  };
+}
 
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -219,7 +230,7 @@ export function buildPipelinePorts(
     ...deployPorts(commands, env),
     ...watchersOf(env, cwd()),
     ...ciRunOf(env),
-    prepareCheckout: installer(env, shipwrightRoot, durability),
+    ...checkoutPorts(env, shipwrightRoot, durability),
     ...OUTSIDE,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),

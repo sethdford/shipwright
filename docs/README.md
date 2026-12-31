@@ -22,7 +22,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Doc | Purpose |
 | --- | --- |
 | [architecture.md](architecture.md) | 11 DDD bounded contexts, layers, F1–F12 fitness rules, M1–M3 durability |
-| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0099) and how they fit together |
+| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0100) and how they fit together |
 | [reference/switches.md](reference/switches.md) | Every pipeline switch and ablation arm, with defaults and where it is read |
 | [reference/cli.md](reference/cli.md) | Generated help for all 71 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
