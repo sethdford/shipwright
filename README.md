@@ -46,7 +46,7 @@ GitHub issue
    │
    ▼
 [1. Plan]      read the issue, refuse hidden instructions, write a spec, a plan and,
-               unless the issue is small, a design
+               for a large issue, a design
    ▼
 [2. Build]     write and lock the tests, then build in a throwaway copy until they pass
    ▼

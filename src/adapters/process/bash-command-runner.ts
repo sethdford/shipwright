@@ -38,13 +38,17 @@ export class BashCommandRunner implements CommandRunner {
     private readonly gateScript?: string,
   ) {}
 
-  async run(
-    command: string,
+  run(command: string, cwd: string, timeoutMs: number) {
+    return this.runArgv(["bash", "-c", command], cwd, timeoutMs);
+  }
+
+  async runArgv(
+    argv: readonly string[],
     cwd: string,
     timeoutMs: number,
   ): Promise<Result<CommandOutcome, AdapterError>> {
     const r = await runOrFail(this.runner, {
-      argv: [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command],
+      argv: [...(this.gateScript ? ["bash", this.gateScript] : []), ...argv],
       cwd,
       env: this.env,
       stdin: "",

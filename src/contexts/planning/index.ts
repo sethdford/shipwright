@@ -46,6 +46,7 @@ export {
   renderRun,
   templateHelperPaths,
   templateProblem,
+  testsManyPackages,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
 export * from "./domain/sgvr-clarity";

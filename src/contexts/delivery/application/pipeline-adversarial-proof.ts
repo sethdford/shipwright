@@ -2,6 +2,7 @@
 import type { Attack } from "../domain/adversarial";
 import { evaluateTestGateDiff } from "../domain/loop-state";
 import type { CommandOutcome } from "../ports";
+import { aloneTemplate, runAlone } from "./pipeline-attack-alone";
 import type { StageContext } from "./pipeline-stage-intake";
 
 // The same 30 min as the `test` stage: it is the same suite.
@@ -21,7 +22,30 @@ function failsBecauseOfIt(run: CommandOutcome, without: CommandOutcome): boolean
   return evaluateTestGateDiff(false, textOf(run), textOf(without), true).verdict === "new-failures";
 }
 
-async function proveIn(
+/** Each test by itself; `rest` are those that only the whole suite can answer for. */
+async function proveAlone(
+  clone: string,
+  attacks: readonly Attack[],
+  testCmd: string,
+  ctx: StageContext,
+): Promise<{ readonly proven: readonly Proven[]; readonly rest: readonly Attack[] }> {
+  const template = await aloneTemplate(clone, testCmd, ctx);
+  if (!template) return { proven: [], rest: attacks };
+  const proven: Proven[] = [];
+  const rest: Attack[] = [];
+  for (const attack of attacks) {
+    const path = `${clone}/${attack.path}`;
+    const written = await ctx.ports.artifacts.write(path, `${attack.content.trimEnd()}\n`);
+    if (!written.ok) continue;
+    const said = await runAlone(attack, clone, template, ctx);
+    await ctx.ports.artifacts.remove(path);
+    if (said.kind === "fails") proven.push({ attack, output: said.output });
+    if (said.kind === "unclear") rest.push(attack);
+  }
+  return { proven, rest };
+}
+
+async function proveBySuite(
   clone: string,
   attacks: readonly Attack[],
   testCmd: string,
@@ -71,7 +95,9 @@ export async function proveAttacks(
       attacks.map((a) => artifacts.exists(`${clone.value}/${a.path}`)),
     );
     const usable = replace ? attacks : attacks.filter((_, i) => !taken[i]);
-    return usable.length > 0 ? await proveIn(clone.value, usable, testCmd, ctx) : [];
+    const { proven, rest } = await proveAlone(clone.value, usable, testCmd, ctx);
+    if (rest.length === 0) return proven;
+    return [...proven, ...(await proveBySuite(clone.value, rest, testCmd, ctx))];
   } finally {
     await handoff.cleanup(clone.value);
   }

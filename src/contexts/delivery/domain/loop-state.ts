@@ -21,7 +21,8 @@ const assignsApiKey = (line: string): boolean =>
 const SECRET_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
   { label: "anthropic or openai key", re: /\bsk-(ant-|proj-)?[\w-]{24,}/ },
   { label: "private key", re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
-  { label: "aws access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+  // Not the keys of Amazon's own documentation, which tests of anything like S3 use.
+  { label: "aws access key", re: /\bAKIA(?![0-9A-Z]{9}EXAMPLE\b)[0-9A-Z]{16}\b/ },
   { label: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   { label: "github token", re: /\bgithub_pat_\w{20,}/ },
 ];

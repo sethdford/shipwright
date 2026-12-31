@@ -16,8 +16,7 @@ interface World {
   readonly minimum?: number;
 }
 
-function run(w: World) {
-  const { ports } = makePipelinePorts({});
+function run(w: World, { ports } = makePipelinePorts({}), runId = "r1") {
   const ran: string[] = [];
   const cleaned: string[] = [];
   const emitted: string[] = [];
@@ -44,7 +43,7 @@ function run(w: World) {
     },
   } as unknown as StageContext;
   const stages = [{ id: "test", enabled: true, gate: "auto", config: { coverage_min: w.minimum } }];
-  const state = { stages, baseBranch: "main", issueNumber: "1" } as unknown as PipelineState;
+  const state = { runId, stages, baseBranch: "main", issueNumber: "1" } as unknown as PipelineState;
   return runTest(state, ctx).then(async (r) => {
     const kept = await ports.artifacts.read("/repo/.claude/pipeline-artifacts/test-results.json");
     const results = kept.ok ? JSON.parse(kept.value) : null;
@@ -61,6 +60,15 @@ test("failures that the base has too do not block, and are kept for the pull req
   expect(r).toMatchObject({ ok: true, value: { updates: { testsPassed: true, oldFailures } } });
   expect(emitted).toContain("2 failing test(s) already fail on main");
   expect(cleaned).toEqual(["/base"]);
+});
+
+test("a run tests the base once, and another run tests it again", async () => {
+  const world = { head: failing("old one"), base: failing("old one") };
+  const made = makePipelinePorts({});
+  expect((await run(world, made)).ran).toEqual(["/repo", "/base"]);
+  const second = await run(world, made);
+  expect([second.ran, second.r.ok]).toEqual([["/repo"], true]);
+  expect((await run(world, made, "r2")).ran).toEqual(["/repo", "/base"]);
 });
 
 test("one new failure blocks, and is named", async () => {
