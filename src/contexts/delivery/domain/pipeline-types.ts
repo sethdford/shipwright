@@ -153,7 +153,7 @@ export interface PipelineState {
   readonly lastTestCommand: string;
   /** The tests pass, apart from `oldFailures`. */
   readonly testsPassed: boolean;
-  /** Failing tests that fail on the base branch too: they do not block, and the PR names them. */
+  /** Failing tests that fail on the base branch too, or pass by themselves: they do not block, and the PR names them. */
   readonly oldFailures?: readonly string[];
   /** Coverage against the template's limit, for the PR. */
   readonly coverage?: string;

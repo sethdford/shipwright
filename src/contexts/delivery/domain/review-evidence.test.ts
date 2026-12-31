@@ -68,7 +68,7 @@ describe("the evidence map", () => {
 
   test("does not call a run green when old tests fail in it", () => {
     const map = evidenceMap({ ...run, oldFailures: ["legacy"], coverage: "71%", testCounts: {} });
-    expect(map).toContain("failed only where the base fails too");
+    expect(map).toContain("failed only in the tests below");
     expect(map).toContain("- legacy");
     expect(map).toContain("Coverage: 71%");
   });

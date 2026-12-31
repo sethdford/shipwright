@@ -16,10 +16,14 @@ interface World {
   /** Where the command cannot start. */
   readonly missing?: readonly string[];
   readonly minimum?: number;
+  /** What each run of one file by itself prints, in order. */
+  readonly alone?: readonly string[];
+  readonly changed?: readonly string[];
 }
 
 function run(w: World, { ports } = makePipelinePorts({}), runId = "r1") {
   const ran: string[] = [];
+  const alone = [...(w.alone ?? [])];
   const cleaned: string[] = [];
   const emitted: string[] = [];
   const ctx = {
@@ -28,13 +32,23 @@ function run(w: World, { ports } = makePipelinePorts({}), runId = "r1") {
     emit: (l: string) => emitted.push(l),
     ports: {
       ...ports,
-      git: { ...ports.git, forkPoint: async () => (w.base === null ? null : "b".repeat(40)) },
+      git: {
+        ...ports.git,
+        forkPoint: async () => (w.base === null ? null : "b".repeat(40)),
+        trackedFiles: async () => ["src/calc.test.ts"],
+        changedFiles: async () => w.changed ?? ["src/calc.ts"],
+      },
       handoff: {
         ...ports.handoff,
         prepare: async () => ok("/base"),
         cleanup: async (dir: string) => void cleaned.push(dir),
       },
       commands: {
+        runArgv: async (argv: readonly string[], cwd: string) => {
+          ran.push(`${cwd}: ${argv.join(" ")}`);
+          const output = alone.shift() ?? "";
+          return ok({ passed: !/\(fail\)/.test(output), timedOut: false, tail: output });
+        },
         run: async (_cmd: string, cwd: string) => {
           ran.push(cwd);
           const output = cwd === "/base" ? (w.base ?? "") : w.head;
@@ -125,4 +139,31 @@ test("a run that is cut off is said to have no result, and the base is not asked
   const { r, ran } = await run({ head: failing("a"), base: "", timedOut: true });
   expect(!r.ok && r.error.message).toContain("did not finish in time");
   expect(ran).toEqual(["/repo"]);
+});
+
+const GREEN = "src/calc.test.ts:\n(pass) flaky\n 1 pass\n 0 fail";
+
+test("a new failure whose file passes twice by itself does not block, and is named", async () => {
+  const head = failing("old one", "flaky");
+  const { r, ran, emitted } = await run({ head, base: failing("old one"), alone: [GREEN, GREEN] });
+  const oldFailures = [
+    "calc.test.ts > old one",
+    "calc.test.ts > flaky (failed in the suite, passes by itself)",
+  ];
+  expect(r).toMatchObject({ ok: true, value: { updates: { testsPassed: true, oldFailures } } });
+  expect(ran.slice(2)).toEqual(Array(2).fill("/repo: bun test src/calc.test.ts"));
+  expect(emitted).toContain("pass by themselves");
+});
+
+test("a new failure blocks when it fails by itself, runs nothing, or is in a file of the change", async () => {
+  const world = { head: failing("flaky"), base: "" };
+  for (const w of [
+    { alone: [GREEN, failing("flaky")] },
+    { alone: [GREEN, "0 pass\n0 fail"] },
+    { alone: [GREEN, "BUILD SUCCESS"] },
+    { alone: [GREEN, GREEN], changed: ["src/calc.test.ts"] },
+  ]) {
+    const { r } = await run({ ...world, ...w });
+    expect(r).toMatchObject({ ok: false });
+  }
 });

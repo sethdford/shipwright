@@ -1,9 +1,11 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
+
 import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
 import type { CountedSize } from "./change-size";
 import { highRiskReasons, isHighRiskPath } from "./high-risk-paths";
 import type { ProofReceipt } from "./proof-receipt";
+import { notByThisChange } from "./test-file-of";
 
 export type TrustTier = 0 | 1 | 2;
 export type TrustPolicy = "auto_merge_eligible" | "spec_receipt_signoff" | "full_human_review";
@@ -141,8 +143,8 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
     reasons.push("no ProofReceipt supplied");
     return reasons;
   }
-  const old = r.verification.oldFailures?.length ?? 0;
-  if (old > 0) reasons.push(`${old} test(s) that already failed on the base branch still fail`);
+  const old = r.verification.oldFailures ?? [];
+  if (old.length > 0) reasons.push(`${old.length} test(s) that ${notByThisChange(old)} still fail`);
   if (!r.verification.reviewApproved) reasons.push("independent review not yet approved");
   if (!isDocOrTestOnly(input.filesChanged)) {
     if (!r.mutation) reasons.push("diff-scoped mutation score missing for code change");

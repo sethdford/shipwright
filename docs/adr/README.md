@@ -116,6 +116,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0100](0100-only-a-command-that-ran-is-a-fact.md) | Only a command that ran is a fact about a repository, and it is held back as soon as a file under it changes | accepted | Platform |
 | [0101](0101-a-rule-comes-with-its-evidence.md) | Rules are found in a repository with their evidence and exceptions, a person merges them, and they hold only while the evidence is there | accepted | Governance |
 | [0102](0102-practice-on-merged-changes.md) | An agent can practise on merged changes that hidden tests judge; a lesson is kept only when it made the difference, and no run does this by itself | accepted | Learning |
+| [0103](0103-a-test-that-fails-only-in-the-crowd.md) | A test that fails only while the whole suite runs is asked twice more by itself; when it passes, it does not block, and a person merges | accepted | Delivery |
 
 ## How the records fit together
 

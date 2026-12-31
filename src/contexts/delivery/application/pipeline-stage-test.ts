@@ -1,11 +1,14 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
+import { parseFailedTests } from "../domain/failed-tests";
 import { evaluateTestGateDiff } from "../domain/loop-state";
 import { didNotStart, noVerdictLabel, whyNoVerdict } from "../domain/no-verdict";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount } from "../domain/stage-settings";
+import { PASSES_ALONE } from "../domain/test-file-of";
 import { describeCoverage, readCoverage, readTestCounts } from "../domain/test-report";
 import type { CommandOutcome } from "../ports";
+import { passByThemselves } from "./pipeline-retest";
 import { brokenRulesNote } from "./pipeline-rules";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
@@ -70,9 +73,25 @@ export async function compareWithBase(
   return { old: v.oldFailures, added: v.newFailures };
 }
 
+/** The checkout holds the change here, so a new failure can be asked again by itself. */
+async function judgeFailures(
+  state: PipelineState,
+  ctx: StageContext,
+  cmd: string,
+  outcome: CommandOutcome,
+) {
+  const judged = await compareWithBase(state, ctx, cmd, outcome);
+  if (!(await passByThemselves(judged.added, cmd, state.baseBranch, ctx))) return judged;
+  const all = [...parseFailedTests(fullOutput(outcome)).names];
+  const mark = (name: string) => (judged.added.includes(name) ? `${name} ${PASSES_ALONE}` : name);
+  return { old: all.map(mark), added: [] };
+}
+
 function emitOldFailures(old: readonly string[], base: string, ctx: StageContext): void {
   if (old.length === 0) return;
-  ctx.emit(`  ⚠ ${old.length} failing test(s) already fail on ${base}; not blocking:`);
+  ctx.emit(
+    `  ⚠ ${old.length} failing test(s) already fail on ${base} or pass by themselves; not blocking:`,
+  );
   for (const name of old.slice(0, 20)) ctx.emit(`    ${name}`);
 }
 
@@ -138,7 +157,7 @@ export async function runTest(state: PipelineState, ctx: StageContext): Promise<
   const coverage = describeCoverage(output, stageCount(state, "test", "coverage_min", 0));
   const { old, added } = passed
     ? { old: [], added: [] }
-    : await compareWithBase(state, ctx, cmd, res.value);
+    : await judgeFailures(state, ctx, cmd, res.value);
   await ctx.ports.artifacts.write(
     `${artDir}/coverage-summary.json`,
     JSON.stringify({ passed, command: cmd, issue: state.issueNumber, oldFailures: old, coverage }),

@@ -5,6 +5,8 @@ export interface PipelineFormatPort {
   detectTestRulesCmd?(cwd: string): Promise<string>;
   /** Tracked files that are not as they were at `baseSha`, committed or not; null on a git error. */
   filesUnlike?(cwd: string, baseSha: string): Promise<readonly string[] | null>;
+  /** Every path that git keeps track of; null on a git error. */
+  trackedFiles?(cwd: string): Promise<readonly string[] | null>;
   /** How many tracked files have the same kind of name (`*.py`) as one of these. */
   countLike?(cwd: string, files: readonly string[]): Promise<number>;
   /** Drops the uncommitted changes to these files. */

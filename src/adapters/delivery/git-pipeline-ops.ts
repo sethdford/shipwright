@@ -161,6 +161,11 @@ export class GitPipelineOps implements PipelineGitPort {
     return [...paths];
   }
 
+  async trackedFiles(cwd: string): Promise<readonly string[] | null> {
+    const r = await this.git(cwd, ["ls-files", "-z"]);
+    return r.exitCode === 0 ? r.stdout.split("\0").filter(Boolean) : null;
+  }
+
   async detectFormatCmd(cwd: string): Promise<string> {
     const pkgPath = join(cwd, "package.json");
     if (existsSync(pkgPath)) {
@@ -199,12 +204,22 @@ export class GitPipelineOps implements PipelineGitPort {
         };
         if (pkg.scripts?.test && !pkg.scripts.test.includes("no test specified")) {
           const pm = detectJsRunner(cwd);
-          return pm === "bun" ? "bun run test" : `${pm} test`;
+          const cmd = pm === "bun" ? "bun run test" : `${pm} test`;
+          return this.installed(pm) ? cmd : (await this.detectOtherTestCmd(cwd)) || cmd;
         }
       } catch {
         // fall through to other detectors
       }
     }
+    return this.detectOtherTestCmd(cwd);
+  }
+
+  /** TypeScript's Go port has a package.json for its tools, and is tested on machines without npm. */
+  private installed(program: string): boolean {
+    return Bun.which(program, { PATH: this.env.PATH ?? process.env.PATH ?? "" }) !== null;
+  }
+
+  private async detectOtherTestCmd(cwd: string): Promise<string> {
     if (isDenoProject(cwd)) return "deno test";
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo test --no-fail-fast";
     if (existsSync(join(cwd, "go.mod"))) return "go test ./...";
