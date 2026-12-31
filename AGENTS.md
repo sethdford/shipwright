@@ -50,8 +50,8 @@ in place.
 
 `docs/reference/command-scorecard.md` scores every command: tests run at least 80% of its lines, and
 Sonar's rules find nothing. CI (`command-scorecard.yml`) fails when a command gets worse, and a new
-command must meet the bar. After improving one, run `bun install` in `tools/assurance/sonar` once and
-then `bun run scorecard --write`. Never loosen `tools/assurance/scorecard-baseline.json`.
+command must meet the bar. After `bun install` in `tools/assurance/sonar`, `bun run lint` runs Sonar's rules on
+the files you changed; after improving a command, run `bun run scorecard --write`. Never loosen `tools/assurance/scorecard-baseline.json`.
 
 ## Tour
 

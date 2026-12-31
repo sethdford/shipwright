@@ -56,5 +56,6 @@ describe("doctor CLI command", () => {
     expect(() =>
       JSON.parse(readFileSync(join(work, ".claude/daemon-config.json"), "utf8")),
     ).not.toThrow();
-  });
+    // Doctor asks the real tools of this machine, and gives each 5 s: one slow tool is no failure.
+  }, 60_000);
 });
