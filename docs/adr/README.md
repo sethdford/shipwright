@@ -111,6 +111,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0095](0095-one-question-one-test-run.md) | A test of an adversarial round runs by itself, a run tests its base once, a team without an architect makes no design, and each stage prints its time and cost | accepted | Delivery |
 | [0096](0096-lessons-outlive-the-machine-they-were-learned-on.md) | What a run on GitHub learned goes to the state branch, one file for each run, and the next run loads it | accepted | Learning, Platform |
 | [0097](0097-a-thin-build-with-every-check-outside-it.md) | One agent session can do the whole build, every check stands outside it, and the benchmark adds one stage at a time | accepted | Delivery |
+| [0098](0098-transcripts-stay-private-and-a-verifier-earns-its-word.md) | Transcripts are off by default and private, only numbers are published, and a verifier must win on hidden repositories before it may decide | accepted | Quality |
 
 ## How the records fit together
 
@@ -198,6 +199,8 @@ on (0096).
 
 **A thin build (0097).** One agent session can do the whole build, and every check stands outside it. The public
 benchmark (0093) can add one stage at a time to it, to show which ones earn their cost.
+What its agents did is kept privately and published as numbers, and a verifier that learns from graded changes has to
+win on repositories it never saw before it may decide anything (0098).
 
 **Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
 (0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).

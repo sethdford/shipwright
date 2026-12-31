@@ -106,6 +106,14 @@ bun tools/benchmark/run.ts ~/bench/learning/tasks ~/bench/jobs ~/bench/shipwrigh
 
 The workflow takes the same names in `contestants`, and ignores them for the measured set.
 
+The graded changes also teach the verifier ([ADR-0098](../adr/0098-transcripts-stay-private-and-a-verifier-earns-its-word.md)):
+
+```bash
+bun tools/verifier/steps.ts ~/bench/jobs/*/                      # what the agents did, as numbers
+bun tools/verifier/opinions.ts ~/bench/learning/tasks ~/bench/jobs/*/ --budget 60   # spends money
+bun tools/verifier/train.ts ~/bench/jobs/*/                      # whether it may be believed
+```
+
 ## Run it
 
 Only a person starts it: the workflow [Public benchmark](../../.github/workflows/public-benchmark.yml) spends from
