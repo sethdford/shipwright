@@ -1,12 +1,16 @@
 # 0032. AI-Research v16 Frontier Integration (CertifiedCascade, AutoSpec-Diff, ProofGlass, ProofSquash, SpecGuard Pro SARIF)
 
-Status: accepted · Date: 2026-12-20
+Status: accepted · Date: 2026-12-20 · Corrected: 2026-12-31
+
+> **Correction (2026-12-31).** This record gave a `4.08×` lower cost and `0.00%` false accepts for Track 48. Both came
+> from simulated model answers in `ai-research`. No real model was asked, so they say nothing about what a cascade saves
+> or how often it is wrong. The Clopper–Pearson bound itself does not depend on them and stays in use.
 
 ## Context
 
 After Shipwright v7.0.1 established the 6 zero-human-code-review pillars (ADR-0031), five additional formal-verification and inference-economics tracks matured in `sethdford/ai-research` (`v10.0.0`–`v16.0.0`, 591 Lean 4 theorems):
 
-1. **Track 48 (`CertifiedCascade`)** — verifier-gated small-to-frontier inference cascades with exact finite-sample Clopper–Pearson conformal risk bounds (`4.08×` cost cut, `0.00%` false accepts).
+1. **Track 48 (`CertifiedCascade`)** — verifier-gated small-to-frontier inference cascades with exact finite-sample Clopper–Pearson conformal risk bounds (the bound is exact; see the correction below for the `4.08×` and `0.00%` that this line used to claim).
 2. **Track 39 (`AutoSpec-Diff`)** — cross-version formal specification semantic implication checking (`head ∧ ¬base`) detecting silent spec weakening, binder-negation flips, and arithmetic underflow/division-by-zero traps.
 3. **Tracks 34 & 38 (`ProofGlass` & `ProofGlass-Kernel`)** — multi-hop transitive call-graph taint propagation defeating stealth helper/alias bypasses.
 4. **Track 40 (`ProofSquash`)** — reverse-reachability dead-node slicing, single-use helper chain contraction, and dominator cutset extraction for minimal human review blueprints.

@@ -20,23 +20,25 @@ Public benchmark: set=learning, tries=1, budget=200, contestants=plain-claude,sh
 ```
 
 50 tasks can show that thin is clearly worse. They cannot show that it is equal: the range will be about 15 points wide
-on each side. Then one stage is added at a time (`shipwright-thin-review`, `shipwright-thin-locked`). A stage stays only
+on each side. Then one stage is added at a time (`shipwright-thin-review`, `shipwright-thin-locked`,
+`shipwright-thin-attack`). A stage stays only
 when it solves more, or when its word is right clearly more often. The best arm is played again on tasks that did not
 choose it.
 
 ## 2. Is the verifier's word worth anything?
 
-It needs graded changes, and comparison 1 makes about 100 of them. The reviewer's scores cost about $0.10 each, three for
-each change.
+It needs graded changes, and comparison 1 makes about 100 of them. The reviewer gets up to 13 short questions for each,
+which is about $0.50 (a guess: nothing was measured yet). Six known changes come first in each round of 30.
 
 | | |
 | --- | --- |
 | Main number | how much less it misses than size and tests alone, on repositories it never saw |
 | Stops, or decides | by the rules of [ADR-0099](../adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md), which `train.ts` applies |
-| Costs | about $30 for the scores; the budget stops it at $60 |
+| Void when | the reviewer cannot tell the known right changes from the known wrong ones; that costs about $3 to find out |
+| Costs | about $60 for the scores; the budget stops it at $80 |
 
 The commands are in [public.md](public.md#other-arms). A set that chose a threshold or a feature is used up: the final
-word comes from tasks that were used for nothing else.
+word comes from tasks that were used for nothing else (`--final`), and `train.ts` takes such a set once.
 
 ## 3. Do lessons help?
 

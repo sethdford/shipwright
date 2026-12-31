@@ -303,6 +303,8 @@ When the fault was in Shipwright itself, the run retro files an issue labelled `
 
 When the test command fails, the `test` stage runs it again on the commit your branch started from. Failures that are there too do not stop the run: the pull request lists them and waits for a person to merge it. A new failure stops the stage as before. So does a failure that the output does not name, or a run that times out.
 
+A command that was not found, was killed or ran out of time gives no result. The agent is told so, and that it should not undo its work because of it. When the command is not found on that earlier commit either, the run stops and says what is missing, because no change to the code would help.
+
 This works with the output of Bun, Jest, Vitest, pytest and Go.
 
 ## Monitoring a deploy

@@ -13,8 +13,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
 - The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).
 - `SHIPWRIGHT_TRANSCRIPTS` keeps what each agent call printed, without secrets, in a folder that only you can read. It is off until you set it (ADR-0099).
-- `tools/verifier` learns from changes that hidden tests graded, and says by rules written first whether it may be believed. No run asks it yet (ADR-0099).
-- Every run is told how long a change may be to merge without a person (150 lines in 6 files, tests included), and acceptance tests over 75 lines go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
+- `tools/verifier` learns from changes that hidden tests graded, and says by rules written first whether it may be believed. Its reviewer holds one sentence of the issue at a time against the lines and tests for it, and is not asked further when it cannot tell known right changes from known wrong ones. No run asks it yet (ADR-0099).
 - Every run is told how long a change may be to merge without a person (150 lines in 6 files), and long acceptance tests go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
@@ -39,6 +38,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
+- ADR-0032 no longer gives a 4.08 times lower cost and 0.00% false accepts as results: both came from simulated model answers.
 - `fast` and `hotfix` runs always failed at the pull request, because nothing is pushed that no reviewer approved and both had the review switched off. They have a review now (ADR-0098).
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.

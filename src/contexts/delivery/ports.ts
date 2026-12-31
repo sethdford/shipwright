@@ -48,6 +48,8 @@ export interface CommandOutcome {
   readonly tail: string;
   /** All of the output, for a caller that must see every failure. */
   readonly output?: string;
+  /** Tells a command that could not start or was killed from one that failed. */
+  readonly exitCode?: number;
 }
 
 /** Runs an operator-configured command (test or setup) in a workspace. Never model or issue text. */

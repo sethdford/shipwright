@@ -17,8 +17,8 @@ const at = (xs: readonly number[], i: number): number => xs[i] ?? 0;
 const dot = (a: readonly number[], b: readonly number[]): number =>
   a.reduce((s, v, i) => s + v * at(b, i), 0);
 
-/** The base rate is learned freely; a weight of 1 on a normal-sized feature costs half a unit. */
-const PRECISION = { bias: 0.01, weight: 1 };
+/** The base rate is learned freely. */
+const BIAS_PULL = 0.01;
 const STEPS = 30;
 
 /** Solves `a x = b` for a small positive definite `a`. */
@@ -39,8 +39,11 @@ function solve(a: readonly (readonly number[])[], b: readonly number[]): number[
   return x;
 }
 
-function step(theta: readonly number[], rows: readonly Example[]): number[] {
-  const precision = theta.map((_, i) => (i === 0 ? PRECISION.bias : PRECISION.weight));
+function step(
+  theta: readonly number[],
+  rows: readonly Example[],
+  precision: readonly number[],
+): number[] {
   const slope = theta.map((t, i) => -at(precision, i) * t);
   const curve = theta.map((_, i) => theta.map((_, j) => (i === j ? at(precision, i) : 0)));
   for (const { x, y } of rows) {
@@ -55,7 +58,8 @@ function step(theta: readonly number[], rows: readonly Example[]): number[] {
   return theta.map((t, i) => t + at(move, i));
 }
 
-export function fitTo(data: readonly Example[]): Fitted {
+/** `pulls`: how hard each weight is pulled to zero. At 1, a weight of 1 on a normal-sized feature costs half a unit. */
+export function fitTo(data: readonly Example[], pulls?: readonly number[]): Fitted {
   const columns = (data[0]?.x ?? []).map((_, i) => data.map((e) => at(e.x, i)));
   const mean = columns.map((c) => c.reduce((a, b) => a + b, 0) / c.length);
   const spread = columns.map((c, i) => {
@@ -64,8 +68,9 @@ export function fitTo(data: readonly Example[]): Fitted {
   });
   const scaled = (x: readonly number[]) => x.map((v, i) => (v - at(mean, i)) / at(spread, i));
   const rows = data.map((e) => ({ x: [1, ...scaled(e.x)], y: e.y }));
+  const precision = [BIAS_PULL, ...(pulls ?? mean.map(() => 1))];
   let theta: number[] = [0, ...mean.map(() => 0)];
-  for (let i = 0; i < STEPS; i++) theta = step(theta, rows);
+  for (let i = 0; i < STEPS; i++) theta = step(theta, rows, precision);
   return { bias: at(theta, 0), weights: theta.slice(1), mean, spread };
 }
 

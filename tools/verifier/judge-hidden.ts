@@ -42,14 +42,23 @@ function aucOf(scored: readonly Scored[]): number | null {
   return mean(right.flatMap((r) => wrong.map((w) => (Math.sign(r.p - w.p) + 1) / 2)));
 }
 
-/** Scores every change with a model fitted on the other repositories only. */
-export function scoreHidden(data: readonly Labelled[], set: FeatureSet): Hidden {
-  const x = FEATURE_SETS[set];
-  const repos = [...new Set(data.map((d) => d.repo))].sort(byCodeUnit);
+/** Scores each change of `asked` with a model that learned from the other repositories in `data` only. */
+export function scoreHidden(
+  data: readonly Labelled[],
+  set: FeatureSet,
+  asked: readonly Labelled[] = data,
+): Hidden {
+  const features = FEATURE_SETS[set];
+  const x = (d: Labelled) => features(d).map((f) => f.value);
+  const pulls = data.slice(0, 1).flatMap((d) => features(d).map((f) => f.pull));
+  const repos = [...new Set(asked.map((d) => d.repo))].sort(byCodeUnit);
   const scored = repos.flatMap((repo) => {
     const known = data.filter((d) => d.repo !== repo);
-    const model = fitTo(known.map((d) => ({ x: x(d), y: d.solved ? 1 : 0 })));
-    return data
+    const model = fitTo(
+      known.map((d) => ({ x: x(d), y: d.solved ? 1 : 0 })),
+      pulls,
+    );
+    return asked
       .filter((d) => d.repo === repo)
       .map((d) => ({ repo, p: predict(model, x(d)), solved: d.solved }));
   });
@@ -79,12 +88,20 @@ export interface Judgement {
   readonly baseline: Hidden;
   readonly full: Hidden;
   readonly gain: Estimate;
-  /** `stop`: no better than size and tests. `shadow`: better, but not proven safe. `may decide`: both. */
-  readonly verdict: "too little data" | "stop" | "shadow" | "may decide";
+  /**
+   * `stop`: no better than size and tests. `shadow`: better, but not proven safe. `ready for the final word`:
+   * both, on changes that may have shaped it. `may decide`: both, on a set that was used for nothing else.
+   */
+  readonly verdict:
+    | "too little data"
+    | "stop"
+    | "shadow"
+    | "ready for the final word"
+    | "may decide";
   readonly why: string;
 }
 
-function verdictOf(full: Hidden, g: Estimate): Pick<Judgement, "verdict" | "why"> {
+function verdictOf(full: Hidden, g: Estimate, final: boolean): Pick<Judgement, "verdict" | "why"> {
   if (g.low <= 0)
     return {
       verdict: "stop",
@@ -103,22 +120,55 @@ function verdictOf(full: Hidden, g: Estimate): Pick<Judgement, "verdict" | "why"
       verdict: "shadow",
       why: `what it would have merged comes from only ${mergeRepos} repositories, and ${RULE.minRepositories} are needed`,
     };
-  return { verdict: "may decide", why: `it would have merged ${wouldMerge} changes, all right` };
+  return {
+    verdict: final ? "may decide" : "ready for the final word",
+    why: `it would have merged ${wouldMerge} changes, all right`,
+  };
 }
 
-export function judge(data: readonly Labelled[]): Judgement {
-  const repos = new Set(data.map((d) => d.repo)).size;
+/** What a verifier did in one repository. */
+export interface InRepo {
+  readonly repo: string;
+  readonly changes: number;
+  readonly miss: number;
+  readonly wouldMerge: number;
+  readonly wrongMerges: number;
+}
+
+/** The worst first: a rule that holds overall can still fail in one repository. */
+export function byRepository({ scored }: Hidden): readonly InRepo[] {
+  return [...new Set(scored.map((s) => s.repo))]
+    .map((repo) => {
+      const own = scored.filter((s) => s.repo === repo);
+      const merges = own.filter((s) => s.p >= RULE.mergeAt);
+      return {
+        ...{ repo, changes: own.length, miss: mean(own.map(miss)), wouldMerge: merges.length },
+        wrongMerges: merges.filter((s) => !s.solved).length,
+      };
+    })
+    .sort((a, b) => b.wrongMerges - a.wrongMerges || b.miss - a.miss);
+}
+
+/** `final`: graded changes that nothing was learned from or chosen on. Without them it cannot get to decide. */
+export function judge(data: readonly Labelled[], final?: readonly Labelled[]): Judgement {
+  const asked = final ?? data;
+  const repos = new Set(asked.map((d) => d.repo)).size;
   const kinds = new Set(data.map((d) => d.solved)).size;
   if (repos < 2 || kinds < 2)
     throw new Error(
       "the changes must come from two repositories or more, some right and some wrong",
     );
-  const [baseline, full] = [scoreHidden(data, "size and tests"), scoreHidden(data, "everything")];
+  const [baseline, full] = [
+    scoreHidden(data, "size and tests", asked),
+    scoreHidden(data, "everything", asked),
+  ];
   const g = gain(full, baseline);
   const enough = repos >= RULE.minRepositories;
   const why = `${repos} repositories, and ${RULE.minRepositories} are needed`;
   return {
     ...{ baseline, full, gain: g },
-    ...(enough ? verdictOf(full, g) : { verdict: "too little data" as const, why }),
+    ...(enough
+      ? verdictOf(full, g, final !== undefined)
+      : { verdict: "too little data" as const, why }),
   };
 }

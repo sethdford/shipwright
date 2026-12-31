@@ -24,8 +24,8 @@ steering than the ones those parts were written for.
 3. **An agent that ran out of time, turns or money hands in what it has.** The tests decide what it is worth.
 4. **The template `thin`** runs intake, build, test, review, pr and steward. It has no merge stage, so a person
    merges.
-5. **The benchmark can add one stage at a time.** The arms `shipwright-thin`, `shipwright-thin-review` and
-   `shipwright-thin-locked` differ by one stage each. They always hand in their change, as plain Claude Code does,
+5. **The benchmark can add one stage at a time.** The arms `shipwright-thin`, `shipwright-thin-review`,
+   `shipwright-thin-locked` and `shipwright-thin-attack` differ by one stage each. They always hand in their change, as plain Claude Code does,
    and say separately whether they vouch for it. So two questions get separate answers: is the change as good, and
    is Shipwright's word on it worth anything.
 6. **A stage earns its place by a measurement.** The default template does not change before the arms were played.

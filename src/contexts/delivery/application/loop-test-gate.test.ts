@@ -5,7 +5,8 @@ import type { LockedTestsResult } from "../acceptance-ports";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState } from "../domain/loop-convergence";
 import type { LoopPorts } from "../loop-ports";
-import { runLoopTestGate } from "./loop-test-gate";
+import type { CommandOutcome } from "../ports";
+import { noteTestFeedback, runLoopTestGate } from "./loop-test-gate";
 
 const OPTS = {
   testCmd: "npm test",
@@ -19,11 +20,12 @@ const STATE = { iteration: 1, loopStartCommit: "base" } as LoopRunState;
 async function gate(
   locked: Result<LockedTestsResult, AdapterError>,
   opts: Partial<LoopOptions> = {},
+  ran: CommandOutcome = { passed: true, timedOut: false, tail: "suite ok" },
 ) {
   const asked: string[] = [];
   const written: string[] = [];
   const ports = {
-    commands: { run: async () => ok({ passed: true, timedOut: false, tail: "suite ok" }) },
+    commands: { run: async () => ok(ran) },
     git: {},
     artifacts: {
       write: async (_path: string, text: string) => {
@@ -67,5 +69,37 @@ describe("the build loop's test gate runs the locked acceptance tests", () => {
   test("without a lock nothing more is run, and without any test it passes", async () => {
     const r = await gate(err({ kind: "failed", message: "x" }), { lockFile: "", testCmd: "" });
     expect([r.asked, r.passed, r.evidenceJson]).toEqual([[], true, "[]"]);
+  });
+});
+
+describe("a test command that gave no result", () => {
+  const noLock = { lockFile: "" };
+  const unused = err({ kind: "failed" as const, message: "" });
+  const feedback = (r: { passed: boolean; output: string }) => {
+    const emitted: string[] = [];
+    const to = { testFeedback: "", emit: (l: string) => emitted.push(l) };
+    noteTestFeedback(r, to);
+    return { said: to.testFeedback, shown: emitted.join() };
+  };
+
+  test.each([
+    ["was not found", { timedOut: false, exitCode: 127 }],
+    ["ran out of time", { timedOut: true, exitCode: 143 }],
+  ])("fails the gate, and the agent hears that no test failed: %s", async (_why, how) => {
+    const r = await gate(unused, noLock, { passed: false, tail: "jest: half a log", ...how });
+    const { said, shown } = feedback(r);
+    expect([r.passed, r.failing]).toEqual([false, []]);
+    expect(said).toMatch(/^\[NO TEST RESULT: .*do not undo.*\] jest: half a log$/);
+    expect(shown).toContain("The tests gave no result");
+    expect(JSON.parse(r.evidenceJson)[0].no_result).toBeString();
+  });
+
+  test("a failing run stays a failing run", async () => {
+    const r = await gate(unused, noLock, {
+      ...{ passed: false, timedOut: false, exitCode: 1, tail: "1 fail" },
+    });
+    expect(feedback(r)).toMatchObject({ said: "1 fail" });
+    expect(feedback(r).shown).toContain("Tests failed");
+    expect(JSON.parse(r.evidenceJson)[0].no_result).toBeUndefined();
   });
 });

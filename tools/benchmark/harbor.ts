@@ -15,6 +15,7 @@ const CLASSES = {
   "shipwright-thin": "ShipwrightThin",
   "shipwright-thin-review": "ShipwrightThinReview",
   "shipwright-thin-locked": "ShipwrightThinLocked",
+  "shipwright-thin-attack": "ShipwrightThinAttack",
 } as const;
 export type ContestantName = keyof typeof CLASSES;
 

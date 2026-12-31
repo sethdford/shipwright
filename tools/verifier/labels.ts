@@ -4,15 +4,27 @@ import { join } from "node:path";
 import { z } from "zod";
 import { filesFromPatch, isTestFile, type Trajectory } from "../../src/contexts/quality";
 import { trialOf } from "../benchmark/trials";
-import { CRITERIA } from "./criteria";
 
 const Numbers = z.object({
   ...{ turns: z.number(), toolCalls: z.number(), failedCalls: z.number(), edits: z.number() },
   ...{ testRuns: z.number(), lastTestsPassed: z.boolean().nullable(), editsAfterTests: z.number() },
 });
-export const Opinions = z.array(
-  z.object(Object.fromEntries(CRITERIA.map((c) => [c.id, z.number().nullable()]))),
-);
+const Scores = z.array(z.number().nullable());
+const Opinions = z.object({
+  claims: z.array(
+    z.object({
+      sentence: z.string(),
+      /** Whether the change has a test for it. */
+      tested: z.boolean(),
+      scores: z.array(z.object({ code: z.number().nullable(), test: z.number().nullable() })),
+    }),
+  ),
+  safe: Scores,
+});
+/** What a reviewer said of each claim, from 0 to 10, several times. Null: the evidence cannot tell. */
+export type Opinions = z.infer<typeof Opinions>;
+/** What came of the tests that an adversarial round wrote against the change, all of which ran (ADR-0053). */
+const Attacks = z.object({ rounds: z.number(), found: z.number() });
 
 export interface Labelled {
   readonly task: string;
@@ -27,9 +39,20 @@ export interface Labelled {
   /** What the project's own tests said after the build; null when nobody asked. */
   readonly testsPassed: boolean | null;
   readonly trajectory: Trajectory | null;
-  /** One entry for each time that a reviewer scored the change, by criterion, from 0 to 10. */
-  readonly opinions: readonly Readonly<Record<string, number | null>>[];
+  readonly attacks: z.infer<typeof Attacks> | null;
+  readonly opinions: Opinions | null;
+  readonly patch: string;
 }
+
+/** A number to learn from, and how hard the fit pulls its weight to zero. */
+export interface Feature {
+  readonly value: number;
+  readonly pull: number;
+}
+/** What was counted, or shown by a test that ran. */
+const ran = (value: number): Feature => ({ value, pull: 1 });
+/** What a model only said. It needs four times the evidence before it weighs as much. */
+const said = (value: number): Feature => ({ value, pull: 4 });
 
 const sign = (v: boolean | null): number => (v === null ? 0 : v ? 1 : -1);
 const log = (n: number): number => Math.log1p(n);
@@ -45,20 +68,35 @@ const work = ({ trajectory: t }: Labelled): number[] =>
       ]
     : [0, 0, 0, 0, 0];
 
-/** For each criterion the mean of the opinions, and how far they are apart. */
-const opinion = (d: Labelled): number[] =>
-  CRITERIA.flatMap(({ id }) => {
-    const said = d.opinions.flatMap((o) => o[id] ?? []);
-    if (said.length === 0) return [5, 0];
-    return [mean(said), Math.max(...said) - Math.min(...said)];
-  });
+const UNSURE = 5;
+const known = (xs: readonly (number | null)[]): number[] => xs.flatMap((x) => x ?? []);
+const meanOr5 = (xs: readonly (number | null)[]): number =>
+  known(xs).length > 0 ? mean(known(xs)) : UNSURE;
+const apart = (xs: readonly (number | null)[]): number =>
+  known(xs).length > 0 ? Math.max(...known(xs)) - Math.min(...known(xs)) : 0;
+
+const codeOf = (o: Opinions): number[] => o.claims.map((c) => meanOr5(c.scores.map((s) => s.code)));
+/** A change is as good as the claim that it does worst. */
+export const lowestCode = (o: Opinions): number => Math.min(UNSURE * 2, ...codeOf(o));
+
+function opinion({ opinions: o }: Labelled): Feature[] {
+  if (!o || o.claims.length === 0) return [UNSURE, UNSURE, UNSURE, UNSURE, 0, 0].map(said);
+  const tests = o.claims.map((c) => (c.tested ? meanOr5(c.scores.map((s) => s.test)) : 0));
+  const all = o.claims.flatMap((c) => c.scores.map((s) => s.code));
+  return [
+    ...[lowestCode(o), mean(codeOf(o)), mean(tests), meanOr5(o.safe)],
+    ...[Math.max(...o.claims.map((c) => apart(c.scores.map((s) => s.code))))],
+    all.filter((s) => s === null).length / Math.max(1, all.length),
+  ].map(said);
+}
+
+const attack = ({ attacks }: Labelled): number[] =>
+  attacks ? [Math.min(1, attacks.rounds), log(attacks.found)] : [0, 0];
 
 export const FEATURE_SETS = {
-  "size and tests": small,
+  "size and tests": (d: Labelled) => small(d).map(ran),
   everything: (d: Labelled) => [
-    ...small(d),
-    ...[log(d.testLines), log(d.testsRemoved)],
-    ...work(d),
+    ...[...small(d), log(d.testLines), log(d.testsRemoved), ...work(d), ...attack(d)].map(ran),
     ...opinion(d),
   ],
 } as const;
@@ -66,6 +104,8 @@ export type FeatureSet = keyof typeof FEATURE_SETS;
 
 const readJson = (file: string): unknown =>
   existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+
+export const taskOf = (dir: string): string => trialOf(readJson(join(dir, "result.json"))).task;
 
 /** Null for a try that is broken or handed in nothing: there is no change to judge. */
 function labelled(dir: string): Labelled | null {
@@ -85,7 +125,9 @@ function labelled(dir: string): Labelled | null {
     testsRemoved: sum(tests.map((f) => f.deletions)),
     testsPassed: trial.vouched,
     trajectory: Numbers.nullable().parse(readJson(join(dir, "agent", "steps.json"))),
-    opinions: Opinions.nullable().parse(readJson(join(dir, "agent", "opinions.json"))) ?? [],
+    attacks: Attacks.nullable().parse(readJson(join(dir, "agent", "attacks.json"))),
+    opinions: Opinions.nullable().parse(readJson(join(dir, "agent", "opinions.json"))),
+    patch,
   };
 }
 

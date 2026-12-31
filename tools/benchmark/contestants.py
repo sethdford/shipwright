@@ -194,3 +194,14 @@ class ShipwrightThinLocked(Shipwright):
     @override
     def name() -> str:
         return "shipwright-thin-locked"
+
+
+class ShipwrightThinAttack(Shipwright):
+    """The thin arm and one stage more: an agent tries to break the change with tests, and those are run."""
+
+    ARM = "thin-attack"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-attack"

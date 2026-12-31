@@ -97,6 +97,7 @@ They play the `learning` set: 50 tasks of July, drawn at random from the 101 tha
 | `shipwright-thin` | intake, one agent session, the project's tests |
 | `shipwright-thin-review` | the same and a review |
 | `shipwright-thin-locked` | the same as thin, with acceptance tests that are written and locked first |
+| `shipwright-thin-attack` | the same as thin, and an agent that tries to break the change with tests that are then run |
 
 An arm always hands in its change, as plain Claude Code does, also when its run failed. It says separately whether it
 vouches for the change, and the report shows how often that word was right. Everything else is as above.
@@ -112,9 +113,12 @@ The graded changes also teach the verifier ([ADR-0099](../adr/0099-transcripts-s
 
 ```bash
 bun tools/verifier/steps.ts ~/bench/jobs/*/                      # what the agents did, as numbers
-bun tools/verifier/opinions.ts ~/bench/learning/tasks ~/bench/jobs/*/ --budget 60   # spends money
+bun tools/verifier/controls.ts ~/bench/pilot/tasks ~/bench/known ~/bench/pilot-jobs/*/   # changes whose worth is known
+bun tools/verifier/opinions.ts ~/bench/all-tasks ~/bench/jobs/*/ --controls ~/bench/known --budget 80   # spends money
 bun tools/verifier/train.ts ~/bench/jobs/*/                      # whether it may be believed
 ```
+
+`~/bench/all-tasks` holds the tasks of both sets, because the reviewer reads the issue of each known change too.
 
 ## Run it
 

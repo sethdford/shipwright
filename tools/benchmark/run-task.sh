@@ -62,6 +62,11 @@ elif [[ $code -ne 0 ]]; then
     fi
 fi
 
+# What an adversarial round found, as numbers, for the verifier.
+if [[ -s .claude/pipeline-artifacts/adversarial-rounds.json ]]; then
+    jq '{rounds: .rounds, found: (.tests | length)}' .claude/pipeline-artifacts/adversarial-rounds.json >"$logs/attacks.json"
+fi
+
 # Not `git add` with an exclusion: it fails when the project ignores .claude itself.
 git add -A .
 git reset -q -- .claude

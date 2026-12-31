@@ -19,5 +19,5 @@ while IFS= read -r file; do
     fi
     mkdir -p "$out/$(dirname "$file")"
     cp "$jobs/$file" "$out/$file"
-done < <(cd "$jobs" && find . -mindepth 3 \( -name result.json -o -name pipeline.log -o -name change.patch -o -name steps.json \) -type f)
+done < <(cd "$jobs" && find . -mindepth 3 \( -name result.json -o -name pipeline.log -o -name change.patch -o -name steps.json -o -name attacks.json \) -type f)
 exit "$leaked"

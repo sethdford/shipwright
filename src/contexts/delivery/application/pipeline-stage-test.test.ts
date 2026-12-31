@@ -13,6 +13,8 @@ interface World {
   /** What the tests print on the base; null when no copy of it can be tested. */
   readonly base: string | null;
   readonly timedOut?: boolean;
+  /** Where the command cannot start. */
+  readonly missing?: readonly string[];
   readonly minimum?: number;
 }
 
@@ -37,7 +39,9 @@ function run(w: World, { ports } = makePipelinePorts({}), runId = "r1") {
           ran.push(cwd);
           const output = cwd === "/base" ? (w.base ?? "") : w.head;
           const timedOut = cwd !== "/base" && w.timedOut === true;
-          return ok({ passed: !/\(fail\)/.test(output) && !timedOut, timedOut, tail: output });
+          const missing = w.missing?.includes(cwd) === true;
+          const passed = !/\(fail\)/.test(output) && !timedOut && !missing;
+          return ok({ passed, timedOut, tail: output, exitCode: missing ? 127 : 0 });
         },
       },
     },
@@ -105,4 +109,20 @@ test("what the tests counted is kept for the regression check and the dashboard"
     summary: { passed: 7, failed: 0 },
   });
   expect((await run({ head: "ok", base: null })).results.summary).toBeNull();
+});
+
+test("tests that cannot start are not failing tests, and are repaired only when the base can start them", async () => {
+  const missing = { head: "jest: command not found", base: "" };
+  const here = await run({ ...missing, missing: ["/repo"] });
+  expect(here.r).toMatchObject({ ok: false, error: { nothingToRepair: false } });
+  expect(!here.r.ok && here.r.error.message).toMatch(/^\[NO TEST RESULT: a program was not found/);
+  const everywhere = await run({ ...missing, missing: ["/repo", "/base"] });
+  expect(everywhere.r).toMatchObject({ ok: false, error: { nothingToRepair: true } });
+  expect(!everywhere.r.ok && everywhere.r.error.message).toContain("cannot start on main either");
+});
+
+test("a run that is cut off is said to have no result, and the base is not asked", async () => {
+  const { r, ran } = await run({ head: failing("a"), base: "", timedOut: true });
+  expect(!r.ok && r.error.message).toContain("did not finish in time");
+  expect(ran).toEqual(["/repo"]);
 });
