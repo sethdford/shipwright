@@ -65,7 +65,7 @@ export const BUILTIN_OBLIGATIONS: Record<string, FormalObligation> = {
     name: "high-risk-or-untested-never-auto-merges",
     category: "trust",
     description:
-      "No change with high-risk files, failed or missing tests, review, audit or receipt, or more than 150 lines is auto-merged.",
+      "No change with high-risk files, failed or missing tests, review, audit or receipt, or more than 150 counted lines is auto-merged.",
     smtLib2: question(
       ["autoMergeAllowed"],
       "high_risk lines files",

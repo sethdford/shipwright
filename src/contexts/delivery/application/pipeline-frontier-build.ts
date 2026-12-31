@@ -8,6 +8,7 @@ import type { BuildContext } from "./pipeline-build-request";
 import { branchHasChanges } from "./pipeline-empty-build";
 import { loopCostCap } from "./pipeline-run-budget";
 import { resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
+import { isThin } from "./pipeline-thin-build";
 import { buildParts, MAX_WORKERS } from "./subtask-build";
 
 /**
@@ -58,7 +59,7 @@ export async function buildSubtasksFirst(
 ): Promise<Result<PreparedBuild, StageFailure>> {
   const issue = state.issueNumber || state.runId;
   const parallel = ctx.opts.parallel ?? false;
-  const load = ctx.ports.intelligence?.loadDecomposedDag;
+  const load = isThin(state) ? undefined : ctx.ports.intelligence?.loadDecomposedDag;
   const tasks = (await load?.(ctx.repoRoot, issue, parallel)) ?? [];
   if (tasks.length < 2) {
     if (parallel) ctx.emit(`  ⚠ No subtasks are kept for this issue, so it is built in one piece`);

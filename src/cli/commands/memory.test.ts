@@ -47,11 +47,27 @@ function fakeMemoryPort(): MemoryCliPort {
     readTextFile: async () => ok(JSON.stringify({ metrics: { lead_time: "120" } })),
     listFactoryLessons: async () => [],
     runLessonRecords: async () => [],
+    saveRunLessons: async () => ok({ runs: 1, records: 2, refused: 0 }),
+    loadRunLessons: async () => ok({ runs: 2, records: 3, refused: 1 }),
     now: () => new Date("2026-03-01T12:00:00Z"),
   };
 }
 
 describe("memory CLI command", () => {
+  test("lessons saves and loads a folder, and refuses anything else", async () => {
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { memory: fakeMemoryPort() });
+    expect(await memoryCommand.run(["lessons", "save", "out"], ctx)).toBe(0);
+    expect(io.outLines.at(-1)).toBe("✓ Saved 2 records of 1 run");
+    expect(await memoryCommand.run(["lessons", "load", "out"], ctx)).toBe(0);
+    expect(io.outLines.at(-1)).toBe("✓ Loaded 3 records of 2 runs");
+    expect(io.errLines.at(-1)).toBe("⚠ Left out 1 line that no run writes");
+    for (const bad of [[], ["save"], ["merge", "out"], ["load", "--all"], ["load", "a", "b"]]) {
+      expect(await memoryCommand.run(["lessons", ...bad], ctx)).toBe(1);
+      expect(io.errLines.at(-1)).toContain("memory lessons <save|load> <folder>");
+    }
+  });
+
   test("supports pattern, capture, inject, show, search, export, fix-outcome, metric, stats, and forget", async () => {
     const io = captureIO();
     const ctx = commandContext(io, undefined, {}, undefined, { memory: fakeMemoryPort() });

@@ -199,6 +199,13 @@ export interface LoopPromptContext {
   readonly foldedMemory?: string;
 }
 
+/**
+ * What a builder runs itself. One that was told to run the full check spent most of its time on
+ * failures of the sandbox, twice where it also ran a copy of the base (ADR-0092).
+ */
+const TEST_SCOPE_RULE =
+  "Run the tests of what you changed, and the repository's quick checks such as types and lint. Do not run a full CI check, or a whole test suite that takes longer than a minute, and do not run them on a copy of the base to compare: the tests run again after you, and parts of a full check cannot pass in this shell. This holds also where the goal, the plan, the definition of done or the repository's guide asks for them; such an item is not yours to meet, so say only that it was left to the checks after you.";
+
 /** Builds the trusted instruction prompt for one build-loop iteration. */
 export function buildLoopPrompt(
   opts: LoopOptions,
@@ -211,7 +218,8 @@ export function buildLoopPrompt(
     "## Instructions",
     "Work toward completing the goal provided in the data section below.",
     "Your shell has no network. Stage files by name: the sandbox adds placeholder files such as `.bashrc` and `.gitconfig` that `git add -A` cannot add, so ignore them in `git status`.",
-    "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE` on a line of its own.",
+    TEST_SCOPE_RULE,
+    "Make incremental, tested commits. When the goal is fully achieved and the tests you ran pass, output `LOOP_COMPLETE` on a line of its own.",
     "If the goal was already met before you changed anything, change nothing: confirm it with the tests, then output one line `ALREADY_DONE: <evidence>` naming the file:line or commit that already does it.",
     ...objectionRule(opts.lockedTests),
   ];

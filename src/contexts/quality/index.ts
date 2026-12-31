@@ -59,6 +59,7 @@ export * from "./domain/hw-contract-pack";
 export * from "./domain/lean-prover";
 export * from "./domain/machine-receipt";
 export * from "./domain/mutation";
+export { filesFromPatch } from "./domain/patch-files";
 export * from "./domain/patch-guard";
 export * from "./domain/pcc-kernel";
 export * from "./domain/polyglot-specguard";
@@ -100,6 +101,7 @@ export * from "./domain/spec-lock";
 export { extractFunctionSpecs } from "./domain/spec-synth-ast";
 export * from "./domain/supply-chain";
 export * from "./domain/tcb-kernel";
+export { redactTranscript, type Trajectory, trajectoryOf } from "./domain/transcript";
 export * from "./domain/verifier-audit";
 export { PRIOR_MODEL } from "./domain/verifier-model";
 export {

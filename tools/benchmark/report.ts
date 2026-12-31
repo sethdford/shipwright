@@ -2,9 +2,12 @@
  * Writes the result of the public benchmark from Harbor's job folders.
  *
  *   bun tools/benchmark/report.ts <job folder…>
+ *
+ * Other arms (docs/benchmark/public.md) each get a comparison of their own with plain Claude Code.
  */
 import { type Comparison, type Contestant, compare, type Estimate } from "./compare";
 import { type Trial, trialsIn } from "./trials";
+import { renderVouching } from "./vouching";
 
 const percent = (n: number): string => `${(n * 100).toFixed(1)}%`;
 const points = (n: number): string => `${n < 0 ? "−" : "+"}${Math.abs(n * 100).toFixed(1)}`;
@@ -60,5 +63,10 @@ if (import.meta.main) {
     );
     process.exit(2);
   }
-  console.log(renderComparison(compare(by("shipwright"), by("plain-claude"))));
+  const ours = [...new Set(trials.map((t) => t.agent))].filter((a) => a !== "plain-claude").sort();
+  for (const agent of ours) {
+    if (agent !== "shipwright") console.log(`\n## ${agent}\n`);
+    console.log(renderComparison(compare(by(agent), by("plain-claude"))));
+    if (agent !== "shipwright") console.log(`\n${renderVouching(by(agent))}`);
+  }
 }

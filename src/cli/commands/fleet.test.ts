@@ -73,6 +73,26 @@ describe("fleet CLI command", () => {
     expect(fake.events).toContain("fleet.stopped");
   });
 
+  test("start and status say the same, and no more, about a missing config", async () => {
+    for (const command of ["start", "status"]) {
+      const io = captureIO();
+      const ctx = commandContext(io, undefined, {}, undefined, { fleet: makeFakeFleet().port });
+      expect(await fleetCommand.run([command, "--config", "/nofile"], ctx)).toBe(1);
+      expect(io.errLines).toEqual(["✗ Fleet config not found: /nofile"]);
+      expect(io.outLines).toContain("▸ Run shipwright fleet init to generate one");
+    }
+  });
+
+  test("start loads a named config that is there", async () => {
+    const fake = makeFakeFleet();
+    fake.files.set("my.json", JSON.stringify({ repos: [{ path: "/repos/api" }] }));
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { fleet: fake.port });
+    expect(await fleetCommand.run(["start", "--config", "my.json"], ctx)).toBe(0);
+    expect(io.errLines).toEqual(["▸ Loading fleet config: my.json"]);
+    expect([...fake.sessions]).toEqual(["shipwright-fleet-api"]);
+  });
+
   test("a daemon that ends at once is not called started", async () => {
     const fake = makeFakeFleet();
     const port = { ...fake.port, settle: async () => fake.sessions.clear() };

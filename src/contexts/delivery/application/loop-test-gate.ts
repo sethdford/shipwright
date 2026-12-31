@@ -2,6 +2,7 @@
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState } from "../domain/loop-convergence";
 import { evaluateTestGateDiff, type TestGateDiffVerdict } from "../domain/loop-state";
+import { isNoVerdict, noVerdictLabel, whyNoVerdict } from "../domain/no-verdict";
 import type { LoopPorts } from "../loop-ports";
 
 // 30 min, as in the pipeline's test stage: a 2 min cap failed every iteration of a repo whose
@@ -33,6 +34,8 @@ interface GateRun {
   readonly output: string;
   readonly cutChars?: number;
   readonly outcome: TestGateDiffVerdict;
+  /** Why it says nothing about the change; null when it ran to its end. */
+  readonly noResult?: string | null;
 }
 
 function failingOf(runs: readonly GateRun[]): readonly string[] {
@@ -41,12 +44,13 @@ function failingOf(runs: readonly GateRun[]): readonly string[] {
   return [...new Set(failed.flatMap((r) => r.outcome.newFailures))];
 }
 
-const evidenceOf = ({ cmd, outcome }: GateRun) => ({
+const evidenceOf = ({ cmd, outcome, noResult }: GateRun) => ({
   cmd,
   passed: outcome.passed,
   preexisting: outcome.preexisting,
   new_failures: outcome.newFailures,
   verdict: outcome.verdict,
+  ...(noResult ? { no_result: noResult } : {}),
 });
 
 function selectPrimaryTestCmd(opts: LoopOptions, iteration: number): string {
@@ -68,21 +72,21 @@ async function runSingleTestCmd(
   const passed = res.ok && res.value.passed;
   const output = res.ok ? res.value.tail : res.error.message;
   if (passed) return { cmd, output, outcome: PASS_VERDICT };
+  const noResult = res.ok ? whyNoVerdict(res.value) : "the command could not be run";
   const hasBase = Boolean(baseSha);
   const baseOutput =
-    hasBase && ports.git.runBaseTests
+    !noResult && hasBase && ports.git.runBaseTests
       ? await ports.git.runBaseTests(repoRoot, baseSha, cmd, lockedTests)
       : null;
-  const timedOut = !res.ok || res.value.timedOut;
   const all = res.ok ? (res.value.output ?? output) : output;
   const outcome = evaluateTestGateDiff(
     false,
-    timedOut ? "" : all,
+    noResult ? "" : all,
     baseOutput,
     hasBase,
     lockedTests,
   );
-  return { cmd, output, outcome, cutChars: Math.max(0, all.length - output.length) };
+  return { cmd, output, outcome, noResult, cutChars: Math.max(0, all.length - output.length) };
 }
 
 function tagFor(verdict: TestGateDiffVerdict) {
@@ -92,8 +96,8 @@ function tagFor(verdict: TestGateDiffVerdict) {
   return "";
 }
 
-function formatGateLine(verdict: TestGateDiffVerdict, output: string): string {
-  const tag = tagFor(verdict);
+function formatGateLine({ outcome, output, noResult }: GateRun): string {
+  const tag = noResult ? noVerdictLabel(noResult) : tagFor(outcome);
   return `${tag} ${output}`.trim();
 }
 
@@ -119,7 +123,7 @@ async function runLockedTests(
     verdict: res.ok ? "new-failures" : "fail-closed",
   };
   const output = res.ok ? res.value.output : `${cmd} could not run: ${res.error.message}`;
-  return { cmd, output, outcome };
+  return { cmd, output, outcome, noResult: res.ok ? null : "they could not be run" };
 }
 
 /** Runs the test commands and the locked acceptance tests, and records structured test evidence. */
@@ -152,7 +156,7 @@ export async function runLoopTestGate(
   );
   return {
     passed: runs.every((r) => r.outcome.passed),
-    output: runs.map((r) => formatGateLine(r.outcome, r.output)).join("\n"),
+    output: runs.map(formatGateLine).join("\n"),
     cutChars: runs.reduce((sum, r) => sum + (r.cutChars ?? 0), 0),
     verdict,
     failing: failingOf(runs),
@@ -165,7 +169,8 @@ const SHOWN_TEST_LINES = 8;
 
 function testFailure(output: string): string {
   const lines = output.trim().split("\n").slice(-SHOWN_TEST_LINES);
-  return ["  ✗ Tests failed:", ...lines.map((l) => `    ${l}`)].join("\n");
+  const said = isNoVerdict(output) ? "The tests gave no result" : "Tests failed";
+  return [`  ✗ ${said}:`, ...lines.map((l) => `    ${l}`)].join("\n");
 }
 
 type GateOutput = Pick<TestGateOutcome, "passed" | "output" | "cutChars">;

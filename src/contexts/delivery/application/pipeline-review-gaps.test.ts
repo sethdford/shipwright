@@ -73,7 +73,7 @@ async function run(over: Partial<World> = {}, before: Record<string, string> = {
       detectTestCmd: async () => "bun test",
       diffStat: async () => "1 file",
       diffText: async () => "+x",
-      changedLines: async () => w.lines,
+      countedSize: async () => ({ files: 1, lines: w.lines }),
       changedFiles: async (cwd: string) =>
         cwd === "/repo" ? ["src/a.ts"] : w.patch.map((f) => f.path),
       forkPoint: async () => null,
@@ -162,8 +162,8 @@ describe("a gap that the review names in the locked tests", () => {
       [{ patch: [{ path: "src/a.ts", added: 1, deleted: 0 }] }, "not a test"],
       [{ patch: [{ path: LOCKED, added: 1, deleted: 0 }] }, "locked test"],
       [
-        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 11, deleted: 0 }] },
-        "too many to merge",
+        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 151, deleted: 0 }] },
+        "more than 150",
       ],
     ];
     for (const [over, why] of cases) {
@@ -174,11 +174,10 @@ describe("a gap that the review names in the locked tests", () => {
     }
   });
 
-  test("the test writer hears how much room is left, and is not paid when there is none (#9408)", async () => {
-    expect((await run({ lines: 140 })).goals[0]?.goal).toContain("Add at most 10 lines");
-    const full = await run({ lines: 145 });
-    expect([full.goals.length, full.concern]).toEqual([0, GAP]);
-    expect(full.log).toContain("No new tests: with them the change would be too large");
+  test("a change at the limit still gets its test, because added test lines don't count (#9408)", async () => {
+    const got = await run({ lines: 150 });
+    expect(got.goals[0]?.goal).toContain("Add at most 150 lines");
+    expect(got.landed).toBe(1);
   });
 
   test("no round when a person merges anyway, or when the review is clean", async () => {

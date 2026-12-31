@@ -30,7 +30,7 @@ const ROLES: readonly (readonly [Role, RegExp])[] = [
   ["review", /VERDICT: APPROVE/],
   ["critic", /# Independent Execution Critic/],
   ["explore", /read-only Repository Explorer/],
-  ["build", /LOOP_COMPLETE/],
+  ["build", /LOOP_COMPLETE|^Solve the task in the data below/m],
 ];
 export const roleOf = (prompt: string): Role =>
   ROLES.find(([, asks]) => asks.test(prompt))?.[0] ?? "unknown";

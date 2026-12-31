@@ -70,7 +70,7 @@ describe("GitPipelineOps base branch", () => {
     git("commit", "-qm", "work");
 
     expect(await ops.resolveBase(repo, "main")).toBe("origin/main");
-    expect(await ops.changedLines(repo, "main")).toBe(1);
+    expect(await ops.countedSize(repo, "main")).toEqual({ files: 0, lines: 0 });
     expect(auditDiffIntegrity(await ops.diffText(repo, "main")).passed).toBe(false);
     expect(await ops.resolveBase(repo, "nope")).toBeNull();
   });

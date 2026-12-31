@@ -16,8 +16,12 @@ test("the shipped templates set only what the pipeline uses", async () => {
   const shipped = join(import.meta.dir, "../../../templates/pipelines");
   const listed = await new FsPipelineTemplateLoader({ HOME: env.home }, shipped).list(env.home);
   if (!listed.ok) throw new Error(listed.error.message);
-  expect(listed.value.length).toBe(9);
+  expect(listed.value.length).toBe(10);
   expect(listed.value.flatMap(unusedSettings)).toEqual([]);
+  // Nothing is pushed that no reviewer approved: without that stage a run always ends at `pr`.
+  const on = (id: string) =>
+    listed.value.filter((t) => t.stages.some((s) => s.id === id && s.enabled)).map((t) => t.name);
+  expect(on("review")).toEqual(on("pr"));
 });
 
 test("httpStatus gives the last status after redirects, and null when nothing answers", async () => {

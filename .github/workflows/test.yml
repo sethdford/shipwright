@@ -64,6 +64,8 @@ jobs:
         # once the bun-fixture cases started running beside it (#8664).
         env:
           FAIL_LOG_LINES: 120
+          # As in the pipeline: each suite has its own HOME and tmux server. One at a time took macOS 148 s.
+          SW_TEST_JOBS: "3"
         run: |
           bash scripts/sw-test-all.sh --timeout 420
 
@@ -165,9 +167,10 @@ jobs:
       fail-fast: false
       matrix:
         # Every pipeline run waits for this job. In 3 parts, one scenario after the other, it took
-        # 14 minutes; a scenario mostly waits, so three share a machine. The run that moves to
+        # 14 minutes; a scenario mostly waits, so three share a machine. In 6 parts it was still the
+        # last check to end, by half a minute. The run that moves to
         # another machine takes over two minutes, so it has one of its own.
-        part: [1, 2, 3, 4, 5, 6, carry]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, carry]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -188,7 +191,7 @@ jobs:
         if: matrix.part != 'carry'
         env:
           PART: ${{ matrix.part }}
-        run: bun run factory --part "$PART/6" --at-once 3
+        run: bun run factory --part "$PART/8" --at-once 3
 
       - name: Finish a waiting run on another machine (ADR-0057)
         if: matrix.part == 'carry'

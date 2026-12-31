@@ -265,6 +265,10 @@ describe("loop-state helpers", () => {
       expect(prompt).toContain("LOOP_COMPLETE");
       expect(prompt).toContain("test failed");
       expect(prompt).toContain("try new approach");
+      // The builder of #9414 ran the full check twice, because its definition of done asked for it.
+      const rule = prompt.indexOf("Do not run a full CI check");
+      expect(rule).toBeGreaterThan(0);
+      expect(rule).toBeLessThan(prompt.indexOf("## Definition of Done"));
     }
   });
 });

@@ -24,7 +24,7 @@ describe("CertifiedCascade Router (ai-research Track 48)", () => {
     expect(clopperPearsonUcb(10, 10, 0.01)).toBe(1);
   });
 
-  test("reproduces Track 48 4.08x cost reduction and 3.35x latency speedup", () => {
+  test("computes cost and speed from the escalation rate; the inputs are made up, not measured", () => {
     const econ = evaluateCascadeEconomics({
       smallCostPerReq: 0.0001,
       verifierCostPerReq: 0.00001,

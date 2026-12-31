@@ -5,7 +5,7 @@
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageModel, stageOff } from "../domain/stage-settings";
 import { addUsage, type StageUsage } from "../domain/stage-usage";
-import { type ChangeSize, couldMergeAlone, refuseGapPatch, roomRule } from "../domain/test-gaps";
+import { type ChangeSize, couldMergeAlone, refuseGapPatch } from "../domain/test-gaps";
 import { spentToday } from "./pipeline-budget-gate";
 import { budgetOf } from "./pipeline-run-budget";
 import { resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
@@ -61,9 +61,9 @@ async function wantsRound(
 /** The size of the whole change, or null when git cannot say. */
 export async function sizeOf(state: PipelineState, ctx: StageContext): Promise<ChangeSize | null> {
   const { git } = ctx.ports;
-  const files = await git.changedFiles?.(ctx.repoRoot, state.baseBranch);
-  const lines = await git.changedLines?.(ctx.repoRoot, state.baseBranch);
-  return files && typeof lines === "number" ? { files, lines } : null;
+  const touched = await git.changedFiles?.(ctx.repoRoot, state.baseBranch);
+  const size = await git.countedSize?.(ctx.repoRoot, state.baseBranch);
+  return touched && size ? { touched, ...size } : null;
 }
 
 async function lockedTestsOf(ctx: StageContext): Promise<readonly string[]> {
@@ -147,18 +147,11 @@ export async function runTestRound(
   ctx: StageContext,
 ): Promise<RoundResult> {
   const { handoff } = ctx.ports;
-  const room = roomRule(r.change, r.lockedTests);
-  if (!room) {
-    ctx.emit(
-      "  \u25cb No new tests: with them the change would be too large to merge without a person",
-    );
-    return { landed: false, usage: {} };
-  }
   const clone = await handoff.prepare(ctx.repoRoot, r.head);
   if (!clone.ok) return { landed: false, usage: {} };
   try {
     await handoff.linkDependencies?.(ctx.repoRoot, clone.value);
-    const built = await buildTests(clone.value, state, { ...r, goal: `${r.goal}\n\n${room}` }, ctx);
+    const built = await buildTests(clone.value, state, r, ctx);
     const why = built.ok ? await land(clone.value, r, ctx) : built.error.message;
     if (why) ctx.emit(`  \u25cb The change goes on without new tests: ${why}`);
     const usage = addUsage((built.ok ? built.value : built.error.usage) ?? {}, {});

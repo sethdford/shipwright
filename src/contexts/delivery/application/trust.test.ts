@@ -32,7 +32,7 @@ function world(overrides: Partial<TrustPort> = {}) {
       }),
     readText: async (path) => files.get(path) ?? null,
     writeText: async (path, text) => void files.set(path, text),
-    gitDiffScope: async () => ({ files: ["docs/a.md"], linesChanged: 3 }),
+    gitDiffScope: async () => ({ files: ["docs/a.md"], size: { files: 1, lines: 3 } }),
     nowIso: () => "now",
     recordEvent: async (type) => void events.push(type),
     ...overrides,
@@ -130,7 +130,7 @@ describe("trust evaluate", () => {
     expect(await w.run("evaluate")).toBe(0);
     expect(w.said()).toMatch(/^Tier [01] /);
     const risky = world({
-      gitDiffScope: async () => ({ files: ["src/auth/login.ts"], linesChanged: 9 }),
+      gitDiffScope: async () => ({ files: ["src/auth/login.ts"], size: { files: 1, lines: 9 } }),
     });
     expect(await risky.run("evaluate", "--json")).toBe(2);
     expect(JSON.parse(risky.said())).toMatchObject({ tier: 2, autoMergeAllowed: false });

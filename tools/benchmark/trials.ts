@@ -20,6 +20,8 @@ export interface Trial {
   readonly ended: string;
   readonly costUsd: number | null;
   readonly minutes: number | null;
+  /** Whether it says that its change is right. Null for one that says nothing about it. */
+  readonly vouched: boolean | null;
 }
 
 const When = z.object({ started_at: z.string().nullish(), finished_at: z.string().nullish() });
@@ -49,7 +51,7 @@ function outcomeOf(r: Result): Outcome {
   const broke = r.exception_info?.exception_type;
   if (broke && !ITS_OWN.has(broke)) return "invalid";
   // run-task.sh always says how the run ended. When it did not, the script itself broke.
-  if (broke && r.agent_info.name === "shipwright" && !r.agent_result?.metadata?.ended)
+  if (broke && r.agent_info.name.startsWith("shipwright") && !r.agent_result?.metadata?.ended)
     return "invalid";
   // Harbor sees by itself that plain Claude Code could not reach the model. Here run-task.sh says it.
   if (r.agent_result?.metadata?.ended === "model_unreachable") return "invalid";
@@ -57,6 +59,7 @@ function outcomeOf(r: Result): Outcome {
   if (reward === undefined) return "invalid";
   if (reward === 1) return "solved";
   const ended = r.agent_result?.metadata?.ended;
+  if (r.agent_result?.metadata?.handed_in === true) return "wrong";
   return ended !== undefined && ended !== "finished" ? "gave_up" : "wrong";
 }
 
@@ -76,6 +79,7 @@ export function trialOf(json: unknown): Trial {
     ended: r.exception_info?.exception_type ?? (typeof said === "string" ? said : "finished"),
     costUsd: r.agent_result?.cost_usd ?? null,
     minutes: minutesOf(r.agent_execution),
+    vouched: typeof said === "string" ? said === "finished" : null,
   };
 }
 

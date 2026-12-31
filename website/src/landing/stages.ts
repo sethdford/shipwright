@@ -9,6 +9,7 @@ import full from "../../../templates/pipelines/full.json";
 import hotfix from "../../../templates/pipelines/hotfix.json";
 import standard from "../../../templates/pipelines/standard.json";
 import tdd from "../../../templates/pipelines/tdd.json";
+import thin from "../../../templates/pipelines/thin.json";
 
 interface RawTemplate {
   name: string;
@@ -37,12 +38,13 @@ const summarize = (id: string, raw: RawTemplate, use: string): TemplateSummary =
 };
 
 export const TEMPLATES: TemplateSummary[] = [
+  summarize("thin", thin, "One agent session, then tests and a review."),
   summarize("fast", fast, "Quick fixes. Straight to a pull request."),
   summarize("hotfix", hotfix, "Urgent production fixes with little iteration."),
   summarize("cost-aware", costAware, "Budget limits and cheaper models where they do the job."),
   summarize("standard", standard, "Everyday feature work. This is the default."),
   summarize("tdd", tdd, "Tests first, then the code that passes them."),
-  summarize("autonomous", autonomous, "Nobody in the loop, from issue to merge."),
+  summarize("autonomous", autonomous, "Works on its own, from issue to merge."),
   summarize("deployed", deployed, "Goes on to deploy, with one approval before it does."),
   summarize("enterprise", enterprise, "A person signs off at almost every step."),
   summarize("full", full, "Everything switched on, from intake to monitoring."),

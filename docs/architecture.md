@@ -192,7 +192,7 @@ rendering a signed `ProofReceipt`.
 ### Factory run
 
 `bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, shared between six
-machines with `--part 1/6`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
+machines with `--part 1/8`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
 agent sandbox. Only the model and GitHub are stand-ins on the same machine. Each scenario starts with
 labeled issues in an empty home folder and makes something go wrong: an agent whose code never works,
 one that rewrites the locked tests, a spent budget, a daemon killed in the middle of a build, a model
@@ -368,6 +368,10 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0093 A public benchmark with its rules written first](adr/0093-a-public-benchmark-with-its-rules-written-first.md)
 - [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
 - [0095 One question, one test run](adr/0095-one-question-one-test-run.md)
+- [0096 Lessons outlive the machine they were learned on](adr/0096-lessons-outlive-the-machine-they-were-learned-on.md)
+- [0097 Tests do not count toward the size of a change](adr/0097-tests-do-not-count-toward-the-size-of-a-change.md)
+- [0098 A thin build, with every check outside it](adr/0098-a-thin-build-with-every-check-outside-it.md)
+- [0099 Transcripts stay private, and a verifier earns its word on hidden repositories](adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

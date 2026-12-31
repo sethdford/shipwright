@@ -146,7 +146,7 @@ test("the writer and the builder both hear what can merge without a person (ADR-
   const acc = fakeAcceptance({ prepared: LOCKED });
   const { ctx } = ctxWith(acc);
   const res = await prepareAcceptance(STATE, ctx, "bun test");
-  expect(acc.prepares.map((p) => p.maxTestLines)).toEqual([75]);
+  expect(acc.prepares.map((p) => p.maxTestLines)).toEqual([200]);
   expect(res.ok && res.value.brief).toContain("at most 150 lines");
   expect(res.ok && res.value.brief).toContain("src/shared/kernel/");
 

@@ -109,15 +109,15 @@ function addressAsGithub(root: string, names: readonly string[]): void {
 }
 
 /** The same steps with shorter waits: the shipped template polls GitHub once a minute. */
-function quickTemplate(home: string): readonly StageOrder[] {
-  const shipped = readFileSync(join(SHIPWRIGHT, "templates/pipelines/autonomous.json"), "utf8");
+function quickTemplate(home: string, name: string): readonly StageOrder[] {
+  const shipped = readFileSync(join(SHIPWRIGHT, `templates/pipelines/${name}.json`), "utf8");
   const template = JSON.parse(shipped);
   for (const stage of template.stages) {
     if (stage.id === "steward") Object.assign(stage.config, { poll_interval_s: 1 });
   }
   const dir = join(home, ".shipwright", "pipelines");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "autonomous.json"), JSON.stringify(template));
+  writeFileSync(join(dir, `${name}.json`), JSON.stringify(template));
   return template.stages;
 }
 
@@ -168,7 +168,7 @@ export function createWorld(opts: WorldOptions) {
   const alongside = opts.alongside ?? [];
   const others = alongside.map((n) => [`acme/${n}`, makeProject(root, n, daemon, files).git]);
   if (alongside.length > 0) addressAsGithub(root, ["calc", ...alongside]);
-  const stages = quickTemplate(home);
+  const stages = quickTemplate(home, String(daemon.pipeline_template));
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });
   copyFileSync(process.execPath, join(bunDir, "bun"));

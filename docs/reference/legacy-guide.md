@@ -650,7 +650,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `dashboard/server.ts`  |  5887 | Bun WebSocket dashboard server     |
 | `dashboard/public/`    |     — | Dashboard frontend (HTML/CSS/JS)   |
 | `install.sh`           |   128 | Interactive installer              |
-| `templates/pipelines/` |     — | 9 pipeline template JSON files     |
+| `templates/pipelines/` |     — | 10 pipeline template JSON files    |
 | `tmux/templates/`      |     — | 25 team composition JSON templates |
 
 ### Runtime State and Artifacts
@@ -885,7 +885,7 @@ Purple (`#7c3aed`) and Blue (`#0066ff`) are used only as gradient endpoints, nev
 
 - **Canonical version**: `package.json` → `version`. All script `VERSION=`, README badge, and (at build time) website footer derive from it after a bump.
 - **Before release**: Run `shipwright version check` (CI does this). Then bump with `shipwright version bump <x.y.z>`, add a `[x.y.z]` section to `CHANGELOG.md`, then `shipwright release release publish` or tag and push for the release workflow.
-- **Packaging**: `scripts/build-release.sh` is invoked by `.github/workflows/release.yml` on tag push; it reads version from `package.json` and creates `dist/shipwright-{platform}.tar.gz` and checksums. npm publish and Homebrew tap update are separate steps (see README/CHANGELOG).
+- **Packaging**: `scripts/build-release.sh` is invoked by `.github/workflows/release.yml` on tag push; it reads version from `package.json` and creates `dist/shipwright-{platform}.tar.gz` and checksums. GitHub Packages publishing and the Homebrew tap update are separate steps (see README/CHANGELOG).
 
 ## Setup & validation (everything working)
 

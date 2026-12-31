@@ -43,7 +43,7 @@ All `100/100` CLI commands now execute in TypeScript (`scripts/sw` → `run_ts`)
 
 ### P4: Distribution, Release Hygiene & Live Self-Hosting
 
-- Keep GitHub Packages (`@sethdford/shipwright-cli`), npm (`shipwright-cli` once `NPM_PUBLISH_ENABLED=true`), Homebrew tap (`sethdford/homebrew-shipwright`), GitHub Releases native binaries, Starlight docs, and `llms.txt` cleanly published and synchronized
+- Keep GitHub Packages (`@sethdford/shipwright-cli`), Homebrew tap (`sethdford/homebrew-shipwright`), GitHub Releases native binaries, Starlight docs, and `llms.txt` cleanly published and synchronized
 - Keep live GitHub Actions self-hosting (`Shipwright Dispatch`, `Shipwright Label Dispatch`, `Shipwright Pipeline`, `Shipwright Strategic Intelligence`, `M3 Postgres Durability E2E` with live Z3, parallelized `TypeScript check`, `Website Check` with Playwright WCAG/budget) green and fast
 
 ## Technical Principles

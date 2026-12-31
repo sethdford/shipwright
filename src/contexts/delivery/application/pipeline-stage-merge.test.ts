@@ -157,7 +157,8 @@ function world(over: Partial<World> = {}) {
     git: {
       headSha: async () => ok(w.head),
       changedFiles: async () => w.files,
-      changedLines: async () => w.lines,
+      countedSize: async () =>
+        w.lines === null ? null : { files: w.files?.length ?? 0, lines: w.lines },
       diffText: async () => w.diff,
       detectTestCmd: async () => "bun test",
     },

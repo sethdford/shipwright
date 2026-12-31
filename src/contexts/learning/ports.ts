@@ -17,6 +17,13 @@ export interface CaptureInputs {
   readonly errorLogLines: readonly string[];
 }
 
+/** What was written to files or taken from them. `refused` lines are not what a run writes. */
+export interface LessonFileCounts {
+  readonly runs: number;
+  readonly records: number;
+  readonly refused: number;
+}
+
 export interface MemoryCliPort {
   readonly agent: Pick<AgentRunner, "decide">;
   repoIdentity(): Promise<RepoIdentity>;
@@ -35,5 +42,8 @@ export interface MemoryCliPort {
   listFactoryLessons(): Promise<readonly FactoryLesson[]>;
   /** The log behind the lessons from runs in this repository (ADR-0048). */
   runLessonRecords(): Promise<readonly LessonRecord[]>;
+  /** Writes that log to a folder, one file for each run, and reads it back (ADR-0096). */
+  saveRunLessons(folder: string): Promise<Result<LessonFileCounts, AdapterError>>;
+  loadRunLessons(folder: string): Promise<Result<LessonFileCounts, AdapterError>>;
   now(): Date;
 }

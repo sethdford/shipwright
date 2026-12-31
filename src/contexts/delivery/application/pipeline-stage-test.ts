@@ -1,6 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
 import { evaluateTestGateDiff } from "../domain/loop-state";
+import { didNotStart, noVerdictLabel, whyNoVerdict } from "../domain/no-verdict";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount } from "../domain/stage-settings";
 import { describeCoverage, readCoverage, readTestCounts } from "../domain/test-report";
@@ -28,12 +29,17 @@ async function testsOnBase(state: PipelineState, ctx: StageContext, cmd: string)
   const raw = await artifacts.read(file);
   const kept = tryJsonObject(raw.ok ? raw.value : undefined);
   if (kept?.key === key && typeof kept.output === "string") return kept.output;
-  const output = await runOnBase(base, ctx, cmd);
+  const ran = await runOnBase(base, ctx, cmd);
+  const output = ran && !whyNoVerdict(ran) ? fullOutput(ran) : null;
   if (output !== null) await artifacts.write(file, JSON.stringify({ key, output }));
   return output;
 }
 
-async function runOnBase(base: string, ctx: StageContext, cmd: string): Promise<string | null> {
+async function runOnBase(
+  base: string,
+  ctx: StageContext,
+  cmd: string,
+): Promise<CommandOutcome | null> {
   const { handoff, commands } = ctx.ports;
   const clone = await handoff.prepare(ctx.repoRoot, base);
   if (!clone.ok) return null;
@@ -41,7 +47,7 @@ async function runOnBase(base: string, ctx: StageContext, cmd: string): Promise<
     // Without the installed packages every test fails there, so every failure would look old.
     await handoff.linkDependencies?.(ctx.repoRoot, clone.value);
     const res = await commands.run(cmd, clone.value, TEST_TIMEOUT_MS);
-    return res.ok && !res.value.timedOut ? fullOutput(res.value) : null;
+    return res.ok ? res.value : null;
   } finally {
     await handoff.cleanup(clone.value);
   }
@@ -57,7 +63,7 @@ export async function compareWithBase(
   cmd: string,
   outcome: CommandOutcome,
 ): Promise<{ readonly old: readonly string[]; readonly added: readonly string[] }> {
-  if (outcome.timedOut) return { old: [], added: [] };
+  if (whyNoVerdict(outcome)) return { old: [], added: [] };
   const base = await testsOnBase(state, ctx, cmd);
   const v = evaluateTestGateDiff(false, fullOutput(outcome), base, base !== null);
   return { old: v.oldFailures, added: v.newFailures };
@@ -73,6 +79,27 @@ function failure(tail: string, cmd: string, added: readonly string[], base: stri
   const news = added.length > 0 ? `\nNot failing on ${base}: ${added.join(", ")}` : "";
   const message = (tail || `Test command failed: ${cmd}`) + news;
   return err<AdapterError>({ kind: "failed", message });
+}
+
+/** Without the label the agent takes it for a failing test. When the base cannot start them either, no repair of the change helps. */
+async function withoutResult(
+  state: PipelineState,
+  ctx: StageContext,
+  cmd: string,
+  o: CommandOutcome,
+  why: string,
+) {
+  const message = `${noVerdictLabel(why)} ${cmd}\n${o.tail}`;
+  const base = didNotStart(o)
+    ? await ctx.ports.git.forkPoint?.(ctx.repoRoot, state.baseBranch)
+    : null;
+  const there = base ? await runOnBase(base, ctx, cmd) : null;
+  const nothingToRepair = there !== null && didNotStart(there);
+  const hint = `The tests cannot start on ${state.baseBranch} either: install what they need, or set the test command.`;
+  return err({
+    ...{ kind: "failed" as const, nothingToRepair },
+    message: nothingToRepair ? `${message}\n${hint}` : message,
+  });
 }
 
 /** What the tests printed about themselves, for `shipwright regression` and the dashboard. */
@@ -108,6 +135,8 @@ export async function runTest(state: PipelineState, ctx: StageContext): Promise<
     JSON.stringify({ passed, command: cmd, issue: state.issueNumber, oldFailures: old, coverage }),
   );
   if (coverage) ctx.emit(`  Coverage: ${coverage}`);
+  const noResult = whyNoVerdict(res.value);
+  if (noResult) return withoutResult(state, ctx, cmd, res.value, noResult);
   if (!passed && old.length === 0) return failure(tail, cmd, added, state.baseBranch);
   emitOldFailures(old, state.baseBranch, ctx);
   return ok({ updates: { lastTestCommand: cmd, testsPassed: true, oldFailures: old, coverage } });

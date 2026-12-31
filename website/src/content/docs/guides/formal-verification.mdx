@@ -14,7 +14,7 @@ The rules that decide whether something may happen live in one small file, `src/
 | **Job leases** | Every queue write, on SQLite and Postgres | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
 | **Daily budget** | Before work is dispatched | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
 | **Proof-carrying change verdict** | The PR stage, which reports it | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
-| **Auto-merge verdict** | The pipeline's `merge` stage, and `shipwright trust` | Needs passing tests, an approved review, a clean audit, a sealed receipt, tests that catch at least 80% of small wrong versions of the change, no high-risk file, and at most 150 lines in 6 files. |
+| **Auto-merge verdict** | The pipeline's `merge` stage, and `shipwright trust` | Needs passing tests, an approved review, a clean audit, a sealed receipt, tests that catch at least 80% of small wrong versions of the change, no high-risk file, and at most 150 lines in 6 files, [without added tests and generated docs](/shipwright/guides/pipeline/#what-counts-toward-the-size). |
 | **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
 | **Data flow** | The gate before a PR | Data that is trusted less than a destination requires never gets there. |
 
@@ -36,7 +36,7 @@ Z3 answers six questions about the same shipped rules:
 | --- | --- | --- |
 | `FENCE-001` | `durability-fencing` | A worker with an older epoch never passes the lease check. |
 | `BUDGET-001` | `budget-cap` | An admitted run that costs at most its estimate stays within the cap. |
-| `TRUST-001` | `trust-tier` | A change with high-risk files, failed or missing evidence, or more than 150 lines never auto-merges. |
+| `TRUST-001` | `trust-tier` | A change with high-risk files, failed or missing evidence, or more than 150 counted lines never auto-merges. |
 | `BREAKER-001` | `breaker-monotonicity` | Once the budget is spent, more spending never reopens it that day. |
 | `F10-001` | `f10-idempotency` | After a takeover, the previous holder can't start or finish a side effect. |
 | `PCC-001` | `pcc-kernel` | The merge kernel never allows a merge without a person when a gate fails or a counterexample exists. |

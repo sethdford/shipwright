@@ -10,7 +10,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- Every run is told how long a change may be to merge without a person (150 lines in 6 files, tests included), and acceptance tests over 75 lines go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
+- Runs on GitHub know what earlier runs learned. Each run had a new machine and its lessons were deleted with it; now they go to the state branch and come back before the next run (`shipwright memory lessons save|load`, ADR-0096).
+- The pipeline template `thin`: one agent session builds the change, and the tests and a review judge it. A person merges. The public benchmark can play it, and with one stage more at a time, to show which stages earn their cost (ADR-0098).
+- `SHIPWRIGHT_TRANSCRIPTS` keeps what each agent call printed, without secrets, in a folder that only you can read. It is off until you set it (ADR-0099).
+- `tools/verifier` learns from changes that hidden tests graded, and says by rules written first whether it may be believed. Its reviewer holds one sentence of the issue at a time against the lines and tests for it, and is not asked further when it cannot tell known right changes from known wrong ones. No run asks it yet (ADR-0099).
+- Every run is told how long a change may be to merge without a person (150 lines in 6 files), and long acceptance tests go back to their writer once. Before, only the pieces of a split issue had this (ADR-0064).
 - A pull request that the steward fixed is tested, reviewed and audited again on its new commit, and gets a new receipt. It can then merge by itself under the same proved rule. `steward.recheck: false` in a template switches this off (ADR-0087).
 - Reviewers get a map of what the run recorded next to the diff: the tests of each requirement, their results, what failed on the way, and what the builder claims (ADR-0086).
 - `bun run planted:review` measures how many planted bugs the reviewers find with and without that map.
@@ -20,11 +24,13 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - When a fault in Shipwright that stopped a run is fixed, the stopped issue runs again by itself, once for each fix. The run retro looks every three hours, and files nothing for a cause that is already fixed or that you closed as not planned (ADR-0091).
 
 ### Removed
+- Publishing to npmjs.com. Releases are published through GitHub only: the curl installer, Homebrew, `bun add -g github:sethdford/shipwright`, native programs and GitHub Packages. The old `shipwright-cli` package on npm stays at 3.3.0.
 - 72 commands that no run, workflow or dashboard page used, with the code only they needed: 71 stay. A removed command exits with 1 and says what to use instead. What a run checks does not change. The [full list](https://sethdford.github.io/shipwright/guides/removed-commands/) says why each one went (ADR-0090).
 - 28 MCP tools, 31 checks of `shipwright demo`, the dashboard cards for v5 to v9 and v16 to v19, and the Rust tools `runtime-guard-rs` and `zk-prover-rs`, which belonged to those commands.
 
 ### Changed
-- A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in six parts with three beside each other (`bun run factory --at-once 3`), the longest first,, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
+- Lines added to test files and generated docs no longer count toward the 150 lines and 6 files that may merge without a person. Lines removed from tests still count, and the check for high-risk files still sees every file. A change to `.gitattributes`, which says which docs are generated, waits for a person. Acceptance tests go back to their writer at 200 lines instead of 75, and a round that adds tests may add 150 (ADR-0097).
+- A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in eight parts with three beside each other (`bun run factory --at-once 3`), the longest first,, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - A small issue is done sooner: it gets no design, and the agent that looks for faults starts beside the reviewer instead of after it. The merge stage no longer repeats the mutation tests of the same commit, and a pull request that a run opened does not wait for a second review that posted nothing (ADR-0092).
 - A run asks its test suite less often. A test of an adversarial round runs by itself where the test command allows it, and the base is tested once per run. A team without an architect makes no design, in medium issues too, and every stage prints its time and cost (ADR-0095).
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
@@ -36,10 +42,17 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
 - An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
 - Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
+- An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
+- ADR-0032 no longer gives a 4.08 times lower cost and 0.00% false accepts as results: both came from simulated model answers.
+- `fast` and `hotfix` runs always failed at the pull request, because nothing is pushed that no reviewer approved and both had the review switched off. They have a review now (ADR-0098).
+- `shipwright demo` no longer fails on a slow computer because a Rust program was still being built. It waits for the build, and says when it stopped a stage for taking too long.
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
+- In every repository, the plan and the build loop ask the builder only for the tests of what it changed and for quick checks. Plans asked for the whole suite and the full CI check, which a sandbox often cannot pass, and builders spent minutes on failures that were not theirs (ADR-0092).
+- A run on GitHub starts sooner: triage itself first asks whether the issue is open, instead of a job before it. The bash suites run three at a time in CI (ADR-0092).
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
 - The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.
+- `shipwright worktree remove` of a name that has no worktree says it does not exist and exits with 1. Before, it said it had removed it, and force-deleted the branch `loop/<name>` if there was one. If you deleted a worktree directory by hand, this command no longer deletes its branch: run `git worktree prune` and then `git branch -D loop/<name>`.
 - A run is told which high-risk files make a change wait for a person, and avoids them where it can. The comment on a pull request that waits names such files also when a review finding holds it; before, only the finding was named (ADR-0064).
 - `shipwright connect start` refuses a dashboard address that does not start with `http://` or `https://`, from `--url`, `DASHBOARD_URL` or the team config, and starts nothing. Before, it said it had started. An address without the scheme, such as `localhost:8767`, is now refused too.
 - The merge rule's mutation score now counts all tests that a change adds, not only the locked ones, and leaves out wrong versions that differ only in a type or a comment. The change for #9399 waited for a person with 70% where 88% was right (ADR-0047).

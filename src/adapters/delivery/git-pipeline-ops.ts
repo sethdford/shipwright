@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { MAX_DIFF_CHARS, type PipelineGitPort } from "../../contexts/delivery";
+import {
+  type CountedSize,
+  countedSize,
+  MAX_DIFF_CHARS,
+  type PipelineGitPort,
+} from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { isCommit, newestBase } from "../git/base-branch";
+import { changedFileRows } from "../git/change-size";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 import { pytestCmd } from "./python-tests";
@@ -11,17 +17,6 @@ import { pytestCmd } from "./python-tests";
 const GIT_TIMEOUT_MS = 60_000;
 /** Keeps a command line below what the system accepts. */
 const PATHS_PER_CALL = 500;
-
-/** Added plus removed lines. A binary file has no line count, so the total is unknown. */
-export function sumNumstat(numstat: string): number | null {
-  let total = 0;
-  for (const line of numstat.split("\n").filter(Boolean)) {
-    const [added, removed] = line.split("\t").map(Number);
-    if (!Number.isInteger(added) || !Number.isInteger(removed)) return null;
-    total += (added ?? 0) + (removed ?? 0);
-  }
-  return total;
-}
 
 function detectJsRunner(cwd: string): string {
   if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb"))) return "bun";
@@ -138,9 +133,11 @@ export class GitPipelineOps implements PipelineGitPort {
     return r.exitCode === 0 ? r.stdout.slice(0, maxChars) : "";
   }
 
-  async changedLines(cwd: string, baseBranch: string): Promise<number | null> {
-    const r = await this.git(cwd, ["diff", "--numstat", await this.range(cwd, baseBranch)]);
-    return r.exitCode === 0 ? sumNumstat(r.stdout) : null;
+  async countedSize(cwd: string, baseBranch: string): Promise<CountedSize | null> {
+    const base = (await this.resolveBase(cwd, baseBranch)) ?? baseBranch;
+    const git = (args: readonly string[], stdin?: string) => this.git(cwd, args, stdin);
+    const rows = await changedFileRows(git, base, [`${base}...HEAD`]);
+    return rows && countedSize(rows);
   }
 
   async changedFiles(cwd: string, baseBranch: string): Promise<readonly string[] | null> {
@@ -244,7 +241,7 @@ export class GitPipelineOps implements PipelineGitPort {
     }
   }
 
-  private git(cwd: string, args: readonly string[]): Promise<ProcessResult> {
+  private git(cwd: string, args: readonly string[], stdin?: string): Promise<ProcessResult> {
     return runOrFail(this.runner, {
       argv: [
         "git",
@@ -258,6 +255,7 @@ export class GitPipelineOps implements PipelineGitPort {
       ],
       env: this.env,
       timeoutMs: GIT_TIMEOUT_MS,
+      ...(stdin === undefined ? {} : { stdin }),
     });
   }
 }

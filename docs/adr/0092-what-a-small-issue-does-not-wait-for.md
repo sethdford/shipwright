@@ -30,13 +30,18 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    and the commit it is about. `compound_quality` uses it only when both still match, and asks again otherwise.
    Everything after the question stays where it was: the free engines and the diff audit come first, and only a
    test that fails, and that a second look finds fair, sends the change back.
-3. **The checks share their work evenly.** The factory runs in six parts that start with the scenarios of over two
+3. **The checks share their work evenly.** The factory runs in eight parts that start with the scenarios of over two
    minutes, and the run that moves to another machine has a machine of its own.
 4. **The merge rule takes the mutation score of the test stage** when the same process measured the same commit,
    diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes
    only what the pipeline measured itself (ADR-0047). A run that goes on elsewhere measures again.
 5. **`claude-review` does not run on pull requests that a run opened** (`feat/issue-*`).
-6. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+6. **A builder does not run the whole check.** It runs the tests of what it changed and the quick checks. The plan
+   and the definition of done ask for no more, and the builder is told that this holds also where a guide does. The
+   loop and the test stage run the test command after it, and CI runs the whole check on the pull request.
+7. **A run starts on two machines, not three.** Triage itself first asks whether the issue is open, and does nothing
+   for a closed one. Waiting for a machine that only asked this took 15 to 25 seconds.
+8. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -51,4 +56,8 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - In all six runs of fresh issues whose builder's report was read (9398, 9399, 9401 to 9404), the builder ran
   `bun run check` or `check:fast`, which cannot pass in the sandbox, and then looked for the reason, some of them by
   running it on a copy of the base too. `AGENTS.md` now tells it which checks work there.
+  That was not enough. The plan for issue 9414 still put the full check in the definition of done, so its builder
+  ran it on the change and on the base. The agent took 7 minutes and the run 20. Point 6 is the answer to that.
+- A fault that only the whole check finds now shows after the builder: in the loop, in the test stage, or on the pull
+  request, where the steward repairs it.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.

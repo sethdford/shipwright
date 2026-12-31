@@ -1,2 +1,8 @@
 # Two changes that each add a line keep both, instead of a conflict that an agent has to resolve (ADR-0049).
 CHANGELOG.md merge=union
+# Written by `bun run docs:gen` and checked by `docs:check`: they don't count toward the merge rule's size limit (ADR-0097).
+docs/reference/cli.md linguist-generated
+docs/reference/command-scorecard.md linguist-generated
+docs/reference/dependency-graph.md linguist-generated
+website/public/llms.txt linguist-generated
+website/public/llms-full.txt linguist-generated

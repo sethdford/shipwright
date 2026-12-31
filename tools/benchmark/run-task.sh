@@ -3,6 +3,8 @@
 #
 # Shipwright gets what a person gets: the issue's text and the checkout. A run that does not finish
 # delivers nothing: the checkout goes back to how it was, and what the run had is kept only as a log.
+# With BENCH_TEMPLATE it plays that template and always hands in what it has, as plain Claude Code does;
+# `ended` then says whether Shipwright vouches for it.
 set -euo pipefail
 
 goal_file="$1"
@@ -30,11 +32,16 @@ git config --global user.email shipwright@example.com
 # The images have a detached HEAD, and a pull request needs a branch to start from.
 git checkout -q -B main
 
+arm=()
+if [[ -n "${BENCH_TEMPLATE:-}" ]]; then
+    arm=(--pipeline "$BENCH_TEMPLATE")
+    export SHIPWRIGHT_TRANSCRIPTS="$logs/transcripts"
+fi
 started=$SECONDS
 code=0
 timeout --kill-after=30 "$limit_s" "$home_dir/shipwright/scripts/sw" pipeline start \
     --goal "$(cat "$goal_file")" --local --headless --skip-gates \
-    --model "$BENCH_MODEL" --fallback-model "$BENCH_MODEL" --effort "$BENCH_EFFORT" \
+    --model "$BENCH_MODEL" --fallback-model "$BENCH_MODEL" --effort "$BENCH_EFFORT" ${arm[@]+"${arm[@]}"} \
     >"$logs/pipeline.log" 2>&1 </dev/null || code=$?
 
 ended=finished
@@ -55,20 +62,27 @@ elif [[ $code -ne 0 ]]; then
     fi
 fi
 
+# What an adversarial round found, as numbers, for the verifier.
+if [[ -s .claude/pipeline-artifacts/adversarial-rounds.json ]]; then
+    jq '{rounds: .rounds, found: (.tests | length)}' .claude/pipeline-artifacts/adversarial-rounds.json >"$logs/attacks.json"
+fi
+
 # Not `git add` with an exclusion: it fails when the project ignores .claude itself.
 git add -A .
 git reset -q -- .claude
 git diff --cached --binary "$base" -- . ':(exclude).claude' >"$logs/change.patch"
 git reset -q --hard "$base"
 git checkout -q --detach "$base"
-if [[ $ended == finished && -s "$logs/change.patch" ]]; then
+handed_in=false
+if [[ -s "$logs/change.patch" ]] && [[ $ended == finished || -n "${BENCH_TEMPLATE:-}" ]]; then
     git apply --whitespace=nowarn "$logs/change.patch"
+    handed_in=true
 fi
 
 cp -r "$HOME/.shipwright" "$logs/state" 2>/dev/null || true
 # What the run's own ledger says it spent. When that cannot be read it stays unknown, never zero.
 cost="$("$home_dir/shipwright/scripts/sw" cost show --json 2>/dev/null | jq '.total_cost_usd' 2>/dev/null || true)"
 jq -n --arg ended "$ended" --argjson code "$code" --argjson cost "${cost:-null}" \
-    --argjson seconds "$((SECONDS - started))" --argjson patch_bytes "$(wc -c <"$logs/change.patch")" \
-    '{ended: $ended, exit_code: $code, cost_usd: $cost, seconds: $seconds, patch_bytes: $patch_bytes}' \
+    --argjson seconds "$((SECONDS - started))" --argjson patch_bytes "$(wc -c <"$logs/change.patch")" --argjson handed_in "$handed_in" \
+    '{ended: $ended, exit_code: $code, cost_usd: $cost, seconds: $seconds, patch_bytes: $patch_bytes, handed_in: $handed_in}' \
     >"$logs/result.json"

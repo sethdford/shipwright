@@ -84,6 +84,42 @@ The same words apply to plain Claude Code the other way round.
 
 So a win needs a lead of about 15 points, and "no difference shown" does not mean that there is none.
 
+## Other arms
+
+What is compared, and when it stops, is in [comparisons.md](comparisons.md).
+
+These answer which stages of Shipwright earn their cost ([ADR-0098](../adr/0098-a-thin-build-with-every-check-outside-it.md)).
+They play the `learning` set: 50 tasks of July, drawn at random from the 101 that are not in the pilot
+(`tools/benchmark/learning-tasks.txt`). Their results never count for the comparison above.
+
+| Arm | Stages |
+| --- | --- |
+| `shipwright-thin` | intake, one agent session, the project's tests |
+| `shipwright-thin-review` | the same and a review |
+| `shipwright-thin-locked` | the same as thin, with acceptance tests that are written and locked first |
+| `shipwright-thin-attack` | the same as thin, and an agent that tries to break the change with tests that are then run |
+
+An arm always hands in its change, as plain Claude Code does, also when its run failed. It says separately whether it
+vouches for the change, and the report shows how often that word was right. Everything else is as above.
+
+```bash
+bun tools/benchmark/run.ts ~/bench/learning/tasks ~/bench/jobs ~/bench/shipwright.tar.gz --tries 1 --budget 50 \
+  --contestants plain-claude,shipwright-thin
+```
+
+The workflow takes the same names in `contestants`, and ignores them for the measured set.
+
+The graded changes also teach the verifier ([ADR-0099](../adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md)):
+
+```bash
+bun tools/verifier/steps.ts ~/bench/jobs/*/                      # what the agents did, as numbers
+bun tools/verifier/controls.ts ~/bench/pilot/tasks ~/bench/known ~/bench/pilot-jobs/*/   # changes whose worth is known
+bun tools/verifier/opinions.ts ~/bench/all-tasks ~/bench/jobs/*/ --controls ~/bench/known --budget 80   # spends money
+bun tools/verifier/train.ts ~/bench/jobs/*/                      # whether it may be believed
+```
+
+`~/bench/all-tasks` holds the tasks of both sets, because the reviewer reads the issue of each known change too.
+
 ## Run it
 
 Only a person starts it: the workflow [Public benchmark](../../.github/workflows/public-benchmark.yml) spends from
@@ -94,7 +130,7 @@ On your own machine, with Docker, [Harbor](https://harborframework.com) 0.31.0 a
 with `pip` in a virtual environment: with `pipx` it does not find the contestants.
 
 ```bash
-bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: measured
+bash tools/benchmark/get-tasks.sh pilot 1/1 ~/bench/pilot       # or: learning, measured
 bun tools/benchmark/bundle.ts ~/bench/shipwright.tar.gz         # packs the last commit
 bun tools/benchmark/run.ts ~/bench/pilot/tasks ~/bench/jobs ~/bench/shipwright.tar.gz --tries 1 --budget 50
 bun tools/benchmark/report.ts ~/bench/jobs

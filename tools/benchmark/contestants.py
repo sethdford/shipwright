@@ -52,6 +52,14 @@ CLAUDE_TOOLS = (
 )
 
 
+# Its change, for the verifier to learn from (ADR-0099). Reads the checkout and leaves it as it is, also git's index.
+KEEP_CHANGE = """
+cd "$(git rev-parse --show-toplevel)" || exit 0
+export GIT_INDEX_FILE=/tmp/bench-index
+{ git read-tree HEAD && git add -A . && git diff --cached --binary "$(cat /tmp/bench-base)"; } >/logs/agent/change.patch || true
+"""
+
+
 class PlainClaude(ClaudeCode):
     """Claude Code by itself: one prompt, the issue's text, until it says that it is done."""
 
@@ -72,11 +80,24 @@ class PlainClaude(ClaudeCode):
     async def install(self, environment: BaseEnvironment) -> None:
         await super().install(environment)
         await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+        await self.exec_as_agent(environment, command="git rev-parse HEAD >/tmp/bench-base")
         await self.exec_as_root(environment, command=KEEP_ADDRESSES)
+
+    @override
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            await self.exec_as_agent(environment, command=KEEP_CHANGE)
 
 
 class Shipwright(BaseInstalledAgent):
     """`shipwright pipeline start` on the task's own checkout, as a person would type it."""
+
+    # A template of arms/, or none for the default one. See docs/benchmark/public.md, "Other arms".
+    ARM: str | None = None
 
     def __init__(self, logs_dir: Path, bundle: str, effort: str = "high", **kwargs):
         super().__init__(logs_dir, **kwargs)
@@ -99,6 +120,8 @@ class Shipwright(BaseInstalledAgent):
         )
         await environment.upload_file(self._bundle, f"{HOME}/bundle.tar.gz")
         await environment.upload_file(HERE / "run-task.sh", f"{HOME}/run-task.sh")
+        if self.ARM:
+            await environment.upload_file(HERE / "arms" / f"{self.ARM}.json", f"{HOME}/arm.json")
         await self.exec_as_root(
             environment,
             command=(
@@ -121,6 +144,8 @@ class Shipwright(BaseInstalledAgent):
         env = {k: v for k in SIGN_IN if (v := self._get_env(k))}
         env["BENCH_MODEL"] = (self.model_name or "").removeprefix("anthropic/")
         env["BENCH_EFFORT"] = self._effort
+        if self.ARM:
+            env["BENCH_TEMPLATE"] = f"{HOME}/arm.json"
         try:
             await self.exec_as_agent(
                 environment, command=f"bash {HOME}/run-task.sh {goal}", env=env
@@ -136,3 +161,47 @@ class Shipwright(BaseInstalledAgent):
     def _result(self) -> dict:
         file = self.logs_dir / "result.json"
         return json.loads(file.read_text()) if file.exists() else {}
+
+
+class ShipwrightThin(Shipwright):
+    """One agent session and the project's tests. It hands in its change and says whether it vouches for it."""
+
+    ARM = "thin"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin"
+
+
+class ShipwrightThinReview(Shipwright):
+    """The thin arm and one stage more: a review."""
+
+    ARM = "thin-review"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-review"
+
+
+class ShipwrightThinLocked(Shipwright):
+    """The thin arm and one stage more: acceptance tests that are written and locked before the build."""
+
+    ARM = "thin-locked"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-locked"
+
+
+class ShipwrightThinAttack(Shipwright):
+    """The thin arm and one stage more: an agent tries to break the change with tests, and those are run."""
+
+    ARM = "thin-attack"
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "shipwright-thin-attack"

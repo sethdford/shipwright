@@ -101,4 +101,19 @@ describe("runWorktreeAction", () => {
     expect(cleanRes.exitCode).toBe(0);
     expect(cleanRes.stdout.join("\n")).toContain("Nothing to clean up");
   });
+
+  test("removing a missing worktree deletes no branch and prunes nothing", async () => {
+    const changes: string[] = [];
+    const port = fakePort({
+      deleteBranch: async () => void changes.push("deleteBranch"),
+      pruneWorktrees: async () => void changes.push("prune"),
+    });
+    const res = await runWorktreeAction(port, { kind: "remove", name: "nope" });
+    expect(res).toEqual({
+      stdout: [],
+      stderr: ["✗ Worktree 'nope' does not exist."],
+      exitCode: 1,
+    });
+    expect(changes).toEqual([]);
+  });
 });

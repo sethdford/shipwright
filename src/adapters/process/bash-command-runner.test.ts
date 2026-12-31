@@ -9,7 +9,7 @@ test("the command runs with bash in the workspace, with the given environment", 
   const r = await new BashCommandRunner(fake, { PATH: "/bin" }).run("bun test", "/wt/a1", 5000);
   expect(r).toEqual({
     ok: true,
-    value: { passed: true, timedOut: false, tail: "12 pass", output: "12 pass" },
+    value: { passed: true, timedOut: false, tail: "12 pass", output: "12 pass", exitCode: 0 },
   });
   expect(fake.calls[0]).toMatchObject({
     argv: ["bash", "-c", "bun test"],

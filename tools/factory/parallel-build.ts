@@ -75,8 +75,8 @@ export function workerEngineer(call: ModelCall): ModelTurn {
 }
 
 /**
- * A person files an issue, keeps its subtasks, and starts one pipeline that builds them. The change is
- * too big for the merge rule, so the person merges it.
+ * A person files an issue, keeps its subtasks, and starts one pipeline that builds them. Its
+ * tests don't count toward the size of the change (ADR-0097), so it merges by itself.
  */
 export async function buildInParallel(world: World): Promise<readonly string[]> {
   const issue = String(world.github.store.createIssue({ ...GOAL, labels: [] }).number);
@@ -98,11 +98,8 @@ export async function buildInParallel(world: World): Promise<readonly string[]> 
   const missing = wanted.filter((w) => !built.said.includes(w));
   if (missing.length > 0) return [`the run did not say "${missing.join('", "')}"`, built.said];
   const open = world.github.store.listPulls("open").map((p) => String(p.number));
-  if (open.length !== 1) return [`${open.length} pull requests are open`, built.said];
-  const merge = world.command(["gh", "pr", "merge", ...open, "--squash"], world.work);
-  return (await merge.exited) === 0
-    ? brokenOnMain(world, PARTS)
-    : ["the pull request could not be merged"];
+  if (open.length > 0) return [`${open.length} pull requests are open`, built.said];
+  return brokenOnMain(world, PARTS);
 }
 
 /** One pull request holds what all three workers made. */

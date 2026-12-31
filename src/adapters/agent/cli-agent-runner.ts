@@ -49,6 +49,8 @@ export interface CliAgentOptions {
   /** Runs the whole CLI process under `srt`, not only its Bash commands. */
   readonly srt?: boolean;
   readonly platform?: NodeJS.Platform;
+  /** Gets everything that a call printed. */
+  readonly keep?: (stream: string) => void;
 }
 
 const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -243,6 +245,7 @@ export class CliAgentRunner implements AgentRunner {
   private async invoke(req: CliInvokeReq): Promise<Result<TaskOutcome, AgentFailure>> {
     const startedAt = Date.now();
     const out = await this.run(req);
+    this.opts.keep?.(out.stdout);
     const durationMs = Math.max(0, Date.now() - startedAt);
     if (req.signal?.aborted) {
       const usage = { ...meterStream(out.stdout).spent(), durationMs };

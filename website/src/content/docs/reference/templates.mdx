@@ -1,9 +1,9 @@
 ---
 title: Templates
-description: 25 team templates and 9 pipeline templates — from feature development to autonomous deployment.
+description: 25 team templates and 10 pipeline templates — from feature development to autonomous deployment.
 ---
 
-Shipwright includes **25 team templates** organized by SDLC phase and **9 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
+Shipwright includes **25 team templates** organized by SDLC phase and **10 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
 
 Browse team templates in [`tmux/templates/`](https://github.com/sethdford/shipwright/tree/main/tmux/templates) and pipeline templates with `shipwright pipeline list`.
 
@@ -274,14 +274,15 @@ Team templates define agent roles, their focus areas, and the files they should 
 
 ## Pipeline Templates
 
-In addition to team templates, Shipwright includes **9 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
+In addition to team templates, Shipwright includes **10 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
 
 The full set of 16 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, steward, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 | Template     | Enabled stages | Approval gates                                  |
 | ------------ | -------------- | ----------------------------------------------- |
-| `fast`       | 7              | none (all auto)                                 |
-| `hotfix`     | 7              | none (all auto)                                 |
+| `thin`       | 6              | none (no merge stage: a person merges)          |
+| `fast`       | 8              | none (all auto)                                 |
+| `hotfix`     | 8              | none (all auto)                                 |
 | `standard`   | 12             | plan, design, review, pr, merge                 |
 | `tdd`        | 12             | plan, design, review, pr, merge                 |
 | `full`       | 16             | plan, design, review, pr, merge, deploy         |
@@ -296,7 +297,8 @@ A stage's `config` can set these, and a flag on the command line wins:
 | --- | --- | --- |
 | `model` | plan, design, build, review, compound_quality, steward | The model for that stage, unless an applied route chose one |
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
-| `max_minutes` | build | Time limit of the build loop |
+| `max_minutes` | build | Time limit of the build loop, or of a thin build (60 when not set) |
+| `thin` | build | `true` lets one agent session do the whole build, without the build loop, subtasks or several attempts. The other build settings except `model` and `max_minutes` then do nothing |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `recheck` | steward | `false` leaves every pull request that the steward changed to a person. Without it, the tests, review and audit run again on the new commit, and the change can still merge by itself |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
@@ -313,9 +315,13 @@ A placeholder that nobody filled in, such as `__HEALTH_URL__`, counts as not set
 
 A template cannot set the commands that deploy or roll back. Set `SHIPWRIGHT_DEPLOY_CMD` and `SHIPWRIGHT_ROLLBACK_CMD` in the environment: build agents can edit files in the repository, and they must not choose what runs against production.
 
+### Thin (`thin`)
+
+One agent gets the issue and works until it is done, as if you had started Claude Code yourself. Stages: intake, build, test, review, pr, steward. The checks stand outside the session: the patch is searched for secrets and mass deletion before it lands, then the tests and a reviewer judge it, and what fails goes back to a new session. There is no merge stage, so a person merges. It has not been measured against the other templates yet: see [ADR-0098](https://github.com/sethdford/shipwright/blob/main/docs/adr/0098-a-thin-build-with-every-check-outside-it.md).
+
 ### Fast (`fast`)
 
-Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
+Quick changes. Stages: intake, spec_generation, build, test, review, compound_quality, pr, steward. Plan, deploy, and validate are disabled. All enabled stages are auto.
 
 ### Hotfix (`hotfix`)
 
