@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PatchFile, PatchHandoffPort, PatchLanding } from "../../contexts/delivery";
@@ -95,7 +95,7 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
     baseSha: string,
     agentDir: string,
     commitMessage: string,
-    refuse?: (files: readonly PatchFile[]) => string | null,
+    refuse?: (files: readonly PatchFile[], patch: string) => string | null,
   ): Promise<Result<PatchLanding, AdapterError>> {
     const dir = mkdtempSync(join(tmpdir(), "sw-patch-"));
     try {
@@ -104,7 +104,9 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
       if (!facts.ok) return facts;
       if (facts.value === "EMPTY") return ok({ applied: false });
       const refusal =
-        refusePatch(facts.value, baseSha) ?? refuse?.(patchFiles(facts.value)) ?? null;
+        refusePatch(facts.value, baseSha) ??
+        refuse?.(patchFiles(facts.value), readFileSync(patch, "utf8")) ??
+        null;
       if (refusal) return err({ kind: "failed", message: refusal });
       const landed = await this.bash('handoff_apply "$1" "$2" "$3" "$4"', [
         trustedRepo,

@@ -147,6 +147,8 @@ PIPELINE INTEGRATION
   search-weighted <query>     Weighted recency+relevance search (JSON)
   decay [days]                Decay old failure/decision weights
   ab-report                   Show whether lessons from earlier runs help: with them and without
+  lessons save <folder>       Write the lessons from runs to files, one for each run
+  lessons load <folder>       Take up the lessons that another machine saved
 `;
 }
 

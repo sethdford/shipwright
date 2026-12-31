@@ -9,7 +9,7 @@ import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 
 /** An agent that did not know these had its whole patch refused for one line in a record (#9396). */
-async function protectedNote(ctx: StageContext): Promise<string> {
+export async function protectedNote(ctx: StageContext): Promise<string> {
   const paths = (await ctx.ports.handoff.protectedPaths?.()) ?? [];
   if (paths.length === 0) return "";
   return [

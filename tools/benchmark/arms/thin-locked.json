@@ -1,0 +1,37 @@
+{
+  "name": "thin-locked",
+  "description": "The thin arm with locked acceptance tests before the build",
+  "defaults": {},
+  "acceptance": {
+    "mode": "enforce"
+  },
+  "stages": [
+    {
+      "id": "intake",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "build",
+      "enabled": true,
+      "gate": "auto",
+      "config": {
+        "thin": true,
+        "max_minutes": 60
+      }
+    },
+    {
+      "id": "test",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "review",
+      "enabled": false,
+      "gate": "auto",
+      "config": {}
+    }
+  ]
+}

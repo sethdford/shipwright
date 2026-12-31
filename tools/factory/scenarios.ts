@@ -4,6 +4,7 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  failingEngineer,
   forgetfulEngineer,
   gapNamingReviewer,
   gappyEngineer,
@@ -58,6 +59,7 @@ import {
 import { slowEngineer, steep, vitalsCountRounds } from "./slow-progress";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { fileFromStrategy, onlyTheSoundIdea, STRATEGY, strategist } from "./strategic-cycle";
+import { buildsAndReviews, opensPull } from "./thin";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
 
@@ -597,6 +599,32 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: named("multiply"),
     expect: waitsForPerson,
     over: mergeRefused,
+    deadlineS: 240,
+  },
+  {
+    name: "thin",
+    shows:
+      "the thin template asks the model for a build and a review, and leaves the merge to a person",
+    world: {
+      respond: (call) => goodEngineer(call),
+      daemon: { pipeline_template: "thin", max_retries: 0 },
+    },
+    issues: reaches,
+    expect: opensPull,
+    beside: buildsAndReviews,
+    over: allSettled,
+    deadlineS: 240,
+  },
+  {
+    name: "thin-wrong",
+    shows: "the thin template opens no pull request for a change that fails its own tests",
+    world: {
+      respond: failingEngineer,
+      daemon: { pipeline_template: "thin", max_retries: 0 },
+    },
+    issues: reaches,
+    expect: (e) => [...handedBack(e), ...(e.pulls.length > 0 ? ["it opened a pull request"] : [])],
+    over: allSettled,
     deadlineS: 240,
   },
   {

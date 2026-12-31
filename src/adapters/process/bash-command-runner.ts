@@ -56,6 +56,6 @@ export class BashCommandRunner implements CommandRunner {
     });
     const passed = r.exitCode === 0 && !r.timedOut;
     const output = `${r.stdout}\n${r.stderr}`.trim();
-    return ok({ passed, timedOut: r.timedOut, tail: tail(output), output });
+    return ok({ passed, timedOut: r.timedOut, tail: tail(output), output, exitCode: r.exitCode });
   }
 }

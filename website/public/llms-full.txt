@@ -2048,7 +2048,7 @@ shipwright loop "Refactor auth to use refresh tokens" --audit-agent
 
 ### Quality Gates (always on)
 
-Each iteration runs your test command, and the loop only ends as complete when it passes and the change holds no secret. Without `--test-cmd`, Shipwright uses the project's own test command, for example the `test` script of `package.json`, and says which one it found. `--quality-gates` is still accepted, but there is nothing to switch on.
+Each iteration runs your test command, and the loop only ends as complete when it passes and the change holds no secret. Without `--test-cmd`, Shipwright uses the project's own test command, for example the `test` script of `package.json`, and says which one it found. `--quality-gates` is still accepted, but there is nothing to switch on. When the command was not found, was killed or ran out of time, the agent is told that there is no result, instead of reading half a log as a failing test.
 
 - **Cost:** Wall-clock time only, no extra API cost
 - **Best for:** Projects with existing CI checks
@@ -2197,6 +2197,13 @@ shipwright memory ab-report
 
 The report gives no verdict until each group has 20 finished runs. Set `SHIPWRIGHT_RUN_LESSONS=always` to give lessons to every run, or `off` to turn them off.
 
+On GitHub every run gets a new machine. The pipeline workflow saves what each run learned to the `shipwright-data` branch and loads it before the next run. In a public repository that branch is public, so the lessons are too; text that looks like a secret is never kept. To hand lessons on between machines yourself:
+
+```bash
+shipwright memory lessons save ./lessons   # on the first machine
+shipwright memory lessons load ./lessons   # on the second
+```
+
 ## Quick Start
 
 ```bash
@@ -2243,6 +2250,8 @@ When a pipeline runs, each stage receives tailored context from memory:
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
 | `shipwright memory ab-report`        | Show whether lessons from runs help          |
+| `shipwright memory lessons save <folder>` | Write the lessons from runs to files     |
+| `shipwright memory lessons load <folder>` | Take up lessons that another machine saved |
 | `shipwright memory search <words>`   | Search failures, decisions and lessons       |
 | `shipwright memory search --semantic <question>` | The same by meaning, with one call to Claude |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
@@ -2374,12 +2383,13 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 
 ## Pipeline Templates
 
-Pass a template with `--pipeline <name>` (default: `standard`). There are nine templates:
+Pass a template with `--pipeline <name>` (default: `standard`). There are ten templates:
 
 | Template     | Enabled stages | Approval gates                                   | Use Case                                                               |
 | ------------ | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `fast`       | 7              | none (all auto)                                  | Quick fixes                                                            |
-| `hotfix`     | 7              | none (all auto)                                  | Urgent production fixes                                                |
+| `thin`       | 6              | none (no merge stage: a person merges)           | One agent session builds; tests and a review judge it                  |
+| `fast`       | 8              | none (all auto)                                  | Quick fixes                                                            |
+| `hotfix`     | 8              | none (all auto)                                  | Urgent production fixes                                                |
 | `standard`   | 12             | plan, design, review, pr, merge                  | Normal feature work                                                    |
 | `tdd`        | 12             | plan, design, review, pr, merge                  | Test-first work on Sonnet                                              |
 | `full`       | 16             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
@@ -2602,6 +2612,8 @@ When the fault was in Shipwright itself, the run retro files an issue labelled `
 ## When tests were already broken
 
 When the test command fails, the `test` stage runs it again on the commit your branch started from. Failures that are there too do not stop the run: the pull request lists them and waits for a person to merge it. A new failure stops the stage as before. So does a failure that the output does not name, or a run that times out.
+
+A command that was not found, was killed or ran out of time gives no result. The agent is told so, and that it should not undo its work because of it. When the command is not found on that earlier commit either, the run stops and says what is missing, because no change to the code would help.
 
 This works with the output of Bun, Jest, Vitest, pytest and Go.
 
@@ -4436,7 +4448,7 @@ shipwright fix "Update lodash to 4.17.21" --repos ~/api,~/web,~/mobile
 <CardGrid>
   <Card title="Delivery Pipeline" icon="rocket">
     16-stage pipeline from intake to monitoring. Self-healing builds, GitHub
-    integration, quality gates, and nine templates — from fast hotfixes to
+    integration, quality gates, and ten templates — from fast hotfixes to
     enterprise deployments with approval gates.
   </Card>
   <Card title="Autonomous Daemon" icon="setting">
@@ -5242,6 +5254,8 @@ Persistent learning and context system. Captures pipeline learnings, failure pat
 | `shipwright memory stats`            | Show memory size, age, and hit rate |
 | `shipwright memory export`           | Export memory as JSON               |
 | `shipwright memory import <file>`    | Import memory from JSON             |
+| `shipwright memory lessons save <folder>` | Write the lessons from runs to files |
+| `shipwright memory lessons load <folder>` | Take up lessons that another machine saved |
 | `shipwright memory forget --all`     | Clear memory for current repo       |
 
 **Pipeline integration commands** (called automatically by pipelines):
@@ -6209,6 +6223,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL server that keeps the state of several machines; one database for each repository       |
 | `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |
+| `SHIPWRIGHT_TRANSCRIPTS` | unset | `on` or the full path of a folder | | Keeps what each agent call printed, without secrets, in `~/.shipwright/transcripts` or that folder. Only you can read the files. Do not publish them: your project's data can be in them |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden tests that every build has to pass; no agent is told of them                            |
@@ -6421,7 +6436,7 @@ Track down complex bugs using parallel hypothesis testing.
 # Templates
 URL: https://sethdford.github.io/shipwright/reference/templates/
 
-Shipwright includes **25 team templates** organized by SDLC phase and **9 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
+Shipwright includes **25 team templates** organized by SDLC phase and **10 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
 
 Browse team templates in [`tmux/templates/`](https://github.com/sethdford/shipwright/tree/main/tmux/templates) and pipeline templates with `shipwright pipeline list`.
 
@@ -6692,14 +6707,15 @@ Team templates define agent roles, their focus areas, and the files they should 
 
 ## Pipeline Templates
 
-In addition to team templates, Shipwright includes **9 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
+In addition to team templates, Shipwright includes **10 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
 
 The full set of 16 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, steward, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 | Template     | Enabled stages | Approval gates                                  |
 | ------------ | -------------- | ----------------------------------------------- |
-| `fast`       | 7              | none (all auto)                                 |
-| `hotfix`     | 7              | none (all auto)                                 |
+| `thin`       | 6              | none (no merge stage: a person merges)          |
+| `fast`       | 8              | none (all auto)                                 |
+| `hotfix`     | 8              | none (all auto)                                 |
 | `standard`   | 12             | plan, design, review, pr, merge                 |
 | `tdd`        | 12             | plan, design, review, pr, merge                 |
 | `full`       | 16             | plan, design, review, pr, merge, deploy         |
@@ -6714,7 +6730,8 @@ A stage's `config` can set these, and a flag on the command line wins:
 | --- | --- | --- |
 | `model` | plan, design, build, review, compound_quality, steward | The model for that stage, unless an applied route chose one |
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
-| `max_minutes` | build | Time limit of the build loop |
+| `max_minutes` | build | Time limit of the build loop, or of a thin build (60 when not set) |
+| `thin` | build | `true` lets one agent session do the whole build, without the build loop, subtasks or several attempts. The other build settings except `model` and `max_minutes` then do nothing |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `recheck` | steward | `false` leaves every pull request that the steward changed to a person. Without it, the tests, review and audit run again on the new commit, and the change can still merge by itself |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
@@ -6731,9 +6748,13 @@ A placeholder that nobody filled in, such as `__HEALTH_URL__`, counts as not set
 
 A template cannot set the commands that deploy or roll back. Set `SHIPWRIGHT_DEPLOY_CMD` and `SHIPWRIGHT_ROLLBACK_CMD` in the environment: build agents can edit files in the repository, and they must not choose what runs against production.
 
+### Thin (`thin`)
+
+One agent gets the issue and works until it is done, as if you had started Claude Code yourself. Stages: intake, build, test, review, pr, steward. The checks stand outside the session: the patch is searched for secrets and mass deletion before it lands, then the tests and a reviewer judge it, and what fails goes back to a new session. There is no merge stage, so a person merges. It has not been measured against the other templates yet: see [ADR-0098](https://github.com/sethdford/shipwright/blob/main/docs/adr/0098-a-thin-build-with-every-check-outside-it.md).
+
 ### Fast (`fast`)
 
-Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
+Quick changes. Stages: intake, spec_generation, build, test, review, compound_quality, pr, steward. Plan, deploy, and validate are disabled. All enabled stages are auto.
 
 ### Hotfix (`hotfix`)
 
@@ -7750,6 +7771,8 @@ PIPELINE INTEGRATION
   search-weighted <query>     Weighted recency+relevance search (JSON)
   decay [days]                Decay old failure/decision weights
   ab-report                   Show whether lessons from earlier runs help: with them and without
+  lessons save <folder>       Write the lessons from runs to files, one for each run
+  lessons load <folder>       Take up the lessons that another machine saved
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--json`

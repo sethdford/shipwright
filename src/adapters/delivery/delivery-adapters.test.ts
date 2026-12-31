@@ -73,7 +73,7 @@ describe("GhGithubWriter delivery methods with SqliteDurability (F10)", () => {
     const db = SqliteDurability.open(join(testEnv.stateDir, "durability.db"));
     try {
       await db.queue.enqueue({ pool: "pipeline:1", runId: "p1", dedupeKey: "p1", payload: {} });
-      const first = await db.queue.claim("pipeline:1", "worker-a", 10);
+      const first = await db.queue.claim("pipeline:1", "worker-a", 60_000);
       expect(first.ok && first.value !== null).toBe(true);
       if (!first.ok || !first.value) return;
       const oldFence = first.value.fence;

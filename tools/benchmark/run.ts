@@ -1,14 +1,15 @@
 /**
  * Runs both contestants on every task of a folder that prepare-tasks.ts made. IT SPENDS REAL MONEY.
  *
- *   bun tools/benchmark/run.ts <tasks> <jobs> <bundle.tar.gz> --tries <n> --budget <usd> [--hours <n>]
+ *   bun tools/benchmark/run.ts <tasks> <jobs> <bundle.tar.gz> --tries <n> --budget <usd> [--hours <n>] \\
+ *     [--contestants <name,name…>]
  *
  * It can be started again with the same jobs folder: a try that has a valid result is not repeated.
  */
 import { readdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { CONTESTANTS, type ContestantName, runTry } from "./harbor";
+import { CONTESTANTS, type ContestantName, contestantsIn, runTry } from "./harbor";
 import { type Trial, trialsIn } from "./trials";
 
 export interface Slot {
@@ -17,12 +18,16 @@ export interface Slot {
   readonly n: number;
 }
 
-/** Both contestants take turns at going first, so a busy hour on the model's side hits both. */
-export function slotsFor(tasks: readonly string[], tries: number): readonly Slot[] {
+/** The contestants take turns at going first, so a busy hour on the model's side hits all of them. */
+export function slotsFor(
+  tasks: readonly string[],
+  tries: number,
+  who: readonly ContestantName[] = CONTESTANTS,
+): readonly Slot[] {
   const rounds = Array.from({ length: tries }, (_, i) => i + 1);
   return rounds.flatMap((n) =>
     tasks.flatMap((task, i) => {
-      const order = (i + n) % 2 === 0 ? CONTESTANTS : [...CONTESTANTS].reverse();
+      const order = (i + n) % 2 === 0 ? who : [...who].reverse();
       return order.map((contestant) => ({ task, contestant, n }));
     }),
   );
@@ -85,17 +90,21 @@ async function main(): Promise<number> {
     tries: { type: "string" },
     budget: { type: "string" },
     hours: { type: "string", default: "5" },
+    contestants: { type: "string", default: "" },
   } as const;
   const { values, positionals } = parseArgs({ options, allowPositionals: true });
   const [folder, jobs, bundle] = positionals;
   const [tries, budgetUsd, hours] = [values.tries, values.budget, values.hours].map(Number);
   if (!folder || !jobs || !bundle || !tries || !budgetUsd || !hours) {
-    console.error("Usage: run.ts <tasks> <jobs> <bundle> --tries <n> --budget <usd> [--hours <n>]");
+    console.error(
+      "Usage: run.ts <tasks> <jobs> <bundle> --tries <n> --budget <usd> [--hours <n>] [--contestants <a,b>]",
+    );
     return 2;
   }
   const nameOf = (s: Slot) => `${s.task}--${s.contestant}--${s.n}`;
   const limits = { budgetUsd, deadlineMs: Date.now() + hours * 3_600_000 };
-  const stopped = await playAll(slotsFor(readdirSync(folder).sort(), tries), limits, {
+  const slots = slotsFor(readdirSync(folder).sort(), tries, contestantsIn(values.contestants));
+  const stopped = await playAll(slots, limits, {
     play: (s) => {
       const task = join(folder, s.task);
       return runTry({ task, contestant: s.contestant, bundle, jobs, name: nameOf(s) });

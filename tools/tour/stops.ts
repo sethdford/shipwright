@@ -61,6 +61,8 @@ const PROJECT: readonly Stop[] = [
   { argv: "memory show", says: /Memory: acme\/calc/ },
   { argv: "memory decision auth A session ends after 15 minutes", says: /Recorded decision/ },
   { argv: "memory search minutes session", says: /\[decisions\] auth: A session ends/ },
+  { argv: "memory lessons save lessons", says: /Saved \d+ records? of \d+ runs?/ },
+  { argv: "memory lessons load lessons", says: /Loaded 0 records of 0 runs/ },
   { argv: "memory analyze-failure missing.log", code: 1, says: /File not found: missing.log/ },
   { argv: "mutate --dry-run --file calc.ts", says: /Planned 2 mutant/ },
   { argv: "regression baseline", says: /Baseline saved/ },

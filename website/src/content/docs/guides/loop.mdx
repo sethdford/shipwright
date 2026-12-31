@@ -51,7 +51,7 @@ shipwright loop "Refactor auth to use refresh tokens" --audit-agent
 
 ### Quality Gates (always on)
 
-Each iteration runs your test command, and the loop only ends as complete when it passes and the change holds no secret. Without `--test-cmd`, Shipwright uses the project's own test command, for example the `test` script of `package.json`, and says which one it found. `--quality-gates` is still accepted, but there is nothing to switch on.
+Each iteration runs your test command, and the loop only ends as complete when it passes and the change holds no secret. Without `--test-cmd`, Shipwright uses the project's own test command, for example the `test` script of `package.json`, and says which one it found. `--quality-gates` is still accepted, but there is nothing to switch on. When the command was not found, was killed or ran out of time, the agent is told that there is no result, instead of reading half a log as a failing test.
 
 - **Cost:** Wall-clock time only, no extra API cost
 - **Best for:** Projects with existing CI checks

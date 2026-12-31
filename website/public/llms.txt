@@ -50,7 +50,7 @@
 - [CLI Reference](https://sethdford.github.io/shipwright/reference/cli/): Complete reference for every shipwright command, subcommand, and flag.
 - [Configuration](https://sethdford.github.io/shipwright/reference/configuration/): Configure tmux theme, Claude Code settings, hooks, environment variables and pipeline switches.
 - [Wave Patterns](https://sethdford.github.io/shipwright/reference/patterns/): Structured patterns for running agent teams using iterative, parallel waves of work.
-- [Templates](https://sethdford.github.io/shipwright/reference/templates/): 25 team templates and 9 pipeline templates — from feature development to autonomous deployment.
+- [Templates](https://sethdford.github.io/shipwright/reference/templates/): 25 team templates and 10 pipeline templates — from feature development to autonomous deployment.
 
 ## Getting Started & Overview
 

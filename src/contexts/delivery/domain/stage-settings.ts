@@ -52,7 +52,7 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   defaults: ["test_cmd"],
   plan: ["model"],
   design: ["model"],
-  build: ["model", "max_iterations", "max_minutes", "audit_agent"],
+  build: ["model", "max_iterations", "max_minutes", "audit_agent", "thin"],
   test: ["coverage_min", "close_gaps"],
   review: ["model"],
   compound_quality: [

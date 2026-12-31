@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { harborArgv, MODEL } from "./harbor";
+import { contestantsIn, harborArgv, MODEL } from "./harbor";
 import { closeNetwork, shardOf } from "./prepare-tasks";
 import { playAll, type Slot, slotsFor } from "./run";
 import type { Trial } from "./trials";
 
 const trial = (over: Partial<Trial> = {}): Trial => ({
   ...{ task: "a", agent: "shipwright", model: MODEL, outcome: "solved", ended: "finished" },
-  ...{ costUsd: 2, minutes: 5 },
+  ...{ costUsd: 2, minutes: 5, vouched: true },
   ...over,
 });
 
@@ -83,6 +83,19 @@ test("both contestants get the same model, effort, machine and time", () => {
     expect(text).toContain("effort=high");
   }
   expect(argv("plain-claude")).not.toContain("compose");
+});
+
+test("other arms play only when they are named, and a wrong name starts nothing", () => {
+  expect(contestantsIn("")).toEqual(["shipwright", "plain-claude"]);
+  const arms = contestantsIn("plain-claude, shipwright-thin");
+  expect(slotsFor(["a"], 1, arms).map((s) => s.contestant)).toEqual([
+    ...(["shipwright-thin", "plain-claude"] as const),
+  ]);
+  const t = { task: "t", bundle: "b", jobs: "j", name: "n" };
+  const argv = harborArgv({ ...t, contestant: "shipwright-thin" }).join(" ");
+  expect(argv).toContain("contestants:ShipwrightThin ");
+  expect(argv).toContain("sandbox.compose.yaml");
+  expect(() => contestantsIn("shipwrong")).toThrow("no contestant is called shipwrong");
 });
 
 describe("prepare-tasks", () => {

@@ -1,0 +1,40 @@
+{
+  "name": "thin-attack",
+  "description": "The thin arm with one adversarial round after the tests",
+  "defaults": {},
+  "acceptance": {
+    "mode": "off"
+  },
+  "stages": [
+    {
+      "id": "intake",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "build",
+      "enabled": true,
+      "gate": "auto",
+      "config": {
+        "thin": true,
+        "max_minutes": 60
+      }
+    },
+    {
+      "id": "test",
+      "enabled": true,
+      "gate": "auto",
+      "config": {}
+    },
+    {
+      "id": "compound_quality",
+      "enabled": true,
+      "gate": "auto",
+      "config": {
+        "adversarial": true,
+        "max_cycles": 1
+      }
+    }
+  ]
+}

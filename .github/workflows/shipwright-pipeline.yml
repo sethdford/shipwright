@@ -599,7 +599,7 @@ jobs:
 
       - name: Restore persistent state
         # Merge-safe restore/persist: scripts/ci/state-sync.sh (concurrent runs no longer erase each other's costs).
-        run: scripts/ci/state-sync.sh restore ledger
+        run: scripts/ci/state-sync.sh restore ledger lessons
 
       - name: Install system dependencies
         run: |
@@ -933,6 +933,13 @@ jobs:
           "$WAITING_RUN" fetch "$RESUME_RUN" "$ISSUE_NUMBER" "$RUNNER_TEMP/earlier-run"
           "$WAITING_RUN" restore "$RUNNER_TEMP/earlier-run" failed
 
+      # After an earlier run was taken up, because that replaces the database. Learning never stops a run.
+      - name: Take up the lessons of earlier runs (ADR-0096)
+        if: steps.claim_check.outputs.skip != 'true'
+        run: |
+          shipwright memory lessons load "$HOME/.shipwright/lessons" \
+            || echo "::warning::the lessons of earlier runs could not be loaded; this run goes on without them"
+
       - name: Run Shipwright pipeline
         if: steps.claim_check.outputs.skip != 'true'
         id: pipeline
@@ -1224,11 +1231,18 @@ jobs:
             echo "::warning::the run outcome could not be read; the run retro will not see this run"
           fi
 
+      # What this run learned is in its database too. One file for each run goes to the state branch (ADR-0096).
+      - name: Save what this run learned
+        if: always() && steps.claim_check.outputs.skip != 'true'
+        run: |
+          shipwright memory lessons save "$HOME/.shipwright/lessons" \
+            || echo "::warning::the lessons of this run could not be saved; later runs will not know them"
+
       - name: Persist state to shipwright-data branch
         if: always() && steps.claim_check.outputs.skip != 'true'
         # Never fails the job: a state write that loses every push race is a warning, not a failed run.
         continue-on-error: true
-        run: scripts/ci/state-sync.sh persist pipeline ledger
+        run: scripts/ci/state-sync.sh persist pipeline ledger lessons
 
       - name: Notify dashboard — pipeline result
         if: always() && steps.claim_check.outputs.skip != 'true'

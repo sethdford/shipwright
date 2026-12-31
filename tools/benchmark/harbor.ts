@@ -6,8 +6,27 @@ import { type Trial, trialsIn } from "./trials";
 export const MODEL = "claude-opus-5-5";
 const EFFORT = "high";
 const CLAUDE_VERSION = "2.1.358";
+/** The two that the published rules compare. */
 export const CONTESTANTS = ["shipwright", "plain-claude"] as const;
-export type ContestantName = (typeof CONTESTANTS)[number];
+/** Every contestant and its class in contestants.py. The thin ones differ by one stage each (ADR-0098). */
+const CLASSES = {
+  shipwright: "Shipwright",
+  "plain-claude": "PlainClaude",
+  "shipwright-thin": "ShipwrightThin",
+  "shipwright-thin-review": "ShipwrightThinReview",
+  "shipwright-thin-locked": "ShipwrightThinLocked",
+  "shipwright-thin-attack": "ShipwrightThinAttack",
+} as const;
+export type ContestantName = keyof typeof CLASSES;
+
+/** The contestants named in `text`, with commas or spaces between; the two of the rules for "". */
+export function contestantsIn(text: string): readonly ContestantName[] {
+  const names = text.split(/[\s,]+/).filter(Boolean);
+  const wrong = names.find((n) => !Object.hasOwn(CLASSES, n));
+  if (wrong)
+    throw new Error(`no contestant is called ${wrong}: use ${Object.keys(CLASSES).join(", ")}`);
+  return names.length > 0 ? [...new Set(names as ContestantName[])] : CONTESTANTS;
+}
 
 /** The same for both, and stated in docs/benchmark/public.md. The tasks allow 50 minutes and one CPU. */
 const MACHINE = [
@@ -29,9 +48,9 @@ export interface Try {
 export function harborArgv(t: Try): readonly string[] {
   const box = join(import.meta.dir, "sandbox.compose.yaml");
   const who =
-    t.contestant === "shipwright"
+    t.contestant !== "plain-claude"
       ? [
-          ...["-a", "contestants:Shipwright", "--ak", `effort=${EFFORT}`],
+          ...["-a", `contestants:${CLASSES[t.contestant]}`, "--ak", `effort=${EFFORT}`],
           ...["--ak", `bundle=${resolve(t.bundle)}`],
           ...["--extra-docker-compose", box],
         ]
