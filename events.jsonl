@@ -7462,3 +7462,7 @@
 {"ts":"2026-12-31T14:55:14Z","ts_epoch":1798728914,"type":"acceptance.passed","issue":9415}
 {"ts":"2026-12-31T15:08:35Z","ts_epoch":1798729715,"type":"acceptance.passed","issue":9415}
 {"ts":"2026-12-31T15:10:46Z","type":"pipeline.waiting","ts_epoch":1798729846,"run_id":"pipeline-1798728700935-e766f316","duration_s":1146,"issue":9415,"pr_url":"https://github.com/sethdford/shipwright/pull/9476","topology":"builder-evaluator","self_heal_cycles":0,"cost_usd":4.6064048,"stage":"merge","repo":"sethdford/shipwright","input_tokens":3214567,"output_tokens":46423,"gh_run_id":"52985062521","main_sha":"b5750b0bc8d3f06611e8594d6752f23eb62fa0c5"}
+{"ts":"2026-12-31T15:23:53Z","ts_epoch":1798730633,"type":"acceptance.locked","issue":9416,"attempt":1}
+{"ts":"2026-12-31T15:26:06Z","ts_epoch":1798730766,"type":"acceptance.passed","issue":9416}
+{"ts":"2026-12-31T15:28:50Z","ts_epoch":1798730930,"type":"acceptance.passed","issue":9416}
+{"ts":"2026-12-31T15:34:12Z","type":"pipeline.waiting","ts_epoch":1798731252,"run_id":"pipeline-1798730550121-8a025134","duration_s":702,"issue":9416,"pr_url":"https://github.com/sethdford/shipwright/pull/9481","topology":"builder-evaluator","self_heal_cycles":0,"cost_usd":2.860171,"stage":"merge","repo":"sethdford/shipwright","input_tokens":1965477,"output_tokens":30931,"gh_run_id":"52989638763","main_sha":"9d0b5e08f318ff18079525394f0e2a6698a89998"}
