@@ -1,16 +1,16 @@
 # Merge record
 
-Of 55 issues Shipwright tried in this repository since 2026-11-26, 15 merged with no help.
-Made from public GitHub data on 2026-12-31 16:26 UTC. 1 issue(s) running now are not counted yet.
+Of 57 issues Shipwright tried in this repository since 2026-11-26, 16 merged with no help.
+Made from public GitHub data on 2026-12-31 17:24 UTC. 1 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 55 | 15 | 27% (17 to 40%) | 26 | 0 | 14 |
-| Last 30 days | 47 | 14 | 30% (19 to 44%) | 25 | 0 | 8 |
-| Last 7 days | 32 | 12 | 38% (23 to 55%) | 17 | 0 | 3 |
+| All | 57 | 16 | 28% (18 to 41%) | 27 | 0 | 14 |
+| Last 30 days | 49 | 15 | 31% (20 to 45%) | 26 | 0 | 8 |
+| Last 7 days | 34 | 13 | 38% (24 to 55%) | 18 | 0 | 3 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 20 | 11 | 55% (34 to 74%) | 9 | 0 | 0 |
+| Fresh set, picked from December 26, 2026 | 22 | 12 | 55% (35 to 73%) | 10 | 0 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -24,8 +24,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | an agent resolved a conflict with main in this change | 2 |
 | The change touches a high-risk file | 2 |
+| The merge rule had no mutation score to go by | 2 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
-| The merge rule had no mutation score to go by | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93; A build loop that prints  ✓ ALREADY&#95;DONE accepted on iteration 1: &lt;evidence>  with no branch changes must | 1 |
@@ -39,7 +39,9 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9452](https://github.com/sethdford/shipwright/issues/9452) route, tournament and env: --model refuses every model (fresh set) | 2026-12-31 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/52999107560) | 0 |  |
+| [#9454](https://github.com/sethdford/shipwright/issues/9454) route decide: --attempts above 5 is silently 5 (fresh set) | 2026-12-31 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/53007376333) | 1 |  |
+| [#9453](https://github.com/sethdford/shipwright/issues/9453) worktree create: a name with ../ makes the worktree outside .worktrees (fresh set) | 2026-12-31 | Merged with no help |  | [#9490](https://github.com/sethdford/shipwright/pull/9490) | [1](https://github.com/sethdford/shipwright/actions/runs/53002917127) | 14 | $2.78 |
+| [#9452](https://github.com/sethdford/shipwright/issues/9452) route, tournament and env: --model refuses every model (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9488](https://github.com/sethdford/shipwright/pull/9488) | [1](https://github.com/sethdford/shipwright/actions/runs/52999107560) | 10 | $2.42 |
 | [#9417](https://github.com/sethdford/shipwright/issues/9417) loop: a --definition-of-done file that does not exist is not mentioned (fresh set) | 2026-12-31 | Merged with no help |  | [#9485](https://github.com/sethdford/shipwright/pull/9485) | [1](https://github.com/sethdford/shipwright/actions/runs/52993965270) | 14 | $3.30 |
 | [#9416](https://github.com/sethdford/shipwright/issues/9416) heartbeat: a job id with ../ writes outside the heartbeat folder (fresh set) | 2026-12-31 | Opened a PR; a person merged it | the review questions a locked acceptance test: I found no untested requirement that needs a  &#91;Gap&#93;  tag, and nothing wrong in the locked tests. | [#9481](https://github.com/sethdford/shipwright/pull/9481) | [1](https://github.com/sethdford/shipwright/actions/runs/52989638763) | 13 | $2.86 |
 | [#9415](https://github.com/sethdford/shipwright/issues/9415) fleet metrics: a period of 0 or less is silently 7 days (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The mutation score was too low for the merge rule | [#9476](https://github.com/sethdford/shipwright/pull/9476) | [1](https://github.com/sethdford/shipwright/actions/runs/52985062521) | 21 | $4.61 |

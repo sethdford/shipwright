@@ -2,47 +2,47 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-31T16:26:05.879Z",
+  "generatedAt": "2026-12-31T17:24:51.050Z",
   "running": 1,
   "all": {
-    "tried": 55,
+    "tried": 57,
+    "mergedAlone": 16,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 27,
+    "prOpen": 0,
+    "declined": 0,
+    "stopped": 14,
+    "ratePercent": 28,
+    "intervalPercent": [
+      18,
+      41
+    ]
+  },
+  "last30Days": {
+    "tried": 49,
     "mergedAlone": 15,
     "mergedAfterRestart": 0,
     "mergedByPerson": 26,
     "prOpen": 0,
     "declined": 0,
-    "stopped": 14,
-    "ratePercent": 27,
-    "intervalPercent": [
-      17,
-      40
-    ]
-  },
-  "last30Days": {
-    "tried": 47,
-    "mergedAlone": 14,
-    "mergedAfterRestart": 0,
-    "mergedByPerson": 25,
-    "prOpen": 0,
-    "declined": 0,
     "stopped": 8,
-    "ratePercent": 30,
+    "ratePercent": 31,
     "intervalPercent": [
-      19,
-      44
+      20,
+      45
     ]
   },
   "last7Days": {
-    "tried": 32,
-    "mergedAlone": 12,
+    "tried": 34,
+    "mergedAlone": 13,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 17,
+    "mergedByPerson": 18,
     "prOpen": 0,
     "declined": 0,
     "stopped": 3,
     "ratePercent": 38,
     "intervalPercent": [
-      23,
+      24,
       55
     ]
   },
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 20,
-    "mergedAlone": 11,
+    "tried": 22,
+    "mergedAlone": 12,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 9,
+    "mergedByPerson": 10,
     "prOpen": 0,
     "declined": 0,
     "stopped": 0,
     "ratePercent": 55,
     "intervalPercent": [
-      34,
-      74
+      35,
+      73
     ]
   },
   "reasons": [
@@ -146,15 +146,16 @@
       ]
     },
     {
-      "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
+      "why": "The merge rule had no mutation score to go by",
       "issues": [
-        9321
+        9452,
+        9230
       ]
     },
     {
-      "why": "The merge rule had no mutation score to go by",
+      "why": "Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated?",
       "issues": [
-        9230
+        9321
       ]
     },
     {
@@ -208,20 +209,52 @@
   ],
   "issues": [
     {
-      "issue": 9452,
-      "title": "route, tournament and env: --model refuses every model",
+      "issue": 9454,
+      "title": "route decide: --attempts above 5 is silently 5",
       "group": "main",
       "fresh": true,
       "outcome": "running",
       "why": "",
       "pr": null,
+      "firstRunAt": "2026-12-31T17:20:48Z",
+      "runIds": [
+        53007376333
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9453,
+      "title": "worktree create: a name with ../ makes the worktree outside .worktrees",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9490,
+      "firstRunAt": "2026-12-31T16:50:24Z",
+      "runIds": [
+        53002917127
+      ],
+      "handRestarts": 0,
+      "runMinutes": 14,
+      "costUsd": 2.78
+    },
+    {
+      "issue": 9452,
+      "title": "route, tournament and env: --model refuses every model",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_by_person",
+      "why": "The merge rule had no mutation score to go by",
+      "pr": 9488,
       "firstRunAt": "2026-12-31T16:24:45Z",
       "runIds": [
         52999107560
       ],
       "handRestarts": 0,
-      "runMinutes": 0,
-      "costUsd": null
+      "runMinutes": 10,
+      "costUsd": 2.42
     },
     {
       "issue": 9417,
