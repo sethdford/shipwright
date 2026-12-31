@@ -26,6 +26,7 @@ interface Given {
   readonly answers?: number;
   readonly by?: string;
   readonly writes?: "refused";
+  readonly state?: "OPEN" | "CLOSED";
 }
 
 function runStep(body: string, given: Given) {
@@ -38,8 +39,11 @@ function runStep(body: string, given: Given) {
       chmodSync(at(path), 0o755);
     };
     const { labels = [], answers = 0 } = given;
-    const names = JSON.stringify({ labels: (labels ?? []).map((name) => ({ name })) });
-    const read = `if [[ "$*" == *--jq* ]]; then jq -c "\${@: -1}" <<<'${names}'; else echo '${names}'; fi`;
+    const names = JSON.stringify({
+      state: given.state,
+      labels: (labels ?? []).map((name) => ({ name })),
+    });
+    const read = `if [[ "$*" == *--jq* ]]; then jq -cr "\${@: -1}" <<<'${names}'; else echo '${names}'; fi`;
     const view = labels === null ? "exit 1" : read;
     const write = `echo "gh $*" >> calls; exit ${given.writes === "refused" ? 1 : 0}`;
     exec("bin/gh", `if [[ "$2" == view ]]; then ${view}; else ${write}; fi`);
@@ -65,8 +69,27 @@ function runStep(body: string, given: Given) {
   }
 }
 
+describe("a closed issue", () => {
+  const steps: readonly (Step & { readonly if?: string })[] = pipeline.triage.steps;
+
+  test("is found first, and every later step of triage waits for the answer", () => {
+    expect(steps[0]?.name).toBe("Refuse closed issues");
+    // The others need a verdict of triage, which a closed issue never gets.
+    const asks = /steps\.state\.outputs\.open == 'true'|steps\.triage\.outputs\.approved == '/;
+    expect(steps.slice(1).filter((s) => !asks.test(s.if ?? ""))).toEqual([]);
+    expect(pipeline.pipeline.if).toContain("needs.triage.outputs.approved == 'true'");
+  });
+
+  test("says so without failing, and a state that cannot be read fails", () => {
+    const refuse = script(steps, "Refuse closed issues");
+    expect(runStep(refuse, { state: "OPEN" }).out).toEqual(["open=true"]);
+    expect(runStep(refuse, { state: "CLOSED" })).toMatchObject({ code: 0, out: ["open=false"] });
+    expect(runStep(refuse, { labels: null })).toMatchObject({ code: 1, out: [] });
+  });
+});
+
 describe("the split job", () => {
-  const look = script(pipeline["open-check"].steps, "Look for the label that allows a split");
+  const look = script(pipeline.triage.steps, "Look for the label that allows a split");
   const split = script(pipeline.split.steps, "Split the issue");
 
   test("only a person's label, or a split that is under way, sends an issue there", () => {
@@ -78,11 +101,9 @@ describe("the split job", () => {
   });
 
   test("without the answer yes no machine is started for it, and the pipeline goes on", () => {
-    expect(pipeline["open-check"].outputs.split_asked).toBe(
-      "$" + "{{ steps.allowed.outputs.asked }}",
-    );
-    expect(pipeline.split.needs).toEqual(["open-check", "triage"]);
-    expect(pipeline.split.if).toContain("needs.open-check.outputs.split_asked == 'true'");
+    expect(pipeline.triage.outputs.split_asked).toBe("$" + "{{ steps.allowed.outputs.asked }}");
+    expect(pipeline.split.needs).toBe("triage");
+    expect(pipeline.split.if).toContain("needs.triage.outputs.split_asked == 'true'");
     expect(pipeline.pipeline.if).toContain("needs.split.result == 'skipped'");
   });
 
