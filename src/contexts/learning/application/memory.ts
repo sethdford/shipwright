@@ -142,7 +142,11 @@ async function handleCapture(
   port: MemoryCliPort,
 ): Promise<MemoryRunOutcome> {
   const inputs = await port.readCaptureInputs(stateFile, artifactsDir);
-  const learned = extractArtifactsLearnings(inputs);
+  if (!inputs.ok) {
+    const stderr = `✗ ${inputs.error.message.replaceAll("\n", "\n✗ ")}\n`;
+    return { exitCode: 1, stdout: "", stderr };
+  }
+  const learned = extractArtifactsLearnings(inputs.value);
   let failures = [...snap.failures];
   for (const f of learned.failures) failures = upsertFailureEntry(failures, f, iso, epoch);
   await port.saveRepoMemory({

@@ -26,7 +26,11 @@ export interface MemoryCliPort {
   loadGlobalMemory(): Promise<GlobalMemorySnapshot>;
   saveGlobalMemory(snapshot: GlobalMemorySnapshot): Promise<Result<void, AdapterError>>;
   detectProjectPatterns(): Promise<ProjectPatterns>;
-  readCaptureInputs(stateFile: string, artifactsDir: string): Promise<CaptureInputs>;
+  /** Fails, one line per path, if the state file or the artifacts folder cannot be read. */
+  readCaptureInputs(
+    stateFile: string,
+    artifactsDir: string,
+  ): Promise<Result<CaptureInputs, AdapterError>>;
   readTextFile(path: string): Promise<Result<string, AdapterError>>;
   listFactoryLessons(): Promise<readonly FactoryLesson[]>;
   /** The log behind the lessons from runs in this repository (ADR-0048). */
