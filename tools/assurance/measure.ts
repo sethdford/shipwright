@@ -111,24 +111,33 @@ function neverLoaded(file: string): Lines {
   return { covered: 0, total: js.split("\n").filter((line) => line.trim() !== "").length };
 }
 
+/** The two halves of the scorecard, which CI runs on a machine each. */
+export const HALVES = ["sonar", "tests"] as const;
+export type Half = (typeof HALVES)[number];
+
 /** Measures `src/`. With `keep`, reports go to that directory and existing ones are reused. */
 export async function measure(
   keep?: string,
+  only?: Half,
 ): Promise<Measured & { readonly found: readonly string[] }> {
   if (Bun.version !== MEASURED_WITH) {
     throw new Error(`Run this with Bun ${MEASURED_WITH}: bunx bun@${MEASURED_WITH} run scorecard`);
   }
   const dir = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), "scorecard-"));
   try {
+    const suites = only === "sonar" ? [] : Object.entries(SUITES);
     const [found, ...reports] = await Promise.all([
-      sonarFindings(dir),
-      ...Object.entries(SUITES).map(([name, paths]) => coverSuite(name, paths, dir)),
-      coverTour(dir),
+      only === "tests" ? new Map<string, readonly string[]>() : sonarFindings(dir),
+      ...suites.map(([name, paths]) => coverSuite(name, paths, dir)),
+      ...(only === "sonar" ? [] : [coverTour(dir)]),
     ]);
     const hits = new Map<string, Map<number, boolean>>();
     for (const report of reports) addReport(hits, report);
     const reached = lineTotals(hits);
-    const lines = sourceFiles().map((f) => [f, reached.get(f) ?? neverLoaded(f)] as const);
+    // Without the tests nothing is said about lines, and no lines count as all of them.
+    const linesOf = (f: string) =>
+      only === "sonar" ? { covered: 0, total: 0 } : (reached.get(f) ?? neverLoaded(f));
+    const lines = sourceFiles().map((f) => [f, linesOf(f)] as const);
     const findings = new Map([...found].map(([file, all]) => [file, all.length] as const));
     return { findings, lines: new Map(lines), found: [...found.values()].flat() };
   } finally {

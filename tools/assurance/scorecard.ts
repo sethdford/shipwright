@@ -6,13 +6,14 @@
  *   bun tools/assurance/scorecard.ts --against <ref>    fail when the baseline was loosened since <ref>
  *   bun tools/assurance/scorecard.ts --page [--check]   write (or check) the page from the baseline
  *
+ * `--only sonar` or `--only tests` checks one half; the baseline needs both. CI runs them beside each other.
  * `--reuse <dir>` keeps the reports in <dir> and reuses those that are already there.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { baselineAt } from "../arch/baseline-history";
 import { commandSources } from "./command-graph";
-import { measure, sourceFiles } from "./measure";
+import { HALVES, type Half, measure, sourceFiles } from "./measure";
 import { type Measured, outdated, regressions, type Scores, scoreFiles } from "./score";
 import { renderPage } from "./scorecard-page";
 
@@ -64,13 +65,21 @@ function page(check: boolean): void {
   }
 }
 
+function halfOf(name: string | undefined): Half {
+  const half = HALVES.find((h) => h === name);
+  if (!half) throw new Error(`--only needs one of: ${HALVES.join(", ")}`);
+  return half;
+}
+
 async function main(args: readonly string[]): Promise<void> {
   const flagValue = (flag: string) =>
     args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
   const ref = flagValue("--against");
   if (ref) return checkAgainst(ref);
   if (args.includes("--page")) return page(args.includes("--check"));
-  const measured = await measure(flagValue("--reuse"));
+  const only = args.includes("--only") ? halfOf(flagValue("--only")) : undefined;
+  if (only && args.includes("--write")) throw new Error("--write needs both halves");
+  const measured = await measure(flagValue("--reuse"), only);
   const now = scoreAll(measured);
   if (args.includes("--write")) {
     writeFileSync(join(ROOT, BASELINE), `${JSON.stringify(now, null, 2)}\n`);
@@ -79,9 +88,13 @@ async function main(args: readonly string[]): Promise<void> {
   const worse = regressions(now, readBaseline());
   if (worse.length > 0)
     fail("The code behind these commands got worse", [...worse, ...measured.found]);
-  const stale = outdated(now, readBaseline());
+  // The tests alone say nothing about findings, so none of them "fell".
+  const stale = only === "tests" ? [] : outdated(now, readBaseline());
   if (stale.length > 0) fail("Record this: bun run scorecard --write", stale);
-  console.log(`✓ ${Object.keys(now).length} commands and areas are at or above their baseline`);
+  const what = only ? ` (only ${only})` : "";
+  console.log(
+    `✓ ${Object.keys(now).length} commands and areas are at or above their baseline${what}`,
+  );
 }
 
 await main(process.argv.slice(2));
