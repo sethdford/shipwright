@@ -5,6 +5,7 @@ import { type RunStatus, type RunSummary, summarizeRuns } from "../../../shared/
 export interface RunProgress {
   readonly issue: string;
   readonly stage: string;
+  /** The last round of the build loop that was tested, so that it agrees with `errors`. */
   readonly iteration: number;
   readonly elapsed: string;
   readonly status: RunStatus;
@@ -66,7 +67,7 @@ export function runProgress(
   return {
     issue: run.issue ?? "",
     stage: run.lastStage ?? stage,
-    iteration: count(own.findLast((e) => count(e.iteration) > 0)?.iteration),
+    iteration: count(own.findLast((e) => e.type === "loop.test_gate")?.iteration),
     elapsed: elapsedOf(run, now),
     status: run.status,
     ...(run.repo ? { repo: run.repo } : {}),

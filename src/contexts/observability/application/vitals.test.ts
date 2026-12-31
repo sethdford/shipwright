@@ -89,6 +89,8 @@ describe("vitals application", () => {
       at("stage.started", minutes * 60, { stage: "build" }),
       at("loop.test_gate", 2, { iteration: 1, passed: false, error: "x at 1" }),
       at("loop.test_gate", 1, { iteration: 2, passed: false, error: "x at 2" }),
+      // The agent's part of the third round is over, and nobody has tested it yet.
+      at("loop.iteration", 0, { iteration: 3 }),
     ];
   };
 
