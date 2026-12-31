@@ -45,4 +45,24 @@ describe("lockedTestsNote", () => {
     expect(lockedTestGaps(report)).toEqual(["[Gap] f(-1) is not tried"]);
     expect(lockedTestConcerns(report)).toEqual(["[Locked] line 3 is wrong"]);
   });
+
+  test("[Gap] counts where a finding starts, and not inside a sentence about the tag (#9416)", () => {
+    const found = [
+      "[Gap] f(-1) is not tried",
+      "2. **[Gap]** f(-1) is not tried",
+      "- `[Gap]` f(-1) is not tried",
+      "No [Locked] findings. [Gap] f(-1) is not tried",
+      "src/a.ts:4: [Gap] f(-1) is not tried",
+      "Tests \u2014 [Gap] f(-1) is not tried",
+      "The locked tests are right, but [Gap] f(-1) is not tried",
+    ];
+    for (const line of found) expect([line, lockedTestGaps(line).length]).toEqual([line, 1]);
+    const talk = [
+      "I found no untested requirement that needs a `[Gap]` tag, and nothing wrong in the locked tests.",
+      "Nothing here deserves a [Gap].",
+      "Both earlier [Gap] notes are closed by the new tests.",
+      "- **[Gap]:** none.",
+    ];
+    for (const line of talk) expect([line, lockedTestGaps(line)]).toEqual([line, []]);
+  });
 });
