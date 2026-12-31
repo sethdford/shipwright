@@ -39,6 +39,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- The dashboard's Quality page, opened a second time, says that it loads instead of showing the cards of the last visit and then replacing them. A late answer to an earlier visit is dropped.
 - An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
 - ADR-0032 no longer gives a 4.08 times lower cost and 0.00% false accepts as results: both came from simulated model answers.
 - `fast` and `hotfix` runs always failed at the pull request, because nothing is pushed that no reviewer approved and both had the review switched off. They have a review now (ADR-0098).
