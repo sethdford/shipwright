@@ -26,7 +26,8 @@ describe("regression domain", () => {
   test("parses subcommands and report formats", () => {
     expect(parseRegressionArgs([])).toEqual({ kind: "help" });
     expect(parseRegressionArgs(["baseline", "--save"])).toEqual({ kind: "baseline", save: true });
-    expect(parseRegressionArgs(["check"])).toEqual({ kind: "check" });
+    expect(parseRegressionArgs(["check"])).toEqual({ kind: "check", json: false });
+    expect(parseRegressionArgs(["check", "--json"])).toEqual({ kind: "check", json: true });
     expect(parseRegressionArgs(["report", "--json"])).toEqual({ kind: "report", format: "json" });
     expect(parseRegressionArgs(["report", "--markdown"])).toEqual({
       kind: "report",
@@ -56,6 +57,14 @@ describe("regression domain", () => {
     );
     expect(improved.regressions).toBe(0);
     expect(improved.improvements).toBe(3);
+  });
+
+  test("removing a little code is no regression, losing much of it is", () => {
+    const fewer = (functions: number) =>
+      compareRegressionMetrics(BASE, { ...BASE, function_count: functions }).regressions;
+    expect(fewer(39)).toBe(0);
+    expect(fewer(20)).toBe(1);
+    expect(compareRegressionMetrics(BASE, { ...BASE, test_count: 99 }).regressions).toBe(1);
   });
 
   test("renders text, markdown, and json reports", () => {

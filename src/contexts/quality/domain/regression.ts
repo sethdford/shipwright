@@ -33,7 +33,7 @@ export type RegressionReportFormat = "text" | "json" | "markdown";
 
 export type RegressionAction =
   | { readonly kind: "baseline"; readonly save: boolean }
-  | { readonly kind: "check" }
+  | { readonly kind: "check"; readonly json: boolean }
   | { readonly kind: "report"; readonly format: RegressionReportFormat }
   | { readonly kind: "history" }
   | { readonly kind: "help" }
@@ -49,7 +49,7 @@ export function parseRegressionArgs(args: readonly string[]): RegressionAction {
   const [cmd = "help", ...rest] = args;
   if (cmd === "help" || cmd === "--help" || cmd === "-h") return { kind: "help" };
   if (cmd === "baseline") return { kind: "baseline", save: rest.includes("--save") };
-  if (cmd === "check") return { kind: "check" };
+  if (cmd === "check") return { kind: "check", json: rest.includes("--json") };
   if (cmd === "history") return { kind: "history" };
   if (cmd === "report") {
     let format: RegressionReportFormat = "text";
@@ -88,7 +88,7 @@ function compareDirectional(
 ): { status: Change; line?: string } {
   const pct = pctDiff(base, curr);
   if (direction === "decrease") {
-    if (curr < base)
+    if (curr < base * (1 - thresholdPct / 100))
       return { status: "regression", line: `✗ ${name}: ${base} → ${curr} (${pct}%)` };
     if (curr > base)
       return { status: "improvement", line: `✓ ${name}: ${base} → ${curr} (improved)` };
@@ -123,8 +123,40 @@ function compareSyntaxErrors(
   return { status: "same", line: `= Syntax Errors: ${base} → ${curr}` };
 }
 
+/** What `check --json` prints: the workflow decides on `has_regression`, which is null when nothing was compared. */
+export interface RegressionVerdict extends RegressionCheckResult {
+  readonly has_regression: boolean | null;
+}
+
+export const NOT_COMPARED: RegressionVerdict = {
+  has_regression: null,
+  regressions: 0,
+  improvements: 0,
+  lines: [],
+};
+
+/** Removing dead code is not a regression; losing this share of the files or functions may be. */
+const SHRINK_PCT = 20;
+
 /** A repository without code and test results has nothing that could get worse. */
 export const isMeasured = (m: RegressionMetrics): boolean => m.test_count > 0 || m.script_count > 0;
+
+interface Compared {
+  readonly status: Change;
+  readonly line?: string;
+}
+
+function tally(checks: readonly Compared[]): RegressionCheckResult {
+  const lines: string[] = [];
+  let regressions = 0;
+  let improvements = 0;
+  for (const r of checks) {
+    if (r.line) lines.push(r.line);
+    if (r.status === "regression") regressions++;
+    else if (r.status === "improvement") improvements++;
+  }
+  return { regressions, improvements, lines };
+}
 
 export function compareRegressionMetrics(
   base: RegressionMetrics,
@@ -133,7 +165,7 @@ export function compareRegressionMetrics(
 ): RegressionCheckResult {
   // Without test results on both sides a pass rate of 0% would only mean "not measured".
   const tested = base.test_count > 0 && curr.test_count > 0;
-  const checks: readonly { readonly status: Change; readonly line?: string }[] = [
+  const checks: readonly Compared[] = [
     compareDirectional("Test Count", base.test_count, curr.test_count, "decrease", 0),
     tested
       ? comparePassRate(base.pass_rate, curr.pass_rate, thresholds.pass_rate_drop)
@@ -145,19 +177,23 @@ export function compareRegressionMetrics(
       "increase",
       thresholds.line_count_increase,
     ),
-    compareDirectional("Source Files", base.script_count, curr.script_count, "decrease", 0),
-    compareDirectional("Function Count", base.function_count, curr.function_count, "decrease", 0),
+    compareDirectional(
+      "Source Files",
+      base.script_count,
+      curr.script_count,
+      "decrease",
+      SHRINK_PCT,
+    ),
+    compareDirectional(
+      "Function Count",
+      base.function_count,
+      curr.function_count,
+      "decrease",
+      SHRINK_PCT,
+    ),
     compareSyntaxErrors(base.syntax_errors, curr.syntax_errors),
   ];
-  const lines: string[] = [];
-  let regressions = 0;
-  let improvements = 0;
-  for (const r of checks) {
-    if (r.line) lines.push(r.line);
-    if (r.status === "regression") regressions++;
-    else if (r.status === "improvement") improvements++;
-  }
-  return { regressions, improvements, lines };
+  return tally(checks);
 }
 
 function signedInt(n: number): string {
@@ -229,7 +265,7 @@ export function renderRegressionHelp(): string {
     "",
     "COMMANDS",
     "  baseline [--save]     Capture current metrics as baseline",
-    "  check                 Compare current state against saved baseline (exit 1 if regressions)",
+    "  check [--json]        Compare current state against saved baseline (exit 1 if regressions)",
     "  report [--json|--md]  Generate detailed regression report",
     "  history               Show baseline history (last 10)",
     "  help                  Show this help",
@@ -238,8 +274,8 @@ export function renderRegressionHelp(): string {
     "  • Test count, from .claude/pipeline-artifacts/test-results.json (must not decrease)",
     "  • Test suite pass rate (must not drop >5% by default)",
     "  • Total source line count (must not increase >20% by default)",
-    "  • Source file count (must not decrease)",
-    "  • Function count (must not decrease)",
+    "  • Source file count (must not decrease >20%)",
+    "  • Function count (must not decrease >20%)",
     "  • Bash syntax errors (must not increase)",
     "",
     "EXIT CODES",

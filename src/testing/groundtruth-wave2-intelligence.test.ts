@@ -8,8 +8,8 @@ describe("Project Groundtruth Wave 2: Real Intelligence & Closed-Loop Learning",
     expect(scan).toBeDefined();
     const res = (await scan?.({
       diff: `+const q = \`SELECT * FROM users WHERE id = \${userId}\`;\n+execSync("sh -c " + cmd);`,
-    })) as { clean: boolean; findings: string[]; candidates: unknown[] };
-    expect(res.clean).toBe(false);
+    })) as { matched: boolean; findings: string[]; candidates: unknown[] };
+    expect(res.matched).toBe(true);
     expect(res.candidates.length).toBeGreaterThan(0);
   });
 });
