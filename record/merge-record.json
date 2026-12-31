@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-31T06:52:38.423Z",
-  "running": 0,
+  "generatedAt": "2026-12-31T15:24:51.151Z",
+  "running": 1,
   "all": {
-    "tried": 51,
-    "mergedAlone": 13,
+    "tried": 53,
+    "mergedAlone": 14,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 19,
-    "prOpen": 5,
+    "mergedByPerson": 24,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 25,
+    "ratePercent": 26,
     "intervalPercent": [
       16,
-      39
+      40
     ]
   },
   "last30Days": {
-    "tried": 43,
-    "mergedAlone": 12,
+    "tried": 45,
+    "mergedAlone": 13,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 18,
-    "prOpen": 5,
+    "mergedByPerson": 23,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 8,
-    "ratePercent": 28,
+    "ratePercent": 29,
     "intervalPercent": [
-      17,
+      18,
       43
     ]
   },
   "last7Days": {
     "tried": 30,
-    "mergedAlone": 10,
+    "mergedAlone": 11,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 12,
-    "prOpen": 5,
+    "mergedByPerson": 15,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 3,
-    "ratePercent": 33,
+    "ratePercent": 37,
     "intervalPercent": [
-      19,
-      51
+      22,
+      54
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 16,
-    "mergedAlone": 9,
+    "tried": 18,
+    "mergedAlone": 10,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 2,
-    "prOpen": 5,
+    "mergedByPerson": 7,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 0,
     "ratePercent": 56,
     "intervalPercent": [
-      33,
-      77
+      34,
+      75
     ]
   },
   "reasons": [
@@ -90,6 +90,15 @@
       ]
     },
     {
+      "why": "The mutation score was too low for the merge rule",
+      "issues": [
+        9415,
+        9400,
+        9399,
+        9236
+      ]
+    },
+    {
       "why": "The run stopped at the intake stage (reading the issue, making the branch)",
       "issues": [
         9249,
@@ -104,14 +113,6 @@
         9250,
         9339,
         9280
-      ]
-    },
-    {
-      "why": "The mutation score was too low for the merge rule",
-      "issues": [
-        9400,
-        9399,
-        9236
       ]
     },
     {
@@ -201,11 +202,59 @@
   ],
   "issues": [
     {
+      "issue": 9416,
+      "title": "heartbeat: a job id with ../ writes outside the heartbeat folder",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-31T15:21:14Z",
+      "runIds": [
+        52989638763
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9415,
+      "title": "fleet metrics: a period of 0 or less is silently 7 days",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The mutation score was too low for the merge rule",
+      "pr": 9476,
+      "firstRunAt": "2026-12-31T14:50:30Z",
+      "runIds": [
+        52985062521
+      ],
+      "handRestarts": 0,
+      "runMinutes": 21,
+      "costUsd": 4.61
+    },
+    {
+      "issue": 9414,
+      "title": "fleet status: a --config that does not exist is not mentioned",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9451,
+      "firstRunAt": "2026-12-31T14:11:48Z",
+      "runIds": [
+        52979370650
+      ],
+      "handRestarts": 0,
+      "runMinutes": 21,
+      "costUsd": 2.03
+    },
+    {
       "issue": 9413,
       "title": "webhook secret: an unknown word prints the secret",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The PR changed after its review (a fix round)",
       "pr": 9446,
       "firstRunAt": "2026-12-29T03:49:01Z",
@@ -221,7 +270,7 @@
       "title": "cost check-budget: an estimate that isn't a number counts as within budget",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "the review questions a locked acceptance test: [Gap]  cost check-budget \"\"  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2",
       "pr": 9445,
       "firstRunAt": "2026-12-29T02:50:28Z",
@@ -301,7 +350,7 @@
       "title": "memory capture: says it learned from files that do not exist",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "the review questions a locked acceptance test: [Gap] Real adapter with both paths missing: for  memory capture /nofile /nodir , no test checks that stderr nam",
       "pr": 9440,
       "firstRunAt": "2026-12-28T05:26:55Z",
@@ -349,7 +398,7 @@
       "title": "worktree remove: says it removed a worktree that never existed",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "an agent resolved a conflict with main in this change",
       "pr": 9437,
       "firstRunAt": "2026-12-28T02:37:54Z",
@@ -381,7 +430,7 @@
       "title": "fix: --effort takes any word",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "the review questions a locked acceptance test: [Gap]  fix \"x\" --repos /repos/api --effort low  should pass  effort: \"low\"  to  runRepoPipeline , but no test c",
       "pr": 9433,
       "firstRunAt": "2026-12-28T00:56:47Z",
