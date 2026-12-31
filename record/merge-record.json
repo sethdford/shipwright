@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-31T15:24:51.151Z",
+  "generatedAt": "2026-12-31T16:26:05.879Z",
   "running": 1,
   "all": {
-    "tried": 53,
-    "mergedAlone": 14,
+    "tried": 55,
+    "mergedAlone": 15,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 24,
-    "prOpen": 1,
+    "mergedByPerson": 26,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 14,
-    "ratePercent": 26,
+    "ratePercent": 27,
     "intervalPercent": [
-      16,
+      17,
       40
     ]
   },
   "last30Days": {
-    "tried": 45,
-    "mergedAlone": 13,
+    "tried": 47,
+    "mergedAlone": 14,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 23,
-    "prOpen": 1,
+    "mergedByPerson": 25,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 8,
-    "ratePercent": 29,
+    "ratePercent": 30,
     "intervalPercent": [
-      18,
-      43
+      19,
+      44
     ]
   },
   "last7Days": {
-    "tried": 30,
-    "mergedAlone": 11,
+    "tried": 32,
+    "mergedAlone": 12,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 15,
-    "prOpen": 1,
+    "mergedByPerson": 17,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 3,
-    "ratePercent": 37,
+    "ratePercent": 38,
     "intervalPercent": [
-      22,
-      54
+      23,
+      55
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 18,
-    "mergedAlone": 10,
+    "tried": 20,
+    "mergedAlone": 11,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 7,
-    "prOpen": 1,
+    "mergedByPerson": 9,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 56,
+    "ratePercent": 55,
     "intervalPercent": [
       34,
-      75
+      74
     ]
   },
   "reasons": [
@@ -182,6 +182,12 @@
       ]
     },
     {
+      "why": "the review questions a locked acceptance test: I found no untested requirement that needs a  [Gap]  tag, and nothing wrong in the locked tests.",
+      "issues": [
+        9416
+      ]
+    },
+    {
       "why": "the review questions a locked acceptance test: Locked test** ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err",
       "issues": [
         9248
@@ -202,27 +208,59 @@
   ],
   "issues": [
     {
-      "issue": 9416,
-      "title": "heartbeat: a job id with ../ writes outside the heartbeat folder",
+      "issue": 9452,
+      "title": "route, tournament and env: --model refuses every model",
       "group": "main",
       "fresh": true,
       "outcome": "running",
       "why": "",
       "pr": null,
+      "firstRunAt": "2026-12-31T16:24:45Z",
+      "runIds": [
+        52999107560
+      ],
+      "handRestarts": 0,
+      "runMinutes": 0,
+      "costUsd": null
+    },
+    {
+      "issue": 9417,
+      "title": "loop: a --definition-of-done file that does not exist is not mentioned",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9485,
+      "firstRunAt": "2026-12-31T15:50:18Z",
+      "runIds": [
+        52993965270
+      ],
+      "handRestarts": 0,
+      "runMinutes": 14,
+      "costUsd": 3.3
+    },
+    {
+      "issue": 9416,
+      "title": "heartbeat: a job id with ../ writes outside the heartbeat folder",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_by_person",
+      "why": "the review questions a locked acceptance test: I found no untested requirement that needs a  [Gap]  tag, and nothing wrong in the locked tests.",
+      "pr": 9481,
       "firstRunAt": "2026-12-31T15:21:14Z",
       "runIds": [
         52989638763
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 13,
+      "costUsd": 2.86
     },
     {
       "issue": 9415,
       "title": "fleet metrics: a period of 0 or less is silently 7 days",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The mutation score was too low for the merge rule",
       "pr": 9476,
       "firstRunAt": "2026-12-31T14:50:30Z",
