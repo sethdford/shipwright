@@ -26,12 +26,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - A pull request's checks finish sooner, and every run waits for them. The factory scenarios run in six parts with three beside each other (`bun run factory --at-once 3`), the longest first,, and the proofs run beside the tests. The steward looks every 30 seconds instead of every 60, and a run no longer sleeps up to 50 seconds before it reads the issue.
 - A small issue is done sooner: it gets no design, and the agent that looks for faults starts beside the reviewer instead of after it. The merge stage no longer repeats the mutation tests of the same commit, and a pull request that a run opened does not wait for a second review that posted nothing (ADR-0092).
+- A run asks its test suite less often. A test of an adversarial round runs by itself where the test command allows it, and the base is tested once per run. A team without an architect makes no design, in medium issues too, and every stage prints its time and cost (ADR-0095).
 - The contract and hardware checks read one function or clocked block at a time, so they no longer blame a write in another function, a guarded function, a local variable or an `assign`. The rule about a missing reset is gone.
 - `opus` and `sonnet` are Claude Opus 5.6 and Sonnet 5.6, and the workflows use Claude Code 2.1.358.
 - An agent that could not answer in the requested form (`schema_enforcement_failed`) is reported as that, not as success.
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
+- The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
 - The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.
 - A run is told which high-risk files make a change wait for a person, and avoids them where it can. The comment on a pull request that waits names such files also when a review finding holds it; before, only the finding was named (ADR-0064).
