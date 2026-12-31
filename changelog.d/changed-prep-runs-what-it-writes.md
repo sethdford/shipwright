@@ -1,0 +1,2 @@
+- `shipwright prep` runs the commands before it writes them down, saves them to `.shipwright/facts.json`, and writes nothing for a repository that cannot be set up. `prep --check` counts a command only when it ran. `--no-run` looks commands up as before and marks them (ADR-0100).
+- A cached Python environment belongs to the checkout it is copied into. Before, its tools ran the code of the checkout it was built in.

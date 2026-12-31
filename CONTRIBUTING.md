@@ -65,7 +65,8 @@ When adding or changing CLI flags, environment switches, website pages, or ADRs:
 1. Regenerate the reference pages, the numbers in the docs, and `llms.txt`: `bun run docs:gen`
 2. Document any new environment variable in [`docs/reference/switches.md`](docs/reference/switches.md) and [`website/src/content/docs/reference/configuration.mdx`](website/src/content/docs/reference/configuration.mdx)
 3. Register new ADRs in both [`docs/adr/README.md`](docs/adr/README.md) and [`docs/architecture.md`](docs/architecture.md)
-4. For a new release, add a row to "What's New" in the README and a guide to `website/src/content/docs/guides/`, with a link in `website/astro.config.mjs`
+4. Describe what a user notices in a new file in [`changelog.d/`](changelog.d/README.md), not in `CHANGELOG.md`
+5. For a new release, run `bun run changelog <version>`, add a row to "What's New" in the README and a guide to `website/src/content/docs/guides/`, with a link in `website/astro.config.mjs`
 
 ## Pull Request Checklist
 
