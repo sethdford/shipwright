@@ -67,8 +67,16 @@ jobs:
         id: check
         run: |
           set +e
-          REGRESSION_OUTPUT=$(./scripts/sw regression check --json 2>/dev/null || echo "{}")
-          HAS_REGRESSION=$(echo "$REGRESSION_OUTPUT" | jq -r '.has_regression // false' 2>/dev/null || echo "false")
+          # Exit code 1 means a regression, so only the JSON decides. No answer is not "no regression".
+          REGRESSION_OUTPUT=$(./scripts/sw regression check --json 2>"$RUNNER_TEMP/regression.err")
+          HAS_REGRESSION=$(printf '%s' "$REGRESSION_OUTPUT" | jq -r '.has_regression' 2>/dev/null)
+          case "$HAS_REGRESSION" in
+            true|false) ;;
+            *)
+              echo "::warning::regression check compared nothing: $(head -1 "$RUNNER_TEMP/regression.err")"
+              HAS_REGRESSION=unknown
+              ;;
+          esac
           echo "has_regression=${HAS_REGRESSION}" >> "$GITHUB_OUTPUT"
           echo "Regression detected: ${HAS_REGRESSION}"
           echo "$REGRESSION_OUTPUT" | jq . 2>/dev/null || true
@@ -82,7 +90,7 @@ jobs:
           REPORT=$(./scripts/sw regression report --markdown 2>/dev/null || echo "No details available")
           gh issue create \
             --title "Regression detected after pipeline #${ISSUE_NUMBER:-?}" \
-            --label "auto-patrol" --label "regression" \
+            --label "auto-patrol" \
             --body "$(cat <<EOF
           ## Regression Detected
 

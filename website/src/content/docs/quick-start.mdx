@@ -50,7 +50,7 @@ The `curl` installer and Homebrew install the newest published release. Shipwrig
 
 ## See It Work Without an API Key
 
-The demo runs 12 checks with no API key. Most of them need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
+The demo runs 12 checks with no API key. Most of them need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A check whose tool is missing is shown as not run, and does not make the demo fail:
 
 ```bash
 shipwright demo

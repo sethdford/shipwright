@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { Command, CommandContext } from "./command";
+import { envCommand } from "./commands/env";
+import { routeCommand } from "./commands/route";
+import { tournamentCommand } from "./commands/tournament";
 import { checkArgs } from "./refuse-args";
 
 const command = (over: Partial<Command> = {}): Command => ({
@@ -60,6 +63,14 @@ describe("checkArgs", () => {
     expect(await refuse(["--samples", "1,2"], over)).toBeNull();
   });
 
+  test.each([
+    [routeCommand, ["decide", "--model", "opus", "--escalate-from", "sonnet"]],
+    [tournamentCommand, ["--model", "opus", "--judge-model", "sonnet"]],
+    [envCommand, ["init", "--model", "opus"]],
+  ])("takes a model name where the real help says M (%#)", async (real, args) => {
+    expect(await checkArgs(real, args, ctx)).toEqual({ ok: true, value: args });
+  });
+
   test("knows a value that is documented as a range or a sample number", async () => {
     const over = { usage: "shipwright publish [--rate 0..100] [--rounds 3]" };
     expect(await refuse(["--rate", "90", "--rounds", "2"], over)).toBeNull();
@@ -97,8 +108,18 @@ describe("checkArgs", () => {
     );
   });
 
-  test("leaves help requests and commands that refuse their own arguments alone", async () => {
-    expect(await refuse(["--bogus", "--help"])).toBeNull();
+  test("leaves commands that refuse their own arguments alone", async () => {
     expect(await refuse(["--bogus"], { refusesOwnArgs: true })).toBeNull();
+  });
+
+  test("runs only the help when --help or -h stands anywhere before --", async () => {
+    const help = { ok: true, value: ["--help"] } as const;
+    expect(await check(["forget", "--help"])).toEqual(help);
+    expect(await check(["forget", "-h", "--bogus"])).toEqual(help);
+    expect(await check(["forget", "--help"], { refusesOwnArgs: true })).toEqual(help);
+    expect(await check(["run", "--", "--help"])).toEqual({
+      ok: true,
+      value: ["run", "--", "--help"],
+    });
   });
 });

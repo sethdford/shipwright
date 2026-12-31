@@ -27,10 +27,13 @@ export interface PocExecutionResult {
 
 export interface RedteamReport {
   readonly schema: 1;
-  readonly verdict: "pass" | "advisory_only" | "blocked_exploit_confirmed";
+  /** `no_match` says that no pattern matched, never that the change is safe. */
+  readonly verdict: "no_match" | "advisory_only" | "blocked_exploit_confirmed";
   readonly candidates: readonly ThreatCandidate[];
   readonly poc: PocExecutionResult | null;
   readonly summary: string;
+  /** What this scan did not look at. */
+  readonly limits: readonly string[];
 }
 
 export type RedteamAction =
@@ -90,6 +93,33 @@ const THREAT_RULES: readonly {
   },
 ];
 
+const ANY_LANGUAGE: ReadonlySet<ThreatCategory> = new Set([
+  "prompt_or_mcp_poisoning",
+  "privilege_escalation",
+]);
+const SCRIPT_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
+const PROSE_FILE = /\.(?:md|mdx|txt|json|ya?ml|toml|lock|css|svg|csv)$/;
+
+/** Changed code files that the four patterns for JavaScript and TypeScript cannot read. */
+export function filesNotScanned(diffText: string): readonly string[] {
+  const files = [...diffText.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1] ?? "");
+  return files.filter((file) => !SCRIPT_FILE.test(file) && !PROSE_FILE.test(file));
+}
+
+/** What a reader must know before trusting a scan that found nothing. */
+export function scanLimits(diffText: string): readonly string[] {
+  const own = THREAT_RULES.length - ANY_LANGUAGE.size;
+  const other = filesNotScanned(diffText);
+  return [
+    `Only ${THREAT_RULES.length} text patterns ran. They do not follow data through the code, and they know no leaked keys.`,
+    ...(other.length > 0
+      ? [
+          `${own} of them read only JavaScript and TypeScript, so injection was not looked for in: ${other.join(", ")}.`,
+        ]
+      : []),
+  ];
+}
+
 function threatsIn(added: string, file: string, line: number): readonly ThreatCandidate[] {
   return THREAT_RULES.filter((rule) => rule.re.test(added)).map((rule) => ({
     file,
@@ -121,6 +151,7 @@ export function scanDiffAttackSurface(diffText: string): ThreatCandidate[] {
 export function evaluateExploitGate(
   candidates: readonly ThreatCandidate[],
   poc: PocExecutionResult | null,
+  limits: readonly string[] = [],
 ): RedteamReport {
   if (poc?.exploited) {
     return {
@@ -129,6 +160,7 @@ export function evaluateExploitGate(
       candidates,
       poc,
       summary: `Exploit PoC succeeded (exit=${poc.exitCode}) — PR blocked until patch neutralizes PoC.`,
+      limits,
     };
   }
   if (candidates.length > 0) {
@@ -138,14 +170,16 @@ export function evaluateExploitGate(
       candidates,
       poc,
       summary: `${candidates.length} static attack-surface candidate(s) found; no exploit confirmed (non-blocking advisory).`,
+      limits,
     };
   }
   return {
     schema: 1,
-    verdict: "pass",
+    verdict: "no_match",
     candidates: [],
     poc,
-    summary: "No attack-surface threats or reproducible exploits detected.",
+    summary: "No pattern matched. This does not show that the change is safe.",
+    limits,
   };
 }
 
@@ -185,5 +219,9 @@ export function renderRedteamHelp(): string {
     "  shipwright redteam verify-patch --poc <cmd> [--json]",
     "  shipwright redteam pin [--out .claude/supply-chain.lock.json] [--json]",
     "  shipwright redteam verify-pins [--lock .claude/supply-chain.lock.json] [--json]",
+    "",
+    "LIMITS",
+    "  scan matches text patterns, four of them written for JavaScript and TypeScript. It says what it",
+    "  did not look at, and finding nothing does not show that a change is safe.",
   ].join("\n");
 }

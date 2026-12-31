@@ -60,7 +60,7 @@ The release after v20 has 71 commands instead of 143. [Removed Commands](/shipwr
 
 ### Can I prove Shipwright works locally without an API key?
 
-Yes. `shipwright demo` runs 12 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+Yes. `shipwright demo` runs 12 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A check whose tool is missing is shown as not run, and does not make the demo fail.
 
 ### Is Shipwright free?
 
@@ -280,7 +280,7 @@ Static security scanners drown autonomous pipelines in false positives, while un
 
 ## Exploit-Gated Security (Zero False Positives)
 
-1. **Attack-Surface Triage:** Scans the PR diff for high-risk sinks (process execution, SQL/shell construction, auth/session logic, SSRF/path traversal, unsafe deserialization).
+1. **Attack-Surface Triage:** Matches the PR diff against six text patterns: shell commands, SQL, file paths and URLs built from input, prompt injection, and permission bypasses. The first four read only JavaScript and TypeScript.
 2. **Sandboxed PoC Execution:** Runs candidate exploit proofs via direct tokenized `argv` arrays inside an **F9-scrubbed environment** (no `GH_TOKEN`/`GITHUB_TOKEN`, no shell interpolation).
 3. **Verdict Gate:** Only **confirmed reproducible exploits** block merge — and once patched, re-running the PoC proves neutralization before the gate turns green.
 
@@ -288,6 +288,10 @@ Static security scanners drown autonomous pipelines in false positives, while un
 # Scan diff attack surface and verify a PoC exploit command
 shipwright redteam scan --base main --poc "bun test security/poc.test.ts" --json
 ```
+
+### What a scan cannot tell you
+
+A scan that finds nothing answers `no_match`, not "pass". The patterns do not follow data through the code and know no leaked keys, so `no_match` does not show that a change is safe. The answer lists what was not checked, such as changed Python files. Use a dedicated scanner for those.
 
 ## MCP & Skill Supply-Chain Pinning
 
@@ -2634,7 +2638,7 @@ The artifacts include the plan, the review, the test log, the proof receipt and 
 # Repo Preparation
 URL: https://sethdford.github.io/shipwright/guides/prep/
 
-The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates `.claude/` configs, architecture documentation, agent role definitions, quality gate hooks, and a GitHub issue template — all tailored to your project.
+The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates a guide for agents, settings, a definition of done and a hook in `.claude/`. It names only commands that your project has: a script in `package.json`, a target in the `Makefile`, or a tool that your Python files mention.
 
 ## Quick Start
 
@@ -2642,7 +2646,7 @@ The prep command (`shipwright prep`) analyzes your repository and generates the 
 # Full analysis + generation
 shipwright prep
 
-# Audit existing prep quality (dry run)
+# Check the generated files and the commands in them (changes nothing)
 shipwright prep --check
 
 # Regenerate everything (overwrite existing)
@@ -2662,26 +2666,20 @@ shipwright prep --force
 
 ### `CLAUDE.md` Content
 
-The generated `CLAUDE.md` includes:
+- **Stack:** language, package manager and framework
+- **Commands:** how to test, build and lint, or "none found in this project"
+- **Conventions:** two short rules to start from
 
-- **Project structure** — directory layout, entry points, build system
-- **Conventions** — coding standards, naming patterns, import style
-- **Key files** — the most important files agents should know about
-- **Test commands** — how to run tests, lint, typecheck
-- **Architecture notes** — high-level system organization
+## How It Finds Commands
 
-## How Analysis Works
+| Project | Where it looks |
+| ------- | -------------- |
+| Node.js | The scripts in `package.json`, run with the package manager of your lock file |
+| Python  | `pytest`, `ruff` or `flake8`, when your project files mention them |
+| Go, Rust | The standard `go` and `cargo` commands |
+| Any     | The targets of your `Makefile`, for what is still missing |
 
-Prep scans your repository to detect:
-
-- **Language and framework** — TypeScript, Python, Go, Rust, Java, etc.
-- **Package manager** — npm, pnpm, yarn, pip, cargo, go modules
-- **Test framework** — Jest, Vitest, pytest, go test, cargo test
-- **Linter** — ESLint, Ruff, golangci-lint
-- **Build system** — Webpack, Vite, esbuild, Make
-- **CI/CD** — GitHub Actions, Jenkins, GitLab CI
-
-The generated configuration adapts to what it finds. A TypeScript/React project gets different hooks and CLAUDE.md content than a Python/FastAPI project.
+A command that is not found is never guessed. When there is no test command, prep says so: add one to `.claude/CLAUDE.md`, or agents cannot check their work.
 
 ## Modes
 
@@ -2691,11 +2689,13 @@ Runs full analysis and generates all files. Skips files that already exist (use 
 
 ### Check (`shipwright prep --check`)
 
-Audits an existing prep without modifying any files. Reports on:
+Checks the generated files without changing anything. It reports:
 
-- Missing or outdated generated files
-- Configuration quality and completeness
-- Hook health and permissions
+- Files that are missing
+- Commands in `.claude/CLAUDE.md` that your project does not have
+- A guide without a test command
+
+The score is the share of these that are right. The commands are looked up in your files, not run.
 
 ## Customization
 
@@ -2704,14 +2704,13 @@ After running `shipwright prep`, review and customize the generated files:
 1. **Edit `.claude/CLAUDE.md`** — Add project-specific context that automated analysis might miss (domain terminology, architectural decisions, team conventions)
 2. **Tune hook scripts** — Adjust quality gate thresholds or add project-specific checks
 3. **Update `settings.json`** — Configure model preferences, auto-compact thresholds, and enabled plugins
-4. **Review agent roles** — Customize agent definitions in `agents/*.md` for your team structure
 
 ## Flags
 
 | Flag            | Description                                      |
 | --------------- | ------------------------------------------------ |
 | `--force`       | Overwrite existing configuration files           |
-| `--check`       | Audit existing prep quality (dry run, no writes) |
+| `--check`       | Check the files and their commands. Writes nothing |
 
 ---
 # Proof Engine
@@ -3691,7 +3690,7 @@ The `curl` installer and Homebrew install the newest published release. Shipwrig
 
 ## See It Work Without an API Key
 
-The demo runs 12 checks with no API key. Most of them need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
+The demo runs 12 checks with no API key. Most of them need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A check whose tool is missing is shown as not run, and does not make the demo fail:
 
 ```bash
 shipwright demo
@@ -6015,7 +6014,7 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 | `prove lean` | Lean 4 |
 | `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
 
-`shipwright demo` runs 12 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+`shipwright demo` runs 12 checks with no API key. Most need only Bun and Z3. Nine also need Rust or Lean 4, and some of those need Linux. A check whose tool is missing is shown as not run, and does not make the demo fail.
 
 After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options fail.
 

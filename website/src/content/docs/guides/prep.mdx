@@ -1,9 +1,9 @@
 ---
 title: Repo Preparation
-description: Prepare any repository for Claude Code agent teams with auto-generated configs, CLAUDE.md, architecture docs, and hooks.
+description: Prepare any repository for Claude Code agent teams with a generated CLAUDE.md, settings, a definition of done and a hook.
 ---
 
-The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates `.claude/` configs, architecture documentation, agent role definitions, quality gate hooks, and a GitHub issue template — all tailored to your project.
+The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates a guide for agents, settings, a definition of done and a hook in `.claude/`. It names only commands that your project has: a script in `package.json`, a target in the `Makefile`, or a tool that your Python files mention.
 
 ## Quick Start
 
@@ -11,7 +11,7 @@ The prep command (`shipwright prep`) analyzes your repository and generates the 
 # Full analysis + generation
 shipwright prep
 
-# Audit existing prep quality (dry run)
+# Check the generated files and the commands in them (changes nothing)
 shipwright prep --check
 
 # Regenerate everything (overwrite existing)
@@ -31,26 +31,20 @@ shipwright prep --force
 
 ### `CLAUDE.md` Content
 
-The generated `CLAUDE.md` includes:
+- **Stack:** language, package manager and framework
+- **Commands:** how to test, build and lint, or "none found in this project"
+- **Conventions:** two short rules to start from
 
-- **Project structure** — directory layout, entry points, build system
-- **Conventions** — coding standards, naming patterns, import style
-- **Key files** — the most important files agents should know about
-- **Test commands** — how to run tests, lint, typecheck
-- **Architecture notes** — high-level system organization
+## How It Finds Commands
 
-## How Analysis Works
+| Project | Where it looks |
+| ------- | -------------- |
+| Node.js | The scripts in `package.json`, run with the package manager of your lock file |
+| Python  | `pytest`, `ruff` or `flake8`, when your project files mention them |
+| Go, Rust | The standard `go` and `cargo` commands |
+| Any     | The targets of your `Makefile`, for what is still missing |
 
-Prep scans your repository to detect:
-
-- **Language and framework** — TypeScript, Python, Go, Rust, Java, etc.
-- **Package manager** — npm, pnpm, yarn, pip, cargo, go modules
-- **Test framework** — Jest, Vitest, pytest, go test, cargo test
-- **Linter** — ESLint, Ruff, golangci-lint
-- **Build system** — Webpack, Vite, esbuild, Make
-- **CI/CD** — GitHub Actions, Jenkins, GitLab CI
-
-The generated configuration adapts to what it finds. A TypeScript/React project gets different hooks and CLAUDE.md content than a Python/FastAPI project.
+A command that is not found is never guessed. When there is no test command, prep says so: add one to `.claude/CLAUDE.md`, or agents cannot check their work.
 
 ## Modes
 
@@ -60,11 +54,13 @@ Runs full analysis and generates all files. Skips files that already exist (use 
 
 ### Check (`shipwright prep --check`)
 
-Audits an existing prep without modifying any files. Reports on:
+Checks the generated files without changing anything. It reports:
 
-- Missing or outdated generated files
-- Configuration quality and completeness
-- Hook health and permissions
+- Files that are missing
+- Commands in `.claude/CLAUDE.md` that your project does not have
+- A guide without a test command
+
+The score is the share of these that are right. The commands are looked up in your files, not run.
 
 ## Customization
 
@@ -73,11 +69,10 @@ After running `shipwright prep`, review and customize the generated files:
 1. **Edit `.claude/CLAUDE.md`** — Add project-specific context that automated analysis might miss (domain terminology, architectural decisions, team conventions)
 2. **Tune hook scripts** — Adjust quality gate thresholds or add project-specific checks
 3. **Update `settings.json`** — Configure model preferences, auto-compact thresholds, and enabled plugins
-4. **Review agent roles** — Customize agent definitions in `agents/*.md` for your team structure
 
 ## Flags
 
 | Flag            | Description                                      |
 | --------------- | ------------------------------------------------ |
 | `--force`       | Overwrite existing configuration files           |
-| `--check`       | Audit existing prep quality (dry run, no writes) |
+| `--check`       | Check the files and their commands. Writes nothing |

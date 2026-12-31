@@ -1,17 +1,15 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  commandProblem,
+  detectProject,
+  guideCommands,
+  type ProjectFiles,
+  type ProjectStack,
+} from "../domain/project-commands";
 
 export interface PrepIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-interface DetectedStack {
-  language: string;
-  packageManager: string;
-  framework: string;
-  testCmd: string;
-  buildCmd: string;
-  lintCmd: string;
 }
 
 const HELP_TEXT = [
@@ -20,117 +18,38 @@ const HELP_TEXT = [
   "USAGE: shipwright prep [--check] [--force] [--help]",
   "",
   "OPTIONS:",
-  "  --check    Audit existing repository prep readiness without modifying files",
+  "  --check    Check the generated files, and that the commands in them exist here. Changes nothing",
   "  --force    Overwrite existing generated files",
   "  --help     Show this help message",
 ].join("\n");
 
-interface PackageJson {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  scripts?: Record<string, string>;
-}
+const PYTHON_FILES = [
+  "pyproject.toml",
+  "requirements.txt",
+  "requirements-dev.txt",
+  "setup.py",
+  "setup.cfg",
+  "tox.ini",
+];
+const MAKEFILES = ["GNUmakefile", "makefile", "Makefile"];
 
-const GO_STACK: DetectedStack = {
-  language: "go",
-  packageManager: "go",
-  framework: "go",
-  testCmd: "go test ./...",
-  buildCmd: "go build ./...",
-  lintCmd: "go vet ./...",
-};
-
-const RUST_STACK: DetectedStack = {
-  language: "rust",
-  packageManager: "cargo",
-  framework: "rust",
-  testCmd: "cargo test",
-  buildCmd: "cargo build",
-  lintCmd: "cargo clippy",
-};
-
-const GENERIC_STACK: DetectedStack = {
-  language: "generic",
-  packageManager: "make",
-  framework: "none",
-  testCmd: "make test",
-  buildCmd: "make build",
-  lintCmd: "make lint",
-};
-
-async function detectNodePm(root: string, ws: WorkspaceStore): Promise<string> {
-  if (await ws.exists(`${root}/pnpm-lock.yaml`)) return "pnpm";
-  if (await ws.exists(`${root}/yarn.lock`)) return "yarn";
-  if (await ws.exists(`${root}/bun.lock`)) return "bun";
-  if (await ws.exists(`${root}/bun.lockb`)) return "bun";
-  return "npm";
-}
-
-function detectNodeFramework(deps: Record<string, string>): string {
-  if (deps.express) return "express";
-  if (deps.next) return "next";
-  if (deps.react) return "react";
-  if (deps.fastify) return "fastify";
-  return "node";
-}
-
-async function detectNodeStack(
-  pkgRaw: string,
-  root: string,
-  ws: WorkspaceStore,
-): Promise<DetectedStack> {
-  let pkg: PackageJson = {};
-  try {
-    pkg = JSON.parse(pkgRaw) as PackageJson;
-  } catch {
-    pkg = {};
-  }
-  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  const isTs = Boolean(deps.typescript) || (await ws.exists(`${root}/tsconfig.json`));
-  const pm = await detectNodePm(root, ws);
+async function readProject(root: string, ws: WorkspaceStore): Promise<ProjectFiles> {
+  const names = await ws.listDir(root);
+  const read = async (name: string | undefined) =>
+    name && names.includes(name) ? ws.readText(`${root}/${name}`) : null;
+  const python = await Promise.all(PYTHON_FILES.map(read));
   return {
-    language: isTs ? "typescript" : "nodejs",
-    packageManager: pm,
-    framework: detectNodeFramework(deps),
-    testCmd: `${pm} test`,
-    buildCmd: pkg.scripts?.build ? `${pm} run build` : `${pm} run check`,
-    lintCmd: pkg.scripts?.lint ? `${pm} run lint` : `${pm} test`,
+    names,
+    packageJson: await read("package.json"),
+    makefile: await read(MAKEFILES.find((name) => names.includes(name))),
+    python: python.filter((text) => text !== null).join("\n"),
   };
 }
 
-function frameworkFor(lower: string) {
-  if (lower.includes("fastapi")) return "fastapi";
-  if (lower.includes("django")) return "django";
-  if (lower.includes("flask")) return "flask";
-  return "python";
-}
+const NOT_FOUND = "none found in this project";
+const shown = (command: string | null): string => (command ? `\`${command}\`` : NOT_FOUND);
 
-function detectPythonStack(pyRaw: string): DetectedStack {
-  const lower = pyRaw.toLowerCase();
-  const framework = frameworkFor(lower);
-  return {
-    language: "python",
-    packageManager: "pip",
-    framework,
-    testCmd: "pytest",
-    buildCmd: "pip install -e .",
-    lintCmd: "ruff check .",
-  };
-}
-
-async function detectStack(root: string, ws: WorkspaceStore): Promise<DetectedStack> {
-  const pkgRaw = await ws.readText(`${root}/package.json`);
-  if (pkgRaw !== null) return detectNodeStack(pkgRaw, root, ws);
-  const pyRaw =
-    (await ws.readText(`${root}/pyproject.toml`)) ??
-    (await ws.readText(`${root}/requirements.txt`));
-  if (pyRaw !== null) return detectPythonStack(pyRaw);
-  if (await ws.exists(`${root}/go.mod`)) return GO_STACK;
-  if (await ws.exists(`${root}/Cargo.toml`)) return RUST_STACK;
-  return GENERIC_STACK;
-}
-
-function renderClaudeMd(s: DetectedStack): string {
+function renderClaudeMd(s: ProjectStack): string {
   return [
     "# Repository Agent Guide",
     "",
@@ -140,9 +59,9 @@ function renderClaudeMd(s: DetectedStack): string {
     `- Framework: ${s.framework}`,
     "",
     "## Commands",
-    `- Test: \`${s.testCmd}\``,
-    `- Build: \`${s.buildCmd}\``,
-    `- Lint: \`${s.lintCmd}\``,
+    `- Test: ${shown(s.testCmd)}`,
+    `- Build: ${shown(s.buildCmd)}`,
+    `- Lint: ${shown(s.lintCmd)}`,
     "",
     "## Conventions",
     "- Run tests before committing changes.",
@@ -151,11 +70,12 @@ function renderClaudeMd(s: DetectedStack): string {
   ].join("\n");
 }
 
-function renderSettingsJson(s: DetectedStack): string {
+function renderSettingsJson(s: ProjectStack): string {
+  const commands = [s.testCmd, s.buildCmd, s.lintCmd].filter((command) => command !== null);
   return `${JSON.stringify(
     {
       permissions: {
-        allow: [`Bash(${s.testCmd})`, `Bash(${s.buildCmd})`, `Bash(${s.lintCmd})`, "Read", "Edit"],
+        allow: [...commands.map((command) => `Bash(${command})`), "Read", "Edit"],
         deny: ["Bash(rm -rf /)"],
       },
     },
@@ -164,13 +84,13 @@ function renderSettingsJson(s: DetectedStack): string {
   )}\n`;
 }
 
-function renderDodMd(s: DetectedStack): string {
+function renderDodMd(s: ProjectStack): string {
   return [
     "# Definition of Done",
     "",
-    `- [ ] All tests pass (\`${s.testCmd}\`)`,
-    `- [ ] Build succeeds cleanly (\`${s.buildCmd}\`)`,
-    `- [ ] Lint and type checks pass (\`${s.lintCmd}\`)`,
+    ...(s.testCmd ? [`- [ ] All tests pass (${shown(s.testCmd)})`] : []),
+    ...(s.buildCmd ? [`- [ ] Build succeeds cleanly (${shown(s.buildCmd)})`] : []),
+    ...(s.lintCmd ? [`- [ ] Lint and type checks pass (${shown(s.lintCmd)})`] : []),
     "- [ ] Changes are scoped, documented, and free of secrets",
     "",
   ].join("\n");
@@ -206,20 +126,34 @@ function gradeFor(score: number) {
   return "D";
 }
 
+/** What is wrong with the commands that the guide gives to agents, one line each. */
+function guideProblems(guide: string, files: ProjectFiles): readonly string[] {
+  const commands = guideCommands(guide);
+  const wrong = commands.flatMap((command) => {
+    const problem = commandProblem(command, files);
+    return problem ? [`${command}: ${problem}`] : [];
+  });
+  return /^- Test: `/m.test(guide) ? wrong : [...wrong, "no test command is given"];
+}
+
 async function runCheck(root: string, ws: WorkspaceStore, io: PrepIO): Promise<number> {
-  const checks = [
+  const expected = [
     `${root}/.claude/CLAUDE.md`,
     `${root}/.claude/settings.json`,
     `${root}/.claude/DEFINITION-OF-DONE.md`,
     `${root}/.claude/hooks/post-edit-check.sh`,
   ];
-  let present = 0;
-  for (const p of checks) {
-    if (await ws.exists(p)) present++;
-  }
-  const score = Math.round((present / checks.length) * 100);
-  const grade = gradeFor(score);
-  io.out(`Repository Prep Audit — Score: ${score}/100 (Grade ${grade})`);
+  const missing: string[] = [];
+  for (const path of expected) if (!(await ws.exists(path))) missing.push(`missing: ${path}`);
+  const guide = await ws.readText(`${root}/.claude/CLAUDE.md`);
+  const wrong = guide === null ? [] : guideProblems(guide, await readProject(root, ws));
+  // A command that does not work costs a run as much as a missing file does.
+  const checks = expected.length + (guide === null ? 0 : guideCommands(guide).length);
+  const problems = [...missing, ...wrong];
+  const score = Math.round((Math.max(0, checks - problems.length) / checks) * 100);
+  io.out(`Repository Prep Audit — Score: ${score}/100 (Grade ${gradeFor(score)})`);
+  for (const problem of problems) io.out(`  ✗ ${problem}`);
+  io.out("Read, not run: the commands are looked up in the project's files.");
   return 0;
 }
 
@@ -235,7 +169,7 @@ export async function runPrep(
   const root = ws.cwd;
   if (args.includes("--check") || args.includes("check")) return runCheck(root, ws, io);
   const force = args.includes("--force") || args.includes("-f");
-  const stack = await detectStack(root, ws);
+  const stack = detectProject(await readProject(root, ws));
   await writeIfAllowed(`${root}/.claude/CLAUDE.md`, renderClaudeMd(stack), force, ws, io);
   await writeIfAllowed(`${root}/.claude/settings.json`, renderSettingsJson(stack), force, ws, io);
   await writeIfAllowed(`${root}/.claude/DEFINITION-OF-DONE.md`, renderDodMd(stack), force, ws, io);
@@ -247,5 +181,10 @@ export async function runPrep(
     io,
     0o755,
   );
+  if (stack.testCmd === null) {
+    io.out(
+      "No test command found. Add one to .claude/CLAUDE.md, or agents cannot check their work.",
+    );
+  }
   return 0;
 }

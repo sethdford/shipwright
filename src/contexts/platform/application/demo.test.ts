@@ -164,4 +164,22 @@ describe("runDemo", () => {
     expect(code).toBe(1);
     expect(out.join("\n")).toContain("stopped: it took too long");
   });
+
+  it("does not fail for a program that is not installed, but does for one that is broken", async () => {
+    const ws = createDemoMockWorkspace();
+    const demo = async (version: { exitCode: number }) => {
+      const run: WorkspaceStore["run"] = async (argv, opts) => {
+        const failed = { stdout: "{}", stderr: "", timedOut: false };
+        if (argv[0] === "lean") return { ...failed, ...version };
+        return argv[3] === "lean" ? { ...failed, exitCode: 1 } : ws.run(argv, opts);
+      };
+      const out: string[] = [];
+      const io = { out: (t: string) => out.push(t), err: () => {} };
+      return { code: await runDemo([], { ...ws, run }, io), text: out.join("\n") };
+    };
+    const absent = await demo({ exitCode: 127 });
+    expect(absent.code).toBe(0);
+    expect(absent.text).toContain("not run: Lean 4 is not installed");
+    expect((await demo({ exitCode: 0 })).code).toBe(1);
+  });
 });

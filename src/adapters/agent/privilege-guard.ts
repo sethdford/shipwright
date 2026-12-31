@@ -5,7 +5,7 @@
  * refuses. It is an allowlist, not a denylist: an option the runner does not set is refused, so a
  * new SDK option (one that could carry CLI flags or settings) cannot pass unreviewed (ADR-0008).
  */
-import { AGENT_SANDBOX, AGENT_SETTINGS } from "./agent-permissions";
+import { AGENT_SETTINGS, sandboxFor } from "./agent-permissions";
 
 const GITHUB_TOKENS = [
   "GH_TOKEN",
@@ -74,6 +74,23 @@ function assertSafeResume(resume: unknown): void {
 }
 
 /**
+ * The sandbox must be the one the policy gives for these tools and this environment. It is worked out
+ * again here, so a call without plain `Bash` cannot carry the wider sandbox of one that has it.
+ */
+function assertPolicySandbox(
+  { sandbox, allowedTools }: Record<string, unknown>,
+  env: Record<string, unknown>,
+): void {
+  if (sandbox === undefined) return;
+  const tools = Array.isArray(allowedTools) ? allowedTools.map(String) : [];
+  const texts = Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string");
+  const policy = sandboxFor(tools, Object.fromEntries(texts));
+  if (JSON.stringify(sandbox) !== JSON.stringify(policy)) {
+    throw new Error("F9: refusing a sandbox other than the agent policy (agent-permissions.ts)");
+  }
+}
+
+/**
  * Throws (a bug, not an expected failure) when options would give an agent a bypass or a token. The
  * runner passes this same frozen object to query(), so what is checked is what the SDK receives.
  */
@@ -98,14 +115,9 @@ export function assertAgentOptions(options: object): void {
   ) {
     throw new Error("F9: refusing settings other than the agent policy (agent-permissions.ts)");
   }
-  if (
-    record.sandbox !== undefined &&
-    JSON.stringify(record.sandbox) !== JSON.stringify(AGENT_SANDBOX)
-  ) {
-    throw new Error("F9: refusing a sandbox other than the agent policy (agent-permissions.ts)");
-  }
   assertSafeResume(record.resume);
   const env = record.env === undefined ? {} : ownDataProperties(record.env, "agent env");
+  assertPolicySandbox(record, env);
   // Environment names are case-insensitive on Windows and the SDK's own lookup may not be; compare upper case.
   const leaked = Object.keys(env).filter((key) => GITHUB_TOKENS.includes(key.toUpperCase()));
   if (leaked.length > 0) {
