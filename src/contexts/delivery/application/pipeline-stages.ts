@@ -17,7 +17,7 @@ import { buildWithObjection } from "./pipeline-build-objection";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { keepBuildEvidence } from "./pipeline-evidence";
-import { formatCandidate } from "./pipeline-format";
+import { tidyCandidate } from "./pipeline-format";
 import { buildSubtasksFirst } from "./pipeline-frontier-build";
 import { passesHiddenTests } from "./pipeline-hidden-tests";
 import { describeRepair } from "./pipeline-lessons";
@@ -159,7 +159,7 @@ async function runSingleCandidate(
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
   }
-  await formatCandidate(ctx, cloneRes.value, b.baseSha);
+  await tidyCandidate(ctx, cloneRes.value, b.baseSha);
   let passed = true;
   if (verifyInsideClone && b.testCmd.trim()) {
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);

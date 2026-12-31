@@ -84,6 +84,7 @@
     "lessons:compare": "bun tools/factory/lessons/compare.ts",
     "tour": "bun tools/tour/run.ts",
     "scorecard": "bun tools/assurance/scorecard.ts",
+    "generate": "bun run docs:gen",
     "docs:gen": "bun tools/docs/gen-cli-reference.ts && bun tools/docs/gen-dependency-graph.ts && bun tools/assurance/scorecard.ts --page && bun tools/docs/gen-command-table.ts && bun tools/docs/check-facts.ts --write && bun run web:llms",
     "changelog": "bun tools/docs/changelog.ts",
     "proofs:gen": "bun tools/proofs/verified-core.ts",

@@ -77,6 +77,42 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     expect(out).toContain("    x.ts:1 lint/noExplicitAny");
   });
 
+  test.each([
+    [true, ["src/b.ts"], "  Generated again: docs/cli.md"],
+    [
+      false,
+      ["docs/cli.md", "src/b.ts"],
+      "  ⚠ `bun run generate` failed; the change goes on as it is",
+    ],
+  ])(
+    "generated files are written again when the generator passes: %p",
+    async (passes, back, said) => {
+      const { env, ran } = withFormatter("bun run generate", passes);
+      env.ports.git.detectFormatCmd = async () => "";
+      env.ports.git.detectGenerateCmd = async () => "bun run generate";
+      env.ports.git.generatedFiles = async () => ["docs/cli.md", "docs/same.md"];
+      env.ports.git.filesUnlike = async () =>
+        ran.length === 0 ? ["src/a.ts"] : ["docs/cli.md", "src/a.ts", "src/b.ts"];
+      const putBack: string[] = [];
+      env.ports.git.putBack = async (_cwd, files) => {
+        putBack.push(...files);
+      };
+      const out: string[] = [];
+      await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
+      expect(putBack).toEqual(back);
+      expect(out).toContain(said);
+    },
+  );
+
+  test("a build that changed nothing generates nothing", async () => {
+    const { env, ran } = withFormatter("bun run generate", true);
+    env.ports.git.detectFormatCmd = async () => "";
+    env.ports.git.detectGenerateCmd = async () => "bun run generate";
+    env.ports.git.filesUnlike = async () => [];
+    await runPipelineCommand(startArgs(), env.ports, () => {});
+    expect(ran).toHaveLength(0);
+  });
+
   test("a repo without a formatter runs nothing extra", async () => {
     const { env, ran } = withFormatter("", true);
     const res = await runPipelineCommand(startArgs(), env.ports, () => {});

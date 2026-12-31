@@ -3,6 +3,10 @@ export interface PipelineFormatPort {
   /** The repo's own formatter (`format`) and test-file rules (`arch:tests <file...>`), or "". */
   detectFormatCmd?(cwd: string): Promise<string>;
   detectTestRulesCmd?(cwd: string): Promise<string>;
+  /** What writes the generated files of the repo (`generate`), or "" when it marks no file as generated. */
+  detectGenerateCmd?(cwd: string): Promise<string>;
+  /** Tracked files that `.gitattributes` marks `linguist-generated`. */
+  generatedFiles?(cwd: string): Promise<readonly string[]>;
   /** Tracked files that are not as they were at `baseSha`, committed or not; null on a git error. */
   filesUnlike?(cwd: string, baseSha: string): Promise<readonly string[] | null>;
   /** How many tracked files have the same kind of name (`*.py`) as one of these. */

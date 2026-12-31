@@ -1,0 +1,1 @@
+- `shipwright route decide --attempts` refuses a number above 5. It silently used 5.

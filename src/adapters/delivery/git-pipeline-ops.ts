@@ -25,6 +25,15 @@ function detectJsRunner(cwd: string): string {
   return "npm";
 }
 
+/** The scripts of package.json; none when it is missing or cannot be read. */
+function packageScripts(cwd: string): Readonly<Record<string, string>> {
+  try {
+    return JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).scripts ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** A Deno config with no package.json; a package.json keeps its own answers. */
 function isDenoProject(cwd: string): boolean {
   if (existsSync(join(cwd, "package.json"))) return false;
@@ -162,32 +171,25 @@ export class GitPipelineOps implements PipelineGitPort {
   }
 
   async detectFormatCmd(cwd: string): Promise<string> {
-    const pkgPath = join(cwd, "package.json");
-    if (existsSync(pkgPath)) {
-      try {
-        const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
-          scripts?: Record<string, string>;
-        };
-        if (pkg.scripts?.format) return `${detectJsRunner(cwd)} run format`;
-      } catch {
-        // fall through to other detectors
-      }
-    }
+    if (packageScripts(cwd).format) return `${detectJsRunner(cwd)} run format`;
     if (isDenoProject(cwd)) return "deno fmt";
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo fmt";
     if (existsSync(join(cwd, "go.mod"))) return "gofmt -w .";
     return detectPythonFormatter(cwd);
   }
 
+  async generatedFiles(cwd: string): Promise<readonly string[]> {
+    const r = await this.git(cwd, ["ls-files", "-z", "--", ":(attr:linguist-generated)"]);
+    return r.exitCode === 0 ? r.stdout.split("\0").filter(Boolean) : [];
+  }
+
+  async detectGenerateCmd(cwd: string): Promise<string> {
+    if (!packageScripts(cwd).generate) return "";
+    return (await this.generatedFiles(cwd)).length > 0 ? `${detectJsRunner(cwd)} run generate` : "";
+  }
+
   async detectTestRulesCmd(cwd: string): Promise<string> {
-    try {
-      const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as {
-        scripts?: Record<string, string>;
-      };
-      return pkg.scripts?.["arch:tests"] ? `${detectJsRunner(cwd)} run arch:tests` : "";
-    } catch {
-      return "";
-    }
+    return packageScripts(cwd)["arch:tests"] ? `${detectJsRunner(cwd)} run arch:tests` : "";
   }
 
   async detectTestCmd(cwd: string): Promise<string> {
