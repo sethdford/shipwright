@@ -18,6 +18,7 @@ import {
 } from "./adapters/state/build-durable-ports";
 import { DurabilityCostLedger } from "./adapters/state/durability-cost-ledger";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
+import { wantsHelp } from "./cli/asks-for-help";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
 import { checkArgs } from "./cli/refuse-args";
@@ -139,7 +140,7 @@ function unusableStore(
   env: Readonly<Record<string, string | undefined>>,
 ): string | null {
   const store = resolveDurabilityConfig(env);
-  return store.ok || args.includes("--help") || args.includes("-h") ? null : store.error;
+  return store.ok || wantsHelp(args) ? null : store.error;
 }
 
 /** Composition root. Adapters are constructed here as commands start needing them. */

@@ -5,7 +5,10 @@ import {
   compareRegressionMetrics,
   DEFAULT_THRESHOLDS,
   isMeasured,
+  NOT_COMPARED,
   parseRegressionArgs,
+  type RegressionCheckResult,
+  type RegressionVerdict,
   renderRegressionHelp,
   renderRegressionReport,
   serializeJsonPretty,
@@ -59,7 +62,22 @@ async function handleBaseline(
   return 0;
 }
 
-async function handleCheck(port: RegressionPort, io: RegressionIO): Promise<number> {
+/** The same check with its result as JSON on stdout. Exit codes stay as they are. */
+async function handleJsonCheck(port: RegressionPort, io: RegressionIO): Promise<number> {
+  const quiet: RegressionIO = { out: () => {}, err: io.err };
+  let verdict: RegressionVerdict = NOT_COMPARED;
+  const code = await handleCheck(port, quiet, (result) => {
+    verdict = { has_regression: result.regressions > 0, ...result };
+  });
+  io.out(JSON.stringify(verdict, null, 2));
+  return code;
+}
+
+async function handleCheck(
+  port: RegressionPort,
+  io: RegressionIO,
+  onResult: (result: RegressionCheckResult) => void = () => {},
+): Promise<number> {
   await port.ensureThresholds(serializeJsonPretty(DEFAULT_THRESHOLDS));
   const baseline = await port.readLatestBaseline();
   if (!baseline) {
@@ -71,6 +89,7 @@ async function handleCheck(port: RegressionPort, io: RegressionIO): Promise<numb
   if (!isMeasured(baseline) && !isMeasured(current)) return nothingMeasured(io);
   const thresholds = await port.readThresholds();
   const res = compareRegressionMetrics(baseline, current, thresholds);
+  onResult(res);
   io.out("");
   io.out("▸ Regression Analysis");
   io.out("");
@@ -145,7 +164,8 @@ export async function runRegression(
     return 1;
   }
   if (action.kind === "baseline") return handleBaseline(action.save, port, io);
-  if (action.kind === "check") return handleCheck(port, io);
+  if (action.kind === "check")
+    return action.json ? handleJsonCheck(port, io) : handleCheck(port, io);
   if (action.kind === "report") return handleReport(action.format, port, io);
   return handleHistory(port, io);
 }
