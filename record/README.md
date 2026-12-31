@@ -1,14 +1,14 @@
 # Merge record
 
 Of 51 issues Shipwright tried in this repository since 2026-11-26, 13 merged with no help.
-Made from public GitHub data on 2026-12-30 06:51 UTC. 0 issue(s) running now are not counted yet.
+Made from public GitHub data on 2026-12-31 06:52 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
 | All | 51 | 13 | 25% (16 to 39%) | 19 | 5 | 14 |
 | Last 30 days | 43 | 12 | 28% (17 to 43%) | 18 | 5 | 8 |
-| Last 7 days | 34 | 12 | 35% (21 to 52%) | 14 | 5 | 3 |
+| Last 7 days | 30 | 10 | 33% (19 to 51%) | 12 | 5 | 3 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 | Fresh set, picked from December 26, 2026 | 16 | 9 | 56% (33 to 77%) | 2 | 5 | 0 |
 
