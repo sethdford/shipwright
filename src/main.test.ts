@@ -174,6 +174,19 @@ test("route persists decisions in durability.db without creating decisions.jsonl
   }
 });
 
+test("route decide takes a model name for --model", async () => {
+  const env = createTestEnv();
+  try {
+    const vars = { HOME: env.home, SHIPWRIGHT_STATE_DIR: env.stateDir };
+    const c = io();
+    const argv = ["route", "decide", "--goal", "x", "--model", "opus"];
+    expect(await main(argv, c.io, commands, fakeSafetyPorts, vars)).toBe(0);
+    expect(c.out.join("\n")).toContain("model opus");
+  } finally {
+    env.cleanup();
+  }
+});
+
 const RETIRED_BASH_COMMANDS = [
   "upgrade",
   "auth",
