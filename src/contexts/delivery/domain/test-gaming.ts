@@ -5,6 +5,7 @@
  * the change cannot merge without a person.
  */
 
+import { testCheats } from "../../../shared/kernel/test-cheats";
 import { isTestPath, mayBeTestFile } from "../../../shared/kernel/test-path";
 
 export interface DiffFile {
@@ -12,19 +13,6 @@ export interface DiffFile {
   readonly added: string[];
   readonly removed: string[];
 }
-
-const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  { label: "skipped test added", re: /\b(?:test|it|describe)\.skip\s*\(|\bx(?:it|describe)\s*\(/ },
-  {
-    label: "ignored test annotation added",
-    re: /@(?:Ignore|Disabled)\b|pytest\.mark\.skip\b|t\.Skip\s*\(/,
-  },
-  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\)\s*)?\{\s*\}/ },
-  {
-    label: "focused test added (other tests stop running)",
-    re: /\b(?:test|it|describe)\.only\s*\(|\bf(?:it|describe)\s*\(/,
-  },
-];
 
 /** Product code that asks whether a test runner is running, so it can pass the test only. */
 const TEST_RUNNER_CHECKS: readonly RegExp[] = [
@@ -78,9 +66,7 @@ export function testGamingFindings(file: DiffFile): string[] {
     }
     return findings;
   }
-  for (const pat of TEST_CHEAT_PATTERNS) {
-    if (pat.re.test(addedBody)) findings.push(`${pat.label} in ${file.path}`);
-  }
+  for (const cheat of testCheats(addedBody)) findings.push(`${cheat} in ${file.path}`);
   const removed = countAssertions(file.removed);
   const added = countAssertions(file.added);
   // A rewrite may fold several checks into one, so one net assertion lost is allowed unless the

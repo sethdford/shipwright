@@ -63,7 +63,10 @@ HANDOFF_PROTECTED="${HANDOFF_PROTECTED:-$HANDOFF_PROTECTED_DEFAULT}"
 # Never part of the agent's output: .claude/ holds loop and pipeline runtime state (logs, state
 # files, artifacts) and agent configuration. Runtime state is not code, and the configuration is
 # for humans to change. Dropped, not delivered. (A plain name fails `git add` where it is ignored.)
-HANDOFF_EXCLUDE_PATHSPEC=(':(exclude,top).claud[e]' ':(exclude,top).claud[e]/*')
+# Rust's insta writes *.snap.new and *.pending-snap beside a snapshot whenever a test fails, for a person
+# to accept or throw away: 1,594 of them once got a two-file fix refused for its size.
+HANDOFF_EXCLUDE_PATHSPEC=(':(exclude,top).claud[e]' ':(exclude,top).claud[e]/*'
+    ':(exclude,top)*.snap.new' ':(exclude,top)*.pending-snap')
 
 # Decision records are documentation: a patch that also changes one may go on without that file
 # (ADR-0094). The caller sets HANDOFF_LEAVE_OUT_RECORDS after the judge refused it, and says so.
