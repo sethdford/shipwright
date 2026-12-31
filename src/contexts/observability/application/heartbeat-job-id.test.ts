@@ -16,3 +16,24 @@ describe("heartbeat job id messages", () => {
     expect(bad.errors()).toContain(`with no leading dot, got "../z"`);
   });
 });
+
+describe("heartbeat job id characters", () => {
+  const dir = "/home/.shipwright/heartbeats";
+
+  test.each(["a:b", "a$b"])("write, check and clear refuse %s", async (id) => {
+    const path = `${dir}/${id}.json`;
+    const beat = JSON.stringify({ updated_at: new Date(0).toISOString() });
+    for (const command of ["write", "check", "clear"]) {
+      const fake = fakeWorkspace({ files: { [path]: beat } });
+      expect(await runHeartbeat([command, id], fake.ws, fake.io, 0)).not.toBe(0);
+      expect(fake.errors()).toContain(id);
+      expect([...fake.files]).toEqual([[path, beat]]);
+    }
+  });
+
+  test("write takes an id that starts with a digit", async () => {
+    const fake = fakeWorkspace();
+    expect(await runHeartbeat(["write", "42", "--stage", "build"], fake.ws, fake.io)).toBe(0);
+    expect([...fake.files.keys()]).toEqual([`${dir}/42.json`]);
+  });
+});
