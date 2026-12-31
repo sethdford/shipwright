@@ -1,7 +1,7 @@
 import type { EnvRecipe } from "./env-recipe";
 
 type Part = Pick<EnvRecipe, "setup" | "cache" | "keyFiles" | "fingerprint" | "env">;
-type Rule = (has: (f: string) => boolean) => Part | null;
+type Rule = (has: (f: string) => boolean, pyproject: string) => Part | null;
 
 const part = (p: Partial<Part>): Part => ({
   setup: p.setup ?? [],
@@ -60,7 +60,39 @@ const node: Rule = (has) => {
 };
 
 const PY = ["python3", "--version"];
-const python: Rule = (has) => {
+const EXTRA = /^(?:dev|develop|test|tests|testing)$/;
+
+/** The keys of one table in pyproject.toml that hold what a developer needs. */
+function extras(pyproject: string, table: string): readonly string[] {
+  const start = pyproject.indexOf(`[${table}]`);
+  if (start < 0) return [];
+  const [body = ""] = pyproject.slice(start + table.length + 2).split(/^\[/m, 1);
+  const keys = [...body.matchAll(/^"?([\w-]+)"?\s*=/gm)].map((m) => m[1] ?? "");
+  return keys.filter((key) => EXTRA.test(key));
+}
+
+/** A project without a lockfile: itself, what its tests need where it says so, and pytest. */
+function editable(has: (f: string) => boolean, pyproject: string): Part {
+  const optional = extras(pyproject, "project.optional-dependencies");
+  const groups = extras(pyproject, "dependency-groups");
+  const self = optional.length > 0 ? `.[${optional.join(",")}]` : ".";
+  const pip = [".venv/bin/python", "-m", "pip", "install", "-q"];
+  return part({
+    setup: [
+      ["python3", "-m", "venv", ".venv"],
+      // An older pip does not know the groups.
+      ...(groups.length > 0 ? [[...pip, "-U", "pip"]] : []),
+      [...pip, "-e", self, ...groups.flatMap((g) => ["--group", g]), "pytest"],
+    ],
+    cache: [".venv"],
+    keyFiles: ["pyproject.toml", "setup.py", "setup.cfg"].filter(has),
+    fingerprint: [PY],
+  });
+}
+
+const python: Rule = (has, pyproject) => {
+  const installable = (h: typeof has) =>
+    h("setup.py") || /^\[(?:project|build-system)\]/m.test(pyproject);
   if (has("uv.lock")) {
     return part({
       setup: [["uv", "sync", "--frozen"]],
@@ -79,7 +111,7 @@ const python: Rule = (has) => {
     });
   }
   const reqs = ["requirements.txt", "requirements-dev.txt"].filter(has);
-  if (reqs.length === 0) return null;
+  if (reqs.length === 0) return installable(has) ? editable(has, pyproject) : null;
   return part({
     setup: [
       ["python3", "-m", "venv", ".venv"],
@@ -151,11 +183,13 @@ const uniq = <T>(xs: readonly T[], key: (x: T) => string = String): T[] => {
 /**
  * A recipe from the files at the repository root alone, with no agent and no network: the seed
  * for `env init` and the fallback for repositories that have no recipe yet. Null when nothing
- * recognisable is there.
+ * recognisable is there. `pyproject` is the text of pyproject.toml, when there is one.
  */
-export function detectRecipe(rootFiles: readonly string[]): EnvRecipe | null {
+export function detectRecipe(rootFiles: readonly string[], pyproject = ""): EnvRecipe | null {
   const files = new Set(rootFiles);
-  const parts = RULES.map((r) => r((f) => files.has(f))).filter((p): p is Part => p !== null);
+  const parts = RULES.map((r) => r((f) => files.has(f), pyproject)).filter(
+    (p): p is Part => p !== null,
+  );
   if (parts.length === 0) return null;
   const flat = <K extends keyof Part>(k: K) => parts.flatMap((p) => p[k] as unknown[]);
   return {

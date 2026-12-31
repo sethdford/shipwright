@@ -75,6 +75,7 @@ export {
 export {
   EFFORTS,
   type Effort,
+  MAX_ATTEMPTS,
 } from "./domain/routes";
 export type { RoutingStats } from "./domain/stats";
 export { selectAffectedTests } from "./domain/test-selector";

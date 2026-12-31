@@ -1,5 +1,4 @@
 import type { Effort } from "../../../shared/kernel/ports";
-import { detectRecipe } from "../domain/env-detect";
 import {
   type EnvRecipe,
   helperPaths,
@@ -9,7 +8,7 @@ import {
 } from "../domain/env-recipe";
 import type { EnvPorts } from "../ports";
 import { ENV_AUTHOR_PROMPT, ENV_AUTHOR_TOOLS } from "./env-prompts";
-import { computeKey, runCommands, type SetupFailure } from "./env-run";
+import { computeKey, detectIn, runCommands, type SetupFailure } from "./env-run";
 
 export interface InitOptions {
   readonly root: string;
@@ -138,10 +137,10 @@ async function seedData(
   o: InitOptions,
   workdir: string,
 ): Promise<{ seed: EnvRecipe | null; committed: string | null }> {
-  const entries = await ports.source.rootEntries(workdir);
+  const found = await detectIn(ports, workdir);
   const committed = await ports.source.fileAt(o.root, o.ref, RECIPE_PATH);
   return {
-    seed: entries.ok ? detectRecipe(entries.value) : null,
+    seed: found.ok ? found.value : null,
     committed: committed.ok ? committed.value : null,
   };
 }

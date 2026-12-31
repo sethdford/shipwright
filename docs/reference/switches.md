@@ -26,6 +26,7 @@ when this page names a switch that no code reads.
 | Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
 | Give every run the lessons from earlier runs, or none | `SHIPWRIGHT_RUN_LESSONS=always` or `off` | Default is `trial`: one run in five that a lesson matches goes without, so that `shipwright memory ab-report` can tell whether lessons help (ADR-0048). `shipwright loop` reads it too. |
 | Turn off the repository model | `SHIPWRIGHT_REPO_MODEL=off` | |
+| Do not try the repository's commands first | `SHIPWRIGHT_REPO_FACTS=read` or `off` | `off` also ignores what is known already. |
 | Only report on, or skip, the acceptance tests | `SW_ACCEPTANCE=warn` or `off` | Default is `enforce`. Same as `--acceptance`. v7.0.0 to v15.0.1 ignored both. |
 
 **Read elsewhere, not by the pipeline itself:** `SW_ENV_CACHE` (the daemon's worktrees),
@@ -55,6 +56,7 @@ acceptance step alone). Patch handoff is always on for the build, and the `HANDO
 | `SHIPWRIGHT_GOVERNANCE`          | `on`, `off`                                                         | Governance pack (ADR-0010): accepted ADRs, policies and standards in the build brief, and the review checklist. Also `--no-governance` on `shipwright governance brief`.                                                                                                                                                                                       | `src/adapters/delivery/pipeline-intelligence.ts`, `src/cli/commands/governance.ts` |
 | `SHIPWRIGHT_LESSONS`             | `on`, `off`                                                         | Active repository lessons in the build brief. Also `--no-lessons`.                                                                                                                                                                                                                                                                                             | `src/cli/commands/governance.ts` |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                               | Comma-separated proposed lesson ids (`L-0007,L-0008`) treated as active for this run only: the trial arm of the self-improvement loop. Also `--trial`.                                                                                                                                                                                                         | `src/cli/commands/governance.ts` |
+| `SHIPWRIGHT_REPO_FACTS`          | `auto` (default), `read`, `off`                                     | What works in an unfamiliar repository (ADR-0100). `auto` lets a pipeline in a worktree of its own try the repository's commands before its first stage, once for each state of the files under them. `read` uses only what is known already. `off` does neither.                                                                                                              | `src/adapters/env/repo-facts.ts` |
 
 ## Trust boundary
 

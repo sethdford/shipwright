@@ -1,5 +1,6 @@
 import type { AdapterError, AgentRunner, ProcessResult } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { RepoFacts } from "./domain/repo-facts";
 
 /** Where a recipe came from. Only `committed` and `detected` recipes run without `--trust-worktree`. */
 export type RecipeOrigin = "committed" | "worktree" | "detected";
@@ -81,6 +82,29 @@ export interface Scratch {
   write(root: string, path: string, text: string): Promise<Result<void, AdapterError>>;
   /** Idempotent. */
   remove(dir: string): Promise<Result<void, AdapterError>>;
+}
+
+/** What other parts of Shipwright know about running tests, for proving a repository (ADR-0100). */
+export interface TestKnowledge {
+  /** The command that the pipeline would use for this checkout, or "" when it recognises none. */
+  testCommand(dir: string): Promise<string>;
+  /** The names of the failed tests in a runner's output. */
+  failedTests(output: string): readonly string[];
+  /** How to run one test file, given the command for all of them; null when that is not known. */
+  oneFile(
+    testCmd: string,
+    path: string,
+    content: string,
+  ): { readonly template: readonly string[]; readonly argv: readonly string[] } | null;
+}
+
+/** Where facts are kept for a repository that has none committed. Entries are only added, so old ones stay. */
+export interface FactStore {
+  /** The text of the newest facts, or null. */
+  latest(root: string): Promise<string | null>;
+  save(root: string, facts: RepoFacts): Promise<void>;
+  /** False when another run began a short while ago and has not finished: it need not be done twice. */
+  begin(root: string): Promise<boolean>;
 }
 
 export interface EnvPorts {

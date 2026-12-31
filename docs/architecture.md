@@ -372,6 +372,9 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0097 Tests do not count toward the size of a change](adr/0097-tests-do-not-count-toward-the-size-of-a-change.md)
 - [0098 A thin build, with every check outside it](adr/0098-a-thin-build-with-every-check-outside-it.md)
 - [0099 Transcripts stay private, and a verifier earns its word on hidden repositories](adr/0099-transcripts-stay-private-and-a-verifier-earns-its-word.md)
+- [0100 Only a command that ran is a fact about a repository](adr/0100-only-a-command-that-ran-is-a-fact.md)
+- [0101 A rule comes with its evidence, and a person merges it](adr/0101-a-rule-comes-with-its-evidence.md)
+- [0102 Practice on merged changes, switched off until it is measured](adr/0102-practice-on-merged-changes.md)
 - [0103 Commands judge by what earlier runs did, and one trial at a time proves a change](adr/0103-commands-judge-by-past-runs.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and

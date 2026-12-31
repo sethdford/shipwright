@@ -2,6 +2,7 @@ import {
   EFFORTS,
   type Effort,
   type IssueText,
+  MAX_ATTEMPTS,
   OUTCOME_RESULTS,
   type OutcomeResult,
   type RouteOverrides,
@@ -59,7 +60,9 @@ export function overridesOf(values: Readonly<Record<string, string>>): RouteOver
     return `--effort must be one of ${EFFORTS.join(", ")}`;
   }
   const attempts = positiveInt("--attempts", values["--attempts"]);
-  if (typeof attempts === "string") return attempts;
+  if (typeof attempts === "string" || (attempts ?? 0) > MAX_ATTEMPTS) {
+    return `--attempts must be 1 to ${MAX_ATTEMPTS}`;
+  }
   const template = values["--template"];
   const model = values["--model"];
   return {

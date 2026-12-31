@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { DocSource, RepoDocs } from "../../contexts/governance";
-import type { AdapterError } from "../../shared/kernel/ports";
+import type { AdapterError, WorkspaceStore } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { FakeFileReader } from "../../testing/fake-file-reader";
@@ -105,4 +105,36 @@ describe("governance check, list and propose", () => {
     expect((await run(["propose", "--log", "/fail.log"])).code).toBe(2);
     expect((await run(["--help"])).code).toBe(0);
   });
+});
+
+test("rules shows what the repository keeps, and writes it only when asked", async () => {
+  const written = new Map<string, string>([["./.shipwright/standards/rule-oldest-go.md", "mine"]]);
+  const workspace = {
+    exists: async (path: string) => written.has(path),
+    writeText: async (path: string, text: string) => void written.set(path, text),
+  } as unknown as WorkspaceStore;
+  const texts: Record<string, string> = {
+    "go.mod": "module x\n\ngo 1.22\n",
+    "Cargo.toml": 'rust-version = "1.77"\n',
+  };
+  const ports = {
+    workspace,
+    repoDocs: {
+      list: async () => ok(Object.keys(texts)),
+      read: async (_: DocSource, path: string) => ok(texts[path] ?? ""),
+    },
+    repoHistory: { changes: async () => ok([]), filesWith: async () => ok([]) },
+  };
+  const rules = async (...args: string[]) => {
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, files, ports);
+    expect(await governanceCommand.run(["rules", ...args], ctx)).toBe(0);
+    return io;
+  };
+  expect((await rules()).outLines.join("\n")).toContain("✓ Code runs on Go 1.22 and later");
+  expect(written.size).toBe(1);
+  expect((await rules("--write")).errLines.join("\n")).toContain("which is there already");
+  expect(written.get("./.shipwright/standards/rule-oldest-rust.md")).toContain("status: accepted");
+  expect(written.get("./.shipwright/standards/rule-oldest-go.md")).toBe("mine");
+  expect(JSON.parse((await rules("--json")).outLines.join("\n")).rules).toHaveLength(2);
 });

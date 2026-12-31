@@ -437,7 +437,7 @@ See [Cost Intelligence guide](/shipwright/guides/cost/) for details.
 
 ### `shipwright prep`
 
-Analyze and prepare a repository for agent teams.
+Run a repository's own commands in a clean copy, and write the agent files from what worked.
 
 ```bash
 shipwright prep [flags]
@@ -448,10 +448,8 @@ shipwright prep [flags]
 | Flag            | Description                                               |
 | --------------- | --------------------------------------------------------- |
 | `--force`       | Overwrite existing files                                  |
-| `--check`       | Audit existing prep without writing (dry run)             |
-| `--update`      | Refresh auto-generated sections only, keeping your edits  |
-| `--interactive` | Interactive quality profile dialogue                      |
-| `--with-claude` | Deep analysis using Claude Code (slower, richer)          |
+| `--check`       | Grade the files; a command counts only when it ran        |
+| `--no-run`      | Only look the commands up, and mark them as not run       |
 
 See [Repo Preparation guide](/shipwright/guides/prep/) for details.
 
@@ -686,12 +684,13 @@ Alias: `shipwright gov`.
 | `governance brief [--issue F] [--paths F] [--failure-class C] [--no-lessons] [--no-governance] [--json]` | The brief for an agent prompt |
 | `governance check --changed F` | The review checklist for changed paths |
 | `governance list` | Every document and lesson with its status |
+| `governance rules [--write]` | Rules that the repository keeps, with evidence and exceptions; `--write` saves them for a person to merge |
 | `governance propose --log F --source T` | Draft a lesson from a failed run's log; exit 3 = already covered |
 | `governance mine --manifest F [--min N] [--limit N]` | Draft lessons from recurring failures |
 | `governance reflect --draft F` / `apply-reflection --draft F --reply F` | Have an agent write a draft's rule |
 | `governance promote --draft F --verdict F` | Promote (exit 0) or retire (exit 3) from a ratchet verdict |
 
-All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR.
+All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR. Only `rules --write` writes files, into your working tree.
 
 ---
 
@@ -773,7 +772,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `pipeline` | Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR) |
 | `pr` | Autonomous PR lifecycle management (review, merge, cleanup, status, patrol) |
 | `predict` | The odds of the next run, slow stages and failures that come back, from earlier runs |
-| `prep` | Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done |
+| `prep` | Run a repository's own commands in a clean copy and write agent files from what worked |
 | `proof` | Run the changed app or live behavioral browser/HTTP probe as signed PR proof |
 | `prove` | Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel &amp; LRAT) |
 | `ps` | Show running agent process status across tmux windows |

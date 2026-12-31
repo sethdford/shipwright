@@ -1,3 +1,4 @@
+export { findRules } from "./application/find-rules";
 export {
   briefInputs,
   type Guidance,
@@ -20,6 +21,7 @@ export {
   parseLesson,
 } from "./domain/lesson";
 export { DEFAULT_MINE } from "./domain/mine";
+export type { PastChange } from "./domain/mine-rules";
 export {
   decidePromotion,
   parseTrialVerdict,
@@ -34,6 +36,13 @@ export {
   parseReflection,
   reflectionPrompt,
 } from "./domain/reflect";
+export {
+  addedLines,
+  brokenRules,
+  type MinedRules,
+  type RepoRule,
+  renderRule,
+} from "./domain/repo-rule";
 export * from "./domain/review-by-exception";
 export * from "./domain/spec-lock-honesty";
-export type { DocSource, RepoDocs } from "./ports";
+export type { DocSource, RepoDocs, RepoHistory } from "./ports";

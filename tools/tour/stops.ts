@@ -45,6 +45,7 @@ const PROJECT: readonly Stop[] = [
   { argv: "eval mine", says: /Mined 0 holdout case\(s\) from 2 commits/ },
   { argv: "proof run --mode off", says: /proof: skipped/ },
   { argv: "governance list", says: /Use Bun/ },
+  { argv: "governance rules", says: /No rule that this repository keeps was found/ },
   { argv: "tournament", code: 2, says: /--goal-file F --test-cmd CMD/ },
   { argv: "acceptance verify-red --manifest none.json", code: 1, says: /not proven red/ },
   { argv: ["route", "decide", "--goal", "Fix a typo"], says: /easy: typo/ },

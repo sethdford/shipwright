@@ -14,7 +14,9 @@ export { computeKey, loadRecipe } from "./application/env-run";
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { type HygienePort, runHygiene } from "./application/hygiene";
 export { runInit } from "./application/init";
+export { ensureFacts, type FactPorts, factsInTree, knownFacts } from "./application/known-facts";
 export { runPrep } from "./application/prep";
+export { type ProveOutcome, proveRepo } from "./application/prove-repo";
 export { runRelease } from "./application/release";
 export { runSetup } from "./application/setup";
 export { runUpgrade } from "./application/upgrade";
@@ -46,6 +48,13 @@ export {
   relPathProblem,
   renderRecipe,
 } from "./domain/env-recipe";
+export {
+  FACTS_PATH,
+  factsNote,
+  type Known,
+  provenTest,
+  type RepoFacts,
+} from "./domain/repo-facts";
 export type { DatabaseFacts, OpenWork } from "./domain/run-database";
 export { type RepoFile, surveySources } from "./domain/source-survey";
 export type {
@@ -55,5 +64,7 @@ export type {
   EnvPorts,
   EnvSource,
   ExecOptions,
+  FactStore,
   Scratch,
+  TestKnowledge,
 } from "./ports";
