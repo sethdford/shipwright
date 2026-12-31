@@ -174,7 +174,7 @@ function readRunners(lines: readonly string[]): FailedTests {
 }
 
 const TURBO = /^\s*• Packages in scope: /;
-const TURBO_LINE = /^((?:@[\w.-]+\/)?[\w.-]+:[\w.:-]+): ?(.*)$/;
+const TURBO_TASK = /^[^\s:]+:\S+$/;
 const TURBO_FAILED = /^\s*Failed:\s+(\S.*)$/;
 const TURBO_TASKS = /^\s*Tasks:\s+(\d+) successful, (\d+) total/;
 
@@ -182,8 +182,10 @@ const TURBO_TASKS = /^\s*Tasks:\s+(\d+) successful, (\d+) total/;
 function turboTasks(lines: readonly string[]): ReadonlyMap<string, readonly string[]> {
   const tasks = new Map<string, string[]>();
   for (const l of lines) {
-    const [, task, text] = TURBO_LINE.exec(l) ?? [];
-    if (task === undefined || text === undefined) continue;
+    const end = l.indexOf(": ");
+    const task = l.slice(0, Math.max(end, 0));
+    if (!TURBO_TASK.test(task)) continue;
+    const text = l.slice(end + 2);
     const seen = tasks.get(task);
     if (seen) seen.push(text);
     else tasks.set(task, [text]);
