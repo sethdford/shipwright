@@ -153,20 +153,20 @@ async function removeOne(
   const dir = worktreeDirOf(repoRoot);
   const target = `${dir}/${name}`;
   const branch = defaultWorktreeBranch(name);
-  const stdout: string[] = [];
-  let sizeMb = 0;
-  if (await port.dirExists(target)) {
-    sizeMb = await port.dirSizeMb(target);
-    const removed = await port.removeWorktreeGit(repoRoot, target);
-    if (!removed) {
-      stdout.push(`⚠ Could not cleanly remove worktree ${name}, forcing...`);
-      if (!isSafeWorktreePath(dir, target)) {
-        return out(stdout, [`✗ Worktree path invalid (not under ${dir}): ${target}`], 1);
-      }
-      await port.forceRemoveDir(target);
-    }
-    await port.pruneWorktrees(repoRoot);
+  if (!(await port.dirExists(target))) {
+    return out([], [`✗ Worktree '${name}' does not exist.`], 1);
   }
+  const stdout: string[] = [];
+  const sizeMb = await port.dirSizeMb(target);
+  const removed = await port.removeWorktreeGit(repoRoot, target);
+  if (!removed) {
+    stdout.push(`⚠ Could not cleanly remove worktree ${name}, forcing...`);
+    if (!isSafeWorktreePath(dir, target)) {
+      return out(stdout, [`✗ Worktree path invalid (not under ${dir}): ${target}`], 1);
+    }
+    await port.forceRemoveDir(target);
+  }
+  await port.pruneWorktrees(repoRoot);
   await port.deleteBranch(repoRoot, branch);
   stdout.push(`✓ Removed worktree: ${name} (freed ${sizeMb}MB)`);
   return out(stdout);
