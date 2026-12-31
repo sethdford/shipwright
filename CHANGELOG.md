@@ -33,6 +33,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A release fails when `curl`, Homebrew or Bun does not install it, and before it is published when its archive does not install ([#9386](https://github.com/sethdford/shipwright/pull/9386)).
 
 ### Fixed
+- In a project of many packages, failures that were there before no longer stop a run. The build loop copies the installed packages of every package to the base commit, not only the top ones, and reads which tests failed from the output of Turborepo.
+- An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
+- Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).

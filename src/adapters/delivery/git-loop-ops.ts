@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { LoopGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
+import { copyDependencies } from "./copy-dependencies";
 
 const GIT_TIMEOUT_MS = 60_000;
 /** As long as the change itself gets: a compiled project starts from nothing here. */
@@ -130,13 +131,7 @@ export class GitLoopOps implements LoopGitPort {
     try {
       const add = await this.git(cwd, ["worktree", "add", "--detach", wt, baseSha]);
       if (add.exitCode !== 0) return null;
-      // Without the installed packages every test fails there, so no failure would look old.
-      for (const name of ["node_modules", ".venv"]) {
-        const packages = join(cwd, name);
-        if (existsSync(packages) && !existsSync(join(wt, name))) {
-          symlinkSync(packages, join(wt, name));
-        }
-      }
+      await this.installedPackages(cwd, wt);
       await this.withoutLocked(wt, lockedTests);
       const argv = [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command];
       const r = await runOrFail(this.runner, {
@@ -152,6 +147,21 @@ export class GitLoopOps implements LoopGitPort {
     } finally {
       await this.git(cwd, ["worktree", "remove", "--force", wt]);
       rmSync(wt, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Without the installed packages every test fails on the base, so no failure would look old. A project
+   * of many packages has some in each of them, so all are copied; without the script, the top ones serve.
+   */
+  private async installedPackages(cwd: string, wt: string): Promise<void> {
+    const lib = this.gateScript ? join(dirname(this.gateScript), "test-sandbox.sh") : "";
+    if (existsSync(lib)) await copyDependencies(this.runner, lib, cwd, wt, this.env);
+    for (const name of ["node_modules", ".venv"]) {
+      const packages = join(cwd, name);
+      if (existsSync(packages) && !existsSync(join(wt, name))) {
+        symlinkSync(packages, join(wt, name));
+      }
     }
   }
 

@@ -170,6 +170,18 @@ describe("acceptance workflow", () => {
     if (r.kind === "tests") expect(r.runs[0]?.verdict.reason).toBe("passed");
   });
 
+  // freellmapi: an empty catch in a locked test stopped the finished change at the audit, three times.
+  test("verify-red refuses a test that the audit of the change would refuse", async () => {
+    const { ws, ports } = setup();
+    await materialize(ANSWER, "/a/m.json", ports);
+    ws.files.set(PATH, `${TEST_SRC}try { JSON.parse(raw) } catch {}\n`);
+    const opts = { manifestPath: "/a/m.json", testCmd: "bun test", timeoutMs: 1000 };
+    expect(await verifyRed(opts, ports)).toMatchObject({
+      ok: false,
+      problems: [`${PATH}: empty catch swallowing error in test`],
+    });
+  });
+
   test("lock refuses uncommitted or edited tests", async () => {
     const { ws, ports } = setup();
     await materialize(ANSWER, "/a/m.json", ports);
