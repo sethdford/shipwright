@@ -24,6 +24,8 @@ const DIFF = `diff --git a/src/a.ts b/src/a.ts
 interface World {
   files: string[] | null;
   lines: number | null;
+  /** Which of the files are generated docs. */
+  generated?: readonly string[];
   diff: string;
   head: string;
   conclusion: string;
@@ -158,7 +160,9 @@ function world(over: Partial<World> = {}) {
       headSha: async () => ok(w.head),
       changedFiles: async () => w.files,
       countedSize: async () =>
-        w.lines === null ? null : { files: w.files?.length ?? 0, lines: w.lines },
+        w.lines === null
+          ? null
+          : { files: w.files?.length ?? 0, lines: w.lines, generated: w.generated },
       diffText: async () => w.diff,
       detectTestCmd: async () => "bun test",
     },
@@ -282,6 +286,18 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect((await runMergeStage(state(), ctx)).ok).toBe(true);
     expect(seen.merged).toHaveLength(1);
     expect(seen.runs).toBe(0);
+  });
+
+  test("a generated doc needs no test, and any other text file does (#9455)", async () => {
+    const files = ["src/a.ts", "site/all.txt"];
+    const { ctx, seen } = world({ files, generated: ["site/all.txt"] });
+    await runMergeStage(state(), ctx);
+    expect(seen.merged).toHaveLength(1);
+    expect(seen.runs).toBeGreaterThan(0);
+    const docs = world({ files: ["docs/a.md", "site/all.txt"], generated: ["site/all.txt"] });
+    await runMergeStage(state(), docs.ctx);
+    expect([docs.seen.merged.length, docs.seen.runs]).toEqual([1, 0]);
+    await expectWait({ files }, "mutation tests do not cover site/all.txt");
   });
 
   test("waits when the tests miss wrong versions of the change", async () => {

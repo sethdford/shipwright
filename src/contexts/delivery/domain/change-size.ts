@@ -15,6 +15,8 @@ export interface ChangedFile {
 export interface CountedSize {
   readonly files: number;
   readonly lines: number;
+  /** The generated docs, when the change has any: they don't count, and no test covers them. */
+  readonly generated?: readonly string[];
 }
 
 /** Only text for readers: the mark on a file of code changes nothing. */
@@ -32,6 +34,7 @@ const isTest = (f: ChangedFile): boolean => pathsOf(f).every(isTestFile);
 export function countedSize(change: readonly ChangedFile[]): CountedSize | null {
   let files = 0;
   let lines = 0;
+  const generated = change.filter(isGeneratedDoc).flatMap(pathsOf);
   for (const f of change) {
     if (isGeneratedDoc(f)) continue;
     if (f.added === null || f.deleted === null) return null;
@@ -40,5 +43,9 @@ export function countedSize(change: readonly ChangedFile[]): CountedSize | null 
     lines += f.added;
     files += pathsOf(f).length;
   }
-  return { files, lines };
+  return generated.length > 0 ? { files, lines, generated } : { files, lines };
 }
+
+/** The files whose behaviour tests can cover: all but the generated docs. */
+export const notGenerated = (files: readonly string[], size: CountedSize): readonly string[] =>
+  files.filter((f) => !size.generated?.includes(f));

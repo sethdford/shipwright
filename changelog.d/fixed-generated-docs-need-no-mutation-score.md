@@ -1,0 +1,1 @@
+- A change no longer waits for a person only because no test covers a generated `.txt` page that it updates.
