@@ -1,4 +1,4 @@
-/** Which one thing to try next, and what a trial showed (`shipwright optimize`, ADR-0100). Pure (F1). */
+/** Which one thing to try next, and what a trial showed (`shipwright optimize`, ADR-0103). Pure (F1). */
 import {
   type ModelTrial,
   TRIAL_MIN_RUNS,

@@ -142,7 +142,7 @@ shipwright optimize propose --write   # writes .shipwright/trial.json
 
 Commit that file and every second run uses the other model for that one stage. `shipwright optimize trial` says how it stands. There is no verdict before both sides have all their runs, 20 or more each, because an early look finds what it hopes for. Then it says **adopt**, **drop** or **keep**. Nothing changes until you change the template. Reviews and tests are never on trial. A run with `--model` takes no part.
 
-Design: [ADR-0100](https://github.com/sethdford/shipwright/blob/main/docs/adr/0100-commands-judge-by-past-runs.md).
+Design: [ADR-0103](https://github.com/sethdford/shipwright/blob/main/docs/adr/0103-commands-judge-by-past-runs.md).
 
 ### Model Routing
 

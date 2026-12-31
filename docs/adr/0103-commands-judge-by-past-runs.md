@@ -1,4 +1,4 @@
-# 0100. Commands judge by what earlier runs did, and one trial at a time proves a change
+# 0103. Commands judge by what earlier runs did, and one trial at a time proves a change
 
 Status: accepted
 Date: 2026-12-31

@@ -121,7 +121,7 @@ shipwright dashboard start
 | **Proofs** | `prove`, `redteam`, `mutate` | Six built-in Z3 theorems about the shipped safety rules, 10 CVE checks, attacks that count only with a working exploit, and mutation tests ([ADR-0030](docs/adr/0030-formally-verified-ai-research-safeguards.md), [ADR-0023](docs/adr/0023-exploit-gated-redteam-and-mcp-pinning.md)) |
 | **Machine-level verification** | `prove dual-kernel`, `lean`, `bitvec`, `binary`, `tcb`, `attest` | Independent Rust and Lean 4 proof checking, 32- and 64-bit overflow proofs, and ELF64 binary audits ([ADR-0039](docs/adr/0039-v14-lean4-and-machine-level-tcb.md)) |
 | **Evidence and trust** | `trust`, `proof`, `ledger` | SLSA/in-toto receipts signed with Ed25519 or Sigstore, browser proof of the running app, and an archive of every run ([ADR-0021](docs/adr/0021-signed-proof-attestations-and-trust-gate.md)) |
-| **Learning** | `memory`, `retro`, `optimize`, `eval`, `bench` | Remembers what worked, drops lessons when the code changes, ranks what stops runs by what it will cost next, tries a cheaper model on every second run, and measures itself on hidden tests ([ADR-0009](docs/adr/0009-closed-loop-learning.md), [ADR-0100](docs/adr/0100-commands-judge-by-past-runs.md)) |
+| **Learning** | `memory`, `retro`, `optimize`, `eval`, `bench` | Remembers what worked, drops lessons when the code changes, ranks what stops runs by what it will cost next, tries a cheaper model on every second run, and measures itself on hidden tests ([ADR-0009](docs/adr/0009-closed-loop-learning.md), [ADR-0103](docs/adr/0103-commands-judge-by-past-runs.md)) |
 | **Routing and cost** | `route`, `model-route`, `predict`, `cost` | Picks a model and effort by difficulty, gives the odds that a run ships from what earlier runs did, can keep the reviewer on a different model family from the builder, and reports cost per merged PR ([ADR-0014](docs/adr/0014-adaptive-compute-router.md), [ADR-0026](docs/adr/0026-multi-model-mcp-sigstore-microvm.md)) |
 | **Observability and interop** | `dashboard`, `status`, `vitals`, `db`, `dora`, `mcp-server`, `a2a` | Live dashboard with DORA metrics and human controls, an MCP server (8 MCP tools), and an A2A v1.0 agent ([ADR-0024](docs/adr/0024-a2a-v1-protocol-and-model-roi.md)) |
 
@@ -202,7 +202,7 @@ bun run pack:verify      # clean-room package install, dashboard and Z3 proofs
 ## Documentation
 
 - **Website and guides:** [sethdford.github.io/shipwright](https://sethdford.github.io/shipwright/) · [`llms.txt`](https://sethdford.github.io/shipwright/llms.txt)
-- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0100)
+- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0103)
 - **CLI and environment switches:** [`docs/reference/cli.md`](docs/reference/cli.md) · [`docs/reference/switches.md`](docs/reference/switches.md)
 - **Operations and security:** [`docs/safety-runbook.md`](docs/safety-runbook.md) · [`docs/dashboard-exposure.md`](docs/dashboard-exposure.md) · [`SECURITY.md`](SECURITY.md)
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md)

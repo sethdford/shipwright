@@ -135,7 +135,7 @@ export interface PipelineState {
   readonly complexity: number;
   readonly routeDecisionId: string;
   readonly teamTopology: string;
-  /** The model trial that this run is part of, and its side (ADR-0100). */
+  /** The model trial that this run is part of, and its side (ADR-0103). */
   readonly trial?: {
     readonly id: string;
     readonly arm: TrialArm;

@@ -3,7 +3,7 @@
 #
 # The pipeline writes the event itself (.claude/pipeline-artifacts/run-outcome.json). A run that was
 # cancelled or timed out could not: it gets a `pipeline.stopped` event from what its state file says, so
-# that `predict` and `vitals` learn from it too (ADR-0100). A run that waits for a person gets none.
+# that `predict` and `vitals` learn from it too (ADR-0103). A run that waits for a person gets none.
 #
 # ISSUE_SIZE is what the triage said about the issue: fast, standard or full.
 #

@@ -31,7 +31,7 @@ export interface PastRun {
   readonly topology?: string;
   readonly failedStage?: string;
   readonly reason?: string;
-  /** The trial that the run was part of, and its side (ADR-0100). */
+  /** The trial that the run was part of, and its side (ADR-0103). */
   readonly trial?: { readonly id: string; readonly arm: string };
 }
 

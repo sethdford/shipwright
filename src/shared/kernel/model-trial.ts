@@ -1,5 +1,5 @@
 /**
- * A trial of one other model for one stage (ADR-0100). A person starts it by committing
+ * A trial of one other model for one stage (ADR-0103). A person starts it by committing
  * `.shipwright/trial.json`; `optimize propose` writes that file. Every second run then uses the other
  * model, so that the two sides differ in nothing else. Pure (F1).
  */

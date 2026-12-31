@@ -113,7 +113,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0097](0097-tests-do-not-count-toward-the-size-of-a-change.md) | Lines added to tests and generated docs do not count toward the 150 lines and 6 files that may merge without a person; lines removed from tests do | accepted | Delivery |
 | [0098](0098-a-thin-build-with-every-check-outside-it.md) | One agent session can do the whole build, every check stands outside it, and the benchmark adds one stage at a time | accepted | Delivery |
 | [0099](0099-transcripts-stay-private-and-a-verifier-earns-its-word.md) | Transcripts are off by default and private, only numbers are published, and a verifier must win on hidden repositories before it may decide | accepted | Quality |
-| [0100](0100-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial | accepted | Learning |
+| [0103](0103-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial | accepted | Learning |
 
 ## How the records fit together
 
@@ -203,7 +203,7 @@ on (0096).
 benchmark (0093) can add one stage at a time to it, to show which ones earn their cost.
 What its agents did is kept privately and published as numbers, and a verifier that learns from graded changes has to
 win on repositories it never saw before it may decide anything (0099). Commands that give odds or advice count what
-earlier runs did, and a cheaper model needs a trial (0100).
+earlier runs did, and a cheaper model needs a trial (0103).
 
 **Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
 (0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).

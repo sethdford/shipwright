@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createTestEnv, type TestEnv } from "../../src/testing/test-env";
 
-/** ADR-0100: what a run on GitHub leaves behind is all that later runs can be judged by. */
+/** ADR-0103: what a run on GitHub leaves behind is all that later runs can be judged by. */
 const SCRIPT = resolve("scripts/ci/run-outcome.sh");
 const OUTCOME = ".claude/pipeline-artifacts/run-outcome.json";
 const STATE = ".claude/pipeline-state.md";
