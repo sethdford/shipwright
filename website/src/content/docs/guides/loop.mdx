@@ -94,6 +94,8 @@ Several agents save time, not money: each one reads the code for itself. `--max-
 
 A `LOOP_COMPLETE` from the agent is only a claim. The loop ends as complete when the tests pass, something in the repository has changed since the loop started, and the work is committed.
 
+The agent itself runs only the tests of what it changed and quick checks such as types and lint. The loop runs the test command after each iteration, so a whole suite or a full CI check does not belong in the agent's list.
+
 - **Nothing changed:** the claim is refused and the agent is told to make the change. If the goal was already met, the agent ends the loop with `ALREADY_DONE: <evidence>`.
 - **The commit failed:** the loop ends as failed with exit code 1, and the work stays in the working tree.
 - **The lease was lost:** the loop renews its lease on the run every minute, however long an iteration takes. If the lease is lost anyway, for example after the machine slept, the loop ends as failed instead of complete.
