@@ -28,7 +28,7 @@ const hasNewerSource = (ws: Host, folder: string, built: string): Promise<boolea
     () => false,
   );
 
-const isLinuxHost = (ws: Host): Promise<boolean> =>
+export const isLinuxHost = (ws: Host): Promise<boolean> =>
   ws.run(["uname", "-s"], { timeoutMs: 5_000 }).then(
     ({ exitCode, stdout }) => exitCode === 0 && stdout.trim() === "Linux",
     () => false,

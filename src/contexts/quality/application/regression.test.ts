@@ -65,14 +65,28 @@ describe("regression", () => {
   test("fewer functions and failing tests are regressions", async () => {
     const { ask, state } = repo(measured({ test_count: 10, pass_count: 10, pass_rate: 100 }));
     await ask("baseline");
-    state.now = measured({ test_count: 10, pass_count: 8, pass_rate: 80, function_count: 8 });
+    state.now = measured({ test_count: 10, pass_count: 8, pass_rate: 80, function_count: 5 });
     const check = await ask("check");
     expect(check.code).toBe(1);
     expect(check.text).toContain("2 regression(s)");
-    expect((await ask("report", "--md")).text).toContain("| Functions | 9 | 8 | -1 |");
+    expect((await ask("report", "--md")).text).toContain("| Functions | 9 | 5 | -4 |");
     expect((await ask("report")).text).toContain("Source files:  3");
     expect(JSON.parse((await ask("report", "--json")).text).current.pass_rate).toBe(80);
     expect((await ask("history")).text).toContain("Tests:  10");
+  });
+
+  test("check --json prints only the verdict, and null when nothing was compared", async () => {
+    const { ask, state } = repo(measured());
+    const verdict = async () => {
+      const { text } = await ask("check", "--json");
+      return JSON.parse(text.slice(text.indexOf("{"))).has_regression;
+    };
+    expect(await verdict()).toBeNull();
+    await ask("baseline");
+    expect(await verdict()).toBe(false);
+    state.now = measured({ syntax_errors: 1 });
+    expect(await verdict()).toBe(true);
+    expect((await ask("check", "--json")).code).toBe(1);
   });
 
   test("a baseline of nothing is not a pass", async () => {

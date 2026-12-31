@@ -7,7 +7,7 @@ Static security scanners drown autonomous pipelines in false positives, while un
 
 ## Exploit-Gated Security (Zero False Positives)
 
-1. **Attack-Surface Triage:** Scans the PR diff for high-risk sinks (process execution, SQL/shell construction, auth/session logic, SSRF/path traversal, unsafe deserialization).
+1. **Attack-Surface Triage:** Matches the PR diff against six text patterns: shell commands, SQL, file paths and URLs built from input, prompt injection, and permission bypasses. The first four read only JavaScript and TypeScript.
 2. **Sandboxed PoC Execution:** Runs candidate exploit proofs via direct tokenized `argv` arrays inside an **F9-scrubbed environment** (no `GH_TOKEN`/`GITHUB_TOKEN`, no shell interpolation).
 3. **Verdict Gate:** Only **confirmed reproducible exploits** block merge — and once patched, re-running the PoC proves neutralization before the gate turns green.
 
@@ -15,6 +15,10 @@ Static security scanners drown autonomous pipelines in false positives, while un
 # Scan diff attack surface and verify a PoC exploit command
 shipwright redteam scan --base main --poc "bun test security/poc.test.ts" --json
 ```
+
+### What a scan cannot tell you
+
+A scan that finds nothing answers `no_match`, not "pass". The patterns do not follow data through the code and know no leaked keys, so `no_match` does not show that a change is safe. The answer lists what was not checked, such as changed Python files. Use a dedicated scanner for those.
 
 ## MCP & Skill Supply-Chain Pinning
 

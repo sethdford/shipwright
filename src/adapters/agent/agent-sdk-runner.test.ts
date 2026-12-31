@@ -243,6 +243,15 @@ describe("runTask", () => {
     expect((options.sandbox as { failIfUnavailable: boolean }).failIfUnavailable).toBe(true);
   });
 
+  test("starts an agent that may use every Bash command, as a tournament does", async () => {
+    const { fn, captured } = fakeQuery([result({ subtype: "success", result: "ok" })]);
+    const env = { PATH: "/bin", HOME: "/h", GOPATH: "/opt/go" };
+    const task = { ...spec, allowedTools: ["Read", "Edit", "Bash"] };
+    expect((await new AgentSdkRunner(env, fn).runTask(task)).ok).toBe(true);
+    const { sandbox } = (captured[0] as Captured).options;
+    expect(sandbox).toMatchObject({ autoAllowBashIfSandboxed: true, failIfUnavailable: true });
+  });
+
   test("project memory (CLAUDE.md, AGENTS.md, .claude/rules) goes in as systemPrompt.append", async () => {
     const env = createTestEnv();
     try {

@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "../shared/kernel/result";
+import { wantsHelp } from "./asks-for-help";
 import type { CliIO, Command, CommandContext } from "./command";
 
 const FLAG = /^--[a-z][a-z0-9-]*$/i;
@@ -111,7 +112,8 @@ export async function checkArgs(
   args: readonly string[],
   ctx: CommandContext,
 ): Promise<Result<readonly string[], string>> {
-  if (command.refusesOwnArgs || args.includes("--help") || args.includes("-h")) return ok(args);
+  if (wantsHelp(args)) return ok(["--help"]);
+  if (command.refusesOwnArgs) return ok(args);
   const [first = "-"] = args;
   const refused = refuseSubcommand(command, first);
   if (refused) return err(refused);

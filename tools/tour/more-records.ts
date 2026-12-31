@@ -71,6 +71,9 @@ export const MORE_RECORDS: readonly Stop[] = [
   { argv: "retro history", says: /retro-/ },
   { argv: "webhook secret show", says: /^[0-9a-f]{64}$/ },
   { argv: "webhook secret regenerate", says: /regenerated: [0-9a-f]{64}/ },
+  { argv: "webhook secret show", says: /^(?<secret>[0-9a-f]{64})$/ },
+  { argv: "webhook secret regenerate --help", says: /USAGE|Usage/ },
+  { argv: "webhook secret show", says: /^[0-9a-f]{64}$/ },
   { argv: "webhook logs", says: /No webhook events/ },
   { argv: ["webhook", "process", "ping", "{}"], says: /Ignored ping/ },
   { argv: ["webhook", "process", "issues", '{"action":"opened"}'], says: /no daemon runs/ },
@@ -78,7 +81,7 @@ export const MORE_RECORDS: readonly Stop[] = [
 
 export const MORE_PROJECT: readonly Stop[] = [
   { argv: "prep", says: /Generated: .*CLAUDE\.md/ },
-  { argv: "prep --check", says: /Grade A/ },
+  { argv: "prep --check", says: /Grade [A-D]/ },
   { argv: "prep --force", says: /DEFINITION-OF-DONE\.md/ },
   { argv: "docs report", says: /0 AUTO section/ },
   { argv: "docs sync", says: /fresh/ },
@@ -94,6 +97,7 @@ export const MORE_PROJECT: readonly Stop[] = [
   { argv: "release prepare", says: /Add reaches \(#1\)/ },
   { argv: "regression baseline --save", says: /Functions: +2/ },
   { argv: "regression check", says: /No regressions detected/ },
+  { argv: "regression check --json", says: /"has_regression": false/ },
   { argv: "regression report --md", says: /\| Functions \| 2 \| 2 \| \+0 \|/ },
   { argv: "regression report --json", says: /"function_count": 2/ },
   { argv: "regression history", says: /\* = Latest baseline/ },

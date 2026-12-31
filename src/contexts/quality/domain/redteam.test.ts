@@ -4,6 +4,7 @@ import {
   parseRedteamArgs,
   renderRedteamHelp,
   scanDiffAttackSurface,
+  scanLimits,
 } from "./redteam";
 
 const D = "$";
@@ -48,7 +49,17 @@ describe("exploit-gated redteam domain", () => {
         stderr: "",
       }).verdict,
     ).toBe("blocked_exploit_confirmed");
-    expect(evaluateExploitGate([], null).verdict).toBe("pass");
+    expect(evaluateExploitGate([], null).verdict).toBe("no_match");
+  });
+
+  test("names the changed code that its patterns cannot read, and never calls a change safe", () => {
+    const sqli = '+++ b/app.py\n@@ -1 +1 @@\n+db.execute("SELECT * FROM u WHERE id = " + uid)\n';
+    const limits = scanLimits(`${sqli}+++ b/notes.md\n+++ b/web.ts\n`);
+    expect(limits.join(" ")).toContain("injection was not looked for in: app.py.");
+    const report = evaluateExploitGate(scanDiffAttackSurface(sqli), null, limits);
+    expect(report).toMatchObject({ verdict: "no_match", limits });
+    expect(report.summary).toContain("does not show that the change is safe");
+    expect(scanLimits("+++ b/web.ts\n")).toHaveLength(1);
   });
 
   test("parses redteam CLI arguments", () => {

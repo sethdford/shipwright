@@ -11,7 +11,7 @@ import {
   parseDemoArgs,
   renderDemoReport,
 } from "../domain/demo";
-import { timedStage } from "./demo-stage";
+import { stageNeeding, timedStage } from "./demo-stage";
 import { stageV8SelectiveVerifier, stageV8SocraticAndSeal } from "./demo-v8-stages";
 import { stageV9AlphaEvolve, stageV9ExpGraph } from "./demo-v9-stages";
 import {
@@ -114,18 +114,18 @@ export async function runDemo(
     return 0;
   }
   const stages = [
-    await stageZ3Prove(ws),
-    await stagePatchGuardCve(ws),
+    await stageNeeding(ws, ["z3"], () => stageZ3Prove(ws)),
+    await stageNeeding(ws, ["z3"], () => stagePatchGuardCve(ws)),
     await stageInterop(ws),
     await stageV8SelectiveVerifier(),
     await stageV8SocraticAndSeal(ws),
     await stageV9ExpGraph(),
     await stageV9AlphaEvolve(),
-    await stageV14CicKernel(ws, resolveCliArgv),
-    await stageV14LeanKernel(ws, resolveCliArgv),
-    await stageV14BitVecLrat(ws, resolveCliArgv),
-    await stageV14ElfBinary(ws, resolveCliArgv),
-    await stageV14NativeTcb(ws, resolveCliArgv),
+    await stageNeeding(ws, ["cargo"], () => stageV14CicKernel(ws, resolveCliArgv)),
+    await stageNeeding(ws, ["lean"], () => stageV14LeanKernel(ws, resolveCliArgv)),
+    await stageNeeding(ws, ["z3"], () => stageV14BitVecLrat(ws, resolveCliArgv)),
+    await stageNeeding(ws, ["cargo", "linux"], () => stageV14ElfBinary(ws, resolveCliArgv)),
+    await stageNeeding(ws, ["cargo", "z3", "linux"], () => stageV14NativeTcb(ws, resolveCliArgv)),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);
