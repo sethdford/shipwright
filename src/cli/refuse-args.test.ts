@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { Command, CommandContext } from "./command";
+import { envCommand } from "./commands/env";
+import { routeCommand } from "./commands/route";
+import { tournamentCommand } from "./commands/tournament";
 import { checkArgs } from "./refuse-args";
 
 const command = (over: Partial<Command> = {}): Command => ({
@@ -58,6 +61,14 @@ describe("checkArgs", () => {
     expect(await refuse(["--rate=x"], over)).toBe('--rate needs a number, not "x"');
     expect(await refuse(["--lines", "3", "--rate", "0.5"], over)).toBeNull();
     expect(await refuse(["--samples", "1,2"], over)).toBeNull();
+  });
+
+  test.each([
+    [routeCommand, ["decide", "--model", "opus", "--escalate-from", "sonnet"]],
+    [tournamentCommand, ["--model", "opus", "--judge-model", "sonnet"]],
+    [envCommand, ["init", "--model", "opus"]],
+  ])("takes a model name where the real help says M (%#)", async (real, args) => {
+    expect(await checkArgs(real, args, ctx)).toEqual({ ok: true, value: args });
   });
 
   test("knows a value that is documented as a range or a sample number", async () => {
