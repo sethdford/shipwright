@@ -1,16 +1,16 @@
 # Merge record
 
-Of 57 issues Shipwright tried in this repository since 2026-11-26, 16 merged with no help.
-Made from public GitHub data on 2026-12-31 17:24 UTC. 1 issue(s) running now are not counted yet.
+Of 59 issues Shipwright tried in this repository since 2026-11-26, 17 merged with no help.
+Made from public GitHub data on 2026-12-31 18:27 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 57 | 16 | 28% (18 to 41%) | 27 | 0 | 14 |
-| Last 30 days | 49 | 15 | 31% (20 to 45%) | 26 | 0 | 8 |
-| Last 7 days | 34 | 13 | 38% (24 to 55%) | 18 | 0 | 3 |
+| All | 59 | 17 | 29% (19 to 41%) | 27 | 1 | 14 |
+| Last 30 days | 51 | 16 | 31% (20 to 45%) | 26 | 1 | 8 |
+| Last 7 days | 36 | 14 | 39% (25 to 55%) | 18 | 1 | 3 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 22 | 12 | 55% (35 to 73%) | 10 | 0 | 0 |
+| Fresh set, picked from December 26, 2026 | 24 | 13 | 54% (35 to 72%) | 10 | 1 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -20,11 +20,11 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The mutation score was too low for the merge rule | 4 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
 | The change is over the size limit | 3 |
+| The merge rule had no mutation score to go by | 3 |
 | The PR changed after its review (a fix round) | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | an agent resolved a conflict with main in this change | 2 |
 | The change touches a high-risk file | 2 |
-| The merge rule had no mutation score to go by | 2 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  cost check-budget ""  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2 | 1 |
 | the review questions a locked acceptance test: &#91;Gap&#93;  fix "x" --repos /repos/api --effort low  should pass  effort: "low"  to  runRepoPipeline , but no test c | 1 |
@@ -39,7 +39,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9454](https://github.com/sethdford/shipwright/issues/9454) route decide: --attempts above 5 is silently 5 (fresh set) | 2026-12-31 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/53007376333) | 1 |  |
+| [#9455](https://github.com/sethdford/shipwright/issues/9455) route decide: --template takes the name of no template (fresh set) | 2026-12-31 | Opened a PR; not merged | The merge rule had no mutation score to go by | [#9495](https://github.com/sethdford/shipwright/pull/9495) | [1](https://github.com/sethdford/shipwright/actions/runs/53011638716) | 27 | $9.12 |
+| [#9454](https://github.com/sethdford/shipwright/issues/9454) route decide: --attempts above 5 is silently 5 (fresh set) | 2026-12-31 | Merged with no help |  | [#9492](https://github.com/sethdford/shipwright/pull/9492) | [1](https://github.com/sethdford/shipwright/actions/runs/53007376333) | 9 | $1.91 |
 | [#9453](https://github.com/sethdford/shipwright/issues/9453) worktree create: a name with ../ makes the worktree outside .worktrees (fresh set) | 2026-12-31 | Merged with no help |  | [#9490](https://github.com/sethdford/shipwright/pull/9490) | [1](https://github.com/sethdford/shipwright/actions/runs/53002917127) | 14 | $2.78 |
 | [#9452](https://github.com/sethdford/shipwright/issues/9452) route, tournament and env: --model refuses every model (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9488](https://github.com/sethdford/shipwright/pull/9488) | [1](https://github.com/sethdford/shipwright/actions/runs/52999107560) | 10 | $2.42 |
 | [#9417](https://github.com/sethdford/shipwright/issues/9417) loop: a --definition-of-done file that does not exist is not mentioned (fresh set) | 2026-12-31 | Merged with no help |  | [#9485](https://github.com/sethdford/shipwright/pull/9485) | [1](https://github.com/sethdford/shipwright/actions/runs/52993965270) | 14 | $3.30 |
