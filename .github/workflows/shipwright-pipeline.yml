@@ -69,17 +69,30 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   # A closed issue is done or dropped: never spend an agent run on it (#9060 runs 3-6 did). The run
   # ends green with a notice, so auto-retry does not re-dispatch it; an unreadable state fails closed.
-  open-check:
+  # Then `approved` stays empty, and no later job starts. This was a job of its own: waiting for one
+  # more machine took 15 to 25 seconds of every run.
+  triage:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     outputs:
-      open: ${{ steps.state.outputs.open }}
       split_asked: ${{ steps.allowed.outputs.asked }}
+      approved: ${{ steps.skip.outputs.approved || steps.triage.outputs.approved }}
+      reason: ${{ steps.skip.outputs.reason || steps.triage.outputs.reason }}
+      complexity: ${{ steps.skip.outputs.complexity || steps.triage.outputs.complexity }}
+      template: ${{ steps.skip.outputs.template || steps.strategy.outputs.template }}
+      max_iterations: ${{ steps.skip.outputs.max_iterations || steps.strategy.outputs.max_iterations }}
+      estimated_minutes: ${{ steps.skip.outputs.estimated_minutes || steps.strategy.outputs.estimated_minutes }}
+      risk_level: ${{ steps.risk.outputs.risk_level }}
+      risk_score: ${{ steps.risk.outputs.risk_score }}
+
     env:
       ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The first steps ask GitHub before there is a checkout to take the repository from.
       GH_REPO: ${{ github.repository }}
+
     steps:
       - name: Refuse closed issues
         id: state
@@ -112,30 +125,11 @@ jobs:
           fi
           echo "asked=$ASKED" >> "$GITHUB_OUTPUT"
 
-  triage:
-    needs: open-check
-    if: github.event_name == 'workflow_dispatch' && needs.open-check.outputs.open == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      approved: ${{ steps.skip.outputs.approved || steps.triage.outputs.approved }}
-      reason: ${{ steps.skip.outputs.reason || steps.triage.outputs.reason }}
-      complexity: ${{ steps.skip.outputs.complexity || steps.triage.outputs.complexity }}
-      template: ${{ steps.skip.outputs.template || steps.strategy.outputs.template }}
-      max_iterations: ${{ steps.skip.outputs.max_iterations || steps.strategy.outputs.max_iterations }}
-      estimated_minutes: ${{ steps.skip.outputs.estimated_minutes || steps.strategy.outputs.estimated_minutes }}
-      risk_level: ${{ steps.risk.outputs.risk_level }}
-      risk_score: ${{ steps.risk.outputs.risk_score }}
-
-    env:
-      ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.state.outputs.open == 'true'
 
       - name: Rate limit jitter
+        if: steps.state.outputs.open == 'true'
         run: |
           # Stagger API calls when multiple issues are labeled simultaneously
           # to avoid GitHub GraphQL rate limit stampede. Up to 5 s: the dispatcher starts one issue at a
@@ -145,7 +139,7 @@ jobs:
           sleep "$JITTER"
 
       - name: Skip triage (maintainer override)
-        if: github.event.inputs.skip_triage == 'true' || github.event.inputs.approve_run != '' || github.event.inputs.resume_run != ''
+        if: steps.state.outputs.open == 'true' && (github.event.inputs.skip_triage == 'true' || github.event.inputs.approve_run != '' || github.event.inputs.resume_run != '')
         id: skip
         run: |
           echo "approved=true" >> "$GITHUB_OUTPUT"
@@ -156,7 +150,7 @@ jobs:
           echo "estimated_minutes=90" >> "$GITHUB_OUTPUT"
 
       - name: Fetch issue details
-        if: steps.skip.conclusion == 'skipped'
+        if: steps.state.outputs.open == 'true' && steps.skip.conclusion == 'skipped'
         id: issue
         run: |
           ISSUE_JSON=$(gh issue view "$ISSUE_NUMBER" --json title,body,labels,author)
@@ -173,17 +167,19 @@ jobs:
           echo "$BODY" > /tmp/issue-body.txt
 
       - name: Snapshot the agent permission policy (#8614)
+        if: steps.state.outputs.open == 'true'
         # From the default branch, not the checkout: a PR cannot widen the policy its own agent runs under.
         # The copy is read-only and outside the agent's working tree; agent-exec refuses a policy in the tree in CI.
         run: scripts/ci/snapshot-agent-policy.sh
 
       - name: Install agent sandbox (bubblewrap, socat; AppArmor on Ubuntu 24.04) (#8614)
+        if: steps.state.outputs.open == 'true'
         # Agents refuse to start without the sandbox (sandbox.failIfUnavailable). This step fails the job
         # with the fix if the runner cannot sandbox, instead of agents failing later as "auth" errors.
         run: scripts/ci/agent-sandbox-setup.sh
 
       - name: Vet issue alignment and determine strategy
-        if: steps.skip.conclusion == 'skipped'
+        if: steps.state.outputs.open == 'true' && steps.skip.conclusion == 'skipped'
         id: triage
         # Untrusted issue text is passed via env, never interpolated into the script:
         # ${{ }} is expanded before bash parses, so backticks/$() in a title would execute.
@@ -471,8 +467,8 @@ jobs:
   # The pieces go through this workflow one after the other (shipwright-dispatch.yml starts the next
   # one), so this run ends here. An issue that fits one pull request goes on to the pipeline job.
   split:
-    needs: [open-check, triage]
-    if: needs.triage.outputs.approved == 'true' && needs.open-check.outputs.split_asked == 'true' && github.event.inputs.approve_run == '' && github.event.inputs.resume_run == ''
+    needs: triage
+    if: needs.triage.outputs.approved == 'true' && needs.triage.outputs.split_asked == 'true' && github.event.inputs.approve_run == '' && github.event.inputs.resume_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -1291,7 +1287,7 @@ jobs:
   # A run that a person started has its event and needs no second one. Whether there is a retry is
   # decided there, behind the gates (ADR-0062).
   ask-for-retry:
-    needs: [open-check, triage, split, pipeline]
+    needs: [triage, split, pipeline]
     if: always() && github.triggering_actor == 'github-actions[bot]' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
