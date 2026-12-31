@@ -2,9 +2,9 @@
 
 import { readFlags } from "../../../shared/kernel/flags";
 import { isTestPath } from "../../../shared/kernel/test-path";
+import { type MutationOperator, mutateLine } from "./mutation-line";
 
-export type MutationOperator =
-  "equality" | "relational" | "logical" | "boolean" | "arithmetic" | "condition" | "string";
+export type { MutationOperator } from "./mutation-line";
 
 export interface MutantSpec {
   readonly id: string;
@@ -108,75 +108,7 @@ export function parseChangedLinesByFile(
   return result;
 }
 
-interface MutationRule {
-  readonly operator: MutationOperator;
-  readonly pattern: RegExp;
-  readonly replace: string;
-  readonly label: string;
-  /** Matched against the whole line, not the code with its strings blanked. Anchored to the start. */
-  readonly raw?: true;
-}
-
-const MUTATION_RULES: readonly MutationRule[] = [
-  { operator: "equality", pattern: /===/, replace: "!==", label: "flip === to !==" },
-  { operator: "equality", pattern: /!==/, replace: "===", label: "flip !== to ===" },
-  { operator: "relational", pattern: />=/, replace: ">", label: "tighten >= to >" },
-  { operator: "relational", pattern: /<=/, replace: "<", label: "tighten <= to <" },
-  { operator: "relational", pattern: / > /, replace: " >= ", label: "loosen > to >=" },
-  { operator: "relational", pattern: / < /, replace: " <= ", label: "loosen < to <=" },
-  { operator: "logical", pattern: /&&/, replace: "||", label: "flip && to ||" },
-  { operator: "logical", pattern: /\|\|/, replace: "&&", label: "flip || to &&" },
-  { operator: "boolean", pattern: /\btrue\b/, replace: "false", label: "flip true to false" },
-  { operator: "boolean", pattern: /\bfalse\b/, replace: "true", label: "flip false to true" },
-  { operator: "arithmetic", pattern: / \+ /, replace: " - ", label: "flip + to -" },
-  { operator: "arithmetic", pattern: / - /, replace: " + ", label: "flip - to +" },
-  // A change of plain checks and returned texts had nothing above to mutate, so it had no score and
-  // always waited for a person (#9230). Both rules are anchored at the line start: never in a string.
-  {
-    operator: "condition",
-    pattern: /^(\s*(?:\}\s*else\s+)?(?:if|while)\s*\()/,
-    replace: "$1!",
-    label: "negate the condition",
-    raw: true,
-  },
-  {
-    operator: "string",
-    pattern: /^(\s*return\s+)(["'`])(?:\\.|(?!\2).)+\2/,
-    replace: '$1""',
-    label: "return an empty text",
-    raw: true,
-  },
-];
-
-const SKIP_LINE_RE =
-  /^\s*(?:$|\/\/|\/\*|\*|#|import\b|export\s+type\b|interface\b|type\s+\w+\s*=|console\.)/;
-
-function isSafeMutationLine(line: string): boolean {
-  if (SKIP_LINE_RE.test(line)) return false;
-  if (/^\s*readonly\s+\w+\??:/.test(line)) return false;
-  return true;
-}
-
 /** Generates targeted single-line mutants for changed (or all) lines of a file. */
-/** The first rule that changes the code of a line, with the changed line. */
-function mutateLine(line: string): Omit<MutantSpec, "id" | "file" | "line"> | null {
-  if (!isSafeMutationLine(line)) return null;
-  // Comments and quoted strings do not count: only an operator in the code makes a mutant.
-  const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
-  for (const rule of MUTATION_RULES) {
-    const target = rule.raw ? line : codeOnly;
-    const mutatedLine = rule.pattern.test(target) ? line.replace(rule.pattern, rule.replace) : line;
-    if (mutatedLine === line) continue;
-    return {
-      operator: rule.operator,
-      originalLine: line,
-      mutatedLine,
-      description: rule.label,
-    };
-  }
-  return null;
-}
-
 export function generateMutantsForFile(
   file: string,
   content: string,
