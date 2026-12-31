@@ -26,18 +26,24 @@ import { showFleetMetrics } from "./fleet-metrics-report";
 const emit = (port: FleetPort, type: string, fields: Readonly<Record<string, string | number>>) =>
   port.emitEventLine(type, fields, eventLine(port.nowIso(), type, fields));
 
+/** The text of the config, or null after saying that there is no such file. */
+function readConfig(port: FleetPort, io: FleetIO, file: string): string | null {
+  const raw = port.readTextFile(file);
+  if (raw === null) {
+    io.err(`✗ Fleet config not found: ${file}`);
+    io.out("▸ Run shipwright fleet init to generate one");
+  }
+  return raw;
+}
+
 function loadValidConfig(
   port: FleetPort,
   io: FleetIO,
   configPath: string | null,
 ): FleetConfig | null {
   const file = configPath?.trim() || ".claude/fleet-config.json";
-  const raw = port.readTextFile(file);
-  if (raw === null) {
-    io.err(`✗ Fleet config not found: ${file}`);
-    io.out("▸ Run shipwright fleet init to generate one");
-    return null;
-  }
+  const raw = readConfig(port, io, file);
+  if (raw === null) return null;
   io.err(`▸ Loading fleet config: ${file}`);
   const parsed = parseFleetConfig(raw);
   if (!parsed.ok) {
@@ -198,9 +204,17 @@ function printFleetStatusMeta(port: FleetPort, io: FleetIO, pool: WorkerPool | u
   }
 }
 
-async function cmdFleetStatus(port: FleetPort, io: FleetIO, version: string): Promise<number> {
+async function cmdFleetStatus(
+  port: FleetPort,
+  io: FleetIO,
+  configPath: string | null,
+  version: string,
+): Promise<number> {
   io.out(`\n━━━ shipwright fleet v${version} — dashboard ━━━`);
   io.out(`  ${port.nowIso()}\n`);
+  // Only a config that was named: status works without one.
+  const named = configPath?.trim();
+  if (named && readConfig(port, io, named) === null) return 1;
   const raw = port.readTextFile(port.fleetStatePath());
   if (raw === null) {
     io.out("⚠ No fleet running");
@@ -266,7 +280,7 @@ export async function runFleet(
   }
   if (parsed.kind === "start") return cmdFleetStart(port, io, parsed.configPath, version);
   if (parsed.kind === "stop") return cmdFleetStop(port, io, version);
-  if (parsed.kind === "status") return cmdFleetStatus(port, io, version);
+  if (parsed.kind === "status") return cmdFleetStatus(port, io, parsed.configPath, version);
   if (parsed.kind === "metrics") return showFleetMetrics(port, io, parsed.periodDays, parsed.json);
   return cmdFleetInit(port, io);
 }
