@@ -1,23 +1,17 @@
 ---
 title: What v19 and v20 Added
-description: Twenty experimental checking engines in v19, and the reliability and security fixes in v20, with what runs in the pipeline and what is only a demo so far.
+description: The reliability and security fixes in v20, and the engines of v19 that judge a change in a run.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
 
 <Aside type="note" title="This page is about an earlier release">
-`shipwright moonshots` was removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
+`shipwright moonshots`, the command behind the twenty engines of v19, was removed after v20. See [Removed Commands](/shipwright/guides/removed-commands/) for what to use instead.
 
 The checks [in a run](#in-a-run) stay.
 </Aside>
 
-v20 makes the pipeline and the daemon more reliable. v19 adds twenty experimental engines behind one command, `shipwright moonshots`.
-
-<Aside type="caution" title="Before you rely on the v19 engines">
-- Runs use five of them. The other fifteen are only a demo or a command that you run yourself.
-- `moonshots demo` checks built-in sample data. A pass says that the engine works on its sample, not that your project is safe.
-- `moonshots verify` runs three of the twenty on a file of yours. Five others judge your own changes [in a run](#in-a-run).
-</Aside>
+v20 makes the pipeline and the daemon more reliable. v19 added twenty experimental engines. Runs use five of them, and the other fifteen went with their command.
 
 ## v20: more reliable runs
 
@@ -30,16 +24,13 @@ These fixes apply to every run. There is nothing to turn on.
 | **Cancelling** | Stopping a run also stops its agent, whichever agent runner you use. |
 | **Protected paths** | A path such as `../` or an absolute path can't get around the guard on protected files. |
 | **MCP** | `shipwright_redteam_scan` checks the diff that you send. |
-| **Dashboard** | Failed requests show an error, and a card shows the v19 checks that you ran. |
+| **Dashboard** | Failed requests show an error. |
 
 v20.0.1 is the first release of this line. v20.0.0 was tagged but never published. The [changelog](https://github.com/sethdford/shipwright/blob/main/CHANGELOG.md) has every change.
 
-## v19: twenty engines to try
+## v19: twenty engines, five in use
 
-```bash
-shipwright moonshots demo            # all twenty, on sample data
-shipwright moonshots demo --wave 2   # one group
-```
+These are the engines that v19 tried. The ones that runs use are [below](#in-a-run).
 
 | Group | Engines |
 | --- | --- |
@@ -47,8 +38,6 @@ shipwright moonshots demo --wave 2   # one group
 | **2. Formal engineering** | Release trains across repositories, comparison with shadow traffic, a search for inputs that break code, planned rollbacks in production, and a model checker for locks |
 | **3. Self-improving factories** | Questions that settle an unclear spec, a model router with a limit on escaped defects, a map of what a change can affect, delegated permissions between organizations, and large migrations cut into small pull requests |
 | **4. Industry checks** | Smart contracts and hardware code, financial ledgers, AI applications, air-gapped installs, and a public trust feed |
-
-The demo of the attestation and witness engines uses test signatures, not ones from real hardware or real witnesses.
 
 ### In a run
 
@@ -85,22 +74,3 @@ The next release checks each change with these, in the `compound_quality` stage.
 | `locks` | An order of steps in which workers block each other or enter one section together | `max_states` (default 20000) |
 
 The fields of the `ai_app` and `shadow` records are in the [ADR](https://github.com/sethdford/shipwright/blob/main/docs/adr/0088-engines-judge-records-that-a-project-makes.md#the-records). A missing, empty or wrong record stops the change too. The limits come only from the template, and a run with a missing limit does not start.
-
-### Check a file of your own
-
-```bash
-shipwright moonshots verify --file src/billing.ts
-shipwright moonshots verify --file src/billing.ts --issue-text "Refunds must not exceed the charge" --json
-```
-
-This maps what the file imports, exports and writes to, and scores the risk of changing it. With `--issue-text` it also locks the text as a spec. It reads that one file, so it does not see who else depends on it.
-
-The last value, `trust`, only says that the summary it has just written is intact. The delivery figures in that summary are placeholders, so don't quote them.
-
-## Scorecard
-
-With the dashboard running, this returns the v19 engines and how often you ran them:
-
-```bash
-curl -s http://127.0.0.1:8767/api/frontier/v19
-```

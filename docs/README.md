@@ -94,8 +94,8 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 
 | Doc                                                  | Purpose                                     |
 | ---------------------------------------------------- | ------------------------------------------- |
-| [AGI-PLATFORM-PLAN.md](AGI-PLATFORM-PLAN.md)         | Phased refactor for autonomous product dev  |
-| [AGI-WHATS-NEXT.md](AGI-WHATS-NEXT.md)               | Gaps, not-yet-implemented, E2E audit status |
+| [AGI-PLATFORM-PLAN.md](AGI-PLATFORM-PLAN.md)         | History (February 2026): the refactor plan  |
+| [AGI-WHATS-NEXT.md](AGI-WHATS-NEXT.md)               | History (February 2026): gaps at that time  |
 | [PLATFORM-TODO-BACKLOG.md](PLATFORM-TODO-BACKLOG.md) | TODO/FIXME/HACK triage backlog              |
 | [config-policy.md](config-policy.md)                 | Policy config schema and usage              |
 

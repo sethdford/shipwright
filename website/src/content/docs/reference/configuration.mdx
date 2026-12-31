@@ -3,8 +3,6 @@ title: Configuration
 description: Configure tmux theme, Claude Code settings, hooks, environment variables and pipeline switches.
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## tmux Theme
@@ -209,7 +207,7 @@ When `auto_template` is enabled, template selection uses this priority:
 3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
 4. **Your default**, `pipeline_template`
 
-`fast` and `hotfix` have no plan and no review, so only `template_map` can choose them. The triage score
+`fast` and `hotfix` have no plan, so only `template_map` can choose them. The triage score
 plays no part: it says how pressing an issue is, not how carefully to build it.
 
 ```json
@@ -487,12 +485,9 @@ control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and tu
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
 list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
-<Aside type="caution" title="Since v7.0 the pipeline reads a different set">
-The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply`) in place of
-`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It always builds in a
-disposable clone, whatever `SW_PATCH_HANDOFF` says. See
-[what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
-</Aside>
+A few commands have a switch of their own: `shipwright route decide` reads `SHIPWRIGHT_ROUTER` (`apply` or
+`shadow`), and `SHIPWRIGHT_VERIFIER=off` leaves the merge verifier out of `shipwright tournament`. The pipeline
+always builds in a disposable clone.
 
 | Variable                         | Default                                                          | Values                       | Config key / flag                 | Effect                                                                                         |
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -500,8 +495,8 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
 | `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
-| `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
-| `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
+| `SHIPWRIGHT_VERIFY` | `advisory` | `off`, `advisory`, `enforce` | | Merge verifier before the pull request |
+| `SHIPWRIGHT_ROUTE_MODE` | `size` | `size`, `apply`, `shadow` | | How far a run follows the [compute router](/shipwright/guides/intelligence/#adaptive-compute-router) |
 | `SHIPWRIGHT_REPO_MODEL`          | `on`                                                             | `on`, `off`                  |                                   | Repository-model brief and MCP server                                                          |
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
@@ -517,7 +512,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | `SW_TEST_JOBS`                   | `1` (`4` in the CI pipeline)                                     | positive integer             |                                   | Parallel test suites when `--jobs` is not given                                                |
 | `SW_TG_LOCKED_TESTS`             | unset (set by the build stage)                                   | paths, one per line          |                                   | Internal: locked acceptance tests whose failures the loop's test gate never calls pre-existing |
 | `SW_UNTRUSTED_REVIEWED_LABEL`    | `shipwright:input-reviewed`                                      | label                        |                                   | Lets a refused issue through the injection gate                                                |
-| `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, `mgm-archive.json`, audit logs)              |
+| `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, audit logs)              |
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL server that keeps the state of several machines; one database for each repository       |
 | `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |

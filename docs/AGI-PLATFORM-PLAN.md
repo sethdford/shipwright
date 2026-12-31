@@ -1,5 +1,7 @@
 # AGI-Level Platform Plan: Refactor, Refine, Remove, Redo
 
+> **From February 2026, kept as history.** The bash scripts that this page names are gone. For what is true today, see [architecture.md](architecture.md) and [STRATEGY.md](../STRATEGY.md).
+
 **Status:** Active  
 **Created:** 2026-02-16  
 **Goal:** Make Shipwright a fully autonomous product development team — reduce hardcoded/static policy, clean architecture, and let the platform improve itself.

@@ -1,11 +1,11 @@
 ---
 title: Code Factory Pattern
-description: How Shipwright implements the Code Factory pattern — deterministic, auditable, machine-verifiable agent code delivery with risk-aware merge gates, SHA discipline, and incident-to-harness loops.
+description: How Shipwright implements the Code Factory pattern — deterministic, auditable, machine-verifiable agent code delivery with risk-aware merge gates, SHA discipline, and evidence from the running app.
 ---
 
 import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
-The **Code Factory** pattern is a control-plane architecture where coding agents write 100% of the code and the repository enforces deterministic, risk-aware checks before merge. Evidence is machine-verifiable, review loops are automated, and incidents feed back into harness coverage.
+The **Code Factory** pattern is a control-plane architecture where coding agents write 100% of the code and the repository enforces deterministic, risk-aware checks before merge. Evidence is machine-verifiable, and review loops are automated.
 
 Shipwright implements every layer of the Code Factory pattern — and extends it with capabilities that go beyond the baseline.
 
@@ -16,7 +16,7 @@ Shipwright implements every layer of the Code Factory pattern — and extends it
 ```
 Agent writes code → Risk policy gate classifies PR → CI runs tier-appropriate checks
 → Code review agent validates → Findings remediated in-branch → Clean evidence for current SHA
-→ Bot-only threads auto-resolved → Merge with auditable proof → Incidents create harness gaps
+→ Bot-only threads auto-resolved → Merge with auditable proof
 ```
 
 Every step is deterministic. Every decision is traceable to policy. Every merge is backed by machine-verifiable evidence tied to the exact commit SHA being merged.
@@ -90,7 +90,7 @@ This is the most critical safety invariant. Shipwright enforces that all evidenc
 
 ## 4. Canonical Rerun Writer with SHA Dedupe
 
-When multiple workflows can request review reruns, duplicate bot comments and race conditions appear. Shipwright uses a single canonical rerun writer (`sw-review-rerun.sh`) that:
+When multiple workflows can request review reruns, duplicate bot comments and race conditions appear. Shipwright uses a single canonical rerun writer (`shipwright review-rerun`) that:
 
 - Uses a marker comment (`<!-- shipwright-review-rerun -->`) for identification
 - Includes `sha:<head>` to prevent duplicate requests for the same commit
@@ -143,19 +143,6 @@ Passing tests don't show that the app works. `shipwright proof run` starts the a
 
 ---
 
-## 8. Incident Memory with Harness-Gap Loop
-
-Every production regression must produce a test case:
-
-```
-production regression → incident detected → harness gap issue created
-→ test case written → gap resolved
-```
-
-The `shipwright incident` commands that tracked this loop were retired with the bash scripts. Track gaps as GitHub issues, and turn a production trace into a test case with [`shipwright eval`](/shipwright/guides/proof/).
-
----
-
 ## How Shipwright Goes Beyond the Baseline
 
 <CardGrid>
@@ -165,10 +152,9 @@ The `shipwright incident` commands that tracked this loop were retired with the 
     and monitoring. Each stage has configurable quality gates.
   </Card>
   <Card title="Predictive Risk" icon="warning">
-    Risk isn't just path-based classification. The intelligence layer scores
-    issues using GitHub signals — security alerts, similar past failures,
-    contributor expertise, file churn patterns — before a single line of code is
-    written.
+    Risk isn't just path-based classification. `shipwright predict risk` scores
+    what a wrong change would cost, from the words of the issue: database
+    schemas, sign-in, secrets, rewrites, and work that runs at the same time.
   </Card>
   <Card title="Self-Healing Builds" icon="setting">
     When tests fail, the pipeline re-enters the build loop with error context.
@@ -176,9 +162,8 @@ The `shipwright incident` commands that tracked this loop were retired with the 
     retries intelligently. The system learns which fixes work.
   </Card>
   <Card title="Persistent Memory" icon="open-book">
-    Every pipeline run feeds back into persistent memory: failure patterns, fix
-    effectiveness, prediction accuracy. The next run benefits from every
-    previous one. Cross-repo global memory shares learnings across projects.
+    A run that repairs a failure keeps the lesson. Later runs in the same
+    repository get the lessons that fit, and one that does not help is retired.
   </Card>
   <Card title="Autonomous Agents" icon="group">
     Separate agents write the acceptance tests, build, and review, so no agent

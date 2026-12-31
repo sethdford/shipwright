@@ -1,6 +1,6 @@
 # Shipwright Demo API
 
-A small Express REST API with **intentional bugs** — designed as a test target for the [Shipwright pipeline](../scripts/sw-pipeline.sh).
+A small Express REST API with **intentional bugs** — designed as a test target for the [Shipwright pipeline](https://sethdford.github.io/shipwright/guides/pipeline/).
 
 ## Quick Start
 

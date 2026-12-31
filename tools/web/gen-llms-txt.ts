@@ -15,6 +15,10 @@ const VERSION = (
 ).version;
 const CLI_REFERENCE = join(REPO_ROOT, "docs", "reference", "cli.md");
 const FRONTIER_GROUP = "Verified autonomy, release by release";
+const REMOVED_GROUP = "Earlier releases, whose commands were removed after v20";
+/** Pages only about commands that are gone. An agent that read them would try to run those. */
+const isRemoved = (slug: string): boolean =>
+  /^guides\/(v([6-9]|1[6-8])-|self-evolving-factory$)/.test(slug);
 
 /** Commands in the generated CLI reference, so the count cannot drift from the registry. */
 function commandCount(): number {
@@ -73,20 +77,21 @@ function renderIndex(entries: readonly DocEntry[]): string {
     Guides: [],
     Reference: [],
     "Getting Started & Overview": [],
+    [REMOVED_GROUP]: [],
   };
   const frontierSlugs = new Set([
     "guides/formal-verification",
     "guides/trust-and-attestations",
     "guides/verification-frontier",
     "guides/adversarial-redteam",
-    "guides/self-evolving-factory",
     "guides/a2a-protocol",
   ]);
   /** Every release guide (`guides/v18-…`), so that a new one needs no change here. */
   const isFrontier = (slug: string): boolean =>
     /^guides\/v\d+-/.test(slug) || frontierSlugs.has(slug);
   for (const e of entries) {
-    if (isFrontier(e.slug)) groups[FRONTIER_GROUP]?.push(e);
+    if (isRemoved(e.slug)) groups[REMOVED_GROUP]?.push(e);
+    else if (isFrontier(e.slug)) groups[FRONTIER_GROUP]?.push(e);
     else if (e.slug.startsWith("guides/")) groups.Guides?.push(e);
     else if (e.slug.startsWith("reference/")) groups.Reference?.push(e);
     else groups["Getting Started & Overview"]?.push(e);
@@ -115,7 +120,9 @@ function renderFull(entries: readonly DocEntry[]): string {
   const sections = [
     "# Shipwright — Complete Documentation Corpus (llms-full.txt)",
     "",
-    ...entries.flatMap((e) => [`---`, `# ${e.title}`, `URL: ${e.url}`, "", e.body, ""]),
+    ...entries
+      .filter((e) => !isRemoved(e.slug))
+      .flatMap((e) => [`---`, `# ${e.title}`, `URL: ${e.url}`, "", e.body, ""]),
   ];
   if (existsSync(CLI_REFERENCE)) {
     sections.push(

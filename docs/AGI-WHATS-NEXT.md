@@ -1,5 +1,7 @@
 # What's Next — Gaps, Not Fully Implemented, Not Integrated, E2E Audit
 
+> **From February 2026, kept as history.** The bash scripts that this page names are gone. For what is true today, see [architecture.md](architecture.md) and [STRATEGY.md](../STRATEGY.md).
+
 **Status:** 2026-02-16  
 **Companion to:** [docs/AGI-PLATFORM-PLAN.md](AGI-PLATFORM-PLAN.md)
 

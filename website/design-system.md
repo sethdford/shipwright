@@ -24,7 +24,8 @@ Version 3.0 — March 2026
 > - **Type.** Archivo at 125% width for headings, Archivo for text, JetBrains Mono for commands.
 > - **Copy.** Plain words. Any output shown is real output from the version on the page.
 >
-> The sections below still describe the dashboard.
+> The sections below record the direction of March 2026. The values in use today are in
+> `src/styles/tokens.css`, which the docs and the dashboard share.
 
 ---
 

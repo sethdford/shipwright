@@ -145,7 +145,7 @@ function render(q: QualitySummary): string {
     section("Compute router", router(q.router)) +
     section(
       "Tournaments",
-      events(q.tournament, "No tournament builds. Set PIPELINE_ATTEMPTS=2..5 to run one.",
+      events(q.tournament, "No tournament builds in this period.",
         (r) => [day(r.ts), r.issue, r.attempts, r.winner, r.confidence, usd(r.cost_usd)],
         ["When", "Issue", "Attempts", "Winner", "Confidence", "Cost"]),
     ) +
