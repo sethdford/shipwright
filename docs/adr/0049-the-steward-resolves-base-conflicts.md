@@ -39,6 +39,9 @@ pulls, each issue started from older code than the last, which makes such confli
 `shipwright steward inspect` has no way to merge, so it answers `stop` for a conflicting PR that has nothing
 else to fix. Before, it answered `done`.
 
+8. **The changelog never conflicts in this repository** (since 2026-12-31). `.gitattributes` tells git to keep
+   the lines of both sides. #9405 waited for a person because an agent had to do exactly that.
+
 ## Consequences
 
 - Two issues that change the same lines both end in a PR that can be merged.

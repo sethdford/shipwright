@@ -30,7 +30,14 @@ const onCoverage = linesFile
   ? (lcov: string, from: string) =>
       addReport(reached, lcov, (file) => relative(ROOT, resolve(from, file)))
   : undefined;
-const shown = (a: Answer): string => `${a.out}\n${a.err}`.trim().slice(0, 600);
+const SHOWN = 600;
+
+/** The start and the end of a long answer: `demo` names what failed after its first 600 characters. */
+function shown(a: Answer): string {
+  const all = `${a.out}\n${a.err}`.trim();
+  if (all.length <= 4 * SHOWN) return all;
+  return `${all.slice(0, SHOWN)}\n[...]\n${all.slice(-3 * SHOWN)}`;
+}
 
 /** On CI a missing program is a problem; on a person's computer that stop is left out, aloud. */
 function canRun(stop: Stop): boolean {

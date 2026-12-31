@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { couldMergeAlone, gapGoal, namedGapGoal, refuseGapPatch } from "./test-gaps";
+import { couldMergeAlone, gapGoal, namedGapGoal, refuseGapPatch, roomRule } from "./test-gaps";
 
 const change = { files: ["src/a.ts", "tests/a.test.ts"], lines: 100 };
 const add = (path: string, added: number | null = 10, deleted: number | null = 0) => ({
@@ -25,6 +25,16 @@ test("the change stays within the merge rule's size", () => {
   );
   const many = { files: ["1.ts", "2.ts", "3.ts", "4.ts", "5.ts", "6.ts"], lines: 6 };
   expect(refuseGapPatch([add("7.test.ts")], many, [])).toContain("7 files");
+});
+
+test("the room is what the merge rule leaves, and there is none without a place for a test (#9412)", () => {
+  expect(roomRule(change, [])).toContain("at most 50 lines, in at most 4 file(s)");
+  expect(roomRule(change, [])).toContain("another file: tests/a.test.ts.");
+  expect(roomRule({ ...change, lines: 143 }, [])).toBeNull();
+  const six = { files: ["1.ts", "2.ts", "3.ts", "4.ts", "5.ts", "a.test.ts"], lines: 79 };
+  expect(roomRule(six, [])).toContain("at most 71 lines, in at most 0 file(s)");
+  expect(roomRule(six, ["a.test.ts"])).toBeNull();
+  expect(roomRule({ files: ["a.sh"], lines: 1 }, [])).toBeNull();
 });
 
 test("a change that a person has to merge anyway is no candidate", () => {

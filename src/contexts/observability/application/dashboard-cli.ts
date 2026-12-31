@@ -1,4 +1,5 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import { dashboardFeed } from "./dashboard-feed";
 import type { DashboardSources } from "./dashboard-sources";
 
@@ -26,19 +27,26 @@ interface DashboardFlags {
   readonly host: string;
 }
 
-function parseFlags(args: readonly string[], env: WorkspaceStore["env"]): DashboardFlags {
-  let port = Number(env.SHIPWRIGHT_DASHBOARD_PORT || "8767");
+/** No port given means 8767. A port that is given and invalid is refused, never replaced. */
+function parseFlags(
+  args: readonly string[],
+  env: WorkspaceStore["env"],
+): Result<DashboardFlags, string> {
+  let flag: string | undefined;
   let host = env.SW_DASHBOARD_HOST || "127.0.0.1";
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === "--port" && args[i + 1]) {
-      port = Number(args[++i]);
+    if (a === "--port") {
+      flag = args[++i] ?? "";
     } else if (a === "--host" && args[i + 1]) {
       host = args[++i] ?? host;
     }
   }
-  const safePort = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8767;
-  return { port: safePort, host };
+  const raw = flag ?? (env.SHIPWRIGHT_DASHBOARD_PORT || "8767");
+  const port = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (port >= 1 && port <= 65535) return ok({ port, host });
+  const source = flag === undefined ? "SHIPWRIGHT_DASHBOARD_PORT" : "--port";
+  return err(`Invalid ${source}: '${raw}' (must be a whole number from 1 to 65535)`);
 }
 
 async function resolvePackageRoot(ws: WorkspaceStore): Promise<string> {
@@ -97,12 +105,17 @@ async function handleStart(
   pidPath: string,
   io: DashboardCliIO,
 ): Promise<number> {
+  const flags = parseFlags(args, ws.env);
+  if (!flags.ok) {
+    io.err(flags.error);
+    return 1;
+  }
   const existing = (await ws.readText(pidPath))?.trim();
   if (existing && (await isPidAlive(ws, existing))) {
     io.out(`Dashboard is already running (pid ${existing}).`);
     return 0;
   }
-  const { port, host } = parseFlags(args, ws.env);
+  const { port, host } = flags.value;
   const pkgRoot = await resolvePackageRoot(ws);
   const serverPath = `${pkgRoot}/dashboard/server.ts`;
   if (!(await ws.exists(serverPath))) {

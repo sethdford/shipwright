@@ -161,7 +161,10 @@ describe("a gap that the review names in the locked tests", () => {
       [{ greenInCopy: false }, "do not pass"],
       [{ patch: [{ path: "src/a.ts", added: 1, deleted: 0 }] }, "not a test"],
       [{ patch: [{ path: LOCKED, added: 1, deleted: 0 }] }, "locked test"],
-      [{ lines: 148 }, "too many to merge"],
+      [
+        { lines: 140, patch: [{ path: "tests/new.test.ts", added: 11, deleted: 0 }] },
+        "too many to merge",
+      ],
     ];
     for (const [over, why] of cases) {
       const got = await run(over);
@@ -169,6 +172,13 @@ describe("a gap that the review names in the locked tests", () => {
       expect(got.log).toContain(why);
       expect(got.costUsd).toBeGreaterThan(0.4);
     }
+  });
+
+  test("the test writer hears how much room is left, and is not paid when there is none (#9408)", async () => {
+    expect((await run({ lines: 140 })).goals[0]?.goal).toContain("Add at most 10 lines");
+    const full = await run({ lines: 145 });
+    expect([full.goals.length, full.concern]).toEqual([0, GAP]);
+    expect(full.log).toContain("No new tests: with them the change would be too large");
   });
 
   test("no round when a person merges anyway, or when the review is clean", async () => {

@@ -83,6 +83,11 @@ export function resolveDashboardUrl(
   return `http://localhost:${defaultPort}`;
 }
 
+/** `URL` alone accepts `ftp://host` and `http:host`, so the `//` form is checked too. */
+export function isDashboardUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url) && URL.canParse(url);
+}
+
 export function resolveDeveloperId(
   envDevId: string | undefined,
   gitUserName: string | null,
