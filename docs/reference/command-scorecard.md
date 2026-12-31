@@ -76,7 +76,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `resume` | yes | 100% | 0 | |
 | `retro` | yes | 95% | 0 | |
 | `review-rerun` | yes | 100% | 0 | |
-| `route` | yes | 86.4% | 0 | yes |
+| `route` | yes | 86.4% | 0 | |
 | `scorecard` | yes | 100% | 0 | |
 | `session` | yes | 100% | 0 | |
 | `setup` | yes | 94.7% | 0 | |

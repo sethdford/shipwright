@@ -1,4 +1,4 @@
-import { runPipelineCommand } from "../../contexts/delivery";
+import { findPipelineTemplate } from "../../contexts/delivery";
 import {
   loadRoutingStats,
   type RouteRequest,
@@ -136,7 +136,7 @@ export function renderDecision(d: RoutingDecision): readonly string[] {
 /** Why --template is refused: it must name a template that `pipeline start` would find. */
 async function templateRefusal(ctx: CommandContext, name?: string): Promise<string | undefined> {
   if (name === undefined) return undefined;
-  const found = await runPipelineCommand({ kind: "show", name }, ctx.pipeline(), () => {});
+  const found = await findPipelineTemplate(name, ctx.pipeline());
   return found.ok ? undefined : `--template: ${found.error.message}`;
 }
 

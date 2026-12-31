@@ -3,6 +3,7 @@ export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
 export * from "./application/eval-probes-cli";
+export { findPipelineTemplate } from "./application/find-template";
 export type { JudgeResult } from "./application/judging";
 export * from "./application/live-gate-mutator";
 export { type LoopResult, runLoop } from "./application/loop";
