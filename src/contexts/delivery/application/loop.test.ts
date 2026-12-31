@@ -303,6 +303,30 @@ describe("runLoop (durable)", () => {
     expect(fromFile.ok && fromFile.value.status === "complete").toBe(true);
   });
 
+  test("gives the --definition-of-done text to the agent, also when the file is empty", async () => {
+    for (const text of ["- the docs name the flag", ""]) {
+      const { ports } = makePorts({
+        responses: ["LOOP_COMPLETE"],
+        fileContents: { "/dod.md": text },
+      });
+      const prompts: string[] = [];
+      const agent: AgentRunner = {
+        ...ports.agent,
+        runTask: (spec) => {
+          prompts.push(spec.prompt);
+          return ports.agent.runTask(spec);
+        },
+      };
+      const res = await runLoop(
+        mustParse(["Add widget", "--definition-of-done", "/dod.md"]),
+        { ...ports, agent },
+        () => {},
+      );
+      expect(res.ok && res.value.status).toBe("complete");
+      expect(prompts[0]).toContain(text);
+    }
+  });
+
   test("records SHIPWRIGHT-PROGRESS verdicts and stops early on stalled test signal even with diff growth", async () => {
     const recorded: string[] = [];
     const { ports } = makePorts({
