@@ -1,3 +1,4 @@
+import { runPipelineCommand } from "../../contexts/delivery";
 import {
   loadRoutingStats,
   type RouteRequest,
@@ -38,10 +39,11 @@ DESCRIPTION
   number of parallel attempts and run budget from the routing table (routing-v1).
 
   decide   Prints the route and appends the decision, with every input, to the routing log. Values
-           passed with --template, --model, --effort or --attempts are kept as given. --remaining-usd
-           (money left under the daily cap) only lowers attempts and the cap; at 0 the action is
-           "defer". --failure-class budget or max_turns (a retry) moves the route up one tier.
-           --escalate-from M re-decides to a strictly stronger model tier (mid-loop escalation).
+           passed with --template, --model, --effort or --attempts are kept as given; --template
+           must name a pipeline template. --remaining-usd (money left under the daily cap) only
+           lowers attempts and the cap; at 0 the action is "defer". --failure-class budget or
+           max_turns (a retry) moves the route up one tier. --escalate-from M
+           re-decides to a strictly stronger model tier (mid-loop escalation).
   outcome  Records how a routed run ended, so history and stats can use it.
   stats    Runs, success rate and cost per success for each tier.
 
@@ -131,10 +133,19 @@ export function renderDecision(d: RoutingDecision): readonly string[] {
   return lines;
 }
 
+/** Why --template is refused: it must name a template that `pipeline start` would find. */
+async function templateRefusal(ctx: CommandContext, name?: string): Promise<string | undefined> {
+  if (name === undefined) return undefined;
+  const found = await runPipelineCommand({ kind: "show", name }, ctx.pipeline(), () => {});
+  return found.ok ? undefined : `--template: ${found.error.message}`;
+}
+
 async function decide(ctx: CommandContext, f: RouteFlags): Promise<number> {
   const req = await decideRequest(ctx, f);
   if (typeof req === "number") return req;
   if (typeof req === "string") return usageError(ctx.io, usage, req);
+  const refusal = await templateRefusal(ctx, req.overrides?.template);
+  if (refusal !== undefined) return usageError(ctx.io, usage, refusal);
   const d = await routeIssue(ctx.routing(), req);
   if (!d.ok) return adapterFailure(ctx.io, "routing log", d.error);
   if (f.json) ctx.io.out(JSON.stringify(d.value));
