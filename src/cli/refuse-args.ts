@@ -6,8 +6,11 @@ const FLAG = /^--[a-z][a-z0-9-]*$/i;
 /** What can follow a flag as its value: `<path>`, `N` or `[N`, `1..10`, a quote, `...`, a sample. */
 const VALUE = String.raw`(?:<[^>]+>|\[?[a-z]\w*\b|"|\.\.\.|[a-z][\w./-]*|\d[\w.]*)`;
 const DOCUMENTED = new RegExp(`(--[a-z][a-z0-9-]*)((?:[ =]${VALUE})?)`, "gi");
-/** `--files N`, `--error-pct <n>`, `--chaos-rate <0..1>`, but not a list (`--samples N,N,...`). */
-const NUMBER = /(--[a-z][a-z0-9-]*)[ =](?:<n>|<?\d+\.\.\d+>?|MS?|N|PCT)(?![^\s\])|])/g;
+/**
+ * `--files N`, `--error-pct <n>`, `--chaos-rate <0..1>`, but not a list (`--samples N,N,...`) or a
+ * model name (`--model M`).
+ */
+const NUMBER = /(--[a-z][a-z0-9-]*)[ =](?:<n>|<?\d+\.\.\d+>?|MS|N|PCT)(?![^\s\])|])/g;
 
 /** The flags a text documents, and whether each one is followed by a value (`--input <path>`). */
 function documentedFlags(text: string): Map<string, boolean> {

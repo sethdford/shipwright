@@ -3,6 +3,7 @@ import { z } from "zod";
 export const RawDaemonConfigSchema = z.looseObject({
   watch_label: z.string().optional(),
   poll_interval: z.number().positive().optional(),
+  worker_lease_s: z.number().int().min(10).optional(),
   max_parallel: z.number().int().positive().optional(),
   issue_limit: z.number().int().positive().optional(),
   pipeline_template: z.string().optional(),

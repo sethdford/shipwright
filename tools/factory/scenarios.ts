@@ -86,7 +86,7 @@ export interface Scenario {
   /** What starts and stops the work, when it is not `daemon start` itself. */
   readonly commands?: { readonly start: readonly string[]; readonly stop: readonly string[] };
   readonly deadlineS: number;
-  /** Takes over two minutes: it starts first, so that no machine ends with it running alone. */
+  /** One of the longest (over 70 seconds in CI): they start first, so that each machine gets one. */
   readonly slow?: boolean;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
@@ -97,6 +97,9 @@ export interface Scenario {
   /** How many of its issues the real model may get wrong (0 when absent). */
   readonly mayMiss?: number;
 }
+
+/** Two minutes is what users have; here nobody learns more from the wait for a dead daemon's work. */
+const SOON_TAKEN_OVER = { worker_lease_s: 30 };
 
 const waitingWorktree = (w: World) => daemonWorktree(w.state, 1);
 
@@ -284,13 +287,12 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "killed-daemon",
     shows: "a daemon killed in the middle of a build is replaced, and the issue is merged once",
-    world: { respond: (call) => goodEngineer(call) },
+    world: { respond: (call) => goodEngineer(call), daemon: SOON_TAKEN_OVER },
     issues: reaches,
     expect: shipped,
     over: allSettled,
     crashWhen: building,
     deadlineS: 420,
-    slow: true,
   },
   {
     name: "old-failure",
@@ -309,13 +311,12 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "killed-before-approval",
     shows: "a change that waits for a person still waits after its daemon was killed and replaced",
-    world: { respond: goodEngineer },
+    world: { respond: goodEngineer, daemon: SOON_TAKEN_OVER },
     issues: named("multiply"),
     expect: waitsForPerson,
     over: noneInProgress,
     crashWhen: building,
     deadlineS: 420,
-    slow: true,
   },
   {
     name: "person-approves",
@@ -352,6 +353,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 300,
+    slow: true,
   },
   {
     name: "dashboard-rejects",
@@ -416,6 +418,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 420,
+    slow: true,
   },
   {
     name: "refused-sign-in",
@@ -434,6 +437,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 300,
+    slow: true,
   },
   {
     name: "same-file",
@@ -453,6 +457,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedInPieces,
     over: bigIssueClosed,
     deadlineS: 420,
+    slow: true,
   },
   {
     name: "strategic",
@@ -506,6 +511,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: (w) => issuesOf(w).length > 0 && allSettled(w),
     deadlineS: 300,
+    slow: true,
   },
   {
     name: "a2a",
@@ -516,6 +522,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: askedOverA2A,
     over: bothTasksEnded,
     deadlineS: 300,
+    slow: true,
   },
   {
     name: "daemon-care",
@@ -533,6 +540,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: handedBackAndShipped,
     over: (w) => issuesOf(w).length > 1 && firstSettled(w, 2),
     deadlineS: 420,
+    slow: true,
   },
   {
     name: "learns",
@@ -546,6 +554,7 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: () => [],
     over: learned,
     deadlineS: 300,
+    slow: true,
   },
   {
     name: "fleet",
