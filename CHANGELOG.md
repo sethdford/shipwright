@@ -47,6 +47,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `redteam scan` answers `no_match` instead of `pass` when no pattern matched, and lists what it did not check. The MCP tool `shipwright_redteam_scan` returns `matched` and `limits` instead of `clean`.
 - `prep` writes only commands that the project has, and `prep --check` finds those that it does not have.
 - `demo` shows a check whose program is not installed as not run, and no longer fails for it.
+- `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
 - A review that says that nothing needs a `[Gap]` tag no longer makes the pull request wait for a person: the tag counts where a finding starts.
 - The dashboard's Quality page, opened a second time, says that it loads instead of showing the cards of the last visit and then replacing them. A late answer to an earlier visit is dropped.
 - An agent is told when its tests gave no result, because the command was not found, was killed or ran out of time. Before, it read such output as failing tests and could undo right work. When the tests cannot start on the base branch either, the run stops and says so instead of repairing the change.
@@ -56,7 +57,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On GitHub, a small issue now really goes without a design. The approval gate of the `standard` template kept it, although such a run skips its gates. A run also starts about 15 seconds sooner, because it no longer uses a machine to see that an issue may not be split (ADR-0092).
 - The agent that builds a change to Shipwright no longer runs the full check in its sandbox, where it cannot pass. `AGENTS.md` names the checks that work there; the run and CI do the rest.
 - In every repository, the plan and the build loop ask the builder only for the tests of what it changed and for quick checks. Plans asked for the whole suite and the full CI check, which a sandbox often cannot pass, and builders spent minutes on failures that were not theirs (ADR-0092).
-- A run on GitHub starts sooner: triage itself first asks whether the issue is open, instead of a job before it. The bash suites run three at a time in CI (ADR-0092).
+- A run on GitHub starts sooner: triage itself first asks whether the issue is open, instead of a job before it. The bash suites run three at a time in CI, and Sonar's rules have a machine of their own: `bun run scorecard --only sonar` or `--only tests` checks one half (ADR-0092).
 - `bun run lint` in this repository also runs Sonar's rules on the changed files, so the builder of a run sees a finding before the pull request does (ADR-0092).
 - An agent that adds tests to a finished change is told how much room the merge rule leaves, and is not started when no test would fit. Before, good tests were thrown away for their size (ADR-0078).
 - The comment on a pull request that waits names high-risk files also when a fix round changed it after the review.

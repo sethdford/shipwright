@@ -140,6 +140,17 @@ test("changes that are not committed are not left out in silence", async () => {
   expect(r.err).toContain("Commit or stash your changes first");
 });
 
+test("a checklist that cannot be read stops the run before a copy or an agent", async () => {
+  for (const flags of [["--worktree"], ["--agents", "2"]]) {
+    const w = world({ cut: answer(part("a"), part("b")) });
+    const r = await w.run("--definition-of-done", "/nofile", ...flags);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("--definition-of-done needs a readable file: /nofile");
+    expect([w.asked, w.parts, w.did]).toEqual([[], [], []]);
+    expect(r.out).not.toContain("Working in a copy");
+  }
+});
+
 test("--roles cuts the goal, and each part gets an agent and a share of the budget", async () => {
   const w = world({ cut: answer(part("api"), part("ui", [0])) });
   const r = await w.run("--roles", "api,ui", "--max-cost", "7", "--max-turns", "9");

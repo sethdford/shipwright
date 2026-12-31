@@ -52,6 +52,24 @@ const wholeNumber = (text: string): number | null => {
   return /^\d+$/.test(text) && Number.isSafeInteger(n) ? n : null;
 };
 
+/** A job id names a file in the heartbeat folder, so it must not be able to leave it. */
+const JOB_ID = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/** The job id in `args[0]`, or null once the reason it cannot be used is printed. */
+function jobIdFrom(args: readonly string[], usage: string, io: HeartbeatIO): string | null {
+  const jobId = args[0];
+  if (!jobId) {
+    io.err(usage);
+    return null;
+  }
+  if (!JOB_ID.test(jobId)) {
+    const rule = "letters, digits, '.', '-' and '_', with no leading dot";
+    io.err(`A job id holds only ${rule}, got ${JSON.stringify(jobId)}`);
+    return null;
+  }
+  return jobId;
+}
+
 type HeartbeatDraft = { -readonly [K in keyof Heartbeat]: Heartbeat[K] };
 
 function parseWriteOpts(
@@ -84,11 +102,8 @@ async function handleWrite(
   io: HeartbeatIO,
   nowIso: string,
 ): Promise<number> {
-  const jobId = args[0];
-  if (!jobId) {
-    io.err("Usage: shipwright heartbeat write <job-id> [options]");
-    return 1;
-  }
+  const jobId = jobIdFrom(args, "Usage: shipwright heartbeat write <job-id> [options]", io);
+  if (jobId === null) return 1;
   const parsed = parseWriteOpts(args.slice(1));
   if (!parsed.ok) {
     io.err(parsed.error);
@@ -104,11 +119,12 @@ async function handleCheck(
   io: HeartbeatIO,
   nowMs: number,
 ): Promise<number> {
-  const jobId = args[0];
-  if (!jobId) {
-    io.err("Usage: shipwright heartbeat check <job-id> [--timeout <secs>]");
-    return 1;
-  }
+  const jobId = jobIdFrom(
+    args,
+    "Usage: shipwright heartbeat check <job-id> [--timeout <secs>]",
+    io,
+  );
+  if (jobId === null) return 1;
   let timeout = 120;
   for (let i = 1; i < args.length; i++) {
     if (args[i] === "--timeout" && args[i + 1]) timeout = Number(args[++i]);
@@ -159,11 +175,8 @@ async function handleClear(
   ws: WorkspaceStore,
   io: HeartbeatIO,
 ): Promise<number> {
-  const jobId = args[0];
-  if (!jobId) {
-    io.err("Usage: shipwright heartbeat clear <job-id>");
-    return 1;
-  }
+  const jobId = jobIdFrom(args, "Usage: shipwright heartbeat clear <job-id>", io);
+  if (jobId === null) return 1;
   const path = heartbeatFile(ws, jobId);
   if (await ws.exists(path)) {
     await ws.remove(path);

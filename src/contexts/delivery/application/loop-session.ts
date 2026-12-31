@@ -25,6 +25,18 @@ export async function resolveGoal(
     : err({ kind: "failed", message: `--goal-file is empty: ${opts.goalFile}` });
 }
 
+/** The checklist of `--definition-of-done`. A run never goes on without one that was named. */
+export async function resolveDod(
+  opts: LoopOptions,
+  ports: LoopPorts,
+): Promise<Result<string, AdapterError>> {
+  if (!opts.dodFile) return ok("");
+  const read = await ports.files.readText(opts.dodFile);
+  if (read.ok) return read;
+  const message = `--definition-of-done needs a readable file: ${opts.dodFile}`;
+  return err({ kind: "failed", message });
+}
+
 async function loadResumedState(
   repoRoot: string,
   opts: LoopOptions,
@@ -103,6 +115,8 @@ export async function prepareLoopRun(
 > {
   const goalRes = await resolveGoal(opts, ports);
   if (!goalRes.ok) return goalRes;
+  const dodRes = await resolveDod(opts, ports);
+  if (!dodRes.ok) return dodRes;
   const targetDir = opts.repoOverride ?? ports.cwd();
   if (!(await ports.git.isGitRepo(targetDir))) {
     return err({ kind: "failed", message: `Not inside a git repository: ${targetDir}` });
@@ -113,15 +127,14 @@ export async function prepareLoopRun(
   const rootRes = await ports.git.repoRoot(targetDir);
   if (!rootRes.ok) return rootRes;
   const repoRoot = rootRes.value;
-  const [headRes, resumed, dodRes] = await Promise.all([
+  const [headRes, resumed] = await Promise.all([
     ports.git.headSha(repoRoot),
     loadResumedState(repoRoot, opts, ports),
-    opts.dodFile ? ports.files.readText(opts.dodFile) : Promise.resolve(null),
   ]);
   const goal = goalRes.value || resumed.goal || "";
   if (!goal) return err({ kind: "failed", message: "Missing goal (and no state to resume)" });
   // Subtasks built side by side can start their loops in the same millisecond.
   const runId = resumed.runId ?? newRunId("loop", ports.now());
   const initial = initialLoopState(runId, goal, opts, resumed, headRes.ok ? headRes.value : "");
-  return ok({ repoRoot, initial, dod: dodRes?.ok ? dodRes.value : "" });
+  return ok({ repoRoot, initial, dod: dodRes.value });
 }

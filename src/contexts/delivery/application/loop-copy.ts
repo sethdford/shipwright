@@ -15,7 +15,7 @@ import type {
   PipelineLoopRunner,
 } from "../pipeline-ports";
 import { type LoopResult, runLoop } from "./loop";
-import { resolveGoal } from "./loop-session";
+import { resolveDod, resolveGoal } from "./loop-session";
 import { buildParts } from "./subtask-build";
 
 export interface GoalToCut {
@@ -189,6 +189,9 @@ export async function runLoopInCopy(
   ports: LoopCopyPorts,
   emit: (line: string) => void,
 ): Promise<Result<LoopResult, AdapterError>> {
+  // Asked here too: the parts are cut and built, at a cost, before the last loop reads the file.
+  const dod = await resolveDod(opts, ports.loop);
+  if (!dod.ok) return dod;
   const [goal, start] = [await resolveGoal(opts, ports.loop), await startOf(opts, ports.loop)];
   if (!goal.ok) return goal;
   if (!start.ok) return start;

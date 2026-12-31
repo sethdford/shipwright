@@ -59,6 +59,7 @@ export type FleetCommand =
   | { readonly kind: "discover"; readonly passThrough: readonly string[] }
   | { readonly kind: "init" }
   | { readonly kind: "help" }
+  | { readonly kind: "invalid"; readonly message: string }
   | { readonly kind: "unknown"; readonly raw: string };
 
 /** tmux allows no dot or colon in the name of a session. */
@@ -85,6 +86,16 @@ export function fleetName(path: string, repos: readonly FleetRepoConfig[]): stri
   return lastFolders(path, depth);
 }
 
+/** `fleet metrics` over `raw` days: a whole number above 0. */
+function metricsCommand(raw: string, json: boolean): FleetCommand {
+  const periodDays = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (Number.isSafeInteger(periodDays) && periodDays > 0) {
+    return { kind: "metrics", periodDays, json };
+  }
+  const message = `Invalid --period: '${raw}' (must be a whole number of days, 1 or more)`;
+  return { kind: "invalid", message };
+}
+
 export function parseFleetArgs(args: readonly string[]): FleetCommand {
   const [sub = "help", ...rest] = args;
   if (sub === "discover") return { kind: "discover", passThrough: rest };
@@ -96,7 +107,8 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
   const flags = readFlags(words, ["--config", "--period"]);
   if (flags.has("--help", "-h")) return { kind: "help" };
   const configPath = flags.value("--config") ?? null;
-  const period = Number(flags.value("--period"));
+  // 7 days when left out. `readFlags` drops an option without a value: that one is empty, not left out.
+  const period = flags.value("--period") ?? (words.includes("--period") ? "" : "7");
   switch (sub) {
     case "help":
     case "--help":
@@ -109,11 +121,7 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
     case "status":
       return { kind: "status", configPath };
     case "metrics":
-      return {
-        kind: "metrics",
-        periodDays: Number.isFinite(period) && period > 0 ? Math.floor(period) : 7,
-        json: flags.has("--json"),
-      };
+      return metricsCommand(period, flags.has("--json"));
     case "init":
       return { kind: "init" };
     default:
