@@ -1,6 +1,7 @@
 export { type ClassifyInput, type ClassifyResult, classifyAndDecide } from "./application/classify";
 export * from "./application/exp-graph-cli";
 export { runMemory } from "./application/memory";
+export * from "./application/memory-lessons";
 export type { MemoryRunOutcome } from "./application/memory-outcome";
 export { memoryView } from "./application/memory-view";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
@@ -25,6 +26,7 @@ export {
 } from "./domain/failure";
 export { normalizeErrorLine } from "./domain/fingerprint";
 export * from "./domain/last-attempt";
+export * from "./domain/lesson-record";
 export * from "./domain/lesson-trial";
 export {
   decayMemoryEntries,
@@ -98,4 +100,4 @@ export * from "./domain/run-patterns";
 export { type RetroCause, renderRetroIssue, retroIssueFacts } from "./domain/run-retro";
 export * from "./domain/socratic-trace-compiler";
 export * from "./domain/workflow-crystallizer";
-export type { CaptureInputs, MemoryCliPort, RepoIdentity } from "./ports";
+export type { CaptureInputs, LessonFileCounts, MemoryCliPort, RepoIdentity } from "./ports";

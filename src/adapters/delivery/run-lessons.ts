@@ -1,6 +1,7 @@
 import { basename, dirname, resolve } from "node:path";
 import { detectSecretLeak, type LessonRunRef, type RunLessonsPort } from "../../contexts/delivery";
 import {
+  inOrderOfTime,
   type LessonMode,
   type LessonRecord,
   type RunLessonPorts,
@@ -13,9 +14,11 @@ import {
 } from "../../contexts/learning";
 import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { ok } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { detectPromptInjection, sanitizeUntrusted } from "../agent/untrusted";
 import { runOrFail } from "../process/run-or-fail";
-import { appendStateEntry } from "../state/state-lease";
+import { appendStateEntry, withStateLease } from "../state/state-lease";
 
 const LESSON = "learning.run-lesson";
 const streamOf = (repo: string) => `learning:run-lessons:${repo}`;
@@ -52,9 +55,29 @@ export async function readRunLessons(
 ): Promise<readonly LessonRecord[]> {
   const entries = await durability.journal.read(streamOf(repo));
   if (!entries.ok) throw new Error(entries.error.message);
-  return entries.value
-    .filter((e) => e.type === LESSON)
-    .map((e) => e.data as unknown as LessonRecord);
+  const records = entries.value.filter((e) => e.type === LESSON);
+  return inOrderOfTime(records.map((e) => e.data as unknown as LessonRecord));
+}
+
+const BATCH = 100;
+
+/** Adds records of other machines, some at a time so that no lease runs out. */
+export async function appendRunLessons(
+  durability: Durability,
+  repo: string,
+  records: readonly LessonRecord[],
+): Promise<void> {
+  for (let i = 0; i < records.length; i += BATCH) {
+    const done = await withStateLease(durability, streamOf(repo), async (fence) => {
+      for (const record of records.slice(i, i + BATCH)) {
+        const entry = { type: LESSON, at: record.at, data: { ...record } };
+        const wrote = await durability.journal.append(fence, entry);
+        if (!wrote.ok) return { ok: false, error: durabilityFailure(wrote.error) } as const;
+      }
+      return ok(undefined);
+    });
+    if (!done.ok) throw new Error(done.error.message);
+  }
 }
 
 function parseMode(raw: string | undefined): LessonMode {

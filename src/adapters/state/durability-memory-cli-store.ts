@@ -8,6 +8,7 @@ import {
   emptyRepoMemory,
   type FailureMemoryEntry,
   type GlobalMemorySnapshot,
+  type LessonFileCounts,
   type MemoryCliPort,
   type ProjectPatterns,
   type RepoIdentity,
@@ -16,6 +17,7 @@ import {
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { readLessonFiles, writeLessonFiles } from "../delivery/lesson-files";
 import { lessonRepo, readRunLessons } from "../delivery/run-lessons";
 import { DurabilityMemoryStore } from "./durability-memory-store";
 import { withStateLease } from "./state-lease";
@@ -234,6 +236,21 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
     // Until ADR-0048 the pipeline stored the raw text of every failed run here as a lesson.
     const isRunNoise = (id: string) => id.startsWith("pipeline:");
     return (await this.lessonsStore.listLessons()).filter((l) => !isRunNoise(l.id));
+  }
+
+  saveRunLessons = (folder: string) => this.withLessonFiles(writeLessonFiles, folder);
+  loadRunLessons = (folder: string) => this.withLessonFiles(readLessonFiles, folder);
+
+  private async withLessonFiles(
+    act: typeof writeLessonFiles,
+    folder: string,
+  ): Promise<Result<LessonFileCounts, AdapterError>> {
+    try {
+      const repo = await lessonRepo(this.runner, this.cwd());
+      return ok(await act(this.durability, repo, resolve(this.cwd(), folder)));
+    } catch (cause) {
+      return err({ kind: "failed", message: String(cause) });
+    }
   }
 
   async runLessonRecords() {

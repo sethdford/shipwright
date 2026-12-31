@@ -2195,6 +2195,13 @@ shipwright memory ab-report
 
 The report gives no verdict until each group has 20 finished runs. Set `SHIPWRIGHT_RUN_LESSONS=always` to give lessons to every run, or `off` to turn them off.
 
+On GitHub every run gets a new machine. The pipeline workflow saves what each run learned to the `shipwright-data` branch and loads it before the next run. In a public repository that branch is public, so the lessons are too; text that looks like a secret is never kept. To hand lessons on between machines yourself:
+
+```bash
+shipwright memory lessons save ./lessons   # on the first machine
+shipwright memory lessons load ./lessons   # on the second
+```
+
 ## Quick Start
 
 ```bash
@@ -2241,6 +2248,8 @@ When a pipeline runs, each stage receives tailored context from memory:
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
 | `shipwright memory ab-report`        | Show whether lessons from runs help          |
+| `shipwright memory lessons save <folder>` | Write the lessons from runs to files     |
+| `shipwright memory lessons load <folder>` | Take up lessons that another machine saved |
 | `shipwright memory search <words>`   | Search failures, decisions and lessons       |
 | `shipwright memory search --semantic <question>` | The same by meaning, with one call to Claude |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
@@ -5233,6 +5242,8 @@ Persistent learning and context system. Captures pipeline learnings, failure pat
 | `shipwright memory stats`            | Show memory size, age, and hit rate |
 | `shipwright memory export`           | Export memory as JSON               |
 | `shipwright memory import <file>`    | Import memory from JSON             |
+| `shipwright memory lessons save <folder>` | Write the lessons from runs to files |
+| `shipwright memory lessons load <folder>` | Take up lessons that another machine saved |
 | `shipwright memory forget --all`     | Clear memory for current repo       |
 
 **Pipeline integration commands** (called automatically by pipelines):
@@ -7741,6 +7752,8 @@ PIPELINE INTEGRATION
   search-weighted <query>     Weighted recency+relevance search (JSON)
   decay [days]                Decay old failure/decision weights
   ab-report                   Show whether lessons from earlier runs help: with them and without
+  lessons save <folder>       Write the lessons from runs to files, one for each run
+  lessons load <folder>       Take up the lessons that another machine saved
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--json`

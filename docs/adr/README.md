@@ -108,6 +108,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0092](0092-what-a-small-issue-does-not-wait-for.md) | A small issue gets no design, the adversarial round asks its question beside the review, the same commit is measured once, and the factory check shares its work evenly | accepted | Delivery, Platform |
 | [0093](0093-a-public-benchmark-with-its-rules-written-first.md) | Shipwright and plain Claude Code play one month of SWE-rebench by rules written before the first run, and the result is published either way | accepted | Quality |
 | [0094](0094-a-run-that-did-its-work-is-not-thrown-away.md) | A patch lands without the decision record it also changed, "already done" is an answer, and a retry that a gate refused is asked for again | accepted | Delivery, Platform |
+| [0096](0096-lessons-outlive-the-machine-they-were-learned-on.md) | What a run on GitHub learned goes to the state branch, one file for each run, and the next run loads it |
 
 ## How the records fit together
 
@@ -190,7 +191,8 @@ proofs are generated from it (0046). The pipeline's `merge` stage follows the pr
 `pr merge` merges only what that stage allowed (0063).
 
 **Learning from runs (0048).** A lesson is kept only when an edit made a failed check pass, and one run in
-five goes without lessons so that their effect can be measured.
+five goes without lessons so that their effect can be measured. They survive the GitHub machine they were learned
+on (0096).
 
 **Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
 (0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).

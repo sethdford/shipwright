@@ -367,6 +367,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0092 What a small issue does not wait for](adr/0092-what-a-small-issue-does-not-wait-for.md)
 - [0093 A public benchmark with its rules written first](adr/0093-a-public-benchmark-with-its-rules-written-first.md)
 - [0094 A run that did its work is not thrown away](adr/0094-a-run-that-did-its-work-is-not-thrown-away.md)
+- [0096 Lessons outlive the machine they were learned on](adr/0096-lessons-outlive-the-machine-they-were-learned-on.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

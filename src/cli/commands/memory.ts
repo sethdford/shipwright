@@ -1,5 +1,10 @@
 /** CLI command for `shipwright memory`. */
-import { renderMemoryHelp, runExpGraphCommand, runMemory } from "../../contexts/learning";
+import {
+  renderMemoryHelp,
+  runExpGraphCommand,
+  runMemory,
+  runMemoryLessons,
+} from "../../contexts/learning";
 import type { Command } from "../command";
 
 export const memoryCommand: Command = {
@@ -11,7 +16,10 @@ export const memoryCommand: Command = {
   needs: { forget: ["--all"] },
   async run(args, ctx) {
     if (args[0] === "graph") return runExpGraphCommand(args.slice(1), ctx.workspace(), ctx.io);
-    const outcome = await runMemory(args, ctx.memory(), ctx.version);
+    const outcome =
+      args[0] === "lessons"
+        ? await runMemoryLessons(args.slice(1), ctx.memory())
+        : await runMemory(args, ctx.memory(), ctx.version);
     if (outcome.stdout) ctx.io.out(outcome.stdout.replace(/\n$/, ""));
     if (outcome.stderr) ctx.io.err(outcome.stderr.replace(/\n$/, ""));
     return outcome.exitCode;
