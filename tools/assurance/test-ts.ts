@@ -3,7 +3,7 @@
  * the same time. One after the other they were most of the `check` job, which every pipeline run waits for.
  */
 import { resolve } from "node:path";
-import { SUITES } from "./measure";
+import { SUITES, TOOL_SUITE } from "./measure";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -28,6 +28,6 @@ async function runPart(name: string, paths: readonly string[]): Promise<boolean>
 }
 
 const passed = await Promise.all(
-  Object.entries(SUITES).map(([name, paths]) => runPart(name, paths)),
+  Object.entries({ ...SUITES, ...TOOL_SUITE }).map(([name, paths]) => runPart(name, paths)),
 );
 process.exitCode = passed.every(Boolean) ? 0 : 1;

@@ -32,7 +32,7 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    test that fails, and that a second look finds fair, sends the change back.
 3. **The checks share their work evenly.** The factory runs in eight parts that start with the scenarios of over 70
    seconds, one for each machine, and the run that moves to another machine has a machine of its own. The unit tests
-   run in four processes at once, and Lean, the packages and the Rust checkers are installed at once. Sonar's rules run beside the
+   run in four processes at once, the scorecard leaves out those of `tools/`, which no command needs for its bar, and Lean, the packages and the Rust checkers are installed at once. Sonar's rules run beside the
    tests of the scorecard, not on the same machine.
 4. **The merge rule takes the mutation score of the test stage** when the same process measured the same commit,
    diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes

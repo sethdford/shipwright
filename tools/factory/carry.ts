@@ -14,11 +14,19 @@ import { createWorld, SHIPWRIGHT, type World } from "./world";
 const FLAGS = ["--no-github-label", "--skip-gates", "--ci"];
 const KEEPER = join(SHIPWRIGHT, "scripts", "ci", "waiting-run.sh");
 
-/** The run's $2 are gone in the build, so what has to survive is the change and its locked tests. */
+/**
+ * The run's $2 are gone after the build, so what has to survive is the change and its locked tests. The second
+ * reader of the tests, who works beside the plan, leaves it so little that the builder spends the rest.
+ */
+const DEAR: Readonly<Record<string, { readonly input: number; readonly output: number }>> = {
+  "second look": { input: 325_000, output: 20_000 },
+  build: { input: 55_000, output: 4_000 },
+};
+
 function dearBuild(call: ModelCall): ModelTurn {
   const turn = goodEngineer(call);
-  const dear = roleOf(call.prompt) === "second look" && "text" in turn;
-  return dear ? { ...turn, tokens: { input: 600_000, output: 60_000 } } : turn;
+  const tokens = DEAR[roleOf(call.prompt)];
+  return tokens && "text" in turn ? { ...turn, tokens } : turn;
 }
 
 /** What a command printed; it must end with `expected`. */
