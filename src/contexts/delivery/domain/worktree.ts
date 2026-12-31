@@ -36,6 +36,22 @@ export function isSafeWorktreePath(worktreeDir: string, targetPath: string): boo
   return rel.length > 0 && !rel.includes("..") && !rel.startsWith("/");
 }
 
+/** True when `name`, with its `.` and `..` resolved, ends up outside `worktreeDir`. */
+export function leavesWorktreeDir(worktreeDir: string, name: string): boolean {
+  const inside = `${resolveDots(worktreeDir)}/`;
+  const joined = `${worktreeDir}/${name}`;
+  return !`${resolveDots(joined)}/`.startsWith(inside);
+}
+
+function resolveDots(path: string): string {
+  const kept: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "..") kept.pop();
+    else if (part !== "" && part !== ".") kept.push(part);
+  }
+  return kept.join("/");
+}
+
 function parseCreateArgs(rest: readonly string[]): ParseWorktreeResult {
   const name = rest[0];
   if (!name) {

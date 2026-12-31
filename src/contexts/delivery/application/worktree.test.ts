@@ -60,6 +60,14 @@ describe("runWorktreeAction", () => {
     expect(second.stdout.join("\n")).toContain("already exists");
   });
 
+  test("create refuses a name leading outside even when that folder exists", async () => {
+    const port = fakePort({ dirExists: async () => true });
+    const res = await runWorktreeAction(port, { kind: "create", name: "../../esc" });
+    expect(res.exitCode).toBe(1);
+    expect(res.stderr[0]).toContain("'../../esc' leads out of /repo/.worktrees");
+    expect(res.stdout).toEqual([]);
+  });
+
   test("list and status report empty and populated worktrees", async () => {
     const port = fakePort({ isDirty: async () => true });
     expect((await runWorktreeAction(port, { kind: "list" })).stdout.join("\n")).toContain(

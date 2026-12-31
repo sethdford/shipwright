@@ -53,6 +53,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An acceptance test that the final audit would refuse, such as one with an empty catch, goes back to its writer before it is locked. Before, the finished change was thrown away for a test that nobody could edit any more.
 - Snapshots that Rust's insta leaves beside failed tests (`*.snap.new`) are not part of a change. They made a fix of two files look like 1,596 files, too many to accept.
 - `shipwright loop` stops before its first iteration when the `--definition-of-done` file cannot be read, and names it. Before, it ran without the checklist and said nothing.
+- `shipwright worktree create` refuses a name that leads out of `.worktrees`, such as `../../esc`. It made the worktree outside the repository.
 - `--help` anywhere in a command line only explains. Many subcommands did their work instead: `memory forget --help` erased the memory, and `webhook secret regenerate --help` replaced the secret.
 - `tournament` and `env init` start again. The guard refused the sandbox that the runner sends for an agent with `Bash`; it now works out the policy for the tools and the environment of the call, and still refuses any other.
 - The regression workflow can report. `regression check` has a real `--json`, and the workflow warns when nothing was compared. Fewer files or functions count as a regression only when more than 20% are gone.
