@@ -30,8 +30,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    and the commit it is about. `compound_quality` uses it only when both still match, and asks again otherwise.
    Everything after the question stays where it was: the free engines and the diff audit come first, and only a
    test that fails, and that a second look finds fair, sends the change back.
-3. **The checks share their work evenly.** The factory runs in eight parts that start with the scenarios of over two
-   minutes, and the run that moves to another machine has a machine of its own. Sonar's rules run beside the
+3. **The checks share their work evenly.** The factory runs in eight parts that start with the scenarios of over 70
+   seconds, one for each machine, and the run that moves to another machine has a machine of its own. The unit tests
+   run in four processes at once, the scorecard leaves out those of `tools/`, which no command needs for its bar, and Lean, the packages and the Rust checkers are installed at once. Sonar's rules run beside the
    tests of the scorecard, not on the same machine.
 4. **The merge rule takes the mutation score of the test stage** when the same process measured the same commit,
    diff, files and test command. The score is only in memory. It is not in an artifact, because the rule believes
@@ -44,7 +45,14 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    for a closed one. Waiting for a machine that only asked this took 15 to 25 seconds.
 8. **The builder's lint has Sonar's rules**, for the files that the change touches (`tools/assurance/sonar-changed.ts`).
    They had only the pull request to show themselves on, and a repair there starts all checks again.
-9. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+9. **The acceptance tests are written while the plan is.** They come from the issue alone, and the plan is no part
+   of what their writer reads. The build takes the outcome from memory, also when no test could be locked. This
+   is only for a branch that holds nothing yet, and not when a person approves the plan or the build first.
+10. **The steward looks every 10 seconds once at most three checks are left**, and every 30 before that. Each look costs
+   requests, of which GitHub gives a repository 1,000 an hour.
+11. **How long a dead daemon keeps its work is a setting**, `worker_lease_s`. It stays two minutes, and is 30 seconds in the
+   two factory scenarios that kill a daemon: 90 of their 145 seconds were only this wait.
+12. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -69,4 +77,10 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - With points 6 and 7 the run of issue 9416 took 13 minutes. Its builder worked for 37 seconds. The checks took
   3.8 minutes, and the scorecard was the last by half a minute. A round of more tests, because the review named two
   gaps, took 2.3 minutes. It waited for a person because of a misread sentence in the review.
+- The run of issue 9417 merged alone after 13.3 minutes with points 3, 6, 7 and 8. The checks took 3.8 minutes, the
+  acceptance tests 2.2 because the first ones were too strict, and the plan 0.9. Points 9 to 11 and the rest of
+  point 3 are the answer to that.
+- When the plan fails or is refused, the acceptance tests were written for nothing. That costs well under a dollar.
+- The loop's critic still waits for the loop's test gate. Both work in the same folder, so a critic that tries
+  something would change what the tests see.
 - A person who names a branch `feat/issue-*` gets no `claude-review` either.

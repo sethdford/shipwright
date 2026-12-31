@@ -33,11 +33,9 @@ import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { settleUnneeded } from "./daemon-withdrawn";
 import { checkDispatchGates } from "./gates";
 
-const MIN_LEASE_MS = 120_000;
-
 /** Heartbeats come once per poll, so the lease must outlive several polls or it is lost mid-run. */
 export const workerLeaseMs = (config: DaemonConfig): number =>
-  Math.max(MIN_LEASE_MS, config.pollInterval * 3000);
+  Math.max(config.workerLeaseS * 1000, config.pollInterval * 3000);
 
 export interface ActiveWorker {
   readonly fence: FenceToken;

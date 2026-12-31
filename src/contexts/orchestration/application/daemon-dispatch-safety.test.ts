@@ -241,5 +241,7 @@ describe("daemon dispatch safety", () => {
     expect(workerLeaseMs(CONFIG)).toBe(180_000);
     expect(workerLeaseMs({ ...CONFIG, pollInterval: 5 })).toBe(120_000);
     expect(workerLeaseMs({ ...CONFIG, pollInterval: 600 })).toBe(1_800_000);
+    expect(workerLeaseMs({ ...CONFIG, pollInterval: 1, workerLeaseS: 30 })).toBe(30_000);
+    expect(workerLeaseMs({ ...CONFIG, workerLeaseS: 30 })).toBe(180_000);
   });
 });

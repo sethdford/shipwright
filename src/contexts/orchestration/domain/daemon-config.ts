@@ -10,6 +10,8 @@ export const DEFAULT_CONFIG_PATH = ".claude/daemon-config.json";
 export interface DaemonConfig {
   readonly watchLabel: string;
   readonly pollInterval: number;
+  /** After so many seconds without a sign of life, another daemon takes over the work of this one. */
+  readonly workerLeaseS: number;
   readonly maxParallel: number;
   readonly issueLimit: number;
   readonly pipelineTemplate: string;
@@ -77,6 +79,7 @@ export interface DaemonConfig {
 export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   watchLabel: "shipwright",
   pollInterval: 60,
+  workerLeaseS: 120,
   maxParallel: 2,
   issueLimit: 100,
   pipelineTemplate: "autonomous",
@@ -151,6 +154,7 @@ function mergeCoreConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<DaemonC
   return {
     watchLabel: raw.watch_label ?? d.watchLabel,
     pollInterval,
+    workerLeaseS: raw.worker_lease_s ?? d.workerLeaseS,
     maxParallel: raw.max_parallel ?? d.maxParallel,
     issueLimit: raw.issue_limit ?? d.issueLimit,
     pipelineTemplate: raw.pipeline_template ?? d.pipelineTemplate,

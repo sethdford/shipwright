@@ -2424,7 +2424,7 @@ SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
 
 <Aside type="note" title="Acceptance tests run by default">
 Before the first build, the pipeline writes acceptance tests for the issue, proves that they fail, and
-locks them. The test stage starts by checking the locked files and requires them to pass. This adds
+locks them. On a new branch this happens while the plan is written, unless a person approves the plan or the build first. The test stage starts by checking the locked files and requires them to pass. This adds
 at least one model call, and a run stops before the build if no failing test can be produced after
 3 tries. Tests over 200 lines go back to their writer once, because the review has to see the whole change. The engineer hears how large a change may be and which high-risk files make a change wait,
 and avoids them where the issue can be solved as well without. A `--local` run has no such limit. Use `--acceptance warn` to only report, or `--acceptance off` to skip it. Releases v7.0.0
@@ -4939,6 +4939,7 @@ The daemon configuration file at `.claude/daemon-config.json` controls all daemo
 | ------------------- | -------------- | -------------------------------- |
 | `watch_label`       | `"shipwright"` | GitHub label to watch for        |
 | `poll_interval`     | `60`           | Seconds between polls            |
+| `worker_lease_s`    | `120`          | Seconds without a sign of life after which another daemon takes over the work; at least 10, and never less than three polls |
 | `max_parallel`      | `2`            | Maximum concurrent pipeline jobs |
 | `pipeline_template` | `"autonomous"` | Default pipeline template        |
 | `base_branch`       | `"main"`       | Branch to create worktrees from  |
@@ -5779,7 +5780,7 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop, or of a thin build (60 when not set) |
 | `thin` | build | `true` lets one agent session do the whole build, without the build loop, subtasks or several attempts. The other build settings except `model` and `max_minutes` then do nothing |
-| `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+| `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked (at least every 10 seconds once three checks or fewer are left) |
 | `recheck` | steward | `false` leaves every pull request that the steward changed to a person. Without it, the tests, review and audit run again on the new commit, and the change can still merge by itself |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 | `close_gaps` | test | `false` skips the rounds that add tests. Without it, a run that may merge by itself tries small wrong versions of the change. When the tests catch fewer than 80%, an agent gets one round to add tests, for half of what is left of the budget and at most $2. Only added test lines that catch more wrong versions are kept, and the round never fails a run. A gap in the locked tests that the review names gets one such round too |
