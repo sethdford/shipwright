@@ -7,7 +7,7 @@ import type {
   PipelinePorts,
   TrustPort,
 } from "../contexts/delivery";
-import type { RepoDocs } from "../contexts/governance";
+import type { RepoDocs, RepoHistory } from "../contexts/governance";
 import type { ConnectPort, PrLifecyclePort } from "../contexts/integrations";
 import type { LineChannel, RoutingPorts } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
@@ -21,7 +21,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, BacklogPort, DecomposePort, SplitPort } from "../contexts/planning";
-import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
+import type { CleanupPort, DoctorPort, EnvPorts, FactPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   MutationPort,
@@ -60,6 +60,7 @@ function given<T>(value: T | undefined, what: string): () => T {
 
 export interface HarnessPorts {
   readonly repoDocs?: RepoDocs;
+  readonly repoHistory?: RepoHistory;
   readonly quality?: QualityPorts;
   readonly routing?: RoutingPorts;
   readonly cost?: import("../contexts/intelligence").CostStore;
@@ -69,6 +70,7 @@ export interface HarnessPorts {
   readonly stdio?: LineChannel;
   readonly acceptance?: (root?: string) => AcceptancePorts;
   readonly environments?: EnvPorts;
+  readonly facts?: FactPorts;
   readonly proof?: (outDir: string | null) => ProofPorts;
   readonly worktree?: AgentWorktreePort;
   readonly observability?: ObservabilityPorts;
@@ -168,6 +170,7 @@ export function commandContext(
     safety: given(safety, "safety ports"),
     files: given(files, "a file reader"),
     repoDocs: given(ports.repoDocs, "repository documents"),
+    repoHistory: given(ports.repoHistory, "repository history"),
     quality: given(ports.quality, "quality ports"),
     delivery: given(ports.delivery, "delivery ports"),
     bench: given(ports.bench, "bench ports"),
@@ -176,6 +179,7 @@ export function commandContext(
     cost: given(ports.cost, "cost store"),
     stdio: given(ports.stdio, "a stdio channel"),
     environments: given(ports.environments, "environment ports"),
+    facts: given(ports.facts, "fact ports"),
     acceptance: (root) => given(ports.acceptance, "acceptance ports")()(root),
     proof: (outDir) => given(ports.proof, "proof ports")()(outDir),
     ...extraPorts(ports),

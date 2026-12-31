@@ -76,6 +76,12 @@ test("the report says a loss as plainly as a win", () => {
   expect(lost).toContain("−30.0");
 });
 
+test("the report does not call Pi's result Shipwright's", () => {
+  const pi = renderComparison(compare(arm("plain-pi", 70), arm("plain-claude", 40)), "Pi");
+  expect(pi).toContain("**Pi solves more, and the two ranges do not overlap.**");
+  expect(pi).not.toContain("Shipwright");
+});
+
 test("vouching counts only valid tries of one that says whether it is sure", () => {
   const said = (outcome: Outcome, vouched: boolean | null): Trial[] =>
     tries("shipwright-thin", "a", [outcome]).map((t) => ({ ...t, vouched }));

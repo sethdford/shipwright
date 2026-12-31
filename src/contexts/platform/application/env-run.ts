@@ -1,3 +1,4 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
 import type { Result } from "../../../shared/kernel/result";
 import { err, ok } from "../../../shared/kernel/result";
 import { detectRecipe } from "../domain/env-detect";
@@ -41,10 +42,23 @@ export async function loadRecipe(
     return ok({ recipe: parsed.recipe, origin: q.worktree ? "worktree" : "committed" });
   }
   if (!q.detect) return ok(null);
-  const entries = await ports.source.rootEntries(q.dir);
-  if (!entries.ok) return err({ kind: "io", message: entries.error.message });
-  const detected = detectRecipe(entries.value);
+  const found = await detectIn(ports, q.dir);
+  if (!found.ok) return err({ kind: "io", message: found.error.message });
+  const detected = found.value;
   return ok(detected === null ? null : { recipe: detected, origin: "detected" });
+}
+
+/** The recipe that the files in `dir` suggest. */
+export async function detectIn(
+  ports: Pick<EnvPorts, "source">,
+  dir: string,
+): Promise<Result<EnvRecipe | null, AdapterError>> {
+  const [entries, pyproject] = await Promise.all([
+    ports.source.rootEntries(dir),
+    ports.source.readFile(dir, "pyproject.toml"),
+  ]);
+  if (!entries.ok) return entries;
+  return ok(detectRecipe(entries.value, pyproject.ok ? (pyproject.value ?? "") : ""));
 }
 
 const FINGERPRINT_TIMEOUT_MS = 30_000;

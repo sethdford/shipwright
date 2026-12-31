@@ -12,6 +12,7 @@ import type { PatchFile } from "../patch-handoff-port";
 import type { PipelineBuildLoopOutput } from "../pipeline-ports";
 import { type BuildContext, protectedNote } from "./pipeline-build-request";
 import { recallLessons } from "./pipeline-lessons";
+import { provenFacts } from "./pipeline-repo-facts";
 import { loopCostCap } from "./pipeline-run-budget";
 import { resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 import { BUILDER_TOOLS } from "./prompts";
@@ -44,10 +45,11 @@ const lockedNote = (tests: readonly string[]): string =>
   tests.length === 0 ? "" : [LOCKED, ...tests.map((t) => `- ${t}`)].join("\n");
 
 async function taskText(state: PipelineState, ctx: StageContext, b: BuildContext): Promise<string> {
-  const [lessons, untouchable, plan] = await Promise.all([
+  const [lessons, untouchable, plan, facts] = await Promise.all([
     recallLessons(state, ctx),
     protectedNote(ctx),
     planOf(state, ctx),
+    provenFacts(state, ctx),
   ]);
   const again = state.lastError
     ? `## Your Earlier Change Failed A Check\nWhat landed of it is committed on this branch (compare with ${state.baseBranch}). What the check said:\n${state.lastError}`
@@ -58,6 +60,7 @@ async function taskText(state: PipelineState, ctx: StageContext, b: BuildContext
     state.personNotes ? renderPersonNotes(state.personNotes) : "",
     plan,
     b.testCmd.trim() ? `## Tests\nThe whole suite runs with: ${b.testCmd}` : "",
+    facts?.note ?? "",
     lockedNote(b.lockedTests),
     again,
     lessons,

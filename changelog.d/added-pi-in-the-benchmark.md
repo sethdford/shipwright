@@ -1,0 +1,1 @@
+- The public benchmark can also play Pi, a small harness of another maker, against plain Claude Code (`plain-pi`), and a free rehearsal says how much each contestant sends to the model.

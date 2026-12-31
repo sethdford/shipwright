@@ -1,4 +1,4 @@
-import { metaList, metaString, parseFrontmatter } from "./frontmatter";
+import { metaList, metaString, type Parsed, parseFrontmatter } from "./frontmatter";
 
 export type DocKind = "adr" | "policy" | "standard" | "lesson";
 
@@ -23,7 +23,18 @@ const NOT_IN_FORCE = new Set([
   "rejected",
   "retired",
   "withdrawn",
+  "stale",
 ]);
+
+/** How a change can be held against a found rule without asking a model (ADR-0101). */
+export interface RuleCheck {
+  /** A change to the rule's paths has to add or change one of these too. */
+  readonly needs?: readonly string[];
+  /** Modules that no added line may import. */
+  readonly forbids?: readonly string[];
+  /** The rule's paths are made from others, so a change to them alone was made by hand. */
+  readonly generated?: boolean;
+}
 
 export interface GovernanceDoc {
   readonly kind: DocKind;
@@ -35,6 +46,9 @@ export interface GovernanceDoc {
   readonly appliesTo: readonly string[];
   /** The part an agent needs: an ADR's Decision section, or a policy's or standard's body. */
   readonly text: string;
+  /** `<path> :: <text>`: what has to be there for a found rule to hold (ADR-0101). */
+  readonly holdsWhile?: readonly string[];
+  readonly check?: RuleCheck;
 }
 
 export function docKindOf(path: string): DocKind | null {
@@ -81,10 +95,21 @@ export function sectionText(body: string, name: string): string | undefined {
   return (next ? rest.slice(0, next.index) : rest).trim();
 }
 
+/** What only a rule that was found in the repository carries. */
+function foundRule(meta: Parsed["meta"]): Pick<GovernanceDoc, "holdsWhile" | "check"> {
+  const holdsWhile = metaList(meta, "holds_while");
+  if (holdsWhile.length === 0) return {};
+  const [needs, forbids] = [metaList(meta, "needs"), metaList(meta, "forbids")];
+  return { holdsWhile, check: { needs, forbids, generated: meta.generated === "true" } };
+}
+
 export function parseDoc(kind: DocKind, path: string, raw: string): GovernanceDoc {
   const { meta, body } = parseFrontmatter(raw);
   const status = (metaString(meta, "status") ?? bodyStatus(body) ?? "unknown").toLowerCase();
-  const text = kind === "adr" ? (sectionText(body, "Decision") ?? body) : body;
+  const found = foundRule(meta);
+  // The evidence of a found rule is for the person who merges it.
+  const whole = found.holdsWhile ? ruleText(body) : body;
+  const text = kind === "adr" ? (sectionText(body, "Decision") ?? body) : whole;
   return {
     kind,
     path,
@@ -93,6 +118,7 @@ export function parseDoc(kind: DocKind, path: string, raw: string): GovernanceDo
     status,
     appliesTo: metaList(meta, "applies_to"),
     text: text.trim(),
+    ...found,
   };
 }
 

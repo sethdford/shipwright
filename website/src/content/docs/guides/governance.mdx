@@ -41,6 +41,21 @@ and both ablation arms.
 `README.md`, `index.md` and template files are skipped. Optional front matter: `id`, `title`,
 `status`, `applies_to` (path globs). For an ADR, the brief quotes its Decision section.
 
+## Rules that the repository already keeps
+
+`shipwright governance rules` finds rules that nobody wrote down for agents. It asks no model.
+
+| Rule | Found in | Refused when |
+| --- | --- | --- |
+| A change to the source comes with a change note | The last 300 changes and folders such as `changelog.d/` | Fewer than 8 in 10 changes kept it, or there were fewer than 10 |
+| Generated files are not edited by hand | The first lines of files | Changes often touch those files alone |
+| Oldest supported Python, Node.js, Go or Rust | `pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml` | Your workflows test another version as the oldest |
+| Forbidden imports | The settings of Ruff and ESLint | A file imports the module anyway |
+
+Each rule comes with its evidence and the exceptions found, and a refused one with the reason. `--write` saves the rules in `.shipwright/standards/`. Read them, change them, and merge the ones that are right: a rule means nothing before that.
+
+After the merge, a run holds each change against the rules for the paths it touches, before the tests. A break goes back to the builder once. If it stays, it is printed and left to the reviewers. When the evidence of a rule is gone, such as the line with the oldest version, the rule is held back by itself.
+
 ## Lessons
 
 A lesson is one rule learned from a failed run.
@@ -138,6 +153,7 @@ person**: the loop prints files and never commits, pushes or opens a PR.
 shipwright governance list                     # every document and lesson, with status
 shipwright governance brief --issue issue.md --json
 shipwright governance check --changed changed.txt
+shipwright governance rules --write            # rules the repository keeps, to read and merge
 shipwright gov brief --no-lessons              # the governance-only arm
 ```
 

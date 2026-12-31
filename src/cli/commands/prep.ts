@@ -5,13 +5,14 @@ import type { Command } from "../command";
 export const prepCommand: Command = {
   name: "prep",
   aliases: [],
-  summary: "Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done",
-  usage: "shipwright prep [--check] [--force] [--help]",
+  summary: "Run a repository's own commands in a clean copy and write agent files from what worked",
+  usage: "shipwright prep [--check] [--force] [--no-run] [--help]",
   subcommands: ["check", "help"],
   run(args, ctx) {
-    return runPrep(args, ctx.workspace(), {
-      out: (line) => ctx.io.out(`${line}\n`),
-      err: (line) => ctx.io.err(`${line}\n`),
-    });
+    const io = {
+      out: (line: string) => ctx.io.out(`${line}\n`),
+      err: (line: string) => ctx.io.err(`${line}\n`),
+    };
+    return runPrep(args, ctx.workspace(), io, () => ctx.facts());
   },
 };

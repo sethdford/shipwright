@@ -52,7 +52,10 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    requests, of which GitHub gives a repository 1,000 an hour.
 11. **How long a dead daemon keeps its work is a setting**, `worker_lease_s`. It stays two minutes, and is 30 seconds in the
    two factory scenarios that kill a daemon: 90 of their 145 seconds were only this wait.
-12. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+12. **A change describes itself in a file of its own**, in `changelog.d/`. A release gathers them into `CHANGELOG.md`.
+   Most changes added a line at the same place of that file. `merge=union` (ADR-0049) resolves this for git, but GitHub
+   ignores it, reports a conflict and lets nothing merge.
+13. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -80,6 +83,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - The run of issue 9417 merged alone after 13.3 minutes with points 3, 6, 7 and 8. The checks took 3.8 minutes, the
   acceptance tests 2.2 because the first ones were too strict, and the plan 0.9. Points 9 to 11 and the rest of
   point 3 are the answer to that.
+- The run of issue 9453 had its pull request open after 6.5 minutes, with points 9 to 11. Another change was merged while
+  its checks ran, and the changelog was in conflict. The merge, checks from the start and a second review made it
+  12.7 minutes. Point 12 is the answer to that.
 - When the plan fails or is refused, the acceptance tests were written for nothing. That costs well under a dollar.
 - The loop's critic still waits for the loop's test gate. Both work in the same folder, so a critic that tries
   something would change what the tests see.

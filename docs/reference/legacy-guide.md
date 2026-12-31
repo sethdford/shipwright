@@ -884,7 +884,7 @@ Purple (`#7c3aed`) and Blue (`#0066ff`) are used only as gradient endpoints, nev
 | Release train (tag, changelog, GitHub release) | `shipwright release release publish` | `scripts/sw-release.sh publish`        |
 
 - **Canonical version**: `package.json` → `version`. All script `VERSION=`, README badge, and (at build time) website footer derive from it after a bump.
-- **Before release**: Run `shipwright version check` (CI does this). Then bump with `shipwright version bump <x.y.z>`, add a `[x.y.z]` section to `CHANGELOG.md`, then `shipwright release release publish` or tag and push for the release workflow.
+- **Before release**: Run `shipwright version check` (CI does this). Then bump with `shipwright version bump <x.y.z>`, write its `[x.y.z]` section into `CHANGELOG.md` with `bun run changelog <x.y.z>`, then `shipwright release release publish` or tag and push for the release workflow.
 - **Packaging**: `scripts/build-release.sh` is invoked by `.github/workflows/release.yml` on tag push; it reads version from `package.json` and creates `dist/shipwright-{platform}.tar.gz` and checksums. GitHub Packages publishing and the Homebrew tap update are separate steps (see README/CHANGELOG).
 
 ## Setup & validation (everything working)

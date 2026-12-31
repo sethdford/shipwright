@@ -6,7 +6,7 @@ import type {
   PipelinePorts,
   TrustPort,
 } from "../contexts/delivery";
-import type { RepoDocs } from "../contexts/governance";
+import type { RepoDocs, RepoHistory } from "../contexts/governance";
 import type {
   A2AClientPort,
   ConnectPort,
@@ -25,7 +25,13 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, BacklogPort, DecomposePort, SplitPort } from "../contexts/planning";
-import type { CleanupPort, DoctorPort, EnvPorts, HygienePort } from "../contexts/platform";
+import type {
+  CleanupPort,
+  DoctorPort,
+  EnvPorts,
+  FactPorts,
+  HygienePort,
+} from "../contexts/platform";
 import type {
   BenchFactory,
   BrowserHttpProbePort,
@@ -59,6 +65,7 @@ export interface CommandContext {
   readonly verifier: () => VerifierPorts;
   /** Governance documents and lessons from git (ADR-0010), built by main.ts. */
   readonly repoDocs: () => RepoDocs;
+  readonly repoHistory: () => RepoHistory;
   /** Agents, worktrees and the test runner for the build tournament, built on first call. */
   readonly delivery: () => DeliveryPorts;
   /** Acceptance-test ports for a repository root (default: the working directory), built by main.ts. */
@@ -73,6 +80,8 @@ export interface CommandContext {
   readonly bench: () => BenchFactory;
   /** Recipe, cache, executor and agent for `shipwright env` (ADR-0020), built on first call. */
   readonly environments: () => EnvPorts;
+  /** Proves what works in a repository (ADR-0100). */
+  readonly facts: () => FactPorts;
   /** Run-the-app proof adapters for the working directory (ADR-0019); null outDir = state dir. */
   readonly proof: (outDir: string | null) => ProofPorts;
   /** Git worktree operations for `shipwright worktree`, built on first call. */
