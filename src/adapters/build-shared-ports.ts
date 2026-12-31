@@ -11,9 +11,11 @@ import { commandAgent } from "./delivery/command-agent";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildPipelinePlace } from "./delivery/pipeline-place";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
+import { buildFactPorts } from "./env/repo-facts";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
 import { GitRepoDocs } from "./git/git-repo-docs";
+import { GitRepoHistory } from "./git/git-repo-history";
 import { GhBacklogPort } from "./github/gh-backlog-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
@@ -64,6 +66,7 @@ function once<T>(make: () => T): () => T {
 }
 
 const repoDocs = once(() => new GitRepoDocs(new BunProcessRunner(), fileReader));
+const repoHistory = once(() => new GitRepoHistory(new BunProcessRunner()));
 const stdio = once(processStdio);
 
 function acceptance(root: string = process.cwd()): AcceptancePorts {
@@ -223,11 +226,13 @@ export function buildSharedPorts(
   return {
     files,
     repoDocs,
+    repoHistory,
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),
     cost: once(() => buildCostStore(env, durability())),
     environments: once(() => buildEnvPorts(env, durability)),
+    facts: once(() => buildFactPorts(env, REPO_ROOT, durability)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),

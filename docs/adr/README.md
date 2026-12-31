@@ -113,6 +113,9 @@ what agents are told, so do it in its own reviewed PR.
 | [0097](0097-tests-do-not-count-toward-the-size-of-a-change.md) | Lines added to tests and generated docs do not count toward the 150 lines and 6 files that may merge without a person; lines removed from tests do | accepted | Delivery |
 | [0098](0098-a-thin-build-with-every-check-outside-it.md) | One agent session can do the whole build, every check stands outside it, and the benchmark adds one stage at a time | accepted | Delivery |
 | [0099](0099-transcripts-stay-private-and-a-verifier-earns-its-word.md) | Transcripts are off by default and private, only numbers are published, and a verifier must win on hidden repositories before it may decide | accepted | Quality |
+| [0100](0100-only-a-command-that-ran-is-a-fact.md) | Only a command that ran is a fact about a repository, and it is held back as soon as a file under it changes | accepted | Platform |
+| [0101](0101-a-rule-comes-with-its-evidence.md) | Rules are found in a repository with their evidence and exceptions, a person merges them, and they hold only while the evidence is there | accepted | Governance |
+| [0102](0102-practice-on-merged-changes.md) | An agent can practise on merged changes that hidden tests judge; a lesson is kept only when it made the difference, and no run does this by itself | accepted | Learning |
 
 ## How the records fit together
 
@@ -211,6 +214,11 @@ person before its next agent stage.
 
 **Issues too big for one pull request (0064).** Where a person allows it, the issue becomes small ones that run one
 after the other and share one budget. Each is merged, or waits, under the same rule as any other (0047).
+
+**Repositories that nobody knows yet (0100).** Shipwright runs a repository's own commands in a clean copy and tells
+agents only what worked. A fact is held back as soon as a file under it changes. The rules that the repository keeps
+are found with their evidence, and hold once a person merged them (0101). Practice on merged changes is a tool for
+people until a comparison shows that it helps (0102).
 
 ## Format
 

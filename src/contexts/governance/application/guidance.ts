@@ -12,6 +12,27 @@ export interface Guidance {
 
 const MAX_FILES = 200;
 
+/** A found rule goes out of force by itself as soon as what showed it is gone. */
+async function heldBack(
+  repo: RepoDocs,
+  source: DocSource,
+  doc: GovernanceDoc,
+): Promise<GovernanceDoc> {
+  for (const held of doc.holdsWhile ?? []) {
+    const at = held.indexOf(" ::");
+    const path = held.slice(0, at);
+    const text = held.slice(at + 3).trim();
+    const there = path.endsWith("/")
+      ? await repo.list(source, [path])
+      : await repo.read(source, path);
+    const holds =
+      there.ok &&
+      (typeof there.value === "string" ? there.value.includes(text) : there.value.length > 0);
+    if (!holds) return { ...doc, status: "stale" };
+  }
+  return doc;
+}
+
 /**
  * Reads every governance document and lesson from the source. Fails closed: a file that is listed but cannot be
  * read is an error, never a silently shorter brief. At most 200 files are read; the rest are ignored in path order.
@@ -34,7 +55,8 @@ export async function loadGuidance(
     const raw = await repo.read(source, path);
     if (!raw.ok) return err({ kind: raw.error.kind, message: `${path}: ${raw.error.message}` });
     if (kind === "lesson") lessons.push(parseLesson(path, raw.value));
-    else if (kind !== null) docs.push(parseDoc(kind, path, raw.value));
+    else if (kind !== null)
+      docs.push(await heldBack(repo, source, parseDoc(kind, path, raw.value)));
   }
   return ok({ docs, lessons });
 }

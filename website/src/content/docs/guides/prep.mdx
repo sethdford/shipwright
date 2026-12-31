@@ -1,78 +1,74 @@
 ---
 title: Repo Preparation
-description: Prepare any repository for Claude Code agent teams with a generated CLAUDE.md, settings, a definition of done and a hook.
+description: Find out what works in a repository by running it, and write the agent files from what worked.
 ---
 
-The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates a guide for agents, settings, a definition of done and a hook in `.claude/`. It names only commands that your project has: a script in `package.json`, a target in the `Makefile`, or a tool that your Python files mention.
+`shipwright prep` finds out how your project is set up, tested, built and linted by doing it. It takes your last commit, sets it up in a clean copy, and runs the commands that your project names. It writes down only the ones that worked.
+
+:::caution
+Your project's own code runs on your computer, as it does when you run its tests. It gets no credentials. Use `--no-run` for a repository that you do not trust.
+:::
 
 ## Quick Start
 
 ```bash
-# Full analysis + generation
+# Try the commands and write the files
 shipwright prep
 
-# Check the generated files and the commands in them (changes nothing)
+# Grade the files that are there (changes nothing)
 shipwright prep --check
 
-# Regenerate everything (overwrite existing)
+# Try again and overwrite the files
 shipwright prep --force
 ```
 
 ## What It Generates
 
-### `.claude/` Directory
+| File                               | Purpose                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `.shipwright/facts.json`           | What ran, how it ended, how long it took, and the files each fact rests on |
+| `.claude/CLAUDE.md`                | The stack, the commands that work, tests that fail already, two short rules |
+| `.claude/settings.json`            | Permission for exactly those commands                                    |
+| `.claude/DEFINITION-OF-DONE.md`    | A checklist with those commands                                          |
+| `.claude/hooks/post-edit-check.sh` | An empty hook to fill in                                                 |
 
-| File                    | Purpose                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `CLAUDE.md`             | Project-specific instructions for Claude — conventions, architecture, key files |
-| `settings.json`         | Claude Code settings with permission allowlists and sensible defaults           |
-| `DEFINITION-OF-DONE.md` | Completion checklist — what "done" means for this project                       |
-| `hooks/post-edit-check.sh` | Post-edit quality check hook |
+Files that exist already are kept, unless you use `--force`. Your `AGENTS.md` is never touched. Commit `.shipwright/facts.json`, and every run knows what works.
 
-### `CLAUDE.md` Content
+It does not describe your architecture or your conventions. Studies found that such overviews, written by a model, do not help agents, and may be wrong.
 
-- **Stack:** language, package manager and framework
-- **Commands:** how to test, build and lint, or "none found in this project"
-- **Conventions:** two short rules to start from
+## Where the Commands Come From
 
-## How It Finds Commands
+In this order, until one works for each of test, build and lint:
 
-| Project | Where it looks |
-| ------- | -------------- |
-| Node.js | The scripts in `package.json`, run with the package manager of your lock file |
-| Python  | `pytest`, `ruff` or `flake8`, when your project files mention them |
-| Go, Rust | The standard `go` and `cargo` commands |
-| Any     | The targets of your `Makefile`, for what is still missing |
+1. Your project's own files: scripts in `package.json`, the tools that Python files name, `go`, `cargo`, Maven, Gradle and Deno, and `Makefile` targets
+2. The `run:` lines of your GitHub workflows
+3. Code in `CONTRIBUTING.md` and `README.md`
 
-A command that is not found is never guessed. When there is no test command, prep says so: add one to `.claude/CLAUDE.md`, or agents cannot check their work.
+Only known tools written as plain words are run. A line with shell syntax is skipped, and so is a command that rewrites files, such as `--fix`, or that publishes.
 
-## Modes
+## What Counts as Working
 
-### Default (`shipwright prep`)
+- Lint and build commands have to pass.
+- A test command has to pass, or to name the tests that fail. Those fail without any change, so agents are told about them.
+- The tests run twice. A test that fails only once is listed as one that passes only sometimes.
+- The command for one test file is tried on a file of yours.
 
-Runs full analysis and generates all files. Skips files that already exist (use `--force` to overwrite).
+What did not work is printed with the reason. When the packages cannot be installed, prep says that the repository cannot be set up, writes nothing and exits with 1. Write a recipe with `shipwright env init` then.
 
-### Check (`shipwright prep --check`)
+## When a Fact Is Out of Date
 
-Checks the generated files without changing anything. It reports:
+Each fact names the files it rests on, such as `package.json` or a workflow. When one of them changes, the facts that rest on it are no longer used, and the others stay.
 
-- Files that are missing
-- Commands in `.claude/CLAUDE.md` that your project does not have
-- A guide without a test command
+## In Pipeline Runs
 
-The score is the share of these that are right. The commands are looked up in your files, not run.
+A run of the daemon, or with `--worktree`, does this by itself the first time it meets a repository, and again when a fact is out of date. It takes at most 8 minutes after the setup, and a command that takes more than 5 is recorded as slow. The run uses the proven test command unless you gave one with `--test-cmd`.
 
-## Customization
-
-After running `shipwright prep`, review and customize the generated files:
-
-1. **Edit `.claude/CLAUDE.md`** — Add project-specific context that automated analysis might miss (domain terminology, architectural decisions, team conventions)
-2. **Tune hook scripts** — Adjust quality gate thresholds or add project-specific checks
-3. **Update `settings.json`** — Configure model preferences, auto-compact thresholds, and enabled plugins
+Set `SHIPWRIGHT_REPO_FACTS` to `read` to use only what is known already, or to `off`.
 
 ## Flags
 
-| Flag            | Description                                      |
-| --------------- | ------------------------------------------------ |
-| `--force`       | Overwrite existing configuration files           |
-| `--check`       | Check the files and their commands. Writes nothing |
+| Flag       | Description                                                                    |
+| ---------- | ------------------------------------------------------------------------------ |
+| `--check`  | Grade the files. A command counts only when it ran and nothing under it changed |
+| `--force`  | Overwrite existing files                                                       |
+| `--no-run` | Only look the commands up, and mark them "not run yet"                         |

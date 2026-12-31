@@ -21,6 +21,7 @@ import { explorePlanHint } from "./explorer";
 import { openBranch } from "./pipeline-branch";
 import { readAssignment } from "./pipeline-issue";
 import { recallLessons } from "./pipeline-lessons";
+import { provenFacts } from "./pipeline-repo-facts";
 
 export interface StageContext {
   readonly repoRoot: string;
@@ -265,11 +266,12 @@ export async function loadPlanGrounding(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<{ readonly text: string; readonly usage: StageUsage }> {
-  const [subtasks, brief] = await Promise.all([
+  const [subtasks, brief, facts] = await Promise.all([
     ctx.ports.intelligence?.loadSubtaskPlan?.(ctx.repoRoot, state.issueNumber) ?? "",
     loadGroundingContext(state, ctx),
+    provenFacts(state, ctx),
   ]);
-  const base = [subtasks, brief].filter(Boolean).join("\n\n");
+  const base = [subtasks, facts?.note, brief].filter(Boolean).join("\n\n");
   const hint = await explorePlanHint(
     ctx.repoRoot,
     `${state.goal}\n${state.issueBody}`,

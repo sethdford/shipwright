@@ -4,6 +4,7 @@ import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
 import { loadCegarRepairDirective } from "./pipeline-cegar-directive";
+import { provenFacts } from "./pipeline-repo-facts";
 import { loopCostCap } from "./pipeline-run-budget";
 import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
@@ -25,12 +26,13 @@ async function composeBuildGoal(
   acceptanceBrief: string,
 ): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [planRes, designRes, grounding, diff, untouchable] = await Promise.all([
+  const [planRes, designRes, grounding, diff, untouchable, facts] = await Promise.all([
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/design.md`),
     loadGroundingContext(state, ctx),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
     protectedNote(ctx),
+    provenFacts(state, ctx),
   ]);
   const cegar = await loadCegarRepairDirective(artDir, diff, (p) => ctx.ports.artifacts.read(p));
   const base = compactGoal(
@@ -40,6 +42,7 @@ async function composeBuildGoal(
   );
   const parts = [base];
   if (state.issueBody.trim()) parts.push(`## Issue Requirements\n${state.issueBody.trim()}`);
+  if (facts?.note) parts.push(facts.note);
   if (state.personNotes) parts.push(renderPersonNotes(state.personNotes));
   if (grounding.trim()) parts.push(`## Grounding & Governance\n${grounding.trim().slice(0, 4000)}`);
   if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);

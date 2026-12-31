@@ -29,7 +29,7 @@
 - [Continuous Loop](https://sethdford.github.io/shipwright/guides/loop/): Run Claude Code autonomously in a loop until a goal is achieved, with self-audit, audit agents, and quality gates.
 - [Persistent Memory](https://sethdford.github.io/shipwright/guides/memory/): What a run learns from the failures it repairs, how later runs use it, and how to record notes of your own.
 - [Delivery Pipeline](https://sethdford.github.io/shipwright/guides/pipeline/): Chain the full SDLC into a single command — from issue intake to PR creation with self-healing builds and GitHub integration.
-- [Repo Preparation](https://sethdford.github.io/shipwright/guides/prep/): Prepare any repository for Claude Code agent teams with a generated CLAUDE.md, settings, a definition of done and a hook.
+- [Repo Preparation](https://sethdford.github.io/shipwright/guides/prep/): Find out what works in a repository by running it, and write the agent files from what worked.
 - [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/): Measure what Shipwright delivers with the delivery scorecard, decide policy changes with the paired eval ratchet, and compare against bare Claude Code with the head-to-head benchmark.
 - [Removed Commands](https://sethdford.github.io/shipwright/guides/removed-commands/): The 72 commands that Shipwright no longer has after version 20, why each one went, and what to use instead.
 - [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): How Shipwright works with GitHub Issues.

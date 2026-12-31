@@ -1627,6 +1627,21 @@ and both ablation arms.
 `README.md`, `index.md` and template files are skipped. Optional front matter: `id`, `title`,
 `status`, `applies_to` (path globs). For an ADR, the brief quotes its Decision section.
 
+## Rules that the repository already keeps
+
+`shipwright governance rules` finds rules that nobody wrote down for agents. It asks no model.
+
+| Rule | Found in | Refused when |
+| --- | --- | --- |
+| A change to the source comes with a change note | The last 300 changes and folders such as `changelog.d/` | Fewer than 8 in 10 changes kept it, or there were fewer than 10 |
+| Generated files are not edited by hand | The first lines of files | Changes often touch those files alone |
+| Oldest supported Python, Node.js, Go or Rust | `pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml` | Your workflows test another version as the oldest |
+| Forbidden imports | The settings of Ruff and ESLint | A file imports the module anyway |
+
+Each rule comes with its evidence and the exceptions found, and a refused one with the reason. `--write` saves the rules in `.shipwright/standards/`. Read them, change them, and merge the ones that are right: a rule means nothing before that.
+
+After the merge, a run holds each change against the rules for the paths it touches, before the tests. A break goes back to the builder once. If it stays, it is printed and left to the reviewers. When the evidence of a rule is gone, such as the line with the oldest version, the rule is held back by itself.
+
 ## Lessons
 
 A lesson is one rule learned from a failed run.
@@ -1724,6 +1739,7 @@ person**: the loop prints files and never commits, pushes or opens a PR.
 shipwright governance list                     # every document and lesson, with status
 shipwright governance brief --issue issue.md --json
 shipwright governance check --changed changed.txt
+shipwright governance rules --write            # rules the repository keeps, to read and merge
 shipwright gov brief --no-lessons              # the governance-only arm
 ```
 
@@ -2638,79 +2654,75 @@ The artifacts include the plan, the review, the test log, the proof receipt and 
 # Repo Preparation
 URL: https://sethdford.github.io/shipwright/guides/prep/
 
-The prep command (`shipwright prep`) analyzes your repository and generates the configuration files needed for effective agent team development. It creates a guide for agents, settings, a definition of done and a hook in `.claude/`. It names only commands that your project has: a script in `package.json`, a target in the `Makefile`, or a tool that your Python files mention.
+`shipwright prep` finds out how your project is set up, tested, built and linted by doing it. It takes your last commit, sets it up in a clean copy, and runs the commands that your project names. It writes down only the ones that worked.
+
+:::caution
+Your project's own code runs on your computer, as it does when you run its tests. It gets no credentials. Use `--no-run` for a repository that you do not trust.
+:::
 
 ## Quick Start
 
 ```bash
-# Full analysis + generation
+# Try the commands and write the files
 shipwright prep
 
-# Check the generated files and the commands in them (changes nothing)
+# Grade the files that are there (changes nothing)
 shipwright prep --check
 
-# Regenerate everything (overwrite existing)
+# Try again and overwrite the files
 shipwright prep --force
 ```
 
 ## What It Generates
 
-### `.claude/` Directory
+| File                               | Purpose                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `.shipwright/facts.json`           | What ran, how it ended, how long it took, and the files each fact rests on |
+| `.claude/CLAUDE.md`                | The stack, the commands that work, tests that fail already, two short rules |
+| `.claude/settings.json`            | Permission for exactly those commands                                    |
+| `.claude/DEFINITION-OF-DONE.md`    | A checklist with those commands                                          |
+| `.claude/hooks/post-edit-check.sh` | An empty hook to fill in                                                 |
 
-| File                    | Purpose                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `CLAUDE.md`             | Project-specific instructions for Claude — conventions, architecture, key files |
-| `settings.json`         | Claude Code settings with permission allowlists and sensible defaults           |
-| `DEFINITION-OF-DONE.md` | Completion checklist — what "done" means for this project                       |
-| `hooks/post-edit-check.sh` | Post-edit quality check hook |
+Files that exist already are kept, unless you use `--force`. Your `AGENTS.md` is never touched. Commit `.shipwright/facts.json`, and every run knows what works.
 
-### `CLAUDE.md` Content
+It does not describe your architecture or your conventions. Studies found that such overviews, written by a model, do not help agents, and may be wrong.
 
-- **Stack:** language, package manager and framework
-- **Commands:** how to test, build and lint, or "none found in this project"
-- **Conventions:** two short rules to start from
+## Where the Commands Come From
 
-## How It Finds Commands
+In this order, until one works for each of test, build and lint:
 
-| Project | Where it looks |
-| ------- | -------------- |
-| Node.js | The scripts in `package.json`, run with the package manager of your lock file |
-| Python  | `pytest`, `ruff` or `flake8`, when your project files mention them |
-| Go, Rust | The standard `go` and `cargo` commands |
-| Any     | The targets of your `Makefile`, for what is still missing |
+1. Your project's own files: scripts in `package.json`, the tools that Python files name, `go`, `cargo`, Maven, Gradle and Deno, and `Makefile` targets
+2. The `run:` lines of your GitHub workflows
+3. Code in `CONTRIBUTING.md` and `README.md`
 
-A command that is not found is never guessed. When there is no test command, prep says so: add one to `.claude/CLAUDE.md`, or agents cannot check their work.
+Only known tools written as plain words are run. A line with shell syntax is skipped, and so is a command that rewrites files, such as `--fix`, or that publishes.
 
-## Modes
+## What Counts as Working
 
-### Default (`shipwright prep`)
+- Lint and build commands have to pass.
+- A test command has to pass, or to name the tests that fail. Those fail without any change, so agents are told about them.
+- The tests run twice. A test that fails only once is listed as one that passes only sometimes.
+- The command for one test file is tried on a file of yours.
 
-Runs full analysis and generates all files. Skips files that already exist (use `--force` to overwrite).
+What did not work is printed with the reason. When the packages cannot be installed, prep says that the repository cannot be set up, writes nothing and exits with 1. Write a recipe with `shipwright env init` then.
 
-### Check (`shipwright prep --check`)
+## When a Fact Is Out of Date
 
-Checks the generated files without changing anything. It reports:
+Each fact names the files it rests on, such as `package.json` or a workflow. When one of them changes, the facts that rest on it are no longer used, and the others stay.
 
-- Files that are missing
-- Commands in `.claude/CLAUDE.md` that your project does not have
-- A guide without a test command
+## In Pipeline Runs
 
-The score is the share of these that are right. The commands are looked up in your files, not run.
+A run of the daemon, or with `--worktree`, does this by itself the first time it meets a repository, and again when a fact is out of date. It takes at most 8 minutes after the setup, and a command that takes more than 5 is recorded as slow. The run uses the proven test command unless you gave one with `--test-cmd`.
 
-## Customization
-
-After running `shipwright prep`, review and customize the generated files:
-
-1. **Edit `.claude/CLAUDE.md`** — Add project-specific context that automated analysis might miss (domain terminology, architectural decisions, team conventions)
-2. **Tune hook scripts** — Adjust quality gate thresholds or add project-specific checks
-3. **Update `settings.json`** — Configure model preferences, auto-compact thresholds, and enabled plugins
+Set `SHIPWRIGHT_REPO_FACTS` to `read` to use only what is known already, or to `off`.
 
 ## Flags
 
-| Flag            | Description                                      |
-| --------------- | ------------------------------------------------ |
-| `--force`       | Overwrite existing configuration files           |
-| `--check`       | Check the files and their commands. Writes nothing |
+| Flag       | Description                                                                    |
+| ---------- | ------------------------------------------------------------------------------ |
+| `--check`  | Grade the files. A command counts only when it ran and nothing under it changed |
+| `--force`  | Overwrite existing files                                                       |
+| `--no-run` | Only look the commands up, and mark them "not run yet"                         |
 
 ---
 # Proof Engine
@@ -4390,7 +4402,7 @@ See [Cost Intelligence guide](/shipwright/guides/cost/) for details.
 
 ### `shipwright prep`
 
-Analyze and prepare a repository for agent teams.
+Run a repository's own commands in a clean copy, and write the agent files from what worked.
 
 ```bash
 shipwright prep [flags]
@@ -4401,10 +4413,8 @@ shipwright prep [flags]
 | Flag            | Description                                               |
 | --------------- | --------------------------------------------------------- |
 | `--force`       | Overwrite existing files                                  |
-| `--check`       | Audit existing prep without writing (dry run)             |
-| `--update`      | Refresh auto-generated sections only, keeping your edits  |
-| `--interactive` | Interactive quality profile dialogue                      |
-| `--with-claude` | Deep analysis using Claude Code (slower, richer)          |
+| `--check`       | Grade the files; a command counts only when it ran        |
+| `--no-run`      | Only look the commands up, and mark them as not run       |
 
 See [Repo Preparation guide](/shipwright/guides/prep/) for details.
 
@@ -4637,12 +4647,13 @@ Alias: `shipwright gov`.
 | `governance brief [--issue F] [--paths F] [--failure-class C] [--no-lessons] [--no-governance] [--json]` | The brief for an agent prompt |
 | `governance check --changed F` | The review checklist for changed paths |
 | `governance list` | Every document and lesson with its status |
+| `governance rules [--write]` | Rules that the repository keeps, with evidence and exceptions; `--write` saves them for a person to merge |
 | `governance propose --log F --source T` | Draft a lesson from a failed run's log; exit 3 = already covered |
 | `governance mine --manifest F [--min N] [--limit N]` | Draft lessons from recurring failures |
 | `governance reflect --draft F` / `apply-reflection --draft F --reply F` | Have an agent write a draft's rule |
 | `governance promote --draft F --verdict F` | Promote (exit 0) or retire (exit 3) from a ratchet verdict |
 
-All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR.
+All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR. Only `rules --write` writes files, into your working tree.
 
 ---
 
@@ -4724,7 +4735,7 @@ Every command, generated from the code. The [generated reference](https://github
 | `pipeline` | Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR) |
 | `pr` | Autonomous PR lifecycle management (review, merge, cleanup, status, patrol) |
 | `predict` | Predictive risk scoring, anomaly detection and EMA baselines |
-| `prep` | Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done |
+| `prep` | Run a repository's own commands in a clean copy and write agent files from what worked |
 | `proof` | Run the changed app or live behavioral browser/HTTP probe as signed PR proof |
 | `prove` | Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel &amp; LRAT) |
 | `ps` | Show running agent process status across tmux windows |
@@ -5255,6 +5266,7 @@ always builds in a disposable clone.
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
+| `SHIPWRIGHT_REPO_FACTS` | `auto` | `auto`, `read`, `off` | none | Try a repository's own commands before the first run in it, and tell agents what worked |
 | `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Every three hours, file an issue for each fixable cause that stopped pipeline runs (at most 3 a day, none while 3 are open), and run a stopped issue again once its cause is fixed |
 | `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue` (issues also labelled `record:fresh` follow as soon as nothing runs), for the [merge record](/shipwright/record/) |
 | `split:ok` (issue label) | absent | present | none | Split this big issue into small ones that run one after the other and may spend $36 together |
@@ -6633,6 +6645,7 @@ USAGE
                                 [--failure-class C] [--fingerprint F] [--no-lessons] [--no-governance] [--json]
   shipwright governance check   --changed FILE [--root DIR] [--ref REF] [--json]
   shipwright governance list    [--root DIR] [--ref REF] [--json]
+  shipwright governance rules   [--root DIR] [--ref REF] [--write] [--json]
   shipwright governance propose --log FILE --source TEXT [--kind KIND] [--root DIR] [--ref REF] [--json]
   shipwright governance mine    --manifest FILE [--min N] [--limit N] [--root DIR] [--ref REF] [--json]
   shipwright governance reflect --draft FILE
@@ -6650,6 +6663,9 @@ DESCRIPTION
   check    The checklist a reviewer checks a change against: documents whose applies_to matches a changed path
            (--changed, one per line), then repository-wide policies and standards.
   list     Every document and lesson with its id, kind and status.
+  rules    Rules that the repository itself shows, each with its evidence and the exceptions found: change notes,
+           generated files, oldest supported versions, forbidden imports. --write puts them into
+           .shipwright/standards for a person to read and merge. Asks no model (ADR-0101).
   propose  Drafts a lesson (status: proposed) from a failed run's log, or names the lesson that already covers
            that failure. Writes nothing: the draft goes to stdout for a maintainer to finish and merge.
 
@@ -6924,10 +6940,10 @@ shipwright predict <risk|anomaly|baseline|prevent|help>
 
 ## `prep`
 
-Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done
+Run a repository's own commands in a clean copy and write agent files from what worked
 
 ```text
-shipwright prep [--check] [--force] [--help]
+shipwright prep [--check] [--force] [--no-run] [--help]
 ```
 
 ## `proof`

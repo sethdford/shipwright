@@ -213,3 +213,8 @@ export function parseFailedTests(output: string): FailedTests {
   const lines = output.replace(COLOURS, "").split(/\r?\n/);
   return lines.some((l) => TURBO.test(l)) ? readTurbo(lines) : readRunners(lines);
 }
+
+/** The names alone, for whoever only reports them. */
+export const failedTestNames = (output: string): readonly string[] => [
+  ...parseFailedTests(output).names,
+];
