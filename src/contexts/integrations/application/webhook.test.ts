@@ -56,6 +56,14 @@ describe("webhook", () => {
     expect(w.files.get(SECRET)?.trim()).not.toBe(first);
   });
 
+  test("a flag after secret is refused like any other unknown word", async () => {
+    const w = world();
+    expect(await w.run("secret", "--help")).toBe(1);
+    expect(w.errors()).toContain("<show|regenerate>");
+    expect(w.output()).toBe("");
+    expect(w.files.has(SECRET)).toBe(false);
+  });
+
   test("status and logs show the secret's state and the events", async () => {
     const empty = world();
     await empty.run("status");

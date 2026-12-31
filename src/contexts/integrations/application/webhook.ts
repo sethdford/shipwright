@@ -32,6 +32,13 @@ const HELP_TEXT = [
 const secretPath = (ws: WorkspaceStore): string => `${ws.home}/${SECRET_FILE}`;
 
 async function handleSecret(action: string, ws: WorkspaceStore, io: WebhookIO): Promise<number> {
+  // A mistyped `regenerate` must not be read as `show`, which prints the secret.
+  if (action !== "show" && action !== "regenerate") {
+    io.err(
+      `Unknown secret command: "${action}". Usage: shipwright webhook secret <show|regenerate>`,
+    );
+    return 1;
+  }
   const path = secretPath(ws);
   const existing = (await ws.readText(path))?.trim() ?? "";
   if (action !== "regenerate" && existing.length >= 32) {

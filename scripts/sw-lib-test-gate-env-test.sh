@@ -25,9 +25,13 @@ source "$SCRIPT_DIR/lib/test-gate-env.sh"
 # any gate call, so a gate that leaked its overrides into the caller is caught below (#8631).
 inherited_git_cfg="$(env | grep '^GIT_CONFIG_' | sort || true)"
 
-export GH_TOKEN="gh-secret" GITHUB_TOKEN="github-secret" GH_ENTERPRISE_TOKEN="ghe-secret"
-export CLAUDE_CODE_OAUTH_TOKEN="claude-secret" ANTHROPIC_API_KEY="anthropic-secret"
-export SHIPWRIGHT_FLEET_TOKEN="fleet-secret" GITHUB_ENTERPRISE_TOKEN="ghe2-secret" ANTHROPIC_AUTH_TOKEN="anth-auth-secret"
+# Every fake credential carries this marker, so a leak shows under any variable name. It is not a plain
+# word: CI puts the branch name in GITHUB_HEAD_REF, and a branch about a "secret" is not a leak (#9413).
+cred_mark="swFakeCred7f3a"
+export GH_TOKEN="gh-$cred_mark" GITHUB_TOKEN="github-$cred_mark" GH_ENTERPRISE_TOKEN="ghe-$cred_mark"
+export CLAUDE_CODE_OAUTH_TOKEN="claude-$cred_mark" ANTHROPIC_API_KEY="anthropic-$cred_mark"
+export SHIPWRIGHT_FLEET_TOKEN="fleet-$cred_mark" GITHUB_ENTERPRISE_TOKEN="ghe2-$cred_mark" ANTHROPIC_AUTH_TOKEN="anth-auth-$cred_mark"
+export GITHUB_HEAD_REF="feat/webhook-secret"
 export GH_CONFIG_DIR="$TEST_TEMP_DIR/real-gh-config"
 mkdir -p "$GH_CONFIG_DIR" && echo "oauth_token: real" > "$GH_CONFIG_DIR/hosts.yml"
 export KEEP_ME="still-here"
@@ -42,7 +46,7 @@ for var in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN CLA
         assert_pass "$var is not visible to the test command"
     fi
 done
-if grep -q 'secret' <<<"$child_env"; then
+if grep -q "$cred_mark" <<<"$child_env"; then
     assert_fail "no credential value reaches the test command"
 else
     assert_pass "no credential value reaches the test command"
@@ -72,7 +76,7 @@ assert_eq "SHIPWRIGHT_IN_TEST_GATE is set" "1" "$(sed -n 's/^SHIPWRIGHT_IN_TEST_
 assert_eq "pnpm runs a script without installing first" "false" "$(sed -n 's/^pnpm_config_verify_deps_before_run=//p' <<<"$child_env")"
 assert_eq "Turbo passes the environment on to its scripts" "loose" "$(sed -n 's/^TURBO_ENV_MODE=//p' <<<"$child_env")"
 assert_eq "unrelated variables pass through" "still-here" "$(sed -n 's/^KEEP_ME=//p' <<<"$child_env")"
-assert_eq "the caller's own environment is unchanged" "gh-secret" "$GH_TOKEN"
+assert_eq "the caller's own environment is unchanged" "gh-$cred_mark" "$GH_TOKEN"
 
 print_test_section "exit status"
 rc=0; sw_test_gate_env bash -c 'exit 7' || rc=$?
@@ -80,7 +84,7 @@ assert_eq "the test command's exit status is returned" "7" "$rc"
 
 print_test_section "sw_test_gate_scrub (for eval call sites)"
 scrub_env="$( ( sw_test_gate_scrub && eval 'env' ) )"
-if grep -q 'secret' <<<"$scrub_env"; then
+if grep -q "$cred_mark" <<<"$scrub_env"; then
     assert_fail "eval inside a scrubbed subshell sees no credential"
 else
     assert_pass "eval inside a scrubbed subshell sees no credential"
@@ -90,7 +94,7 @@ scrub_gh_dir="$(sed -n 's/^GH_CONFIG_DIR=//p' <<<"$scrub_env")"
 assert_eq "the scrubbed subshell's gh config dir is removed afterwards" "gone" "$([[ -d "$scrub_gh_dir" ]] && echo present || echo gone)"
 rc=0; sw_test_gate_scrub 2>/dev/null || rc=$?
 assert_eq "sw_test_gate_scrub refuses to run outside a subshell" "1" "$rc"
-assert_eq "a refused scrub leaves the caller's credentials alone" "gh-secret" "${GH_TOKEN:-}"
+assert_eq "a refused scrub leaves the caller's credentials alone" "gh-$cred_mark" "${GH_TOKEN:-}"
 rc=0; ( sw_test_gate_scrub && eval 'exit 5' ) || rc=$?
 assert_eq "the eval'd command's exit status is returned" "5" "$rc"
 
@@ -166,8 +170,8 @@ agent_env="$(cd "$git_repo" && unset SHIPWRIGHT_IN_TEST_GATE && "$SW_AGENT_EXEC"
 for var in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SHIPWRIGHT_FLEET_TOKEN; do
     if grep -q "^${var}=" <<<"$agent_env"; then assert_fail "agent: $var is removed"; else assert_pass "agent: $var is removed"; fi
 done
-assert_eq "agent keeps CLAUDE_CODE_OAUTH_TOKEN" "claude-secret" "$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' <<<"$agent_env")"
-assert_eq "agent keeps ANTHROPIC_API_KEY" "anthropic-secret" "$(sed -n 's/^ANTHROPIC_API_KEY=//p' <<<"$agent_env")"
+assert_eq "agent keeps CLAUDE_CODE_OAUTH_TOKEN" "claude-$cred_mark" "$(sed -n 's/^CLAUDE_CODE_OAUTH_TOKEN=//p' <<<"$agent_env")"
+assert_eq "agent keeps ANTHROPIC_API_KEY" "anthropic-$cred_mark" "$(sed -n 's/^ANTHROPIC_API_KEY=//p' <<<"$agent_env")"
 assert_eq "agent is marked as a test gate (real-service suites refuse inside an agent)" "1" "$(sed -n 's/^SHIPWRIGHT_IN_TEST_GATE=//p' <<<"$agent_env")"
 assert_eq "agent drops variables that are not on the allowlist" "" "$(sed -n 's/^KEEP_ME=//p' <<<"$agent_env")"
 agent_gh_dir="$(sed -n 's/^GH_CONFIG_DIR=//p' <<<"$agent_env")"
