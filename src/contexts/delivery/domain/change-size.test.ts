@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { type ChangedFile, countedSize } from "./change-size";
+import { type ChangedFile, countedSize, notGenerated } from "./change-size";
 
 const file = (path: string, added: number | null, deleted: number | null, more = {}) =>
   ({ path, added, deleted, ...more }) as ChangedFile;
@@ -30,5 +30,17 @@ test.each<[string, ChangedFile[], [number, number] | null]>([
   ],
   ["a binary file makes the size unknown", [file("a.png", null, null), file("a.ts", 1, 0)], null],
 ])("%s", (_name, change, want) => {
-  expect(countedSize(change)).toEqual(want && { files: want[0], lines: want[1] });
+  const size = countedSize(change);
+  expect(size && [size.files, size.lines]).toEqual(want);
+});
+
+test("the size names the generated docs, so that nobody asks for tests of them", () => {
+  const code = file("src/a.ts", 1, 0);
+  const size = countedSize([code, file("all.txt", 4, 0, generated), file("own.txt", 1, 0)]);
+  expect(size).toEqual({ files: 2, lines: 2, generated: ["all.txt"] });
+  expect(notGenerated(["src/a.ts", "all.txt", "own.txt"], size ?? { files: 0, lines: 0 })).toEqual([
+    "src/a.ts",
+    "own.txt",
+  ]);
+  expect(countedSize([code])).toEqual({ files: 1, lines: 1 });
 });
