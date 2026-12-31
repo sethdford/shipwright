@@ -239,6 +239,10 @@ export async function runFix(args: readonly string[], port: FixPort, io: FixIO):
     return 0;
   }
   if (parsed.kind === "status") return cmdFixStatus(port, io);
+  if (parsed.kind === "error") {
+    io.err(`✗ ${parsed.message}`);
+    return 1;
+  }
   const expanded = resolveAndValidateRepos(port, io, parsed.opts);
   if (!expanded) return 1;
   const branch = `${parsed.opts.branchPrefix}${sanitizeBranchName(parsed.opts.goal)}`;

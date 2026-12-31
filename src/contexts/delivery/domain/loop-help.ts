@@ -1,4 +1,6 @@
-export type LoopEffort = "low" | "medium" | "high" | "xhigh";
+import type { LoopEffort } from "../../../shared/kernel/effort";
+
+export type { LoopEffort };
 
 export interface LoopOptions {
   readonly goal: string;
