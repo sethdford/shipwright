@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { FakeRunLedger } from "../../testing/fake-run-ledger";
+import { checkArgs } from "../refuse-args";
 import { ledgerCommand } from "./ledger";
 
 describe("shipwright ledger CLI (W2-08 / W2-09)", () => {
@@ -49,6 +50,24 @@ describe("shipwright ledger CLI (W2-08 / W2-09)", () => {
     );
     expect(rc3).toBe(0);
     expect(JSON.parse(io3.outLines[0] ?? "[]")).toHaveLength(1);
+  });
+
+  test.each(["-1", "0", "1.5"])("list --limit %s is a usage error, before any query", async (v) => {
+    const io = captureIO();
+    // No ledger ports are given, so reaching the ledger would throw.
+    const rc = await ledgerCommand.run(["list", "--limit", v], commandContext(io));
+    expect(rc).toBe(2);
+    expect(io.errLines).toEqual([`✗ --limit must be a whole number above 0, not "${v}"`]);
+    expect(io.outLines).toEqual([]);
+  });
+
+  test("list --limit=-1 is refused the same way once the CLI has split it", async () => {
+    const io = captureIO();
+    const ctx = commandContext(io);
+    const args = await checkArgs(ledgerCommand, ["list", "--limit=-1"], ctx);
+    expect(args.ok).toBe(true);
+    if (args.ok) expect(await ledgerCommand.run(args.value, ctx)).toBe(2);
+    expect(io.errLines[0]).toContain('"-1"');
   });
 
   test("rejects traversal run IDs with exit code 1", async () => {

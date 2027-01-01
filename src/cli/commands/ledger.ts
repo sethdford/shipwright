@@ -101,7 +101,12 @@ async function runRead(args: readonly string[], ctx: CommandContext): Promise<nu
 
 async function runList(args: readonly string[], ctx: CommandContext): Promise<number> {
   const issue = parseIntFlag(optionValue(args, "--issue"));
-  const limit = parseIntFlag(optionValue(args, "--limit"));
+  const rawLimit = optionValue(args, "--limit");
+  const limit = parseIntFlag(rawLimit);
+  if (rawLimit !== undefined && (limit === undefined || limit < 1)) {
+    ctx.io.err(`✗ --limit must be a whole number above 0, not "${rawLimit}"`);
+    return 2;
+  }
   const since = optionValue(args, "--since");
   const res = await listLedgerRuns(resolveLedgerPorts(args, ctx), { issue, since, limit });
   if (!res.ok) {
