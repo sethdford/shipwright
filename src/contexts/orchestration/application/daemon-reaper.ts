@@ -9,6 +9,7 @@ import {
   decideRetry,
   failureFingerprint,
   type RetryDecision,
+  spreadDelay,
 } from "../../learning";
 import type { DaemonPorts, JobPollResult } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -25,6 +26,9 @@ import { noteUsageLimitHit } from "./daemon-usage-limit";
 import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
 
+const nextAttemptKey = (worker: ActiveWorker): string =>
+  `issue:${worker.issue}:attempt:${worker.retryAttempt + 1}`;
+
 async function scheduleRetry(
   ports: DaemonPorts,
   worker: ActiveWorker,
@@ -36,7 +40,7 @@ async function scheduleRetry(
   await ports.durability.queue.enqueue({
     pool: issuePool(worker.priorityLane),
     runId: issueRunId(worker.issue),
-    dedupeKey: `issue:${worker.issue}:attempt:${worker.retryAttempt + 1}`,
+    dedupeKey: nextAttemptKey(worker),
     ...(delayMs > 0 ? { notBefore: nowMs + delayMs } : {}),
     payload: {
       issue: worker.issue,
@@ -125,7 +129,7 @@ async function handleFailureExit(
     ? Date.parse(resumeTime(limit, nowMs, config.usageLimitFallbackS)) - nowMs
     : 0;
   if (decision.action === "retry") {
-    const delayMs = Math.max(decision.delayMs, resumeMs);
+    const delayMs = Math.max(spreadDelay(decision.delayMs, nextAttemptKey(worker)), resumeMs);
     await scheduleRetry(ports, worker, history, delayMs, nowMs);
   } else {
     await escalateFailure(ports, config, worker, cls, decision.reason, opts.noGithub, logTail);

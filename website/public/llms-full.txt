@@ -2392,9 +2392,9 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **design**            | Design interfaces, data models, and API contracts. A team without an architect (every size below large) skips it, unless you approve designs yourself |
 | **build**             | Writes and locks acceptance tests, then runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
 | **test**              | Check and run the locked acceptance tests, then the full test suite                                                                                                                                               |
-| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. Next to the diff it gets a map of what the run recorded: which test covers each requirement, what failed on the way, and what the builder claims. No clear verdict fails the stage                                                                                                                                     |
+| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. Next to the diff it gets a map of what the run recorded: which test covers each requirement, what failed on the way, and what the builder claims. It also says [who asked for each part](#parts-that-nobody-asked-for). No clear verdict fails the stage                                                                                                                                     |
 | **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
-| **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate. In templates that set `adversarial`, an agent also tries to break the change. It starts reading beside the review, and each of its tests runs by itself where the test command allows it |
+| **compound_quality**  | Diff-integrity audit (secrets, weakened tests, conflict markers, breakpoints), merge-risk score, and an optional factory evaluation gate. In templates that set `adversarial`, an agent also tries to break the change. It starts reading beside the review, and each of its tests runs by itself where the test command allows it |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
 | **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
 | **steward**           | Watch the PR, fix failing CI checks, answer review comments, and [resolve conflicts with the base branch](#when-the-base-branch-moves) (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
@@ -2573,7 +2573,17 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 
 - the change has at most 150 lines in 6 files ([what counts](#what-counts-toward-the-size)), and touches no high-risk path such as auth, workflows or migrations
 - the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
+- the review found [nothing that nobody asked for](#parts-that-nobody-asked-for), or the engineer took it out
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
+
+### Parts that nobody asked for
+
+The reviewer writes one line for each thing that the change does: the words of the issue that ask for it, why it is needed, or that nobody asked. Your goal, the issue and your messages to the run count as asking. The plan doesn't, because an agent wrote it.
+
+- What nobody asked for goes back to the engineer once. If it is still there after that, the pull request waits for you and lists it.
+- Shipwright looks the quoted words up in the request. A quote that isn't there, or a changed file without a line, is listed in the pull request and stops nothing.
+
+See [ADR-0105](https://github.com/sethdford/shipwright/blob/main/docs/adr/0105-a-change-says-who-asked-for-it.md).
 
 ### What counts toward the size
 

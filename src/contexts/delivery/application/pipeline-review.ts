@@ -1,5 +1,6 @@
 /** The review stage: each specialist that the team has, then the independent reviewer (F2). */
-import { ok, type Result } from "../../../shared/kernel/result";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import { ASKED_FOR_RULE } from "../domain/asked-for";
 import { cutDiffNote } from "../domain/cut-diff";
 import { renderPersonNotes } from "../domain/person-notes";
 import type { PipelineState } from "../domain/pipeline-types";
@@ -8,6 +9,7 @@ import { lockedTestConcerns, lockedTestGaps, lockedTestsNote } from "../domain/r
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, alsoSpent, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { type AgentRoleName, REVIEW_MAX_TURNS, type TeamPlan } from "../domain/team-planner";
+import { refuseUnaskedOnce } from "./pipeline-asked-for";
 import { loadEvidenceMap } from "./pipeline-evidence";
 import { closeNamedGaps } from "./pipeline-review-gaps";
 import { type ReviewerPassSpec, runReviewerPass } from "./pipeline-reviewer-pass";
@@ -69,7 +71,7 @@ const SPECIALISTS: readonly Reviewer[] = [
 /** Reviews every change, whatever the team. */
 const EVALUATOR: Reviewer = {
   role: "evaluator",
-  prompt: `Act as an independent skeptical code reviewer. Verify correctness, security, and spec compliance. ${VERDICT_RULE} issues with \`[Blocking]\` or \`[Critical]\`.`,
+  prompt: `Act as an independent skeptical code reviewer. Verify correctness, security, and spec compliance. ${VERDICT_RULE} issues with \`[Blocking]\` or \`[Critical]\`.\n${ASKED_FOR_RULE}\n`,
   artifactName: "review.md",
   failPrefix: "Independent review requested changes",
 };
@@ -109,6 +111,8 @@ interface Reviewed {
   readonly wrong: readonly string[];
   /** Findings that the locked tests leave something unchecked: a test writer can close them. */
   readonly gaps: readonly string[];
+  /** What the change does and nobody asked for, after the engineer was told once: a person decides. */
+  readonly unasked: string;
 }
 
 /** Every reviewer looks at the change as it is now; the first one that refuses it ends the review. */
@@ -129,12 +133,15 @@ async function reviewOnce(
   }
   const second = alsoSpent(await askSecondReviewer(data, state, ctx), spent);
   if (!second.ok) return second;
+  const unasked = await refuseUnaskedOnce(state, ctx);
+  if (!unasked.ok) return err({ ...unasked.error, usage: second.value });
   const asked = ctx.ports.secondReviewer ? [...reviewers, SECOND_REVIEWER] : reviewers;
   const reports = await readReports(ctx, asked);
   return ok({
     usage: addUsage(second.value, {}),
     wrong: reports.flatMap(lockedTestConcerns),
     gaps: reports.flatMap(lockedTestGaps),
+    unasked: unasked.value,
   });
 }
 
@@ -143,7 +150,8 @@ function approved(r: Reviewed, tested: Partial<PipelineState>, ctx: StageContext
   const lockedTestConcern = [...r.wrong, ...r.gaps].join(" | ");
   if (lockedTestConcern)
     ctx.emit(`  \u26a0 Review questions a locked acceptance test: ${lockedTestConcern}`);
-  return ok({ ...r.usage, updates: { ...tested, reviewApproved: true, lockedTestConcern } });
+  const said = { lockedTestConcern, unaskedChange: r.unasked };
+  return ok({ ...r.usage, updates: { ...tested, reviewApproved: true, ...said } });
 }
 
 /**

@@ -64,7 +64,12 @@ function forgetChecks(state: PipelineState): PipelineState {
   const stages = state.stages.map((s) =>
     s.id === "test" ? { ...s, config: { ...s.config, close_gaps: false } } : s,
   );
-  const unknown = { testsPassed: false, reviewApproved: false, lockedTestConcern: "" };
+  const unknown = {
+    testsPassed: false,
+    reviewApproved: false,
+    lockedTestConcern: "",
+    unaskedChange: "",
+  };
   return { ...state, ...unknown, oldFailures: [], stages };
 }
 

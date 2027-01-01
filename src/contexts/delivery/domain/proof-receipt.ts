@@ -1,3 +1,4 @@
+import { leftoverFindings } from "./leftovers";
 import { detectSecretLeak } from "./loop-state";
 import { taggedFindings } from "./review-tags";
 import type { TeamPlan } from "./team-planner";
@@ -130,7 +131,7 @@ export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
       blocking.push(`protected trust-boundary path modified: ${file.path}`);
     }
     const addedBody = file.added.join("\n");
-    blocking.push(...testGamingFindings(file));
+    blocking.push(...testGamingFindings(file), ...leftoverFindings(file));
     if (LINT_SUPPRESSION_RE.test(addedBody)) {
       warnings.push(`static-check suppression added in ${file.path}`);
     }
@@ -164,6 +165,8 @@ export interface PrBodyProofInput {
   readonly receipt: ProofReceipt;
   readonly reviewSummary: string;
   readonly appProofSection: string;
+  /** What nobody asked for, or nobody could check (ADR-0105). */
+  readonly askedForSection?: string;
 }
 
 function formalProofLine(fp: ProofReceipt["formalProof"]): string {
@@ -257,6 +260,7 @@ export function renderPrBodyWithProof(input: PrBodyProofInput): string {
     );
   }
   if (input.planSummary.trim()) lines.push("## Plan", input.planSummary.trim(), "");
+  if (input.askedForSection) lines.push(input.askedForSection, "");
   lines.push(...renderVerificationLines(input));
   if (input.appProofSection.trim()) lines.push(input.appProofSection.trim(), "");
   return lines.join("\n").trim();

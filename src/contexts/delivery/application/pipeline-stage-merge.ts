@@ -87,12 +87,14 @@ function askRule(input: TrustEvaluationInput): MergeVerdict {
   return { allowed, reasons, facts: mergeFacts(input) };
 }
 
-/** Why green checks and locked acceptance tests are not proof enough to merge without a person, or "". */
-function doubtsAboutTests(state: PipelineState): string {
+/** Why green checks and an approval are not enough to merge without a person, or "". */
+function doubtsAbout(state: PipelineState): string {
   if (state.passedOnRerun)
     return `these checks failed and then passed on the same code: ${state.passedOnRerun}`;
   if (state.lockedTestConcern)
     return `the review questions a locked acceptance test: ${state.lockedTestConcern}`;
+  if (state.unaskedChange)
+    return `the change does something that nobody asked for: ${state.unaskedChange}`;
   if (state.notRechecked) return `the steward stage leaves it to a person: ${state.notRechecked}`;
   return state.lockedTestsReplaced
     ? `the acceptance tests were replaced during the run: ${state.lockedTestsReplaced}`
@@ -108,7 +110,7 @@ export async function judgeMerge(
   if (stageOff(state, "merge", "auto_merge")) {
     return refuse("the template sets merge.auto_merge to false, so a person merges");
   }
-  const doubt = doubtsAboutTests(state);
+  const doubt = doubtsAbout(state);
   const scope = await loadScope(state, headSha, ctx);
   if (doubt) return refuse(doubt, ...highRiskReasons(scope?.filesChanged ?? []));
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");

@@ -45,6 +45,13 @@ async function readArtifact(ctx: StageContext, name: string) {
   return tryJsonObject(raw.ok ? raw.value : undefined);
 }
 
+/** Each run gets one round of the kind that `marker` names. */
+export const roundIsUsed = async (
+  state: PipelineState,
+  marker: string,
+  ctx: StageContext,
+): Promise<boolean> => (await readArtifact(ctx, marker))?.runId === state.runId;
+
 /** Only a run that merges by itself gains from more tests, and each run gets one round of a kind. */
 async function wantsRound(
   state: PipelineState,
@@ -55,7 +62,7 @@ async function wantsRound(
   if (!merges || stageOff(state, "merge", "auto_merge")) return false;
   if (stageOff(state, "test", "close_gaps")) return false;
   if (state.lockedTestsReplaced || state.passedOnRerun) return false;
-  return (await readArtifact(ctx, marker))?.runId !== state.runId;
+  return !(await roundIsUsed(state, marker, ctx));
 }
 
 /** The size of the whole change, or null when git cannot say. */

@@ -377,6 +377,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0102 Practice on merged changes, switched off until it is measured](adr/0102-practice-on-merged-changes.md)
 - [0103 Commands judge by what earlier runs did, and one trial at a time proves a change](adr/0103-commands-judge-by-past-runs.md)
 - [0104 A test that fails only in the crowd is asked again by itself](adr/0104-a-test-that-fails-only-in-the-crowd.md)
+- [0105 A change says who asked for each part](adr/0105-a-change-says-who-asked-for-it.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

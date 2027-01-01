@@ -25,6 +25,9 @@ const TEST_RUNNER_CHECKS: readonly RegExp[] = [
 const ASSERTIONS: readonly RegExp[] = [
   /\bexpect\s*\(/,
   /\bassert(?:_\w+|Equal\w*|True|False|That)?\s*[(!]/,
+  /\b(?:assert\.\w+|require\.[A-Z]\w*)\s*\(/,
+  // Python's own statement has no bracket.
+  /^\s*assert\s+[^\s=]/,
   /\.should\b/,
   /\bt\.(?:Error|Fatal|Fail)\w*\s*\(/,
 ];
