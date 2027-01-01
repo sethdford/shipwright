@@ -2965,7 +2965,9 @@ be published here once live runs finish; none are claimed yet.
 Tasks that Shipwright's own project picks convince nobody outside it. So Shipwright and plain Claude Code also
 play 100 real issues of [SWE-rebench](https://swe-rebench.com), with that benchmark's hidden tests and
 grader and the same model. The [rules](https://github.com/sethdford/shipwright/blob/main/docs/benchmark/public.md) were
-written before the first run, and the result is published there also when Shipwright loses. No measured run has finished yet.
+written before the first run, and the result is published there also when Shipwright loses. No measured run has been
+played. In the [pilot](https://github.com/sethdford/shipwright/blob/main/docs/benchmark/pilot-results.md) on ten tasks Shipwright did **not** beat plain Claude
+Code: that solved 8 for $1.39 each, Shipwright's thin build 6 for $1.44, and its full pipeline 1.
 
 ## See also
 

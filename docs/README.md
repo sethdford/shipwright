@@ -28,7 +28,8 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [reference/gate-errors.md](reference/gate-errors.md) | How often the gates stop a good change, and what they miss |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
-| [benchmark/public.md](benchmark/public.md) | Rules and results of the public benchmark against plain Claude Code |
+| [benchmark/public.md](benchmark/public.md) | Rules of the public benchmark against plain Claude Code |
+| [benchmark/pilot-results.md](benchmark/pilot-results.md) | Its pilot: plain Claude Code solved 8 of 10 tasks, Shipwright at best 6 |
 | [safety-runbook.md](safety-runbook.md) | Operator runbook for the dispatch gates (ADR-0007) |
 | [dashboard-exposure.md](dashboard-exposure.md) | Exposing the dashboard: auth, fleet token, roles |
 | [../.shipwright/lessons/README.md](../.shipwright/lessons/README.md) | Repository lesson format and the self-improvement loop |

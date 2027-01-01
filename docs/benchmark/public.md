@@ -4,7 +4,8 @@ Does Shipwright solve more real issues than Claude Code by itself, and what does
 the rules. They were written before any run with a real model, and every result is published by them, also when
 Shipwright loses. Why it is done this way: [ADR-0093](../adr/0093-a-public-benchmark-with-its-rules-written-first.md).
 
-**Status: no measured run yet.** Results will stand at the end of this page.
+**Status: no measured run yet**, and none is planned. Its results would stand at the end of this page. In the pilot plain Claude Code
+solved 8 of 10 tasks and Shipwright at best 6: [pilot-results.md](pilot-results.md).
 
 ## The tasks
 
