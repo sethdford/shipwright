@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { describeCoverage, readCoverage, readTestCounts, testLines } from "./test-report";
+import {
+  describeCoverage,
+  readCoverage,
+  readTestCounts,
+  saysTestsPassed,
+  testLines,
+} from "./test-report";
 
 test.each([
   ["Istanbul", "File | % Stmts | % Branch\nAll files |   90.1 |  70 |  80 |  85.71 |  ", 85.71],
@@ -65,4 +71,15 @@ test("the pull request names the old failures as plain text", () => {
   expect(lines[0]).toEndWith("PASS, except 22 tests that already failed on the base branch:");
   expect(lines[1]).toBe("  - `a.test.ts > x @someone`");
   expect(lines.slice(-2)).toEqual(["  - and 2 more", "- **Coverage:** 80%"]);
+});
+
+test.each([
+  ["src/a.test.ts:\n(pass) x\n 1 pass\n 0 fail", true],
+  ["=== 3 passed in 0.10s ===", true],
+  ["[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0", true],
+  ["[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2", false],
+  ["[INFO] BUILD SUCCESS", false],
+  ["", false],
+])("%j says that tests passed: %p", (output, said) => {
+  expect(saysTestsPassed(output)).toBe(said);
 });

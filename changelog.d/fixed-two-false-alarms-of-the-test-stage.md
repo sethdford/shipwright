@@ -1,0 +1,2 @@
+- A test that failed only while the whole suite ran no longer sends a right change back to the build. When the base passes it and the change did not touch its file, it runs twice more by itself; when it passes both times it does not block, the pull request names it, and a person merges (ADR-0104).
+- A project with a `package.json` beside a Go, Rust, Java or Python build is tested with that build's command when the package manager is not installed. Before, `npm test` could not start and the run failed.

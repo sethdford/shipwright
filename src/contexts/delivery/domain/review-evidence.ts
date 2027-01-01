@@ -3,7 +3,9 @@
  * diff miss most planted faults; a map from each requirement to its evidence helps more than the whole
  * transcript does (arXiv:2611.31316). What the builder says about its work is a claim, never evidence.
  */
+
 import { oneLine } from "../../../shared/kernel/text";
+import { notByThisChange } from "./test-file-of";
 
 /** One build of this run, from the lines that its loop printed. */
 export interface BuildHistory {
@@ -87,9 +89,9 @@ function resultLines(r: RecordedRun): string[] {
   const counts = r.testCounts ? ` ${JSON.stringify(r.testCounts)}` : "";
   const old = r.oldFailures.slice(0, 20).map((name) => `- ${oneLine(name, MAX_LINE)}`);
   return [
-    `Tests on exactly this change: \`${oneLine(r.testCommand, MAX_LINE)}\` ${old.length > 0 ? "failed only where the base fails too" : "passed"}.${counts}`,
+    `Tests on exactly this change: \`${oneLine(r.testCommand, MAX_LINE)}\` ${old.length > 0 ? "failed only in the tests below" : "passed"}.${counts}`,
     ...(r.coverage ? [`Coverage: ${r.coverage}`] : []),
-    ...(old.length > 0 ? ["Tests that fail, and that the base fails too:", ...old] : []),
+    ...(old.length > 0 ? [`Tests that ${notByThisChange(r.oldFailures)}:`, ...old] : []),
   ];
 }
 

@@ -1,3 +1,5 @@
+import { notByThisChange } from "./test-file-of";
+
 /** What the test stage found beside its verdict. The pull request shows it; it never blocks a run. */
 const SHOWN = 20;
 
@@ -76,6 +78,15 @@ export function readTestCounts(output: string): TestCounts | null {
   return passed + failed > 0 ? { passed, failed } : null;
 }
 
+const MAVEN = /^\[\w+\] Tests run: (\d+), Failures: 0, Errors: 0, Skipped: (\d+)$/;
+
+/** Whether the output itself says that a test ran and passed: a command that ran nothing succeeds too. */
+export function saysTestsPassed(output: string): boolean {
+  if ((readTestCounts(output)?.passed ?? 0) > 0) return true;
+  const sums = plainLines(output).flatMap((l) => MAVEN.exec(l) ?? []);
+  return Number(sums[1] ?? 0) > Number(sums[2] ?? 0);
+}
+
 /** Coverage against the template's `coverage_min`; empty when the template sets no limit. */
 export function describeCoverage(output: string, minimum: number): string {
   if (minimum <= 0) return "";
@@ -100,7 +111,7 @@ export function testLines(v: {
 }): string[] {
   const old = v.oldFailures ?? [];
   const failed = old.length === 1 ? "1 test" : `${old.length} tests`;
-  const but = old.length > 0 ? `, except ${failed} that already failed on the base branch:` : "";
+  const but = old.length > 0 ? `, except ${failed} that ${notByThisChange(old)}:` : "";
   const more = old.length - SHOWN;
   return [
     `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}${but}`,
