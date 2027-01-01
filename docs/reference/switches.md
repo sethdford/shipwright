@@ -23,6 +23,7 @@ when this page names a switch that no code reads.
 | --- | --- | --- |
 | How far to follow the compute router | `SHIPWRIGHT_ROUTE_MODE=shadow` or `apply` | Default is `size` (ADR-0060): an issue that no label sizes gets a smaller or stronger team, with the same $12 budget and one attempt; models that the template names stay. `shadow`, and any unknown value, only logs. `apply` uses the tier (team and models) and the build attempts in every stage; the template, effort and cost cap are still only logged. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
 | Block on, or skip, the merge verifier | `SHIPWRIGHT_VERIFY=enforce` or `off` | Default is `advisory`. |
+| Say whether earlier merges decide about the next one | `SHIPWRIGHT_MERGE_RIGHT=required` or `off` | Default is `auto`: the rule of ADR-0108 is asked when `~/.shipwright/record/merge-record.json` is about this repository. `required` leaves every merge without such a record to a person; Shipwright's own pipeline on GitHub sets it. |
 | Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
 | Give every run the lessons from earlier runs, or none | `SHIPWRIGHT_RUN_LESSONS=always` or `off` | Default is `trial`: one run in five that a lesson matches goes without, so that `shipwright memory ab-report` can tell whether lessons help (ADR-0048). `shipwright loop` reads it too. |
 | Turn off the repository model | `SHIPWRIGHT_REPO_MODEL=off` | |

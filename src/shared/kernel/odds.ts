@@ -41,3 +41,26 @@ export function quantile(values: readonly number[], q: number): number | null {
   const at = Math.min(sorted.length - 1, Math.floor(sorted.length * q));
   return sorted[at] ?? null;
 }
+
+/** The chance of at most `hits` in `n` tries when each has the chance `p`. */
+function atMost(hits: number, n: number, p: number): number {
+  let term = (1 - p) ** n;
+  let sum = term;
+  for (let k = 1; k <= hits; k++) {
+    term *= ((n - k + 1) / k) * (p / (1 - p));
+    sum += term;
+  }
+  return sum;
+}
+
+/** The highest true rate that `hits` of `n` still allow, with 95% confidence (Clopper and Pearson, one side). */
+export function upperLimit(hits: number, n: number): number {
+  if (n <= 0 || hits >= n) return 1;
+  let [low, high] = [hits / n, 1];
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2;
+    if (atMost(hits, n, mid) > 0.05) low = mid;
+    else high = mid;
+  }
+  return high;
+}

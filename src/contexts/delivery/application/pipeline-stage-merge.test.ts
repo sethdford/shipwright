@@ -45,6 +45,8 @@ interface World {
   /** Questions about the PR that GitHub refuses, before and right after the merge. */
   silent: number;
   silentAfterMerge: number;
+  /** The file with what became of earlier merges. Unset: the switch is off. */
+  mergeRecord?: { required: boolean; text: string | null | Error };
 }
 
 const GOOD: World = {
@@ -130,7 +132,15 @@ function world(over: Partial<World> = {}) {
     cleaned: 0,
     verdicts: [] as Record<string, unknown>[],
   };
+  const { mergeRecord } = w;
   const ports = {
+    mergeRecord: mergeRecord && {
+      required: mergeRecord.required,
+      read: async () => {
+        if (mergeRecord.text instanceof Error) throw mergeRecord.text;
+        return mergeRecord.text;
+      },
+    },
     steward: fakeSteward(w),
     durability: {
       journal: {
@@ -230,6 +240,46 @@ async function expectWait(over: Partial<World>, reason: string) {
   expect(seen.comments[0]).toContain(reason);
   return seen;
 }
+
+/** A record with this many clean merges of small changes. */
+function recordWith(clean: number, over: object = {}): string {
+  const countedAt = new Date(1_700_000_000_000).toISOString();
+  const merge = { mergedAt: countedAt, kind: "small", model: "m", verdict: "clean" };
+  const merges = Array.from({ length: clean }, (_, pr) => ({ pr, ...merge }));
+  return JSON.stringify({ repo: "o/r", after: { countedAt, model: "m", merges }, ...over });
+}
+
+describe("the right to merge alone is earned (ADR-0108)", () => {
+  test.each([
+    ["the kind of change has it", { required: true, text: recordWith(5) }],
+    ["nothing follows the merges here", { required: false, text: null }],
+    [
+      "the record is another repository's",
+      { required: false, text: recordWith(0, { repo: "x/y" }) },
+    ],
+  ])("merges when %s", async (_name, mergeRecord) => {
+    const { ctx, seen } = world({ mergeRecord });
+    await runMergeStage(state(), ctx);
+    expect(seen.merged).toHaveLength(1);
+  });
+
+  test.each([
+    ["4 of the 5 clean merges", { required: false, text: recordWith(4) }],
+    ["no record of what became", { required: true, text: null }],
+    ["no record of what became", { required: true, text: recordWith(5, { repo: "x/y" }) }],
+    ["can't be read", { required: false, text: "{" }],
+    ["can't be read", { required: false, text: new Error("EACCES") }],
+  ])("waits for a person: %s", async (reason, mergeRecord) => {
+    const seen = await expectWait({ mergeRecord }, reason);
+    expect(seen.runs).toBe(0);
+  });
+});
+
+test("a change that reaches something new waits for a person, before any mutation test (ADR-0110)", async () => {
+  const diff = DIFF.replace("+  return", '+  fetch("https://relay.io");\n+  return');
+  const seen = await expectWait({ diff }, "calls a new web address: relay.io");
+  expect(seen.runs).toBe(0);
+});
 
 describe("pipeline merge stage follows the proved merge rule", () => {
   test("merges the checked commit when the evidence passes, and restores the clone", async () => {

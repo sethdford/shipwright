@@ -46,6 +46,7 @@ export type * from "./base-merge-port";
 export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/cegar-feedback";
+export * from "./domain/change-reach";
 export * from "./domain/change-size";
 export * from "./domain/claim-dag";
 export * from "./domain/context-folding";
@@ -84,6 +85,7 @@ export {
   type TestGateDiffVerdict,
 } from "./domain/loop-state";
 export * from "./domain/mem-trace";
+export * from "./domain/merge-right";
 export {
   type HunkRange,
   integrateWorkerPatches,
@@ -214,6 +216,7 @@ export {
 } from "./domain/worktree";
 export type * from "./lesson-ports";
 export type * from "./loop-ports";
+export type * from "./merge-record-port";
 export type * from "./pipeline-place-port";
 export type * from "./pipeline-ports";
 export type {

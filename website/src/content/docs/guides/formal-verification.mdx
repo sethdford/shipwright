@@ -18,7 +18,7 @@ The rules that decide whether something may happen live in one small file, `src/
 | **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
 | **Data flow** | The gate before a PR | Data that is trusted less than a destination requires never gets there. |
 
-The pipeline's `merge` stage follows the auto-merge verdict once the pull request's checks are green and its review comments are handled. When the verdict is no, the pull request stays open and [waits for you](/shipwright/guides/pipeline/#when-a-merge-waits-for-you).
+The pipeline's `merge` stage follows the auto-merge verdict once the pull request's checks are green and its review comments are handled. Two checks beside it can also hold a merge: whether this kind of change has [earned the right](/shipwright/guides/pipeline/#merging-has-to-be-earned), and whether it [reaches something new](/shipwright/guides/pipeline/#something-new-that-a-change-reaches). When the answer is no, the pull request stays open and [waits for you](/shipwright/guides/pipeline/#when-a-merge-waits-for-you).
 
 CI also makes 167 small wrong versions of these rules and checks that every one breaks a theorem.
 

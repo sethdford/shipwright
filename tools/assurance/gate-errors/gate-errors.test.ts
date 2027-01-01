@@ -29,7 +29,7 @@ test("a fault goes into the first file of its kind, right behind the head of a h
 
 test("counts what was stopped and what was missed, and the page shows it with its range", () => {
   const errors = gateErrors(CHANGES, "2027-01-01");
-  expect(errors.stopped.map((g) => g.hits)).toEqual([0, 0, 0, 0, 0]);
+  expect(errors.stopped.map((g) => g.hits)).toEqual([0, 0, 0, 0, 0, 0]);
   expect(errors.missed.find((m) => m.name === "a skipped test")).toMatchObject({ hits: 0, of: 1 });
   expect(errors.missedInjections.at(-1)).toMatchObject({ hits: 2, of: 2 });
   const page = renderPage(errors);

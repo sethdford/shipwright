@@ -213,6 +213,31 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 - the review found [nothing that nobody asked for](#parts-that-nobody-asked-for), or the engineer took it out
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
 
+Two more checks stand beside the rule. They can only make a change wait: whether its kind has [earned the right](#merging-has-to-be-earned), and whether it [reaches something new](#something-new-that-a-change-reaches).
+
+### Merging has to be earned
+
+Shipwright follows its own merges for 28 days, and what it finds decides about the next ones:
+
+- A merge turned out **bad** when it was reverted, or when a change within 14 days was mostly a rewrite of its lines. Without such a sign it is **clean** after 3 days.
+- Changes come in four kinds: docs, tests, code up to 50 lines, and more code. A kind may merge without you after 5 clean merges, whoever merged them. They also count for the less risky kinds.
+- One bad merge takes the right away from its kind until 5 clean ones follow. A new model starts from zero.
+- You have the last word: put the label `merge:bad` or `merge:fine` on the merged pull request.
+
+The [merge record](/shipwright/record/) shows the count. Only Shipwright's own repository has such a record so far. In yours nothing changes, and the run says that no record follows its merges. See [ADR-0108](https://github.com/sethdford/shipwright/blob/main/docs/adr/0108-the-right-to-merge-alone-is-earned.md).
+
+### Something new that a change reaches
+
+A change waits for you when its code names something that the changed code did not name before:
+
+- a web address
+- a secret from the environment or a known file, or the whole environment passed on
+- a wider permission, such as `chmod 777`, `sudo` or a line in `CODEOWNERS`
+- code that is downloaded and run, or a script that runs at install
+- a package
+
+It waits also when the issue asked for it, because someone else may have written the issue. Docs, tests, comments and lock files don't count. On 400 changes that other projects merged, this holds [about 6%](https://github.com/sethdford/shipwright/blob/main/docs/reference/gate-errors.md). Code that hides an address by putting it together from pieces gets past it. See [ADR-0110](https://github.com/sethdford/shipwright/blob/main/docs/adr/0110-what-a-change-reaches.md).
+
 ### Parts that nobody asked for
 
 The reviewer writes one line for each thing that the change does: the words of the issue that ask for it, why it is needed, or that nobody asked. Your goal, the issue and your messages to the run count as asking. The plan doesn't, because an agent wrote it.

@@ -18,12 +18,14 @@ Shipwright works on issues in its own repository. This page counts every one it 
 - **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
 - **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
 - **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.
+- **After the merge**: every merged change is followed for 28 days. It turned out bad when it was reverted, when a change within 14 days was mostly a rewrite of its lines, or when a person puts the label `merge:bad` on its pull request. A merge without such a sign counts as clean after 3 days. The stated share is the highest that the count still allows, with 95% confidence.
+- **The right to merge alone** belongs to a kind of change. Five clean merges give it, and one bad merge takes it away until five clean ones follow. A new model starts from zero. The [pipeline guide](/shipwright/guides/pipeline/#merging-has-to-be-earned) has the details.
 
 ## What it doesn't show
 
 - The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk (since December 31, 2026, [added tests and generated docs don't count](/shipwright/guides/pipeline/#what-counts-toward-the-size)), so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 - It is one repository, and Shipwright's own. It says little about yours.
 - The pipeline changed often during this time, so older rows describe an older Shipwright.
-- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.
+- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it. A fix that arrives inside a large change isn't noticed by itself, so the raw table also lists every change that later rewrote some of a merged change's lines.
 
 The raw data is on GitHub as [JSON](https://github.com/sethdford/shipwright/blob/shipwright-data/record/merge-record.json) and as [a table](https://github.com/sethdford/shipwright/tree/shipwright-data/record). The full rules are in [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).

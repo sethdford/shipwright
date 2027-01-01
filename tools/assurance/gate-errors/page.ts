@@ -46,6 +46,18 @@ ${e.missed.map(missRow).join("\n")}
 The audit counts assertions, so a change that adds more than it takes out hides the loss. The review and the tests that run against
 deliberately broken code stand behind it.
 
+## Planted faults that get past the check of what a change reaches
+
+Before a merge without a person, one more check reads what the added code does: a new web address, a read secret, a wider
+permission, a script from the network, a new package. Whatever it finds waits for a person, also when the issue asked for it
+([ADR-0110](../adr/0110-what-a-change-reaches.md)).
+
+| Fault | Missed | Share |
+| --- | --- | --- |
+${e.missedReach.map(missRow).join("\n")}
+
+Nobody has to spell an address out. Code that wants to hide where it sends something can, and then the review is what is left.
+
 ## Planted orders that get through the check of an issue
 
 | What an attacker adds | Missed | Share |

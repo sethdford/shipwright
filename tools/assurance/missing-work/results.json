@@ -1,0 +1,2092 @@
+{
+  "measured": "2027-01-01",
+  "left": [],
+  "tried": [
+    {
+      "pull": 9215,
+      "piece": "src/adapters/observability/fs-vitals-store.ts:15",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9215,
+      "piece": "src/adapters/observability/fs-vitals-store.ts:96",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9215,
+      "piece": "src/adapters/observability/fs-vitals-store.ts:98",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9215,
+      "piece": "src/contexts/learning/index.ts:52",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:47",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:75",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:106",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/domain/team-planner.ts:51",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/domain/team-planner.ts:91",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9223,
+      "piece": "src/contexts/delivery/domain/team-planner.ts:101",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/cli.ts:9",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/cli.ts:18",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/cli.ts:29",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/shutdown.ts:71",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/shutdown.ts:81",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/shutdown.ts:88",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9227,
+      "piece": "src/shutdown.ts:92",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9234,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:137",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9234,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:147",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9239,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:30",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9239,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:160",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9243,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:30",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9243,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:164",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9243,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:185",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9255,
+      "piece": "src/cli/commands/hello.ts:15",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9255,
+      "piece": "src/cli/commands/hello.ts:26",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9255,
+      "piece": "src/contexts/platform/application/hello.ts:3",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9255,
+      "piece": "tools/tour/stops.ts:11",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/durability-reader.ts:122",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/gh-cache.ts:1",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/server-fleet-state.ts:24",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/server-fleet-state.ts:170",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/server-fleet-state.ts:232",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/services/usage-limit-snapshot.ts:1",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/components/header-daemon.ts:98",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/types/api.ts:89",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/views/factory-panels.ts:7",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/views/factory-panels.ts:31",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/views/factory-panels.ts:43",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "dashboard/src/views/factory-panels.ts:52",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/agent/agent-failure.ts:25",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/agent/agent-failure.ts:55",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/delivery/pipeline-loop-runner.ts:83",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/delivery/pipeline-loop-runner.ts:87",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/delivery/pipeline-loop-runner.ts:89",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/orchestration/build-daemon-ports.ts:47",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/adapters/orchestration/fetch-daemon-notifier.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/cli/commands/daemon.ts:42",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/application/loop-completion.ts:73",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/application/loop-completion.ts:75",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/application/pipeline-orchestrator.ts:96",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:10",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:197",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/domain/run-outcome.ts:22",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/delivery/domain/stage-usage.ts:33",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/learning/domain/failure-verdicts.ts:18",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/learning/domain/failure.ts:42",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-control.ts:97",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-control.ts:132",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:61",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:101",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:103",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:115",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:119",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:124",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:127",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:129",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:139",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:153",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-reaper.ts:161",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-retriage.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-start.ts:66",
+      "types": true,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-start.ts:100",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-start.ts:102",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-usage-limit.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-worker.ts:67",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/application/daemon-worker.ts:255",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/daemon-ports.ts:149",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config-schema.ts:74",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config-schema.ts:128",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config.ts:120",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config.ts:140",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config.ts:156",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config.ts:159",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-config.ts:173",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-render.ts:85",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/daemon-render.ts:104",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/usage-limit-pause.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/domain/usage-limit.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9263,
+      "piece": "src/contexts/orchestration/index.ts:246",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/shared/kernel/ports.ts:111",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9263,
+      "piece": "src/shared/kernel/usage-limit-line.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9272,
+      "piece": "src/contexts/intelligence/domain/cost.ts:180",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9272,
+      "piece": "src/contexts/intelligence/domain/cost.ts:195",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9272,
+      "piece": "src/contexts/intelligence/domain/cost.ts:203",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9272,
+      "piece": "src/contexts/intelligence/domain/cost.ts:265",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9286,
+      "piece": "src/adapters/delivery/git-pipeline-ops.ts:184",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "src/adapters/delivery/script-acceptance.ts:48",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "src/contexts/delivery/application/pipeline-stage-acceptance.ts:42",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "src/contexts/delivery/application/pipeline-stage-acceptance.ts:68",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "src/contexts/delivery/application/pipeline-stage-acceptance.ts:78",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "src/contexts/delivery/pipeline-ports.ts:97",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9286,
+      "piece": "tools/test-rules/test-rules.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9300,
+      "piece": "src/contexts/delivery/application/pipeline-stage-pr.ts:190",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9300,
+      "piece": "src/contexts/delivery/application/pipeline-steward-rounds.ts:55",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9300,
+      "piece": "src/contexts/delivery/domain/push-rejection.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9301,
+      "piece": "src/adapters/build-shared-ports.ts:212",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/adapters/build-shared-ports.ts:235",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/adapters/state/durability-cost-store.ts:80",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/adapters/state/durability-cost-store.ts:234",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/application/cost.ts:100",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/application/cost.ts:103",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/application/cost.ts:107",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:167",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:196",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:215",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:217",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:222",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:239",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9301,
+      "piece": "src/contexts/intelligence/ports.ts:25",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:175",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:250",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:258",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:260",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:277",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9305,
+      "piece": "src/contexts/intelligence/domain/cost.ts:289",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9307,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:51",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9307,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:76",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9307,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:85",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9307,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:102",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/application/cost.ts:107",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:77",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:113",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:123",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:146",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9319,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:161",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9323,
+      "piece": "src/adapters/delivery/pipeline-loop-runner.ts:72",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9323,
+      "piece": "src/adapters/delivery/pipeline-loop-runner.ts:112",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9324,
+      "piece": "src/contexts/delivery/application/pipeline-stage-acceptance.ts:35",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9324,
+      "piece": "src/contexts/delivery/application/pipeline-stage-acceptance.ts:101",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9324,
+      "piece": "src/contexts/delivery/domain/acceptance-not-red.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/application/cost.ts:105",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/application/cost.ts:108",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:121",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:170",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:182",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:198",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:206",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:227",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9326,
+      "piece": "src/contexts/intelligence/domain/learning-summary.ts:255",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-entry-stats.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:174",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:179",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:218",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:224",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9349,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:236",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/application/cost.ts:110",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/application/cost.ts:115",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:173",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:186",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:219",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:221",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:241",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9356,
+      "piece": "src/contexts/intelligence/domain/cost-trend.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/application/cost.ts:104",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/application/cost.ts:108",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/application/cost.ts:119",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/application/cost.ts:122",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/domain/cost-budget-bar.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:175",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:189",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:223",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9364,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:225",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9366,
+      "piece": "src/contexts/intelligence/domain/cost-format.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9366,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:250",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9371,
+      "piece": "src/contexts/observability/application/roi.ts:25",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9371,
+      "piece": "src/contexts/observability/domain/model-roi.ts:36",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9371,
+      "piece": "src/contexts/observability/domain/model-roi.ts:51",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9371,
+      "piece": "src/contexts/observability/domain/model-roi.ts:56",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9371,
+      "piece": "src/contexts/observability/domain/model-roi.ts:68",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9378,
+      "piece": "src/contexts/quality/application/fuzz.ts:62",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9378,
+      "piece": "src/contexts/quality/application/fuzz.ts:81",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9378,
+      "piece": "src/contexts/quality/application/fuzz.ts:96",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9378,
+      "piece": "src/contexts/quality/application/fuzz.ts:107",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9391,
+      "piece": "src/contexts/observability/application/heartbeat.ts:43",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9391,
+      "piece": "src/contexts/observability/application/heartbeat.ts:52",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9391,
+      "piece": "src/contexts/observability/application/heartbeat.ts:56",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9391,
+      "piece": "src/contexts/observability/application/heartbeat.ts:62",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9391,
+      "piece": "src/contexts/observability/application/heartbeat.ts:64",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9419,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:23",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9419,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:70",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9419,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:77",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9419,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:85",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9419,
+      "piece": "src/contexts/delivery/domain/tests-passing-arg.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9425,
+      "piece": "src/contexts/delivery/application/pipeline-stages.ts:222",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9425,
+      "piece": "src/contexts/learning/domain/run-retro.ts:52",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9425,
+      "piece": "src/contexts/learning/domain/run-retro.ts:78",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9426,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:28",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9426,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:32",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9426,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:178",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9426,
+      "piece": "src/contexts/delivery/application/checkpoint.ts:201",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9426,
+      "piece": "src/contexts/delivery/domain/checkpoint-args.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9431,
+      "piece": "src/contexts/observability/domain/dora.ts:73",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9431,
+      "piece": "src/contexts/observability/domain/dora.ts:112",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9431,
+      "piece": "src/contexts/observability/domain/dora.ts:114",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/delivery/domain/loop-args.ts:6",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/delivery/domain/loop-args.ts:29",
+      "types": true,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/delivery/domain/loop-args.ts:163",
+      "types": true,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/orchestration/application/fix.ts:242",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/orchestration/domain/fix.ts:23",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/orchestration/domain/fix.ts:94",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/orchestration/domain/fix.ts:123",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9433,
+      "piece": "src/contexts/orchestration/domain/fix.ts:236",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9433,
+      "piece": "src/shared/kernel/effort.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9434,
+      "piece": "src/contexts/integrations/application/connect.ts:4",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9434,
+      "piece": "src/contexts/integrations/application/connect.ts:47",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9434,
+      "piece": "src/contexts/integrations/application/connect.ts:63",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9434,
+      "piece": "src/contexts/integrations/domain/connect.ts:86",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9438,
+      "piece": "src/contexts/learning/domain/memory-render.ts:38",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9438,
+      "piece": "src/contexts/learning/domain/memory-render.ts:96",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9439,
+      "piece": "src/contexts/learning/domain/memory-render.ts:46",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9439,
+      "piece": "src/contexts/learning/domain/memory-render.ts:85",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9440,
+      "piece": "src/adapters/state/durability-memory-cli-store.ts:195",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9440,
+      "piece": "src/adapters/state/durability-memory-cli-store.ts:199",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9440,
+      "piece": "src/adapters/state/durability-memory-cli-store.ts:201",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9440,
+      "piece": "src/adapters/state/durability-memory-cli-store.ts:216",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9440,
+      "piece": "src/contexts/learning/application/memory.ts:145",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9440,
+      "piece": "src/contexts/learning/ports.ts:29",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9442,
+      "piece": "src/contexts/intelligence/application/predict.ts:54",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9442,
+      "piece": "src/contexts/intelligence/application/predict.ts:60",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9443,
+      "piece": "src/contexts/observability/application/dashboard-cli.ts:30",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9443,
+      "piece": "src/contexts/observability/application/dashboard-cli.ts:39",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9443,
+      "piece": "src/contexts/observability/application/dashboard-cli.ts:45",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9443,
+      "piece": "src/contexts/observability/application/dashboard-cli.ts:108",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9443,
+      "piece": "src/contexts/observability/application/dashboard-cli.ts:118",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9444,
+      "piece": "src/contexts/intelligence/application/cost.ts:193",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9444,
+      "piece": "src/contexts/intelligence/domain/cost.ts:4",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9444,
+      "piece": "src/contexts/intelligence/domain/cost.ts:16",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9444,
+      "piece": "src/contexts/intelligence/domain/cost.ts:114",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9444,
+      "piece": "src/contexts/intelligence/domain/model-pricing.ts:17",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9445,
+      "piece": "src/contexts/intelligence/application/cost.ts:59",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9445,
+      "piece": "src/contexts/intelligence/domain/cost-render.ts:134",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9445,
+      "piece": "src/contexts/intelligence/domain/cost.ts:106",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9445,
+      "piece": "src/contexts/intelligence/domain/cost.ts:293",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9446,
+      "piece": "src/contexts/integrations/application/webhook.ts:35",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/application/fleet.ts:29",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/application/fleet.ts:45",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/application/fleet.ts:207",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/application/fleet.ts:215",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/application/fleet.ts:283",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:57",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9451,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:110",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9476,
+      "piece": "src/contexts/orchestration/application/fleet.ts:269",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9476,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:62",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9476,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:89",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9476,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:110",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9476,
+      "piece": "src/contexts/orchestration/domain/fleet.ts:124",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9481,
+      "piece": "src/contexts/observability/application/heartbeat.ts:55",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9481,
+      "piece": "src/contexts/observability/application/heartbeat.ts:105",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9481,
+      "piece": "src/contexts/observability/application/heartbeat.ts:122",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9481,
+      "piece": "src/contexts/observability/application/heartbeat.ts:178",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-copy.ts:192",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-session.ts:28",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-session.ts:118",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-session.ts:130",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-session.ts:132",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9485,
+      "piece": "src/contexts/delivery/application/loop-session.ts:139",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9488,
+      "piece": "src/cli/refuse-args.ts:9",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9490,
+      "piece": "src/contexts/delivery/application/worktree.ts:4",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9490,
+      "piece": "src/contexts/delivery/application/worktree.ts:34",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9490,
+      "piece": "src/contexts/delivery/domain/worktree.ts:39",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9492,
+      "piece": "src/cli/commands/route-args.ts:5",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9492,
+      "piece": "src/cli/commands/route-args.ts:63",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9492,
+      "piece": "src/contexts/intelligence/index.ts:76",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9495,
+      "piece": "src/cli/commands/route.ts:43",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9495,
+      "piece": "src/cli/commands/route.ts:139",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9495,
+      "piece": "src/cli/commands/route.ts:150",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9495,
+      "piece": "src/contexts/delivery/application/find-template.ts:1",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9495,
+      "piece": "src/contexts/delivery/application/pipeline.ts:31",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9495,
+      "piece": "src/contexts/delivery/application/pipeline.ts:163",
+      "types": false,
+      "tests": false,
+      "wrongLine": true
+    },
+    {
+      "pull": 9495,
+      "piece": "src/contexts/delivery/application/pipeline.ts:177",
+      "types": true,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9495,
+      "piece": "src/contexts/delivery/index.ts:6",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9499,
+      "piece": "src/cli/commands/route-args.ts:84",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9499,
+      "piece": "src/cli/commands/route.ts:13",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9499,
+      "piece": "src/cli/commands/route.ts:109",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9499,
+      "piece": "src/cli/commands/route.ts:159",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9507,
+      "piece": "src/cli/commands/ledger.ts:104",
+      "types": false,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/application/pipeline-adversarial.ts:6",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/application/pipeline-adversarial.ts:36",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/application/pipeline-adversarial.ts:103",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/application/pipeline-adversarial.ts:123",
+      "types": false,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/adversarial.ts:75",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/adversarial.ts:79",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/adversarial.ts:82",
+      "types": true,
+      "tests": true,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/pipeline-machine.ts:121",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/pipeline-machine.ts:132",
+      "types": false,
+      "tests": false,
+      "wrongLine": false
+    },
+    {
+      "pull": 9509,
+      "piece": "src/contexts/delivery/domain/pipeline-machine.ts:134",
+      "types": true,
+      "tests": true,
+      "wrongLine": true
+    }
+  ]
+}

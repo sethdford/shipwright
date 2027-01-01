@@ -60,6 +60,7 @@ jobs:
         if: steps.look.outputs.due == 'true'
         with:
           persist-credentials: false
+          fetch-depth: 0 # follows each merge through the later commits
 
       - name: Set up Bun
         if: steps.look.outputs.due == 'true'

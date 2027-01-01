@@ -34,6 +34,7 @@ import { GitProbeForkAdapter } from "./git-probe-fork";
 import { HeartbeatRunPulse } from "./heartbeat-run-pulse";
 import { httpStatus } from "./http-status";
 import { LedgerCriticRubricAdapter } from "./ledger-critic-rubric";
+import { mergeRecordOf } from "./merge-record-file";
 import {
   buildPipelineIntelligenceAdapter,
   buildPipelineProofAdapter,
@@ -230,6 +231,7 @@ export function buildPipelinePorts(
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
     lessons: new DurabilityRunLessons(env, durability, runner),
     receiptKeys: new FileReceiptKeyring(resolvePaths(env).home),
+    mergeRecord: mergeRecordOf(env),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
     ...deployPorts(commands, env),

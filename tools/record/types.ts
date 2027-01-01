@@ -2,6 +2,7 @@
  * The merge record (ADR-0056): what happened to every issue the CI pipeline tried on this repository.
  * Everything here comes from what GitHub shows in public, so anyone can check a line of the record.
  */
+import type { MergeHistory } from "../../src/contexts/delivery";
 
 export interface RawRun {
   readonly id: number;
@@ -20,6 +21,9 @@ export interface RawPr {
   readonly number: number;
   readonly state: string;
   readonly mergedAt: string | null;
+  /** The commit on the base branch; null before the merge. */
+  readonly mergeSha: string | null;
+  readonly labels: readonly string[];
   /** The name each commit was written under. */
   readonly commitAuthors: readonly string[];
   readonly botComments: readonly RawComment[];
@@ -94,6 +98,25 @@ export interface IssueRecord {
   readonly pieces?: readonly number[];
 }
 
+/** What became of the merges that no person made, as far as they can be judged by now (ADR-0108). */
+export interface AfterTally {
+  readonly merged: number;
+  /** Old enough to say something, or already known to be bad. */
+  readonly judged: number;
+  readonly bad: number;
+  /** The highest true share of bad ones that this still allows, with 95% confidence. */
+  readonly atMostPercent: number | null;
+  /** Merges whose 28 days are over. */
+  readonly followedToTheEnd: number;
+  readonly days: number;
+}
+
+/** A kind of change, and whether it may merge without a person now. */
+export interface KindRight {
+  readonly kind: string;
+  readonly right: string;
+}
+
 export interface Tally {
   /** Issues with a finished result. Issues still running are not in here. */
   readonly tried: number;
@@ -108,6 +131,7 @@ export interface Tally {
   readonly intervalPercent: readonly [number, number] | null;
 }
 
+/** `record.after` is missing in a file from before ADR-0108. */
 export interface MergeRecord {
   readonly schema: 1;
   readonly repo: string;
@@ -124,4 +148,7 @@ export interface MergeRecord {
   /** Why the rest of `all` did not merge with no help, most frequent first. */
   readonly reasons: readonly { readonly why: string; readonly issues: readonly number[] }[];
   readonly issues: readonly IssueRecord[];
+  readonly after?: MergeHistory;
+  readonly unattended?: AfterTally;
+  readonly rights?: readonly KindRight[];
 }

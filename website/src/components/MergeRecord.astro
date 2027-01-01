@@ -1,5 +1,6 @@
 ---
 /** The merge record as numbers, reasons and one row per issue. Built from public data, ADR-0056. */
+import { afterWords } from "../../../tools/record/after-words";
 import { FRESH_WORDS, OUTCOME_WORDS } from "../../../tools/record/summary";
 import { mergeRecord as record } from "../record";
 
@@ -71,6 +72,20 @@ const periods = record
           </tbody>
         </table>
       </div>
+
+      {record.unattended && (
+        <>
+          <h2 id="after">After the merge</h2>
+          <p>{afterWords(record.unattended)}</p>
+          <ul>
+            {record.rights?.map((r) => (
+              <li>
+                {r.kind}: {r.right}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 id="reasons">Why the rest didn't merge on their own</h2>
       <ul class="reasons">

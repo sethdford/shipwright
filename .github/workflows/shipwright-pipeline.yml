@@ -602,6 +602,8 @@ jobs:
       # The build loop and test stage run `npm test` (the whole bash suite) as their gate; one suite at a
       # time that is ~28 minutes per run, enough for a one-line fix to hit the job timeout.
       SW_TEST_JOBS: "4"
+      # Without the record of what became of earlier merges, a person merges (ADR-0108).
+      SHIPWRIGHT_MERGE_RIGHT: required
       NO_COLOR: "1"
 
     steps:
@@ -622,7 +624,7 @@ jobs:
 
       - name: Restore persistent state
         # Merge-safe restore/persist: scripts/ci/state-sync.sh (concurrent runs no longer erase each other's costs).
-        run: scripts/ci/state-sync.sh restore ledger lessons
+        run: scripts/ci/state-sync.sh restore ledger lessons record
 
       - name: Install system dependencies
         run: |

@@ -69,6 +69,8 @@ async function readPr(get: GitHubGet, repo: string, number: number): Promise<Raw
     number,
     state: pr.state,
     mergedAt: pr.merged_at,
+    mergeSha: pr.merged_at ? pr.merge_commit_sha : null,
+    labels: (pr.labels ?? []).map((l: Json) => String(l.name)),
     commitAuthors: [...new Set(commits.map((c) => String(c.commit?.author?.name)))],
     botComments: botComments(comments),
   };
