@@ -68,6 +68,15 @@ describe("detectGenerateCmd", () => {
   });
 });
 
+test("detectBuildCheckCmd names the repo's check:build script, or nothing", async () => {
+  const pkg = '{"scripts":{"check:build":"x"}}';
+  expect(await ops().detectBuildCheckCmd(repo({ "package.json": pkg, "bun.lock": "" }))).toBe(
+    "bun run check:build",
+  );
+  env?.cleanup();
+  expect(await ops().detectBuildCheckCmd(repo({ "package.json": "{}" }))).toBe("");
+});
+
 describe("detectTestRulesCmd", () => {
   test("names the repo's arch:tests script with its package manager", async () => {
     const pkg = '{"scripts":{"arch:tests":"bun tools/test-rules/test-rules.ts"}}';

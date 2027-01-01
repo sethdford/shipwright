@@ -11,6 +11,8 @@ export interface LoopOptions {
   readonly fastTestCmd: string;
   readonly fastTestInterval: number;
   readonly additionalTestCmds: readonly string[];
+  /** The repository's own quick checks (`check:build`), run when the agent says it is done. */
+  readonly checkCmd?: string;
   readonly model: string;
   readonly effort?: LoopEffort;
   readonly fallbackModel: string;

@@ -34,8 +34,15 @@ async function withTests(opts: LoopOptions, ctx: CommandContext): Promise<LoopOp
   return { ...opts, testCmd };
 }
 
+/** Finds the quick checks that the project asks of every build (`check:build` in package.json). */
+async function withChecks(opts: LoopOptions, ctx: CommandContext): Promise<LoopOptions> {
+  const dir = opts.repoOverride ?? ctx.loop().cwd();
+  const checkCmd = (await ctx.pipeline().git.detectBuildCheckCmd?.(dir)) ?? "";
+  return checkCmd ? { ...opts, checkCmd } : opts;
+}
+
 async function start(asked: LoopOptions, ctx: CommandContext) {
-  const opts = await withTests(asked, ctx);
+  const opts = await withChecks(await withTests(asked, ctx), ctx);
   const emit = (line: string) => ctx.io.out(line);
   if (!opts.useWorktree) return runLoop(opts, ctx.loop(), emit);
   const { handoff, loopRunner } = ctx.pipeline();

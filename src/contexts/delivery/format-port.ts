@@ -3,6 +3,8 @@ export interface PipelineFormatPort {
   /** The repo's own formatter (`format`) and test-file rules (`arch:tests <file...>`), or "". */
   detectFormatCmd?(cwd: string): Promise<string>;
   detectTestRulesCmd?(cwd: string): Promise<string>;
+  /** The quick checks a build has to pass (`check:build`), or "". */
+  detectBuildCheckCmd?(cwd: string): Promise<string>;
   /** What writes the generated files of the repo (`generate`), or "" when it marks no file as generated. */
   detectGenerateCmd?(cwd: string): Promise<string>;
   /** Tracked files that `.gitattributes` marks `linguist-generated`. */

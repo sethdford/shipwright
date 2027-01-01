@@ -12,6 +12,7 @@ import { renderLoopUsage } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
 import { withFallbackModel } from "./fallback-model";
 import { checkBudgets } from "./loop-budget";
+import { refuseFailedCheck } from "./loop-build-check";
 import {
   acceptAlreadyDone,
   commitCompletedWork,
@@ -148,7 +149,9 @@ async function judgeCompletion(
   insertions: number,
   ctx: LoopContext,
 ): Promise<LoopRunState> {
-  const refused = await refuseDoneWithoutChange(state, insertions, ctx);
+  const refused =
+    (await refuseDoneWithoutChange(state, insertions, ctx)) ??
+    (await refuseFailedCheck(state, ctx));
   const probed = refused
     ? { accepted: false, state: refused }
     : await verifyCandidateWithProbeCritic(state, ctx);

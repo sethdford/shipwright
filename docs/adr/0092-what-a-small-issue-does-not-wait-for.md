@@ -59,7 +59,11 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    `generate` script and marks files as `linguist-generated`. Nothing else that the script changes is kept.
 14. **The run's own tests include the fast TypeScript unit tests** (`scripts/sw-ts-units-test.sh`, 3 to 7 seconds), and
    the ones that hold commands to their help. They ran only in the checks of the pull request.
-15. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+15. **The build loop runs the repository's quick checks itself** when the engineer says it is done, and before the
+    critic reads the change: the `check:build` script of `package.json`, here types, architecture rules and lint with
+    Sonar's rules, about 9 seconds. A failure goes back to the engineer at most twice, because some findings are not
+    the engineer's to fix. After that the checks of the pull request decide.
+16. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -93,6 +97,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - The run of issue 9454 had all of this up to point 11, met no conflict, and merged alone after 8.7 minutes.
 - The run of issue 9455 took 26. A help text changed and two pages made from it did not, so the review and then the
   critic sent the change back. A unit test then failed on the pull request. Points 13 and 14 are the answers.
+- The engineer of issue 9457 was told to run the lint, and ran only a part of it. Its pull request failed on a
+  regular expression that Sonar's rules refuse, and the repair took 3 minutes before the checks could start again.
+  Point 15 finds it on that same commit.
 - When the plan fails or is refused, the acceptance tests were written for nothing. That costs well under a dollar.
 - The loop's critic still waits for the loop's test gate. Both work in the same folder, so a critic that tries
   something would change what the tests see.
