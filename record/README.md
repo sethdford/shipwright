@@ -1,16 +1,16 @@
 # Merge record
 
-Of 62 issues Shipwright tried in this repository since 2026-11-26, 17 merged with no help.
-Made from public GitHub data on 2027-01-01 03:29 UTC. 0 issue(s) running now are not counted yet.
+Of 64 issues Shipwright tried in this repository since 2026-11-26, 19 merged with no help.
+Made from public GitHub data on 2027-01-01 04:26 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 62 | 17 | 27% (18 to 40%) | 29 | 1 | 15 |
-| Last 30 days | 54 | 16 | 30% (19 to 43%) | 28 | 1 | 9 |
-| Last 7 days | 38 | 14 | 37% (23 to 53%) | 19 | 1 | 4 |
+| All | 64 | 19 | 30% (20 to 42%) | 29 | 1 | 15 |
+| Last 30 days | 56 | 18 | 32% (21 to 45%) | 28 | 1 | 9 |
+| Last 7 days | 40 | 16 | 40% (26 to 55%) | 19 | 1 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 26 | 13 | 50% (32 to 68%) | 12 | 1 | 0 |
+| Fresh set, picked from December 26, 2026 | 27 | 14 | 52% (34 to 69%) | 12 | 1 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -40,6 +40,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9508](https://github.com/sethdford/shipwright/issues/9508) retro: compound&#95;quality stops runs: Adversarial review: 2 failing test(s) show a bug in the change. Fix the code,... | 2027-01-01 | Merged with no help |  | [#9509](https://github.com/sethdford/shipwright/pull/9509) | [1](https://github.com/sethdford/shipwright/actions/runs/53083545257) | 33 | $11.73 |
+| [#9458](https://github.com/sethdford/shipwright/issues/9458) ledger list: a negative --limit is ignored (fresh set) | 2027-01-01 | Merged with no help |  | [#9507](https://github.com/sethdford/shipwright/pull/9507) | [1](https://github.com/sethdford/shipwright/actions/runs/53082398176) | 9 | $1.77 |
 | [#9457](https://github.com/sethdford/shipwright/issues/9457) ledger list: a --since that is no date finds nothing (fresh set) | 2027-01-01 | Opened a PR; not merged | The run stopped at the steward stage (getting the pull request's checks green) | [#9503](https://github.com/sethdford/shipwright/pull/9503) | [3](https://github.com/sethdford/shipwright/actions/runs/53078112259) | 47 | $11.49 |
 | [#9501](https://github.com/sethdford/shipwright/issues/9501) retro: steward stops runs: no change | 2027-01-01 | Turned down at triage | Triage turned the issue down |  | [1](https://github.com/sethdford/shipwright/actions/runs/53065774684) | 1 |  |
 | [#9456](https://github.com/sethdford/shipwright/issues/9456) route decide: --failure-class takes any word (fresh set) | 2027-01-01 | Opened a PR; a person merged it | The run stopped at the steward stage (getting the pull request's checks green) | [#9499](https://github.com/sethdford/shipwright/pull/9499) | [3](https://github.com/sethdford/shipwright/actions/runs/53064676749) | 17 | $3.91 |

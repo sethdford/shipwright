@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-01T03:29:46.449Z",
+  "generatedAt": "2027-01-01T04:26:58.675Z",
   "running": 0,
   "all": {
-    "tried": 62,
-    "mergedAlone": 17,
+    "tried": 64,
+    "mergedAlone": 19,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
     "prOpen": 1,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 27,
+    "ratePercent": 30,
     "intervalPercent": [
-      18,
-      40
+      20,
+      42
     ]
   },
   "last30Days": {
-    "tried": 54,
-    "mergedAlone": 16,
+    "tried": 56,
+    "mergedAlone": 18,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
     "prOpen": 1,
     "declined": 1,
     "stopped": 8,
-    "ratePercent": 30,
+    "ratePercent": 32,
     "intervalPercent": [
-      19,
-      43
+      21,
+      45
     ]
   },
   "last7Days": {
-    "tried": 38,
-    "mergedAlone": 14,
+    "tried": 40,
+    "mergedAlone": 16,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
     "prOpen": 1,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 37,
+    "ratePercent": 40,
     "intervalPercent": [
-      23,
-      53
+      26,
+      55
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 26,
-    "mergedAlone": 13,
+    "tried": 27,
+    "mergedAlone": 14,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
     "prOpen": 1,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 50,
+    "ratePercent": 52,
     "intervalPercent": [
-      32,
-      68
+      34,
+      69
     ]
   },
   "reasons": [
@@ -217,6 +217,38 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9508,
+      "title": "retro: compound_quality stops runs: Adversarial review: 2 failing test(s) show a bug in the change. Fix the code,...",
+      "group": "main",
+      "fresh": false,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9509,
+      "firstRunAt": "2027-01-01T03:40:21Z",
+      "runIds": [
+        53083545257
+      ],
+      "handRestarts": 0,
+      "runMinutes": 33,
+      "costUsd": 11.73
+    },
+    {
+      "issue": 9458,
+      "title": "ledger list: a negative --limit is ignored",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9507,
+      "firstRunAt": "2027-01-01T03:29:35Z",
+      "runIds": [
+        53082398176
+      ],
+      "handRestarts": 0,
+      "runMinutes": 9,
+      "costUsd": 1.77
+    },
     {
       "issue": 9457,
       "title": "ledger list: a --since that is no date finds nothing",
