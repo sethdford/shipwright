@@ -538,7 +538,7 @@ USAGE
                                 [--failure-class C] [--fingerprint F] [--no-lessons] [--no-governance] [--json]
   shipwright governance check   --changed FILE [--root DIR] [--ref REF] [--json]
   shipwright governance list    [--root DIR] [--ref REF] [--json]
-  shipwright governance rules   [--root DIR] [--ref REF] [--write] [--json]
+  shipwright governance rules   [--root DIR] [--ref REF] [--from-reviews] [--write] [--json]
   shipwright governance propose --log FILE --source TEXT [--kind KIND] [--root DIR] [--ref REF] [--json]
   shipwright governance mine    --manifest FILE [--min N] [--limit N] [--root DIR] [--ref REF] [--json]
   shipwright governance reflect --draft FILE
@@ -559,6 +559,8 @@ DESCRIPTION
   rules    Rules that the repository itself shows, each with its evidence and the exceptions found: change notes,
            generated files, oldest supported versions, forbidden imports. --write puts them into
            .shipwright/standards for a person to read and merge. Asks no model (ADR-0101).
+           --from-reviews looks at the latest 100 review comments on GitHub instead: a name that a person replaced
+           in a suggested change becomes a rule whose message names the better one (ADR-0107).
   propose  Drafts a lesson (status: proposed) from a failed run's log, or names the lesson that already covers
            that failure. Writes nothing: the draft goes to stdout for a maintainer to finish and merge.
 

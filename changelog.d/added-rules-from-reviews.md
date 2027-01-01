@@ -1,0 +1,1 @@
+- `shipwright governance rules --from-reviews` turns a name that a person replaced in a suggested change on GitHub into a rule. Once you merge it, a change that uses the old name goes back to the builder with the better one in the message (ADR-0107).

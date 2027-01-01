@@ -116,23 +116,24 @@ const LINT_SUPPRESSION_RE = new RegExp(
   `\\b(?:${["ast", "grep", "ignore"].join("-")}|@ts-nocheck|@ts-ignore)\\b`,
 );
 
+/** What no finished change holds, in any repository: secrets, weakened tests and things left behind. */
+export const neverInAChange = (diffText: string): readonly string[] => [
+  ...detectSecretLeak(diffText).map((leak) => `secret leak detected in diff: ${leak}`),
+  ...parseDiffFiles(diffText).flatMap((f) => [...testGamingFindings(f), ...leftoverFindings(f)]),
+];
+
 /** Checks a unified diff for secret leaks, test-cheating patterns (Google AutoRepair), and protected paths. */
 export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
-  const blocking: string[] = [];
+  const blocking = [...neverInAChange(diffText)];
   const warnings: string[] = [];
   const files = parseDiffFiles(diffText);
   const filesChanged = files.map((f) => f.path);
 
-  for (const leak of detectSecretLeak(diffText)) {
-    blocking.push(`secret leak detected in diff: ${leak}`);
-  }
   for (const file of files) {
     if (PROTECTED_PATH_PREFIXES.some((p) => file.path === p || file.path.startsWith(p))) {
       blocking.push(`protected trust-boundary path modified: ${file.path}`);
     }
-    const addedBody = file.added.join("\n");
-    blocking.push(...testGamingFindings(file), ...leftoverFindings(file));
-    if (LINT_SUPPRESSION_RE.test(addedBody)) {
+    if (LINT_SUPPRESSION_RE.test(file.added.join("\n"))) {
       warnings.push(`static-check suppression added in ${file.path}`);
     }
   }

@@ -32,6 +32,8 @@ export interface RuleCheck {
   readonly needs?: readonly string[];
   /** Modules that no added line may import. */
   readonly forbids?: readonly string[];
+  /** Names that no added line may use, because a person replaced them in a review (ADR-0107). */
+  readonly avoids?: readonly string[];
   /** The rule's paths are made from others, so a change to them alone was made by hand. */
   readonly generated?: boolean;
 }
@@ -100,7 +102,8 @@ function foundRule(meta: Parsed["meta"]): Pick<GovernanceDoc, "holdsWhile" | "ch
   const holdsWhile = metaList(meta, "holds_while");
   if (holdsWhile.length === 0) return {};
   const [needs, forbids] = [metaList(meta, "needs"), metaList(meta, "forbids")];
-  return { holdsWhile, check: { needs, forbids, generated: meta.generated === "true" } };
+  const avoids = metaList(meta, "avoids");
+  return { holdsWhile, check: { needs, forbids, avoids, generated: meta.generated === "true" } };
 }
 
 export function parseDoc(kind: DocKind, path: string, raw: string): GovernanceDoc {

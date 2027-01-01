@@ -123,3 +123,23 @@ test("the mark that Shipwright puts into its own issues is not part of the reque
     "idempotency",
   );
 });
+
+describe("examples of the request in the code", () => {
+  const overfits = (spec: string, path: string, ...lines: string[]): boolean =>
+    detectSpecSatisficing(
+      spec,
+      [`diff --git a/${path} b/${path}`, `+++ b/${path}`, ...lines.map((l) => `+${l}`)].join("\n"),
+    ).findings.some((f) => f.kind === "example_overfitting");
+  const IDS = 'Examples: "order-alpha-99" and "customer-beta-42".';
+  const COMPARES = ['if (id === "order-alpha-99") x();', 'if (id === "customer-beta-42") y();'];
+
+  test("stop a change in its product code, and belong in its tests", () => {
+    expect(overfits(IDS, "src/a.ts", ...COMPARES)).toBe(true);
+    expect(overfits(IDS, "src/a.test.ts", ...COMPARES)).toBe(false);
+  });
+
+  test("the name of a state is no example", () => {
+    const states = 's === "blocked" || s === "waiting"';
+    expect(overfits('The states are "blocked" and "waiting".', "src/a.ts", states)).toBe(false);
+  });
+});

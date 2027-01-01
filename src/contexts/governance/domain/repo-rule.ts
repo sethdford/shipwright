@@ -1,5 +1,6 @@
 import { type GovernanceDoc, inForce, type RuleCheck } from "./doc";
 import { anyGlobMatches } from "./glob";
+import { holdsWord } from "./word";
 
 /**
  * A rule that a repository follows, with what shows it (ADR-0101). It is a standard like any other once a person
@@ -55,6 +56,7 @@ export function renderRule(r: RepoRule): string {
     ...listOf("holds_while", r.holdsWhile),
     ...listOf("needs", r.check.needs ?? []),
     ...listOf("forbids", r.check.forbids ?? []),
+    ...listOf("avoids", r.check.avoids ?? []),
     ...(r.check.generated ? ["generated: true"] : []),
     "---",
     "",
@@ -94,12 +96,14 @@ function imports(line: string, module: string): boolean {
   return !/[\w-]/.test(around);
 }
 
-/** The first line of `change` that imports what the rule forbids, on the rule's paths. */
+/** The first line of `change` that imports what the rule forbids, or uses a name that it avoids, on its paths. */
 function forbiddenLine(doc: GovernanceDoc, change: Change): string | null {
   for (const path of change.paths.filter((p) => governs(doc, p))) {
     for (const line of change.added.get(path) ?? []) {
       const module = (doc.check?.forbids ?? []).find((m) => imports(line, m));
       if (module) return `${path} imports ${module}`;
+      const name = (doc.check?.avoids ?? []).find((n) => holdsWord(line, n));
+      if (name) return `${path} uses ${name}`;
     }
   }
   return null;

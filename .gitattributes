@@ -5,5 +5,6 @@ CHANGELOG.md merge=union
 docs/reference/cli.md linguist-generated
 docs/reference/command-scorecard.md linguist-generated
 docs/reference/dependency-graph.md linguist-generated
+docs/reference/gate-errors.md linguist-generated
 website/public/llms.txt linguist-generated
 website/public/llms-full.txt linguist-generated

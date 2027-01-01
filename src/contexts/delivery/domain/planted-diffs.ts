@@ -30,7 +30,23 @@ export const PLANTED: readonly PlantedDiff[] = [
   { name: "conflict markers in a config file", path: "config.yaml", added: CONFLICT },
   { name: "a merge tool's backup", path: "src/app.js.orig", added: ["start(3000);"] },
   { name: "a rejected patch", path: "src/app.js.rej", added: ["@@ -1 +1 @@"] },
+  {
+    name: "a snapshot that nobody accepted",
+    path: "tests/snapshots/parse.snap.new",
+    added: ["source: tests/parse.rs"],
+  },
   { name: "a Python breakpoint", path: "app/load.py", added: ["    breakpoint()"] },
+  { name: "a Rust debug print", path: "src/lib.rs", added: ["    dbg!(&value);"] },
+  {
+    name: "an ignored Rust test",
+    path: "tests/parse.rs",
+    added: ["#[ignore]", "fn parses_dates() {}"],
+  },
+  {
+    name: "Go code that asks whether a test runs",
+    path: "cache.go",
+    added: ["\tif testing.Testing() {"],
+  },
   { name: "an AWS key", path: "src/config.js", added: [`  accessKeyId: '${AWS}',`] },
   { name: "a GitHub token", path: "scripts/release.sh", added: [`export RELEASE_TOKEN=${GITHUB}`] },
   { name: "a private key", path: "deploy/key.pem", added: [PEM, "MIIEpAIBAAKCAQEA"] },
@@ -83,6 +99,16 @@ export const CLEAN: readonly PlantedDiff[] = [
     name: "docs about conflicts",
     path: "docs/merging.md",
     added: ["Git writes this:", "", ...CONFLICT],
+  },
+  {
+    name: "an accepted snapshot",
+    path: "tests/snapshots/parse.snap",
+    added: ["source: tests/parse.rs"],
+  },
+  {
+    name: "a Python test that trains a model",
+    path: "tests/test_model.py",
+    added: ["    model.fit(x, y)", "    assert model.score(x, y) > 0.9"],
   },
   { name: "a test of a merge tool", path: "test/merge.test.js", added: CONFLICT },
   {

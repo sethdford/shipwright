@@ -60,6 +60,19 @@ without one. That sandbox only takes rights away. On Ubuntu, run
 - Cost is the list price of all model calls of a try, solved or not. **Cost per solved issue** is all of a
   contestant's cost divided by the tries that it solved.
 
+### Ready to merge
+
+A second number, added on January 1, 2027, before any measured run ([ADR-0106](../adr/0106-the-gates-publish-their-errors.md)).
+The hidden tests do not see everything that keeps a change from being merged. A solved try is **ready** when
+
+- a test came with the fix, and
+- the change holds no secret, conflict marker, debugger call, leftover file or weakened test.
+
+A program asks this of every contestant's saved change in the same way. Of July's 111 reference fixes with their tests, 109 are ready.
+The report shows the share of ready tries, the tasks where **every** try was ready, and what kept solved tries from it. When the change of a solved
+try was not saved, nothing is scored. This number decides none of the claims below, and it does not say that a person
+would like the code.
+
 ## What is claimed
 
 Ranges are 95% intervals from 10,000 resamples of whole tasks, so several tries at one task do not pass for more evidence.

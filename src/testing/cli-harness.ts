@@ -7,7 +7,7 @@ import type {
   PipelinePorts,
   TrustPort,
 } from "../contexts/delivery";
-import type { RepoDocs, RepoHistory } from "../contexts/governance";
+import type { RepoDocs, RepoHistory, ReviewCorrections } from "../contexts/governance";
 import type { ConnectPort, PrLifecyclePort } from "../contexts/integrations";
 import type { LineChannel, RoutingPorts } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
@@ -61,6 +61,7 @@ function given<T>(value: T | undefined, what: string): () => T {
 export interface HarnessPorts {
   readonly repoDocs?: RepoDocs;
   readonly repoHistory?: RepoHistory;
+  readonly reviewCorrections?: ReviewCorrections;
   readonly quality?: QualityPorts;
   readonly routing?: RoutingPorts;
   readonly cost?: import("../contexts/intelligence").CostStore;
@@ -171,6 +172,7 @@ export function commandContext(
     files: given(files, "a file reader"),
     repoDocs: given(ports.repoDocs, "repository documents"),
     repoHistory: given(ports.repoHistory, "repository history"),
+    reviewCorrections: given(ports.reviewCorrections, "review corrections"),
     quality: given(ports.quality, "quality ports"),
     delivery: given(ports.delivery, "delivery ports"),
     bench: given(ports.bench, "bench ports"),

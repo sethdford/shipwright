@@ -63,6 +63,11 @@ interface FileChange {
   readonly lines: readonly string[];
 }
 
+const pathOf = (part: string): string => {
+  const names = part.split("\n", 1)[0] ?? "";
+  return names.slice(names.lastIndexOf(" b/") + 3);
+};
+
 /** One entry per file of a git diff: its path before and after, and the lines of its hunks. */
 function filesOf(diff: string): readonly FileChange[] {
   return diff
@@ -71,13 +76,18 @@ function filesOf(diff: string): readonly FileChange[] {
     .map((part) => {
       const [names = "", ...rest] = part.split("\n");
       const body = rest.join("\n").split(/^@@[^\n]*\n/m);
-      const path = names.slice(names.lastIndexOf(" b/") + 3);
-      return { path, lines: body.slice(1).join("").split("\n") };
+      return { path: pathOf(names), lines: body.slice(1).join("").split("\n") };
     });
 }
 
 /** Tests and Markdown do nothing in production. */
 const isInert = (path: string): boolean => isTestPath(path) || /\.mdx?$/.test(path);
+
+/** The change without its tests and its prose. A text that is no git diff stays as it is. */
+export function productPart(diff: string): string {
+  const parts = diff.split(/^(?=diff --git )/m);
+  return parts.filter((p) => !p.startsWith("diff --git ") || !isInert(pathOf(p))).join("");
+}
 
 export function mayHaveEffects(diff: string): boolean {
   const files = filesOf(diff);

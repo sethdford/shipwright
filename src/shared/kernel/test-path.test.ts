@@ -11,6 +11,8 @@ const TESTS = [
   "app/ParseTest.java",
   "App/ParseTests.cs",
   "scripts/sw-loop-test.sh",
+  "src/parse/tests.rs",
+  "src/openapi_tests.rs",
 ];
 
 test.each(TESTS)("%s is a test by its name", (path) => {
@@ -34,7 +36,7 @@ test.each(["src/parse.ts", "testing.md", "src/contest.ts", "latest/x.go", "src/s
 );
 
 test("only the guards count a test-like name in an unknown language", () => {
-  for (const path of ["lib/parse_test.rs", "bin/run_test.sh", "lib/a.test.lua"]) {
+  for (const path of ["lib/parse_test.lua", "bin/run_test.sh", "lib/a.test.lua"]) {
     expect(isTestPath(path)).toBe(false);
     expect(mayBeTestFile(path)).toBe(true);
   }

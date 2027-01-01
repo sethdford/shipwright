@@ -1,3 +1,4 @@
+export { findCorrections } from "./application/find-corrections";
 export { findRules } from "./application/find-rules";
 export {
   briefInputs,
@@ -21,6 +22,7 @@ export {
   parseLesson,
 } from "./domain/lesson";
 export { DEFAULT_MINE } from "./domain/mine";
+export type { Correction } from "./domain/mine-corrections";
 export type { PastChange } from "./domain/mine-rules";
 export {
   decidePromotion,
@@ -45,4 +47,4 @@ export {
 } from "./domain/repo-rule";
 export * from "./domain/review-by-exception";
 export * from "./domain/spec-lock-honesty";
-export type { DocSource, RepoDocs, RepoHistory } from "./ports";
+export type { DocSource, RepoDocs, RepoHistory, ReviewCorrections } from "./ports";

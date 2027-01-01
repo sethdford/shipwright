@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { Correction } from "./domain/mine-corrections";
 import type { PastChange } from "./domain/mine-rules";
 
 /**
@@ -30,4 +31,9 @@ export interface RepoHistory {
     source: DocSource,
     expression: string,
   ): Promise<Result<readonly string[], AdapterError>>;
+}
+
+/** What people corrected in reviews of this repository. Only people who may push to it count. */
+export interface ReviewCorrections {
+  corrections(root: string): Promise<Result<readonly Correction[], AdapterError>>;
 }

@@ -7,7 +7,7 @@ import type { Trial } from "./trials";
 
 const trial = (over: Partial<Trial> = {}): Trial => ({
   ...{ task: "a", agent: "shipwright", model: MODEL, outcome: "solved", ended: "finished" },
-  ...{ costUsd: 2, minutes: 5, vouched: true },
+  ...{ costUsd: 2, minutes: 5, vouched: true, faults: null },
   ...over,
 });
 

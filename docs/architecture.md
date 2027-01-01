@@ -42,7 +42,7 @@ the replacement. All 71 TypeScript CLI commands, by context:
 | planning      | `decompose` (splits big issues, ADR-0064), `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `strategic` (ADR-0084) |
 | quality       | `scorecard`, `eval`, `bench`, `proof` (ADR-0019), `prove` (Z3 `6/6` + Rattle/AnTT + PatchGuard 10-CVE + Lean 4 and Rust, ADR-0027..0040), `mutate`, `regression`, `review-rerun`, `redteam` (ADR-0023), `hygiene` |
 | learning      | `failure`, `memory`, `retro` (ADR-0055), `optimize` |
-| governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010) |
+| governance    | `governance` (`brief`, `check`, `list`, `rules`, `propose`, `mine`, `reflect`, `promote`; ADR-0010) |
 | intelligence  | `cost`, `route` (ADR-0014), `model-route` (several providers and the second reviewer, ADR-0026, ADR-0066), `predict` |
 | integrations  | `pr` (ADR-0063), `connect`, `github-app` (ADR-0080), `webhook`, `a2a` (ADR-0074), `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026) |
 | observability | `status`, `vitals`, `dora`, `ps`, `logs`, `replay`, `dashboard`, `ledger` |
@@ -378,6 +378,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0103 Commands judge by what earlier runs did, and one trial at a time proves a change](adr/0103-commands-judge-by-past-runs.md)
 - [0104 A test that fails only in the crowd is asked again by itself](adr/0104-a-test-that-fails-only-in-the-crowd.md)
 - [0105 A change says who asked for each part](adr/0105-a-change-says-who-asked-for-it.md)
+- [0106 The gates publish their errors, and the benchmark asks whether a change is ready](adr/0106-the-gates-publish-their-errors.md)
+- [0107 A correction in a review becomes a rule that names the fix](adr/0107-a-correction-becomes-a-rule.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

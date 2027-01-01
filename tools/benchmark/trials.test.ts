@@ -25,7 +25,7 @@ describe("trialOf", () => {
   test("reads the task, the cost and the time", () => {
     expect(trialOf(result({ reward: 1, ended: "finished" }))).toEqual({
       ...{ task: "a__b-1", agent: "shipwright", model: MODEL, outcome: "solved" },
-      ...{ ended: "finished", costUsd: 1.5, minutes: 12.5, vouched: true },
+      ...{ ended: "finished", costUsd: 1.5, minutes: 12.5, vouched: true, faults: null },
     });
   });
 

@@ -6,6 +6,7 @@ const TEST_FILE = [
   /_spec\.rb$/i,
   /Tests?\.(java|kt|cs|swift)$/,
   /-test\.sh$/,
+  /(^|\/|_)tests?\.rs$/,
 ];
 const TEST_FOLDER = /(^|\/)(tests?|__tests__|spec|specs)\//i;
 const TEST_IN_SOME_LANGUAGE = /[._-](test|spec)\.(?!(json|ya?ml|toml|md|txt)$)[a-z0-9]+$/i;
