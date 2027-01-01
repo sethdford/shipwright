@@ -122,14 +122,20 @@ function runOf(id: string, own: readonly RunEvent[], replaced: boolean): PastRun
   const timeline = Array.isArray(end?.timeline) ? end.timeline.flatMap(stageOfTimeline) : [];
   const stages = timeline.length > 0 ? timeline : own.flatMap(stageOfEvent);
   const endedAt = (end ?? last).ts_epoch;
+  // A run that was resumed says what its last try took; the stages know about all of them.
+  const atLeast = (said: number | undefined, of: (s: PastStage) => number | null) =>
+    Math.max(
+      said ?? 0,
+      stages.reduce((sum, s) => sum + (of(s) ?? 0), 0),
+    );
   const issue = end?.issue ?? start?.issue;
   return {
     id,
     shipped: verdict === "shipped",
-    startedAt: start?.ts_epoch ?? endedAt - (end?.duration_s ?? 0),
+    startedAt: start?.ts_epoch ?? endedAt - atLeast(end?.duration_s, (s) => s.seconds),
     endedAt,
     stages,
-    costUsd: end?.cost_usd ?? stages.reduce((sum, s) => sum + (s.costUsd ?? 0), 0),
+    costUsd: atLeast(end?.cost_usd, (s) => s.costUsd),
     ...known({
       issue: issue === undefined ? undefined : String(issue),
       repo: end?.repo ?? start?.repo,

@@ -342,6 +342,19 @@ jobs:
         continue-on-error: true
         run: scripts/ci/state-sync.sh restore
 
+      # `predict risk` runs on Bun and needs the packages. Without them the answer is "unknown" too.
+      - name: Set up Bun
+        if: steps.skip.conclusion == 'skipped' && steps.triage.outputs.approved == 'true'
+        continue-on-error: true
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install what predict needs
+        if: steps.skip.conclusion == 'skipped' && steps.triage.outputs.approved == 'true'
+        continue-on-error: true
+        run: bun install --frozen-lockfile --ignore-scripts --production
+
       - name: Predictive risk assessment
         if: steps.skip.conclusion == 'skipped' && steps.triage.outputs.approved == 'true'
         id: risk
@@ -355,7 +368,7 @@ jobs:
           RISK_SCORE="0"
 
           if [[ -f "./src/cli.ts" ]] && command -v bun >/dev/null 2>&1; then
-            RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --size "$ISSUE_SIZE" 2>/dev/null || echo "{}")
+            RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --size "$ISSUE_SIZE" || echo "{}")
             RISK_LEVEL=$(echo "$RISK_OUTPUT" | jq -r '.level // "unknown"' 2>/dev/null || echo "unknown")
             RISK_SCORE=$(echo "$RISK_OUTPUT" | jq -r '.risk_score // "0"' 2>/dev/null || echo "0")
 

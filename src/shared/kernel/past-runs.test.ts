@@ -43,6 +43,22 @@ describe("past runs", () => {
     expect((run?.endedAt ?? 0) - (run?.startedAt ?? 0)).toBe(600);
   });
 
+  test("a resumed run counts the cost and the time of all its tries", () => {
+    const stage = (name: string, seconds: number, cost_usd: number) => ({
+      ...{ stage: name, ok: name !== "steward", seconds, cost_usd },
+    });
+    const first = [stage("build", 500, 3), stage("steward", 46, 0.25)];
+    const end = (at: number, duration_s: number, cost_usd: number, timeline: unknown) =>
+      event("pipeline.completed", at, {
+        ...{ result: "failure", failed_stage: "steward", duration_s, cost_usd, timeline },
+      });
+    const runs = pastRuns([
+      end(1000, 546, 3.25, first),
+      end(1300, 126, 0.5, [...first, stage("steward", 126, 0.5)]),
+    ]);
+    expect(runs).toMatchObject([{ costUsd: 3.75, startedAt: 1300 - 672, endedAt: 1300 }]);
+  });
+
   test("a run of this machine is told by its stages", () => {
     const [run] = pastRuns([
       event("pipeline.started", 100, { pipeline: "tdd" }),

@@ -79,3 +79,13 @@ test("the triage reads how earlier runs went before it asks for the odds, and ea
   expect(steps).not.toContain(-1);
   expect(steps).toEqual([...steps].sort((a, b) => a - b));
 });
+
+test("the triage has what predict needs before it asks for the odds", () => {
+  const text = readFileSync(".github/workflows/shipwright-pipeline.yml", "utf8");
+  const triage = text.slice(text.indexOf("\n  triage:\n"), text.indexOf("\n  split:\n"));
+  const steps = ["uses: oven-sh/setup-bun@", "run: bun install ", "predict risk --issue"].map((s) =>
+    triage.indexOf(s),
+  );
+  expect(steps).not.toContain(-1);
+  expect(steps).toEqual([...steps].sort((a, b) => a - b));
+});
