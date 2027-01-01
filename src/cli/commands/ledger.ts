@@ -29,14 +29,25 @@ function parseIntFlag(raw: string | undefined, fallback?: number): number | unde
   return Number.isInteger(n) ? n : undefined;
 }
 
-function parseScope(raw: string | undefined): LedgerScope | undefined {
-  return raw === "local" || raw === "shared" ? raw : undefined;
+function parseScopeArg(
+  args: readonly string[],
+  ctx: CommandContext,
+): { ok: true; scope: LedgerScope | undefined } | { ok: false } {
+  const raw = optionValue(args, "--scope");
+  if (raw === undefined) return { ok: true, scope: undefined };
+  if (raw === "local" || raw === "shared") return { ok: true, scope: raw };
+  ctx.io.err(`✗ --scope must be "local" or "shared", not "${raw}"`);
+  return { ok: false };
 }
 
-function resolveLedgerPorts(args: readonly string[], ctx: CommandContext) {
+function resolveLedgerPorts(
+  args: readonly string[],
+  ctx: CommandContext,
+  scope: LedgerScope | undefined,
+) {
   return ctx.ledger({
     dir: optionValue(args, "--ledger-dir"),
-    scope: parseScope(optionValue(args, "--scope")),
+    scope,
     requireSentinel: args.includes("--require-sentinel"),
   });
 }
@@ -62,7 +73,9 @@ async function runAppend(args: readonly string[], ctx: CommandContext): Promise<
     ctx.io.err(`✗ invalid --data JSON: ${String(cause)}`);
     return 2;
   }
-  const res = await appendLedgerEntry(resolveLedgerPorts(args, ctx), {
+  const scopeArg = parseScopeArg(args, ctx);
+  if (!scopeArg.ok) return 2;
+  const res = await appendLedgerEntry(resolveLedgerPorts(args, ctx, scopeArg.scope), {
     fence: { workId: runId, epoch },
     type,
     at: optionValue(args, "--at"),
@@ -91,7 +104,9 @@ async function runRead(args: readonly string[], ctx: CommandContext): Promise<nu
     ctx.io.err("✗ --after-seq must be a non-negative integer");
     return 2;
   }
-  const res = await readRunLedger(resolveLedgerPorts(args, ctx), runId, afterSeq);
+  const scopeArg = parseScopeArg(args, ctx);
+  if (!scopeArg.ok) return 2;
+  const res = await readRunLedger(resolveLedgerPorts(args, ctx, scopeArg.scope), runId, afterSeq);
   if (!res.ok) {
     ctx.io.err(`✗ ${res.error.message}`);
     return 1;
@@ -108,13 +123,15 @@ async function runList(args: readonly string[], ctx: CommandContext): Promise<nu
     ctx.io.err(`✗ --limit must be a whole number above 0, not "${rawLimit}"`);
     return 2;
   }
+  const scopeArg = parseScopeArg(args, ctx);
+  if (!scopeArg.ok) return 2;
   const since = optionValue(args, "--since");
   const checked = since === undefined ? undefined : validateSince(since);
   if (checked && !checked.ok) {
     ctx.io.err(`✗ ${checked.error.message}`);
     return 2;
   }
-  const res = await listLedgerRuns(resolveLedgerPorts(args, ctx), { issue, since, limit });
+  const res = await listLedgerRuns(resolveLedgerPorts(args, ctx, scopeArg.scope), { issue, since, limit });
   if (!res.ok) {
     ctx.io.err(`✗ ${res.error.message}`);
     return 1;
