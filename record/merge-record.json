@@ -2,8 +2,8 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-31T18:27:04.777Z",
-  "running": 0,
+  "generatedAt": "2027-01-01T00:45:04.031Z",
+  "running": 1,
   "all": {
     "tried": 59,
     "mergedAlone": 17,
@@ -33,17 +33,17 @@
     ]
   },
   "last7Days": {
-    "tried": 36,
+    "tried": 35,
     "mergedAlone": 14,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 18,
+    "mergedByPerson": 17,
     "prOpen": 1,
     "declined": 0,
     "stopped": 3,
-    "ratePercent": 39,
+    "ratePercent": 40,
     "intervalPercent": [
-      25,
-      55
+      26,
+      56
     ]
   },
   "harder": {
@@ -209,6 +209,23 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9456,
+      "title": "route decide: --failure-class takes any word",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2027-01-01T00:32:03Z",
+      "runIds": [
+        53062718808,
+        53064097195
+      ],
+      "handRestarts": 0,
+      "runMinutes": 11,
+      "costUsd": null
+    },
     {
       "issue": 9455,
       "title": "route decide: --template takes the name of no template",
