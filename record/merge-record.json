@@ -2,7 +2,7 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-01T04:26:58.675Z",
+  "generatedAt": "2027-01-01T06:52:55.599Z",
   "running": 0,
   "all": {
     "tried": 64,
@@ -33,17 +33,17 @@
     ]
   },
   "last7Days": {
-    "tried": 40,
+    "tried": 39,
     "mergedAlone": 16,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 19,
+    "mergedByPerson": 18,
     "prOpen": 1,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 40,
+    "ratePercent": 41,
     "intervalPercent": [
-      26,
-      55
+      27,
+      57
     ]
   },
   "harder": {
