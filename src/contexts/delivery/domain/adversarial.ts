@@ -85,17 +85,21 @@ export function describeAttacks(proven: readonly Attack[]): string {
 
 /**
  * What a person gets to read when no build is left to repair the change. Notices and the event log
- * keep only the start (300 characters), the run's log only the end, so both say what to do.
+ * keep only the start (300 characters), the run's log only the end, so both say what to do. More
+ * repair builds are on offer only when the run has a build stage (`canBuild`).
  */
-export function describeStop(proven: readonly Attack[], branch: string): string {
+export function describeStop(proven: readonly Attack[], branch: string, canBuild: boolean): string {
   const where = branch ? `branch \`${branch}\`` : "the run's branch";
+  const why = canBuild ? "no repair build is left" : "the run has no build stage to repair it";
   return [
-    `Adversarial review: ${proven.length} failing test(s) show a bug in the change, and no repair build is left. A person must fix the code by hand, add each test to the project, commit, and run \`shipwright pipeline resume\`.`,
+    `Adversarial review: ${proven.length} failing test(s) show a bug in the change, and ${why}. A person must fix the code by hand, add each test to the project, commit, and run \`shipwright pipeline resume\`.`,
     ...describeEach(proven),
     [
       "What a person must do next, in the checkout where the run started:",
       `- On ${where}, fix the code, add ${proven.map((a) => a.path).join(", ")} and commit. Then run \`shipwright pipeline resume\`, which runs the test(s) above again before it goes on.`,
-      "- Or run `shipwright pipeline resume --self-heal 2` to allow 2 more repair builds.",
+      ...(canBuild
+        ? ["- Or run `shipwright pipeline resume --self-heal 2` to allow 2 more repair builds."]
+        : []),
       "- A run on GitHub Actions cannot resume from here: finish its branch by hand, or start a new run.",
     ].join("\n"),
   ].join("\n\n");

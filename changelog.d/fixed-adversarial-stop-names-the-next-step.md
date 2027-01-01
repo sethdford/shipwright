@@ -1,1 +1,1 @@
-- When an adversarial round proves a bug and no repair build is left, the run now stops with what a person must do next: fix the code by hand and resume, or resume with more repair builds. It used to print the instruction meant for the next build.
+- When an adversarial round proves a bug and no repair build is left, the run now stops with what a person must do next: fix the code by hand and resume, or, when the template has a build stage, resume with more repair builds. It used to print the instruction meant for the next build.

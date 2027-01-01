@@ -17,8 +17,12 @@ test("the next build reads what to fix, and nothing for a person", () => {
 
 test("a stop says what a person must do where a notice and where the log cut it", () => {
   const proven = ["a", "b", "c"].map((name) => attack(name, 15_000));
-  for (const branch of ["feat/jwt", ""]) {
-    const said = describeStop(proven, branch);
+  for (const [branch, canBuild] of [
+    ["feat/jwt", true],
+    ["feat/jwt", false],
+    ["", true],
+  ] as const) {
+    const said = describeStop(proven, branch, canBuild);
     const [first = ""] = said.split("\n");
     expect(first.length).toBeLessThanOrEqual(300);
     expect(first).toContain("3 failing test(s)");
@@ -31,6 +35,9 @@ test("a stop says what a person must do where a notice and where the log cut it"
       expect(said).toContain(`### ${a.path}\n${a.claim}\n`);
       expect(said.slice(-1200)).toContain(a.path);
     }
+    // More repair builds help only a run that has a build stage.
+    expect(said.includes("--self-heal")).toBe(canBuild);
+    expect(first.includes("no repair build is left")).toBe(canBuild);
     expect(said).toContain(branch ? "On branch `feat/jwt`" : "On the run's branch");
   }
 });

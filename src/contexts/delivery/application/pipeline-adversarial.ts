@@ -10,7 +10,7 @@ import {
   describeStop,
   saysValid,
 } from "../domain/adversarial";
-import { repairLeft } from "../domain/pipeline-machine";
+import { canBuild, repairLeft } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
 import { addUsage, type StageUsage } from "../domain/stage-usage";
 import { type Proven, proveAttacks } from "./pipeline-adversarial-proof";
@@ -35,7 +35,7 @@ const CONFIRM_MAX_TURNS = 20;
 
 /** The next build reads it, or a person when the run ends here. */
 const sayProven = (state: PipelineState, proven: readonly Attack[]): string =>
-  repairLeft(state) ? describeAttacks(proven) : describeStop(proven, state.branch);
+  repairLeft(state) ? describeAttacks(proven) : describeStop(proven, state.branch, canBuild(state));
 
 /** A second look at each failing test: a wrong test must not send good work back. */
 async function confirm(
