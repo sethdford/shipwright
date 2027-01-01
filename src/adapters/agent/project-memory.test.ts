@@ -59,6 +59,15 @@ describe("project memory (#8673)", () => {
     await expect(readProjectMemory(repo, "no-such-ref")).rejects.toThrow("does not name a commit");
   });
 
+  test("a base branch that only the remote has is read from there", async () => {
+    git("init", "-q");
+    writeFileSync(join(repo, "AGENTS.md"), "REMOTE RULE");
+    git("add", "-A");
+    git("commit", "-q", "-m", "rules");
+    git("update-ref", "refs/remotes/origin/release", "HEAD");
+    expect(await readProjectMemory(repo, "release")).toContain("REMOTE RULE");
+  });
+
   test("a memoryRef reads top-level rules only, like the working tree", async () => {
     git("init", "-q");
     mkdirSync(join(repo, ".claude", "rules", "sub"), { recursive: true });

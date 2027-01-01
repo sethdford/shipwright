@@ -34,6 +34,8 @@ describe("reviewers get enough turns to reach a verdict", () => {
     const reviews = seen.filter((r) => r.prompt.includes("VERDICT"));
     expect(reviews.length).toBeGreaterThan(0);
     for (const r of reviews) expect(r.maxTurns).toBe(REVIEW_MAX_TURNS);
+    // The base's own instructions: the change must not be able to steer its reviewer (#8673).
+    for (const r of reviews) expect(r.memoryRef).toBe("main");
   });
 });
 

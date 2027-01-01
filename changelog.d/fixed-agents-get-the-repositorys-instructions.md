@@ -1,0 +1,1 @@
+- Agents of `loop` and `pipeline` get the repository's own `CLAUDE.md`, `AGENTS.md` and `.claude/rules/*.md`. They never did: Shipwright starts Claude Code without the project's settings, and that left out these files too. Reviewers read them from the base branch, so a change cannot steer its own review.

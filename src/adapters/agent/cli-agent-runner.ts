@@ -23,6 +23,7 @@ import {
 import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
 import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
+import { readProjectMemory } from "./project-memory";
 import { isMessageStream, meterStream } from "./spend-meter";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
@@ -39,6 +40,8 @@ interface CliInvokeReq {
   readonly maxBudgetUsd?: number;
   readonly jsonSchema?: string;
   readonly resumeSessionId?: string;
+  /** The repository's own instructions, which `--setting-sources user` leaves out. */
+  readonly memory?: string;
   readonly allowedTools: readonly string[];
   readonly disallowedTools: readonly string[];
   readonly timeoutMs?: number;
@@ -67,6 +70,7 @@ function unfinished(out: ProcessResult): AgentFailure {
  * Invokes the `claude` CLI via `ProcessRunner` with F9-filtered `agentEnv()`, `dontAsk`
  * permission mode, user-only `--setting-sources` (#8581), `--strict-mcp-config`, and budget caps.
  * `--settings` carries the agent policy, hooks off and the Bash sandbox included, above user settings.
+ * The repository's CLAUDE.md, AGENTS.md and rules go in by `--append-system-prompt`, as in `AgentSdkRunner`.
  * Uses `--flag=value` for variadic/budget flags and `--` before the prompt so Commander never
  * swallows the prompt.
  */
@@ -133,6 +137,13 @@ export class CliAgentRunner implements AgentRunner {
         usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, durationMs: 0 },
       });
     }
+    let memory: string;
+    try {
+      memory = await readProjectMemory(spec.cwd, spec.memoryRef);
+    } catch (cause) {
+      const usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, durationMs: 0 };
+      return err({ kind: "execution", message: String(cause), usage });
+    }
     const prompt = spec.data ? `${spec.prompt}\n\n${wrapUntrusted(spec.data)}` : spec.prompt;
     const allowed = scopeAllowedTools(spec.allowedTools);
     const disallowed = [
@@ -141,6 +152,7 @@ export class CliAgentRunner implements AgentRunner {
     ];
     return this.invoke({
       prompt,
+      memory,
       cwd: spec.cwd,
       model: spec.model,
       fallbackModel: spec.fallbackModel,
@@ -172,6 +184,7 @@ export class CliAgentRunner implements AgentRunner {
     if (req.resumeSessionId && SAFE_SESSION_ID_RE.test(req.resumeSessionId)) {
       argv.push("--resume", req.resumeSessionId);
     }
+    if (req.memory) argv.push(`--append-system-prompt=${req.memory}`);
     if (req.model) argv.push("--model", req.model);
     if (req.fallbackModel) argv.push("--fallback-model", req.fallbackModel);
     if (req.effort) argv.push("--effort", req.effort);

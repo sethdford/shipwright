@@ -93,6 +93,7 @@ function specOf(
   return {
     prompt: `${reviewer.prompt} ${EVIDENCE_RULE}`,
     data,
+    memoryRef: state.baseBranch,
     artifactName: reviewer.artifactName,
     failPrefix: reviewer.failPrefix,
     model: stageModel(state, "review", ctx.opts.model, role?.model),
@@ -126,7 +127,7 @@ async function reviewOnce(
     if (!soFar.ok) return soFar;
     spent = soFar.value;
   }
-  const second = alsoSpent(await askSecondReviewer(data, ctx), spent);
+  const second = alsoSpent(await askSecondReviewer(data, state, ctx), spent);
   if (!second.ok) return second;
   const asked = ctx.ports.secondReviewer ? [...reviewers, SECOND_REVIEWER] : reviewers;
   const reports = await readReports(ctx, asked);
@@ -166,13 +167,17 @@ export async function runReview(state: PipelineState, ctx: StageContext): Promis
 }
 
 /** Asked last, about a change that Claude's reviewers already accept. */
-async function askSecondReviewer(data: string, ctx: StageContext): Promise<StageResult> {
+async function askSecondReviewer(
+  data: string,
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<StageResult> {
   const second = ctx.ports.secondReviewer;
   if (!second) return ok({});
   const pass = await runReviewerPass(ctx, {
     ...SECOND_REVIEWER,
     prompt: `${SECOND_REVIEWER.prompt} ${EVIDENCE_RULE}`,
-    ...{ agent: second.agent, model: second.model, data },
+    ...{ agent: second.agent, model: second.model, data, memoryRef: state.baseBranch },
     ...{ effort: "high", allowedTools: [], maxTurns: 1 },
   });
   if (pass.ok) ctx.emit(`  ✓ Second review by ${second.model}: approved`);
