@@ -101,8 +101,8 @@ other tasks, so it is a reason to measure and not a result for Shipwright.
 | Stops when | either is not so: Shipwright stays on Claude Code |
 | Costs | about $55 if Pi costs as much as Claude Code; the budget stops it at $70 more than comparison 1 spent |
 
-As in comparison 1, 50 tasks cannot show that the two solve equally many. Pi needs an API key of its own in the secret
-`BENCH_PI_API_KEY`, because a Claude subscription is for Claude Code. No other contestant gets that key.
+As in comparison 1, 50 tasks cannot show that the two solve equally many. Pi pays with an API key, which the workflow takes from the secret
+`ANTHROPIC_API_KEY`, because a Claude subscription is for Claude Code. No other contestant gets that key.
 
 A free rehearsal on `docker__docker-agent-2992` (December 31, 2026) shows where a difference could come from. With its
 first question Claude Code 2.1.358 sent 62 KB, and Pi 1.12.0 sent 12 KB: their own rules and tools, and the same issue.

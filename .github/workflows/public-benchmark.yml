@@ -118,8 +118,8 @@ jobs:
         env:
           SHARE: ${{ steps.tasks.outputs.share }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Only for plain-pi, which may not use the subscription. Empty unless somebody adds the secret.
-          BENCH_PI_API_KEY: ${{ secrets.BENCH_PI_API_KEY }}
+          # Only for plain-pi, which may not use the subscription. No other contestant sees it (harbor.ts).
+          BENCH_PI_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TRIES: ${{ inputs.tries }}
           BUDGET: ${{ inputs.budget }}
           CONTESTANTS: ${{ inputs.set != 'measured' && inputs.contestants || '' }}
@@ -133,10 +133,11 @@ jobs:
         run: bun tools/verifier/steps.ts "$RUNNER_TEMP"/jobs/*/
 
       # Agents can print their environment, and artifacts of a public repository are public.
-      - name: Keep the results, without the account's token
+      - name: Keep the results, without the account's token and key
         if: always()
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BENCH_PI_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: bash tools/benchmark/keep-results.sh "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/results"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
