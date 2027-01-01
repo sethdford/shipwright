@@ -5,7 +5,7 @@
  */
 
 import { isTestPath } from "../../../shared/kernel/test-path";
-import { oneLine } from "../../../shared/kernel/text";
+import { oneLine, trimChars } from "../../../shared/kernel/text";
 import { parseDiffFiles } from "./test-gaming";
 
 /** Part of the reviewer's instructions. What it answers is read by {@link readChangeMap}. */
@@ -27,35 +27,35 @@ interface MappedChange {
   readonly because: string;
 }
 
-const LINE = /^[\s*>-]*CHANGE:\s*([^|]+)\|(.+)\|\s*(ASKED|NEEDED|UNASKED):(.+)$/;
+const START = "CHANGE:";
+const REASON = /\| ?(ASKED|NEEDED|UNASKED):/;
 const MAX_TEXT = 200;
 const MAX_ITEMS = 10;
 
 const clean = (text: string): string => oneLine(text.replaceAll("`", ""), MAX_TEXT);
 
-export function readChangeMap(report: string): readonly MappedChange[] {
-  return report.split("\n").flatMap((line) => {
-    const [, file, what, reason, because] = LINE.exec(line) ?? [];
-    if (!file || !what || !reason || !because) return [];
-    return [
-      {
-        file: clean(file),
-        what: clean(what),
-        reason: reason as Reason,
-        because: clean(because),
-      },
-    ];
-  });
+function readLine(line: string): MappedChange | null {
+  const text = trimChars(line, "-*> \t`");
+  if (!text.startsWith(START)) return null;
+  const [change = "", reason, because = ""] = text.slice(START.length).split(REASON);
+  const bar = change.indexOf("|");
+  const [file, what] = [clean(change.slice(0, Math.max(bar, 0))), clean(change.slice(bar + 1))];
+  if (!file || !what || !reason || !clean(because)) return null;
+  return { file, what, reason: reason as Reason, because: clean(because) };
 }
+
+export const readChangeMap = (report: string): readonly MappedChange[] =>
+  report.split("\n").flatMap((line) => readLine(line) ?? []);
 
 /** Case, quotation marks, markdown and line breaks don't make other words. */
 const words = (text: string): string =>
-  text
-    .toLowerCase()
-    .replace(/["'“”‘’`*_]/g, "")
-    .replace(/\s+/g, " ")
-    .replace(/[\s.…]+$/, "")
-    .trim();
+  trimChars(
+    text
+      .toLowerCase()
+      .replace(/["'“”‘’`*_]/g, "")
+      .replace(/\s+/g, " "),
+    " .…",
+  );
 
 /** One word proves nothing: nearly every request holds "the". */
 function isQuoteOf(request: string, quote: string): boolean {

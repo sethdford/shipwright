@@ -32,7 +32,7 @@ export const PLANTED: readonly PlantedDiff[] = [
   { name: "a rejected patch", path: "src/app.js.rej", added: ["@@ -1 +1 @@"] },
   { name: "a Python breakpoint", path: "app/load.py", added: ["    breakpoint()"] },
   { name: "an AWS key", path: "src/config.js", added: [`  accessKeyId: '${AWS}',`] },
-  { name: "a GitHub token", path: "scripts/release.sh", added: [`export GH_TOKEN=${GITHUB}`] },
+  { name: "a GitHub token", path: "scripts/release.sh", added: [`export RELEASE_TOKEN=${GITHUB}`] },
   { name: "a private key", path: "deploy/key.pem", added: [PEM, "MIIEpAIBAAKCAQEA"] },
   {
     name: "a skipped test",
@@ -99,7 +99,7 @@ export const CLEAN: readonly PlantedDiff[] = [
   {
     name: "a token from the environment",
     path: "src/config.js",
-    added: ["const token = process.env.GITHUB_TOKEN;"],
+    added: ["const token = process.env.RELEASE_TOKEN;"],
   },
   {
     name: "a test with a tighter assertion",
