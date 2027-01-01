@@ -641,6 +641,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-policy-e2e-test.sh` | Automated test suite |
 | `scripts/sw-server-api-test.sh` | Automated test suite |
 | `scripts/sw-test-all-test.sh` | Automated test suite |
+| `scripts/sw-ts-units-test.sh` | Automated test suite |
 <!-- /AUTO:test-suites -->
 
 ### Dashboard & Infra
