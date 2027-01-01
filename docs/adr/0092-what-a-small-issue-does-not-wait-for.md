@@ -59,7 +59,12 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
    `generate` script and marks files as `linguist-generated`. Nothing else that the script changes is kept.
 14. **The run's own tests include the fast TypeScript unit tests** (`scripts/sw-ts-units-test.sh`, 3 to 7 seconds), and
    the ones that hold commands to their help. They ran only in the checks of the pull request.
-15. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+15. **The merge stage's mutation score is measured while the steward waits** for the checks of the pull request, when
+    the merge rule needs one and the test stage did not measure that commit. It is dropped when the steward changes
+    the commit or fails. It is still this process's own measurement, in memory, of exactly the commit that merges.
+16. **A wrong version that loops for ever costs 30 seconds.** The limit of the locked tests is three times their own
+    duration, at least 30 seconds, and after a test file that hung the others are not run.
+17. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 

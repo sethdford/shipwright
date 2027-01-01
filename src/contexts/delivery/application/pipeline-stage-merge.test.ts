@@ -4,7 +4,8 @@ import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import type { PipelineState } from "../domain/pipeline-types";
 import { MAX_DIFF_CHARS } from "../domain/proof-receipt";
-import type { StageContext } from "./pipeline-stage-intake";
+import { withEarlyScore } from "./pipeline-early-score";
+import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { runMergeStage, waitingComment } from "./pipeline-stage-merge";
 
 const SHA = "a".repeat(40);
@@ -457,5 +458,63 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     const body = waitingComment(SHA, ["bad ```\n@everyone"]);
     expect(body.match(/```/g)).toHaveLength(2);
     expect(body).toContain("<!-- shipwright-steward");
+  });
+});
+
+describe("the mutation score that the merge needs, measured during the steward's wait (#9508)", () => {
+  const merging = state({ stages: [{ id: "merge", enabled: true, gate: "auto", config: {} }] });
+
+  /** Plays the steward stage for `s`, which ends once the tests ran on the change as it is. */
+  async function steward(w: ReturnType<typeof world>, done: StageResult, s = merging) {
+    const during = async () => {
+      for (let i = 0; i < 200 && w.seen.runs < 1; i++) await Promise.resolve();
+      return done;
+    };
+    expect(await withEarlyScore(s, w.ctx, during)).toBe(done);
+    return w.seen.runs;
+  }
+
+  test("the merge stage does not measure again", async () => {
+    const w = world();
+    const early = await steward(w, ok({}));
+    expect(early).toBeGreaterThan(1);
+    expect((await runMergeStage(merging, w.ctx)).ok).toBe(true);
+    expect([w.seen.merged, w.seen.runs]).toEqual([[[42, SHA]], early]);
+  });
+
+  test("it stops when the steward failed or changed the commit, and is not used then", async () => {
+    const all = await steward(world(), ok({}));
+    const failed = world();
+    expect(await steward(failed, err({ kind: "failed", message: "red" }))).toBeLessThan(all);
+    expect(failed.seen.cleaned).toBe(1);
+    const moved = world();
+    let asked = 0;
+    const git = { ...moved.ctx.ports.git };
+    // The start, the scope of the change, and then once before each wrong version.
+    Object.assign(git, { headSha: async () => ok(++asked > 2 ? "b".repeat(40) : SHA) });
+    const ctx = { ...moved.ctx, ports: Object.assign(moved.ctx.ports, { git }) };
+    expect(await steward({ ...moved, ctx }, ok({}))).toBe(1);
+  });
+
+  test("nothing is measured when the run does not merge, and a fault in it is no failure", async () => {
+    expect(await steward(world(), ok({}), state())).toBe(0);
+    const broken = world();
+    Object.assign(broken.ctx.ports.git, { headSha: () => Promise.reject(new Error("no git")) });
+    expect(await steward(broken, ok({}))).toBe(0);
+  });
+
+  test("locked tests that run out of time have caught the wrong version", async () => {
+    const limits: number[] = [];
+    const w = world({ passes: () => true, lockedPass: () => true });
+    Object.assign(w.ctx.ports.acceptance, {
+      runLocked: async (_root: string, _lock: string, ms: number) => {
+        limits.push(ms);
+        if (w.store.get("/clone/src/a.ts") === SOURCE) return ok({ passed: true, output: "" });
+        return err({ kind: "transient", message: "the locked tests timed out" });
+      },
+    });
+    await runMergeStage(state(), w.ctx);
+    expect(w.seen.merged).toEqual([[42, SHA]]);
+    expect(new Set(limits.slice(1))).toEqual(new Set([30_000]));
   });
 });
