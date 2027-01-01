@@ -55,7 +55,11 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 12. **A change describes itself in a file of its own**, in `changelog.d/`. A release gathers them into `CHANGELOG.md`.
    Most changes added a line at the same place of that file. `merge=union` (ADR-0049) resolves this for git, but GitHub
    ignores it, reports a conflict and lets nothing merge.
-13. **Every other check stays.** The assurance gate and the diff audit still come before the push.
+13. **The run writes generated files again after the build**, where it formats the change, when the repository has a
+   `generate` script and marks files as `linguist-generated`. Nothing else that the script changes is kept.
+14. **The run's own tests include the fast TypeScript unit tests** (`scripts/sw-ts-units-test.sh`, 3 to 7 seconds), and
+   the ones that hold commands to their help. They ran only in the checks of the pull request.
+15. **Every other check stays.** The assurance gate and the diff audit still come before the push.
 
 ## Consequences
 
@@ -86,6 +90,9 @@ The next run, of issue 9398, took 20 minutes with faster checks, and showed two 
 - The run of issue 9453 had its pull request open after 6.5 minutes, with points 9 to 11. Another change was merged while
   its checks ran, and the changelog was in conflict. The merge, checks from the start and a second review made it
   12.7 minutes. Point 12 is the answer to that.
+- The run of issue 9454 had all of this up to point 11, met no conflict, and merged alone after 8.7 minutes.
+- The run of issue 9455 took 26. A help text changed and two pages made from it did not, so the review and then the
+  critic sent the change back. A unit test then failed on the pull request. Points 13 and 14 are the answers.
 - When the plan fails or is refused, the acceptance tests were written for nothing. That costs well under a dollar.
 - The loop's critic still waits for the loop's test gate. Both work in the same folder, so a critic that tries
   something would change what the tests see.
