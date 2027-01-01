@@ -1,7 +1,7 @@
 # Merge record
 
 Of 62 issues Shipwright tried in this repository since 2026-11-26, 17 merged with no help.
-Made from public GitHub data on 2027-01-01 02:28 UTC. 0 issue(s) running now are not counted yet.
+Made from public GitHub data on 2027-01-01 03:29 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
@@ -40,7 +40,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9457](https://github.com/sethdford/shipwright/issues/9457) ledger list: a --since that is no date finds nothing (fresh set) | 2027-01-01 | Opened a PR; not merged | The run stopped at the steward stage (getting the pull request's checks green) | [#9503](https://github.com/sethdford/shipwright/pull/9503) | [2](https://github.com/sethdford/shipwright/actions/runs/53071244333) | 44 | $10.96 |
+| [#9457](https://github.com/sethdford/shipwright/issues/9457) ledger list: a --since that is no date finds nothing (fresh set) | 2027-01-01 | Opened a PR; not merged | The run stopped at the steward stage (getting the pull request's checks green) | [#9503](https://github.com/sethdford/shipwright/pull/9503) | [3](https://github.com/sethdford/shipwright/actions/runs/53078112259) | 47 | $11.49 |
 | [#9501](https://github.com/sethdford/shipwright/issues/9501) retro: steward stops runs: no change | 2027-01-01 | Turned down at triage | Triage turned the issue down |  | [1](https://github.com/sethdford/shipwright/actions/runs/53065774684) | 1 |  |
 | [#9456](https://github.com/sethdford/shipwright/issues/9456) route decide: --failure-class takes any word (fresh set) | 2027-01-01 | Opened a PR; a person merged it | The run stopped at the steward stage (getting the pull request's checks green) | [#9499](https://github.com/sethdford/shipwright/pull/9499) | [3](https://github.com/sethdford/shipwright/actions/runs/53064676749) | 17 | $3.91 |
 | [#9455](https://github.com/sethdford/shipwright/issues/9455) route decide: --template takes the name of no template (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9495](https://github.com/sethdford/shipwright/pull/9495) | [1](https://github.com/sethdford/shipwright/actions/runs/53011638716) | 27 | $9.12 |
