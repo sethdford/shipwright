@@ -10,6 +10,7 @@ import { runTopologyCli } from "../../contexts/orchestration";
 import type { Command, CommandContext } from "../command";
 import { adapterFailure, isHelpRequest, usageError } from "../shared";
 import {
+  failureClassError,
   issueFromJson,
   modeOf,
   overridesOf,
@@ -105,6 +106,8 @@ async function decideRequest(
   if (typeof overrides === "string") return overrides;
   const repo = f.values["--repo"];
   const failure = f.values["--failure-class"];
+  const badFailure = failureClassError(failure);
+  if (badFailure !== undefined) return badFailure;
   const escalateFrom = f.values["--escalate-from"];
   return {
     issueText: text,
@@ -153,6 +156,8 @@ async function outcome(ctx: CommandContext, f: RouteFlags): Promise<number> {
   if (typeof cost === "number" && cost < 0)
     return usageError(ctx.io, usage, "--cost-usd must not be negative");
   const failureClass = f.values["--failure-class"];
+  const badFailure = failureClassError(failureClass);
+  if (badFailure !== undefined) return usageError(ctx.io, usage, badFailure);
   const o = await recordOutcome(ctx.routing(), {
     decisionId: id,
     result,

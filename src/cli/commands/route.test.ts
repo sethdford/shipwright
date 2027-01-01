@@ -102,3 +102,25 @@ test("outcome then stats", async () => {
   expect(s.runs).toBe(1);
   expect(s.tiers[0]).toMatchObject({ tier: "trivial", costPerSuccessUsd: 1.5 });
 });
+
+test("decide refuses an unknown failure class and logs nothing", async () => {
+  const { io, ctx, records } = setup();
+  const args = ["decide", "--goal", "x", "--failure-class", "nope"];
+  expect(await routeCommand.run(args, ctx)).toBe(2);
+  expect(io.errLines.join("\n")).toContain("--failure-class nope is unknown");
+  expect(records).toHaveLength(0);
+});
+
+test.each(["budget", "max_turns"])("decide moves a %s retry up a tier", async (cls) => {
+  const { io, ctx } = setup();
+  const args = ["decide", "--goal", "x", "--failure-class", cls];
+  expect(await routeCommand.run(args, ctx)).toBe(0);
+  expect(io.outLines.join("\n")).toContain(`adjusted: retry after ${cls} failure`);
+});
+
+test("outcome refuses an unknown failure class and logs nothing", async () => {
+  const { ctx, records } = setup();
+  const args = ["outcome", "--decision", "a", "--result", "failure", "--failure-class", "nope"];
+  expect(await routeCommand.run(args, ctx)).toBe(2);
+  expect(records).toHaveLength(0);
+});

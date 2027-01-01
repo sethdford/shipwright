@@ -8,6 +8,7 @@ import {
   type RouteOverrides,
   type RouterMode,
 } from "../../contexts/intelligence";
+import { FAILURE_CLASSES } from "../../contexts/learning";
 
 /** Flag parsing and input validation for `shipwright route`. Values only; `--json` is the switch. */
 export interface RouteFlags {
@@ -78,6 +79,12 @@ export function resultOf(raw: string | undefined): OutcomeResult | string {
     return raw as OutcomeResult;
   }
   return `--result must be one of ${OUTCOME_RESULTS.join(", ")}`;
+}
+
+/** The usage message for a --failure-class that is given but not known, else undefined. */
+export function failureClassError(raw: string | undefined): string | undefined {
+  if (raw === undefined || (FAILURE_CLASSES as readonly string[]).includes(raw)) return undefined;
+  return `--failure-class ${raw} is unknown; it must be one of ${FAILURE_CLASSES.join(", ")}`;
 }
 
 const labelName = (l: unknown): string | undefined => {
