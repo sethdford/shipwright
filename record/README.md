@@ -1,16 +1,16 @@
 # Merge record
 
-Of 59 issues Shipwright tried in this repository since 2026-11-26, 17 merged with no help.
-Made from public GitHub data on 2027-01-01 00:45 UTC. 1 issue(s) running now are not counted yet.
+Of 61 issues Shipwright tried in this repository since 2026-11-26, 17 merged with no help.
+Made from public GitHub data on 2027-01-01 01:25 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 59 | 17 | 29% (19 to 41%) | 27 | 1 | 14 |
-| Last 30 days | 51 | 16 | 31% (20 to 45%) | 26 | 1 | 8 |
-| Last 7 days | 35 | 14 | 40% (26 to 56%) | 17 | 1 | 3 |
+| All | 61 | 17 | 28% (18 to 40%) | 29 | 0 | 15 |
+| Last 30 days | 53 | 16 | 30% (20 to 44%) | 28 | 0 | 9 |
+| Last 7 days | 37 | 14 | 38% (24 to 54%) | 19 | 0 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 24 | 13 | 54% (35 to 72%) | 10 | 1 | 0 |
+| Fresh set, picked from December 26, 2026 | 25 | 13 | 52% (33 to 70%) | 12 | 0 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -19,10 +19,10 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | The run stopped at the build stage | 9 |
 | The mutation score was too low for the merge rule | 4 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 4 |
+| The run stopped at the steward stage (getting the pull request's checks green) | 4 |
 | The change is over the size limit | 3 |
 | The merge rule had no mutation score to go by | 3 |
 | The PR changed after its review (a fix round) | 3 |
-| The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | an agent resolved a conflict with main in this change | 2 |
 | The change touches a high-risk file | 2 |
 | Multi-step state mutation omits rollback/compensation handling on mid-flight failure. Inject a failure after step 1 of 2: does state remain partially mutated? | 1 |
@@ -34,13 +34,15 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 | the review questions a locked acceptance test: Locked test&#42;&#42; ( roi-days-validation.test.ts ): it matches the implementation. Errors go out through  ctx.io.err | 1 |
 | The run failed before an agent started | 1 |
 | The run stopped at the pr stage (opening the pull request) | 1 |
+| Triage turned the issue down | 1 |
 
 ## Every issue
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9456](https://github.com/sethdford/shipwright/issues/9456) route decide: --failure-class takes any word (fresh set) | 2027-01-01 | Running now |  |  | [2](https://github.com/sethdford/shipwright/actions/runs/53064097195) | 11 |  |
-| [#9455](https://github.com/sethdford/shipwright/issues/9455) route decide: --template takes the name of no template (fresh set) | 2026-12-31 | Opened a PR; not merged | The merge rule had no mutation score to go by | [#9495](https://github.com/sethdford/shipwright/pull/9495) | [1](https://github.com/sethdford/shipwright/actions/runs/53011638716) | 27 | $9.12 |
+| [#9501](https://github.com/sethdford/shipwright/issues/9501) retro: steward stops runs: no change | 2027-01-01 | Turned down at triage | Triage turned the issue down |  | [1](https://github.com/sethdford/shipwright/actions/runs/53065774684) | 1 |  |
+| [#9456](https://github.com/sethdford/shipwright/issues/9456) route decide: --failure-class takes any word (fresh set) | 2027-01-01 | Opened a PR; a person merged it | The run stopped at the steward stage (getting the pull request's checks green) | [#9499](https://github.com/sethdford/shipwright/pull/9499) | [3](https://github.com/sethdford/shipwright/actions/runs/53064676749) | 17 | $3.91 |
+| [#9455](https://github.com/sethdford/shipwright/issues/9455) route decide: --template takes the name of no template (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9495](https://github.com/sethdford/shipwright/pull/9495) | [1](https://github.com/sethdford/shipwright/actions/runs/53011638716) | 27 | $9.12 |
 | [#9454](https://github.com/sethdford/shipwright/issues/9454) route decide: --attempts above 5 is silently 5 (fresh set) | 2026-12-31 | Merged with no help |  | [#9492](https://github.com/sethdford/shipwright/pull/9492) | [1](https://github.com/sethdford/shipwright/actions/runs/53007376333) | 9 | $1.91 |
 | [#9453](https://github.com/sethdford/shipwright/issues/9453) worktree create: a name with ../ makes the worktree outside .worktrees (fresh set) | 2026-12-31 | Merged with no help |  | [#9490](https://github.com/sethdford/shipwright/pull/9490) | [1](https://github.com/sethdford/shipwright/actions/runs/53002917127) | 14 | $2.78 |
 | [#9452](https://github.com/sethdford/shipwright/issues/9452) route, tournament and env: --model refuses every model (fresh set) | 2026-12-31 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9488](https://github.com/sethdford/shipwright/pull/9488) | [1](https://github.com/sethdford/shipwright/actions/runs/52999107560) | 10 | $2.42 |

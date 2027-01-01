@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-01T00:45:04.031Z",
-  "running": 1,
+  "generatedAt": "2027-01-01T01:25:15.468Z",
+  "running": 0,
   "all": {
-    "tried": 59,
+    "tried": 61,
     "mergedAlone": 17,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 27,
-    "prOpen": 1,
-    "declined": 0,
+    "mergedByPerson": 29,
+    "prOpen": 0,
+    "declined": 1,
     "stopped": 14,
-    "ratePercent": 29,
+    "ratePercent": 28,
     "intervalPercent": [
-      19,
-      41
+      18,
+      40
     ]
   },
   "last30Days": {
-    "tried": 51,
+    "tried": 53,
     "mergedAlone": 16,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 26,
-    "prOpen": 1,
-    "declined": 0,
+    "mergedByPerson": 28,
+    "prOpen": 0,
+    "declined": 1,
     "stopped": 8,
-    "ratePercent": 31,
+    "ratePercent": 30,
     "intervalPercent": [
       20,
-      45
+      44
     ]
   },
   "last7Days": {
-    "tried": 35,
+    "tried": 37,
     "mergedAlone": 14,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 17,
-    "prOpen": 1,
-    "declined": 0,
+    "mergedByPerson": 19,
+    "prOpen": 0,
+    "declined": 1,
     "stopped": 3,
-    "ratePercent": 40,
+    "ratePercent": 38,
     "intervalPercent": [
-      26,
-      56
+      24,
+      54
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 24,
+    "tried": 25,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 10,
-    "prOpen": 1,
+    "mergedByPerson": 12,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 54,
+    "ratePercent": 52,
     "intervalPercent": [
-      35,
-      72
+      33,
+      70
     ]
   },
   "reasons": [
@@ -108,6 +108,15 @@
       ]
     },
     {
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "issues": [
+        9456,
+        357,
+        9205,
+        8807
+      ]
+    },
+    {
       "why": "The change is over the size limit",
       "issues": [
         9250,
@@ -129,14 +138,6 @@
         9413,
         9225,
         9222
-      ]
-    },
-    {
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
-      "issues": [
-        357,
-        9205,
-        8807
       ]
     },
     {
@@ -206,32 +207,55 @@
       "issues": [
         9060
       ]
+    },
+    {
+      "why": "Triage turned the issue down",
+      "issues": [
+        9501
+      ]
     }
   ],
   "issues": [
+    {
+      "issue": 9501,
+      "title": "retro: steward stops runs: no change",
+      "group": "main",
+      "fresh": false,
+      "outcome": "declined",
+      "why": "Triage turned the issue down",
+      "pr": null,
+      "firstRunAt": "2027-01-01T00:58:10Z",
+      "runIds": [
+        53065774684
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
     {
       "issue": 9456,
       "title": "route decide: --failure-class takes any word",
       "group": "main",
       "fresh": true,
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "merged_by_person",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 9499,
       "firstRunAt": "2027-01-01T00:32:03Z",
       "runIds": [
         53062718808,
-        53064097195
+        53064097195,
+        53064676749
       ],
       "handRestarts": 0,
-      "runMinutes": 11,
-      "costUsd": null
+      "runMinutes": 17,
+      "costUsd": 3.91
     },
     {
       "issue": 9455,
       "title": "route decide: --template takes the name of no template",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The merge rule had no mutation score to go by",
       "pr": 9495,
       "firstRunAt": "2026-12-31T17:50:24Z",
