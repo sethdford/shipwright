@@ -127,6 +127,9 @@ export interface LedgerValidationError {
 
 const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ISO_DATE_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})T/;
+// HH:MM[:SS[.fraction]] with an optional Z, ±HH, ±HHMM or ±HH:MM.
+const ISO_TIME_RE =
+  /^([01]\d|2[0-3]):[0-5]\d(:([0-5]\d|60)([.,]\d+)?)?(Z|[+-]([01]\d|2[0-3])(:?[0-5]\d)?)?$/;
 const LEDGER_TYPE_SET: ReadonlySet<string> = new Set(LEDGER_ENTRY_TYPES);
 
 /**
@@ -169,6 +172,19 @@ export function ledgerDatePartition(atIso: string): Result<string, LedgerValidat
     return err({ kind: "invalid_date", message: `Calendar date "${m[1]}" does not exist` });
   }
   return ok(m[1]);
+}
+
+/** Accepts a `--since` value: a real calendar day, alone or followed by `T` and an ISO time. */
+export function validateSince(value: string): Result<string, LedgerValidationError> {
+  const [day, ...time] = value.split("T");
+  const timeOk = time.length === 0 || (time.length === 1 && ISO_TIME_RE.test(time[0] ?? ""));
+  if (!timeOk || !ledgerDatePartition(`${day}T`).ok) {
+    return err({
+      kind: "invalid_date",
+      message: `Invalid --since "${value}": expected a date (YYYY-MM-DD) or an ISO time (YYYY-MM-DDTHH:MM:SSZ)`,
+    });
+  }
+  return ok(value);
 }
 
 function asString(v: unknown): string | null {

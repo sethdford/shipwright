@@ -6,6 +6,7 @@ import {
   type LedgerScope,
   listLedgerRuns,
   readRunLedger,
+  validateSince,
 } from "../../contexts/observability";
 import { optionValue } from "../../shared/kernel/flags";
 import type { Command, CommandContext } from "../command";
@@ -103,6 +104,11 @@ async function runList(args: readonly string[], ctx: CommandContext): Promise<nu
   const issue = parseIntFlag(optionValue(args, "--issue"));
   const limit = parseIntFlag(optionValue(args, "--limit"));
   const since = optionValue(args, "--since");
+  const checked = since === undefined ? undefined : validateSince(since);
+  if (checked && !checked.ok) {
+    ctx.io.err(`✗ ${checked.error.message}`);
+    return 2;
+  }
   const res = await listLedgerRuns(resolveLedgerPorts(args, ctx), { issue, since, limit });
   if (!res.ok) {
     ctx.io.err(`✗ ${res.error.message}`);
