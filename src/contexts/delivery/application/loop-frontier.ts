@@ -49,6 +49,8 @@ export interface LoopFrontierState {
   stucknessHint: string;
   /** What the quality gate said last, and how often in a row. */
   gateRefusal: { readonly why: string; readonly count: number };
+  /** How often the repository's quick checks sent a finished build back. */
+  checkRounds?: number;
   explorerPacket: string;
   builderSessionId: string;
   probeRounds: number;

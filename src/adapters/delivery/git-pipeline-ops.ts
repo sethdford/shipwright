@@ -193,6 +193,10 @@ export class GitPipelineOps implements PipelineGitPort {
     return (await this.generatedFiles(cwd)).length > 0 ? `${detectJsRunner(cwd)} run generate` : "";
   }
 
+  async detectBuildCheckCmd(cwd: string): Promise<string> {
+    return packageScripts(cwd)["check:build"] ? `${detectJsRunner(cwd)} run check:build` : "";
+  }
+
   async detectTestRulesCmd(cwd: string): Promise<string> {
     return packageScripts(cwd)["arch:tests"] ? `${detectJsRunner(cwd)} run arch:tests` : "";
   }

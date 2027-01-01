@@ -15,8 +15,9 @@ A change is done when `bun run check` passes. Failure messages name the rule and
 **In a Shipwright run** (the agent sandbox; your task ends with `LOOP_COMPLETE`) `check`, `check:fast` and `tour`
 cannot pass: some tests need sockets, a browser, tmux or signals, which the sandbox refuses. Do not run them, and
 do not compare their failures with a copy of the base. Run `bun run typecheck`, `bun run lint`, `bun run arch`,
-`bun run docs:check` and `bun test <the folders you changed>`. The run tests your change after you, and CI runs the
-whole check on the pull request.
+`bun run docs:check` and `bun test <the folders you changed>`. The loop runs `check:build` (types, architecture rules,
+lint) when you say you are done and sends failures back. The run tests your change after you, and CI runs the whole
+check on the pull request.
 
 ## Layout (TypeScript)
 

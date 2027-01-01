@@ -1,0 +1,1 @@
+- The build loop runs the `check:build` script of `package.json`, when there is one, before it accepts the work. A failure goes back to the agent at most twice, so lint and type errors are fixed before the pull request opens (ADR-0092).

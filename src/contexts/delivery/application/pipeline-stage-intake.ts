@@ -29,6 +29,8 @@ export interface StageContext {
   readonly fence: FenceToken;
   readonly ports: PipelinePorts;
   readonly emit: (line: string) => void;
+  /** True once a measurement that runs ahead of its stage is of no use any more. */
+  readonly stopMeasuring?: () => Promise<boolean>;
 }
 
 export interface StageOutcome extends StageUsage {

@@ -169,6 +169,8 @@ async function runLocked(
       tail: run.tail,
       verdict: greenVerdict(run.outcome),
     });
+    // The answer is no by now, and the next file may hang for the same reason.
+    if (run.outcome.timedOut) break;
   }
   return runs;
 }
