@@ -1647,6 +1647,17 @@ Each rule comes with its evidence and the exceptions found, and a refused one wi
 
 After the merge, a run holds each change against the rules for the paths it touches, before the tests. A break goes back to the builder once. If it stays, it is printed and left to the reviewers. When the evidence of a rule is gone, such as the line with the oldest version, the rule is held back by itself.
 
+## Rules from corrections in reviews
+
+When you correct an agent's line with a suggested change on GitHub, the next agent should not need the same correction:
+
+```bash
+shipwright governance rules --from-reviews            # what the latest 100 review comments show
+shipwright governance rules --from-reviews --write    # saves the rules for you to read and merge
+```
+
+It looks for suggestions that replace one name by another, such as `console.log` by `logger.info`. It proposes a rule only when no file of that kind uses the old name any more and at least two use the better one. Only people who may push to the repository are heard. After you merge the rule, a change that uses the old name goes back to the builder, and the message names the better one.
+
 ## Lessons
 
 A lesson is one rule learned from a failed run.
@@ -4707,6 +4718,7 @@ Alias: `shipwright gov`.
 | `governance check --changed F` | The review checklist for changed paths |
 | `governance list` | Every document and lesson with its status |
 | `governance rules [--write]` | Rules that the repository keeps, with evidence and exceptions; `--write` saves them for a person to merge |
+| `governance rules --from-reviews [--write]` | Rules from suggested changes in GitHub reviews: a name that a person replaced by another |
 | `governance propose --log F --source T` | Draft a lesson from a failed run's log; exit 3 = already covered |
 | `governance mine --manifest F [--min N] [--limit N]` | Draft lessons from recurring failures |
 | `governance reflect --draft F` / `apply-reflection --draft F --reply F` | Have an agent write a draft's rule |
@@ -6704,7 +6716,7 @@ USAGE
                                 [--failure-class C] [--fingerprint F] [--no-lessons] [--no-governance] [--json]
   shipwright governance check   --changed FILE [--root DIR] [--ref REF] [--json]
   shipwright governance list    [--root DIR] [--ref REF] [--json]
-  shipwright governance rules   [--root DIR] [--ref REF] [--write] [--json]
+  shipwright governance rules   [--root DIR] [--ref REF] [--from-reviews] [--write] [--json]
   shipwright governance propose --log FILE --source TEXT [--kind KIND] [--root DIR] [--ref REF] [--json]
   shipwright governance mine    --manifest FILE [--min N] [--limit N] [--root DIR] [--ref REF] [--json]
   shipwright governance reflect --draft FILE
@@ -6725,6 +6737,8 @@ DESCRIPTION
   rules    Rules that the repository itself shows, each with its evidence and the exceptions found: change notes,
            generated files, oldest supported versions, forbidden imports. --write puts them into
            .shipwright/standards for a person to read and merge. Asks no model (ADR-0101).
+           --from-reviews looks at the latest 100 review comments on GitHub instead: a name that a person replaced
+           in a suggested change becomes a rule whose message names the better one (ADR-0107).
   propose  Drafts a lesson (status: proposed) from a failed run's log, or names the lesson that already covers
            that failure. Writes nothing: the draft goes to stdout for a maintainer to finish and merge.
 

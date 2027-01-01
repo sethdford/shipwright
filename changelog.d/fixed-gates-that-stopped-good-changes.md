@@ -1,0 +1,3 @@
+- The gate against hard-coded examples no longer refuses a change because its tests hold the examples of the issue, or because its code compares with the name of a state.
+- `model.fit(x)` in a Python test no longer counts as a focused test.
+- The audit of a change now also finds ignored tests, debug prints and questions for the test runner in Rust and Go, `@unittest.skip` in Python, `binding.pry` in Ruby, and snapshots that nobody accepted.

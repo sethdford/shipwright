@@ -6,6 +6,7 @@
  * Other arms (docs/benchmark/public.md) each get a comparison of their own with plain Claude Code.
  */
 import { type Comparison, type Contestant, compare, type Estimate } from "./compare";
+import { allReady, asReady, notReady } from "./ready";
 import { type Trial, trialsIn } from "./trials";
 import { renderVouching } from "./vouching";
 
@@ -52,6 +53,32 @@ export function renderComparison(c: Comparison, name = "Shipwright"): string {
   return lines.join("\n");
 }
 
+/** The second number: of the solved tries, which a person could merge as they are. It decides no claim. */
+export function renderReady(
+  ours: readonly Trial[],
+  theirs: readonly Trial[],
+  name = "Shipwright",
+): string {
+  const unsaved = [...ours, ...theirs].filter((t) => t.outcome === "solved" && !t.faults).length;
+  if (unsaved > 0)
+    return `Ready to merge: not scored, because ${unsaved} solved tries have no saved change.`;
+  const each = compare(asReady(ours), asReady(theirs));
+  const every = compare(allReady(ours), allReady(theirs));
+  const why = (trials: readonly Trial[]): string =>
+    notReady(trials)
+      .map(([fault, n]) => `${fault} (${n})`)
+      .join(", ") || "nothing";
+  return [
+    `| | ${name} | Plain Claude Code |`,
+    "| --- | --- | --- |",
+    row("Ready to merge, with the 95% range", each, (x) => range(x.solveRate, percent)),
+    row("Ready in every try of a task", every, (x) => `${x.solved} of ${x.tasks} tasks`),
+    `| What kept solved tries from it | ${why(ours)} | ${why(theirs)} |`,
+    "",
+    `Task by task, ${name} is ready in every try on ${range(every.difference, points)} percentage points more tasks than plain Claude Code.`,
+  ].join("\n");
+}
+
 /** Pi has nothing of Shipwright in it, and it never says whether it is sure. */
 const nameOf = (agent: string): string => (agent === "plain-pi" ? "Pi" : "Shipwright");
 
@@ -69,6 +96,7 @@ if (import.meta.main) {
   for (const agent of ours) {
     if (agent !== "shipwright") console.log(`\n## ${agent}\n`);
     console.log(renderComparison(compare(by(agent), by("plain-claude")), nameOf(agent)));
+    console.log(`\n${renderReady(by(agent), by("plain-claude"), nameOf(agent))}`);
     if (agent !== "shipwright" && agent !== "plain-pi")
       console.log(`\n${renderVouching(by(agent))}`);
   }

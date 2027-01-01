@@ -24,7 +24,13 @@ export const VALUE_FLAGS = [
   "--trial",
 ] as const;
 
-export const SWITCH_FLAGS = ["--json", "--write", "--no-lessons", "--no-governance"] as const;
+export const SWITCH_FLAGS = [
+  "--json",
+  "--write",
+  "--from-reviews",
+  "--no-lessons",
+  "--no-governance",
+] as const;
 
 export function parseGovFlags(
   args: readonly string[],

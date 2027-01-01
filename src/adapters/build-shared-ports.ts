@@ -19,6 +19,7 @@ import { GitRepoHistory } from "./git/git-repo-history";
 import { GhBacklogPort } from "./github/gh-backlog-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
+import { GhReviewCorrections } from "./github/gh-review-corrections";
 import { GhSplitPort } from "./github/gh-split-port";
 import { NodeGithubApp } from "./github/node-github-app";
 import { buildConnectPort } from "./integrations/fs-connect-port";
@@ -68,6 +69,7 @@ function once<T>(make: () => T): () => T {
 
 const repoDocs = once(() => new GitRepoDocs(new BunProcessRunner(), fileReader));
 const repoHistory = once(() => new GitRepoHistory(new BunProcessRunner()));
+const reviewCorrections = once(() => new GhReviewCorrections(new BunProcessRunner()));
 const stdio = once(processStdio);
 
 function acceptance(root: string = process.cwd()): AcceptancePorts {
@@ -227,6 +229,7 @@ export function buildSharedPorts(
     files,
     repoDocs,
     repoHistory,
+    reviewCorrections,
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),

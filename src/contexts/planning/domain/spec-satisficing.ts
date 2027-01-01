@@ -14,7 +14,7 @@
  */
 
 import { addedText } from "../../../shared/kernel/text";
-import { mayHaveEffects } from "./change-effects";
+import { mayHaveEffects, productPart } from "./change-effects";
 
 export type ImplicitObligationKind =
   | "idempotency"
@@ -207,10 +207,11 @@ function matchesHardcodedLiteral(code: string, escaped: string, quoted: boolean)
   return patterns.some((re) => re.test(code));
 }
 
+/** A plain word is the name of a state or an option, and code has to compare with it. */
 function countOverfitHits(specText: string, codeNoComments: string): number {
   const strLiterals = [...specText.matchAll(/["'`]([a-zA-Z0-9_:/.-]{6,40})["'`]/g)]
     .map((m) => m[1] ?? "")
-    .filter((s) => !/^(https?:|application\/|utf-?8|string|number|boolean)$/i.test(s));
+    .filter((s) => !/^(?:[a-z]+|https?:|application\/|utf-?8)$/i.test(s));
   let hits = 0;
   for (const lit of new Set(strLiterals)) {
     const escaped = lit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -257,7 +258,7 @@ export function detectSpecSatisficing(
   diffText: string,
 ): SatisficingChallengeReport {
   const specText = request.replaceAll(OWN_MARK, "");
-  const { noComments, noCommentsOrStrings } = lexExecutableViews(addedText(diffText));
+  const { noCommentsOrStrings } = lexExecutableViews(addedText(diffText));
   const findings: SatisficingFinding[] = [];
   const checked: ImplicitObligationKind[] = [];
 
@@ -275,7 +276,9 @@ export function detectSpecSatisficing(
   }
 
   checked.push("example_overfitting");
-  const overfit = detectExampleOverfitting(specText, noComments);
+  // A test holds the examples of the request on purpose.
+  const product = stripCodeComments(addedText(productPart(diffText)));
+  const overfit = detectExampleOverfitting(specText, product);
   if (overfit) findings.push(overfit);
 
   const blockers = findings.filter((f) => f.severity === "block").length;

@@ -60,6 +60,17 @@ Each rule comes with its evidence and the exceptions found, and a refused one wi
 
 After the merge, a run holds each change against the rules for the paths it touches, before the tests. A break goes back to the builder once. If it stays, it is printed and left to the reviewers. When the evidence of a rule is gone, such as the line with the oldest version, the rule is held back by itself.
 
+## Rules from corrections in reviews
+
+When you correct an agent's line with a suggested change on GitHub, the next agent should not need the same correction:
+
+```bash
+shipwright governance rules --from-reviews            # what the latest 100 review comments show
+shipwright governance rules --from-reviews --write    # saves the rules for you to read and merge
+```
+
+It looks for suggestions that replace one name by another, such as `console.log` by `logger.info`. It proposes a rule only when no file of that kind uses the old name any more and at least two use the better one. Only people who may push to the repository are heard. After you merge the rule, a change that uses the old name goes back to the builder, and the message names the better one.
+
 ## Lessons
 
 A lesson is one rule learned from a failed run.

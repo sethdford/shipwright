@@ -1,0 +1,2 @@
+- A page shows how often the gates are wrong, counted on 400 changes that other projects merged and on faults planted into them: `docs/reference/gate-errors.md` (ADR-0106).
+- The public benchmark also reports which solved changes are ready to merge, and for how many tasks every try was.

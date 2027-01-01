@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { faultsOf } from "./ready";
 
 /**
  * - `solved`: the hidden tests pass.
@@ -22,6 +23,8 @@ export interface Trial {
   readonly minutes: number | null;
   /** Whether it says that its change is right. Null for one that says nothing about it. */
   readonly vouched: boolean | null;
+  /** What keeps its change from being merged as it is (`ready.ts`). Null when the change was not saved. */
+  readonly faults: readonly string[] | null;
 }
 
 const When = z.object({ started_at: z.string().nullish(), finished_at: z.string().nullish() });
@@ -68,7 +71,7 @@ function minutesOf(when: z.infer<typeof When> | null | undefined): number | null
   return Math.round((Date.parse(when.finished_at) - Date.parse(when.started_at)) / 6000) / 10;
 }
 
-export function trialOf(json: unknown): Trial {
+export function trialOf(json: unknown, change: string | null = null): Trial {
   const r = Result.parse(json);
   const said = r.agent_result?.metadata?.ended;
   return {
@@ -80,13 +83,21 @@ export function trialOf(json: unknown): Trial {
     costUsd: r.agent_result?.cost_usd ?? null,
     minutes: minutesOf(r.agent_execution),
     vouched: typeof said === "string" ? said === "finished" : null,
+    faults: change === null ? null : faultsOf(change),
   };
 }
+
+const textOf = (file: string): string | null =>
+  existsSync(file) ? readFileSync(file, "utf8") : null;
 
 /** Every try in a Harbor job folder. */
 export function trialsIn(job: string): readonly Trial[] {
   if (!existsSync(job)) return [];
   return readdirSync(job, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(job, d.name, "result.json")))
-    .map((d) => trialOf(JSON.parse(readFileSync(join(job, d.name, "result.json"), "utf8"))));
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => {
+      const result = textOf(join(job, d.name, "result.json"));
+      const change = textOf(join(job, d.name, "agent", "change.patch"));
+      return result === null ? [] : [trialOf(JSON.parse(result), change)];
+    });
 }

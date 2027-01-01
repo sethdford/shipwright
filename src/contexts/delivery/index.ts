@@ -145,6 +145,7 @@ export {
   auditDiffIntegrity,
   type DiffIntegrityReport,
   MAX_DIFF_CHARS,
+  neverInAChange,
   type PrBodyProofInput,
   type ProofReceipt,
   type ProofV6Governance,

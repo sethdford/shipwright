@@ -138,3 +138,14 @@ test("rules shows what the repository keeps, and writes it only when asked", asy
   expect(written.get("./.shipwright/standards/rule-oldest-go.md")).toBe("mine");
   expect(JSON.parse((await rules("--json")).outLines.join("\n")).rules).toHaveLength(2);
 });
+
+test("rules --from-reviews asks the reviews, and says when they hold nothing", async () => {
+  const io = captureIO();
+  const ctx = commandContext(io, undefined, {}, files, {
+    repoDocs: repo,
+    repoHistory: { changes: async () => ok([]), filesWith: async () => ok([]) },
+    reviewCorrections: { corrections: async () => ok([]) },
+  });
+  expect(await governanceCommand.run(["rules", "--from-reviews"], ctx)).toBe(0);
+  expect(io.outLines).toEqual(["No correction in the latest reviews makes a rule."]);
+});

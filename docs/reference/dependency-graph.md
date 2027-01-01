@@ -162,6 +162,7 @@ flowchart LR
   adapters_github --> adapters_process
   adapters_github --> adapters_state
   adapters_github --> delivery
+  adapters_github --> governance
   adapters_github --> integrations
   adapters_github --> kernel
   adapters_github --> orchestration

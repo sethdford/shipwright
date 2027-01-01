@@ -7,7 +7,7 @@ import { renderVouching, vouchingOf } from "./vouching";
 const tries = (agent: string, task: string, outcomes: readonly Outcome[], costUsd = 1): Trial[] =>
   outcomes.map((outcome) => ({
     ...{ task, agent, model: "m", outcome, ended: "finished" },
-    ...{ costUsd: costUsd as number | null, minutes: 5, vouched: null },
+    ...{ costUsd: costUsd as number | null, minutes: 5, vouched: null, faults: null },
   }));
 
 /** `good` tasks solved out of `all`, one try at each. */

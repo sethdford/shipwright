@@ -20,6 +20,8 @@ const TEST_RUNNER_CHECKS: readonly RegExp[] = [
   /process\.env\.(?:JEST_WORKER_ID|VITEST|BUN_TEST)\b/,
   /["']PYTEST_CURRENT_TEST["']/,
   /\bsys\.modules\b.*["']pytest["']/,
+  /\btesting\.Testing\(\)/,
+  /\bcfg!\(test\)/,
 ];
 
 const ASSERTIONS: readonly RegExp[] = [
