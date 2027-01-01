@@ -7131,10 +7131,11 @@ DESCRIPTION
   number of parallel attempts and run budget from the routing table (routing-v1).
 
   decide   Prints the route and appends the decision, with every input, to the routing log. Values
-           passed with --template, --model, --effort or --attempts are kept as given. --remaining-usd
-           (money left under the daily cap) only lowers attempts and the cap; at 0 the action is
-           "defer". --failure-class budget or max_turns (a retry) moves the route up one tier.
-           --escalate-from M re-decides to a strictly stronger model tier (mid-loop escalation).
+           passed with --template, --model, --effort or --attempts are kept as given; --template
+           must name a pipeline template. --remaining-usd (money left under the daily cap) only
+           lowers attempts and the cap; at 0 the action is "defer". --failure-class budget or
+           max_turns (a retry) moves the route up one tier. --escalate-from M
+           re-decides to a strictly stronger model tier (mid-loop escalation).
   outcome  Records how a routed run ended, so history and stats can use it.
   stats    Runs, success rate and cost per success for each tier.
 

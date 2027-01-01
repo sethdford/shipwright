@@ -16,6 +16,7 @@ import {
 import type { PipelineCommand, PipelineStartOptions, StageId } from "../domain/pipeline-types";
 import { unusedSettings } from "../domain/stage-settings";
 import type { PipelinePorts } from "../pipeline-ports";
+import { findPipelineTemplate, resolveRoot } from "./find-template";
 import { templateProblem } from "./pipeline-engines";
 import {
   buildInitialState,
@@ -27,17 +28,6 @@ import { DORA_EVENTS_STREAM } from "./pipeline-run-outcome";
 import { joinTrial } from "./pipeline-timeline";
 
 export type { PipelineRunResult };
-
-async function resolveRoot(
-  ports: PipelinePorts,
-  repoOverride?: string,
-): Promise<Result<string, AdapterError>> {
-  const dir = repoOverride ?? ports.cwd();
-  if (!(await ports.git.isGitRepo(dir))) {
-    return err({ kind: "failed", message: `Not a git repository: ${dir}` });
-  }
-  return ports.git.repoRoot(dir);
-}
 
 async function handleStart(
   opts: PipelineStartOptions,
@@ -170,6 +160,12 @@ export async function runPipelineCommand(
   if (cmd.kind === "start") return handleStart(cmd.options, ports, emit);
   if (cmd.kind === "resume") return handleResume(cmd.options, ports, emit);
   if (cmd.kind === "abort") return handleAbort(ports, emit);
+  if (cmd.kind === "show") {
+    const found = await findPipelineTemplate(cmd.name, ports);
+    if (!found.ok) return found;
+    emit(renderPipelineShow(found.value.template));
+    return ok({ exitCode: 0 });
+  }
   const rootRes = await resolveRoot(ports);
   const root = rootRes.ok ? rootRes.value : ports.cwd();
   if (cmd.kind === "approve") return handleApprove(cmd.stage, cmd.runId, root, ports, emit);
@@ -177,12 +173,6 @@ export async function runPipelineCommand(
     const list = await ports.templates.list(root);
     if (!list.ok) return list;
     emit(renderPipelineList(list.value));
-    return ok({ exitCode: 0 });
-  }
-  if (cmd.kind === "show") {
-    const found = await ports.templates.find(cmd.name, root);
-    if (!found.ok) return found;
-    emit(renderPipelineShow(found.value.template));
     return ok({ exitCode: 0 });
   }
   if (cmd.kind === "status") {
