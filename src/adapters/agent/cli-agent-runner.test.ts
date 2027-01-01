@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { TaskSpec } from "../../shared/kernel/ports";
+import { createTestEnv } from "../../testing/test-env";
 import { CliAgentRunner } from "./cli-agent-runner";
 
 const TASK: TaskSpec = {
@@ -59,4 +62,31 @@ test("a finished call keeps its text and tokens", async () => {
     summary: "the plan",
     usage: { inputTokens: 6, outputTokens: 2 },
   });
+});
+
+// In the public benchmark no agent of Shipwright had seen the rules of the project that it worked on.
+test("the agent gets the repository's own instructions, which user settings alone leave out", async () => {
+  const env = createTestEnv();
+  const calls: string[][] = [];
+  const run = async ({ argv }: { argv: readonly string[] }) => {
+    calls.push([...argv]);
+    return { exitCode: 0, stdout: "", stderr: "", timedOut: false };
+  };
+  const agent = new CliAgentRunner({ run }, { PATH: "/usr/bin", HOME: env.root });
+  const appended = () =>
+    calls.at(-1)?.find((arg) => arg.startsWith("--append-system-prompt=")) ?? "";
+
+  await agent.runTask({ ...TASK, cwd: env.root });
+  expect(calls).toHaveLength(1);
+  expect(appended()).toBe("");
+
+  writeFileSync(join(env.root, "AGENTS.md"), "Update every adapter.");
+  await agent.runTask({ ...TASK, cwd: env.root });
+  expect(appended()).toContain("Update every adapter.");
+
+  // A base that cannot be read must not silently become the changed files, or no rules at all.
+  const res = await agent.runTask({ ...TASK, cwd: env.root, memoryRef: "no-such-branch" });
+  expect(calls).toHaveLength(2);
+  expect(!res.ok && res.error).toMatchObject({ kind: "execution" });
+  env.cleanup();
 });

@@ -11,6 +11,8 @@ export interface ReviewerPassSpec {
   /** The pipeline's own agent when left out. */
   readonly agent?: AgentRunner;
   readonly prompt: string;
+  /** Where the repository's own instructions are read from: the base, so that a change cannot steer its reviewer (#8673). */
+  readonly memoryRef: string;
   readonly data: string;
   readonly artifactName: string;
   readonly failPrefix: string;
@@ -28,6 +30,7 @@ async function askReviewer(ctx: StageContext, spec: ReviewerPassSpec): Promise<A
     prompt: spec.prompt,
     data: spec.data,
     cwd: ctx.repoRoot,
+    memoryRef: spec.memoryRef,
     model: spec.model,
     effort: spec.effort,
     allowedTools: [...spec.allowedTools],

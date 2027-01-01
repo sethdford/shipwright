@@ -77,19 +77,21 @@ async function readOrNull(path: string): Promise<string | null> {
   }
 }
 
+async function commitOf(cwd: string, ref: string): Promise<string | null> {
+  const argv = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`];
+  try {
+    return (await run("git", argv, { cwd, timeout: 30_000 })).stdout.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 async function fromRef(cwd: string, ref: string): Promise<string> {
   // argv only, with a timeout on every call (adapter rule). The ref is resolved to a SHA once, so a later
   // move of the ref cannot change what is read. A ref that is not a commit is an error, not a fallback.
-  let commit: string;
-  try {
-    const { stdout } = await run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
-      cwd,
-      timeout: 30_000,
-    });
-    commit = stdout.trim();
-  } catch {
-    throw new Error(`project memory: memoryRef "${ref}" does not name a commit`);
-  }
+  // A fresh checkout may know the base branch only as the remote's.
+  const commit = (await commitOf(cwd, ref)) ?? (await commitOf(cwd, `origin/${ref}`));
+  if (!commit) throw new Error(`project memory: memoryRef "${ref}" does not name a commit`);
   const { stdout } = await run("git", ["ls-tree", "-r", "--name-only", commit], {
     cwd,
     timeout: 30_000,

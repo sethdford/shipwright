@@ -1604,6 +1604,10 @@ architecture decisions, and the bash memory system had learned almost nothing us
 | **Build** (loop iteration) | A **governance brief**: the ADRs, policies and standards in force, then up to 5 active lessons that fit the run. Capped at 16,000 characters. |
 | **Review** | A **checklist**: the documents whose `applies_to` matches a changed path, then repository-wide policies and standards. The reviewer must say each one is met or name the violation. |
 
+**The repository's own instructions come too.** Every agent gets `CLAUDE.md`, `AGENTS.md` and
+`.claude/rules/*.md`, up to 64 KiB. A builder gets them as they are in its checkout; a reviewer gets
+the base branch's, so a change cannot steer its own review.
+
 **Read from the base commit.** Every document comes from one resolved commit (`origin/<base>`,
 else `<base>`), tracked files only, so a build agent cannot edit the rules it
 is given. A lesson the agent commits on its work branch is never read.
