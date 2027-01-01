@@ -194,6 +194,21 @@ describe("decide() pure pipeline state machine", () => {
     expect(stopped.effects).toEqual([{ type: "finish", status: "failed" }]);
   });
 
+  test("a failed check goes back to build only when the run has a build stage that is on", () => {
+    const [build, other] = [TEMPLATE.stages.slice(3, 4), TEMPLATE.stages.slice(4)];
+    const off = build.map((s) => ({ ...s, enabled: false }));
+    for (const [stages, status, stage] of [
+      [build, "running", "build"],
+      [[...off, ...other], "failed", undefined],
+      [other, "failed", undefined],
+    ] as const) {
+      const event = { type: "stage_failed", stage: "compound_quality", error: "a bug" } as const;
+      const { state, effects } = decide(makeState({ stages }), event);
+      expect(state.status).toBe(status);
+      expect(effects.find((e) => e.type === "run_stage")?.stage).toBe(stage);
+    }
+  });
+
   test("a repair runs every check again, and keeps the other stages", () => {
     const stageStatuses = { intake: "complete", plan: "skipped", test: "complete" } as const;
     const s = makeState({ stageStatuses: { ...stageStatuses, review: "running" }, maxSelfHeal: 1 });

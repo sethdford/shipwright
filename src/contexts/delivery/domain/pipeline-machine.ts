@@ -118,13 +118,20 @@ function advance(state: PipelineState): DecideOutcome {
 
 const HEALABLE_STAGES = new Set<StageId>(["test", "review", "compound_quality", "audit"]);
 
+/** Without a build stage that is on, no number of repairs brings a build. */
+export const canBuild = (state: PipelineState): boolean =>
+  state.stages.some((s) => s.id === "build" && s.enabled);
+
+/** Whether a failed check sends the change back to `build`, or ends the run. */
+export const repairLeft = (state: PipelineState): boolean =>
+  canBuild(state) && state.selfHealCount < state.maxSelfHeal;
+
 type StageFailed = Extract<PipelineEvent, { type: "stage_failed" }>;
 
 function handleStageFailed(state: PipelineState, event: StageFailed): DecideOutcome {
   const { stage, error, nothingToRepair } = event;
-  const buildEnabled = state.stages.some((s) => s.id === "build" && s.enabled);
   const healable = HEALABLE_STAGES.has(stage) && !nothingToRepair;
-  if (healable && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
+  if (healable && repairLeft(state)) {
     const cycle = state.selfHealCount + 1;
     const reset: Record<string, StageStatus> = { ...state.stageStatuses };
     for (const id of Object.keys(reset) as StageId[]) {

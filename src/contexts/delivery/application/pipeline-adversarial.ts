@@ -3,7 +3,14 @@
  * tests, and only a test that fails, and that a second look finds fair, sends the change back.
  */
 import { err, ok } from "../../../shared/kernel/result";
-import { type Attack, CONFIRM_PROMPT, describeAttacks, saysValid } from "../domain/adversarial";
+import {
+  type Attack,
+  CONFIRM_PROMPT,
+  describeAttacks,
+  describeStop,
+  saysValid,
+} from "../domain/adversarial";
+import { canBuild, repairLeft } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
 import { addUsage, type StageUsage } from "../domain/stage-usage";
 import { type Proven, proveAttacks } from "./pipeline-adversarial-proof";
@@ -25,6 +32,10 @@ import type { StageContext, StageResult } from "./pipeline-stage-intake";
 const CONFIRM_CAP_USD = 0.5;
 /** It reads the code before it judges. With 6 turns it ran out in a large project, and a real bug passed. */
 const CONFIRM_MAX_TURNS = 20;
+
+/** The next build reads it, or a person when the run ends here. */
+const sayProven = (state: PipelineState, proven: readonly Attack[]): string =>
+  repairLeft(state) ? describeAttacks(proven) : describeStop(proven, state.branch, canBuild(state));
 
 /** A second look at each failing test: a wrong test must not send good work back. */
 async function confirm(
@@ -89,7 +100,7 @@ async function attackOnce(
     return ok(spent);
   }
   await writeRounds({ ...before, rounds: round, tests: [...before.tests, ...fair] }, ctx);
-  return err({ kind: "failed", message: describeAttacks(fair), usage: spent });
+  return err({ kind: "failed", message: sayProven(state, fair), usage: spent });
 }
 
 /** Runs when the template sets `compound_quality.adversarial`, at most `max_cycles` times in a run. */
@@ -109,7 +120,11 @@ export async function runAdversarialRound(
   const before = await readRounds(state, ctx);
   const still = await proveAttacks(before.tests, testCmd, true, ctx);
   if (still.length > 0) {
-    return err({ kind: "failed", message: describeAttacks(still.map((p) => p.attack)) });
+    const message = sayProven(
+      state,
+      still.map((p) => p.attack),
+    );
+    return err({ kind: "failed", message });
   }
   if (!roundsLeft(state, before)) return ok({});
   return attackOnce(state, diff, testCmd, before, ctx);
