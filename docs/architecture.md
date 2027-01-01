@@ -375,7 +375,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0100 Only a command that ran is a fact about a repository](adr/0100-only-a-command-that-ran-is-a-fact.md)
 - [0101 A rule comes with its evidence, and a person merges it](adr/0101-a-rule-comes-with-its-evidence.md)
 - [0102 Practice on merged changes, switched off until it is measured](adr/0102-practice-on-merged-changes.md)
-- [0103 A test that fails only in the crowd is asked again by itself](adr/0103-a-test-that-fails-only-in-the-crowd.md)
+- [0103 Commands judge by what earlier runs did, and one trial at a time proves a change](adr/0103-commands-judge-by-past-runs.md)
+- [0104 A test that fails only in the crowd is asked again by itself](adr/0104-a-test-that-fails-only-in-the-crowd.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -1,3 +1,4 @@
+import { rateDifference } from "../../../shared/kernel/odds";
 export interface DaemonIssue {
   readonly number: number;
   readonly title: string;
@@ -167,7 +168,12 @@ function matchTemplateMap(
 const WITHOUT_REVIEW = new Set(["fast", "hotfix"]);
 const MIN_RUNS = 3;
 
-/** The template that did best in earlier runs, when it did better than the default one. */
+const asRate = ({ sampleSize, successRate }: TemplateWeight) => ({
+  wins: Math.round(sampleSize * successRate),
+  runs: sampleSize,
+});
+
+/** The template that did best in earlier runs, when luck cannot explain that it did better than the default. */
 function learnedTemplate({ weights, defaultTemplate }: TemplateSelectionInput): string | null {
   if (!weights) return null;
   const usual = weights[defaultTemplate];
@@ -175,7 +181,7 @@ function learnedTemplate({ weights, defaultTemplate }: TemplateSelectionInput): 
     .filter(([name, w]) => w.sampleSize >= MIN_RUNS && !WITHOUT_REVIEW.has(name))
     .sort(([, a], [, b]) => b.successRate - a.successRate);
   if (!best || !usual || usual.sampleSize < MIN_RUNS) return null;
-  return best[1].successRate > usual.successRate ? best[0] : null;
+  return rateDifference(asRate(best[1]), asRate(usual)).low > 0 ? best[0] : null;
 }
 
 /** More checks after bad recent work. Good recent work never takes checks away. */

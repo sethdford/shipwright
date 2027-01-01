@@ -14,7 +14,7 @@ import type {
   PrLifecyclePort,
 } from "../contexts/integrations";
 import type { CostStore, LineChannel, RoutingPorts } from "../contexts/intelligence";
-import type { MemoryCliPort, OptimizeStore, RetroStore } from "../contexts/learning";
+import type { MemoryCliPort, RetroStore } from "../contexts/learning";
 import type { LedgerPorts, LedgerScope, ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
@@ -31,6 +31,7 @@ import type {
   EnvPorts,
   FactPorts,
   HygienePort,
+  RunDatabase,
 } from "../contexts/platform";
 import type {
   BenchFactory,
@@ -133,10 +134,10 @@ export interface CommandContext {
   readonly redteam: () => RedteamPort;
   /** Sprint retrospective engine store for `shipwright retro`. */
   readonly retro: () => RetroStore;
-  /** Self-tuning optimization loop store for `shipwright optimize`. */
-  readonly optimize: () => OptimizeStore;
   /** Repository hygiene and audit ports for `shipwright hygiene`. */
   readonly hygiene: () => HygienePort;
+  /** The database that runs write to, for `shipwright db` and `shipwright doctor`. */
+  readonly runDatabase: () => RunDatabase;
   /** F5-compliant workspace file and argv process store for CLI use cases. */
   readonly workspace: () => WorkspaceStore;
   /** Outbound Linux Foundation A2A v1.0 HTTP/SSE client port. */

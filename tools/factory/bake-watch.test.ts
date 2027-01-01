@@ -4,7 +4,7 @@ import type { ModelCall } from "./model-server";
 
 const call = (results: string[], errors: string[]) => ({
   at: 0,
-  call: { model: "m", prompt: "", results, errors } satisfies ModelCall,
+  call: { model: "m", prompt: "", results, errors, sent: 0 } satisfies ModelCall,
 });
 
 test("failed commands are counted once each, by what they printed", () => {

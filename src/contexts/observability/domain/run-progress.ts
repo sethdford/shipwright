@@ -1,15 +1,17 @@
 /** How a run went on, step by step, from what it wrote in the run history. Pure (F1). */
 import type { RunEvent } from "../../../shared/kernel/run-history";
 import { type RunStatus, type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
-import type { ProgressRecord, ProgressSnapshotEntry } from "./vitals";
 
 export interface RunProgress {
   readonly issue: string;
   readonly stage: string;
+  /** The last round of the build loop that was tested, so that it agrees with `errors`. */
   readonly iteration: number;
   readonly elapsed: string;
   readonly status: RunStatus;
-  readonly progress: ProgressRecord;
+  readonly repo?: string;
+  /** How long the run has been in its present stage. */
+  readonly secondsInStage: number;
   readonly errors: { readonly total: number; readonly unique: number };
 }
 
@@ -22,31 +24,18 @@ const isStageEnd = (e: RunEvent) => e.type === "stage.completed" || e.type === "
 const words = (value: unknown): string => (typeof value === "string" ? value : "");
 const count = (value: unknown): number => (typeof value === "number" ? value : 0);
 
-/** One finished stage or one tested round of the build loop. */
-function snapshotOf(e: RunEvent): ProgressSnapshotEntry | null {
-  if (isStageEnd(e)) {
-    const error = e.type === "stage.failed" ? words(e.error) || "failed" : "";
-    return { stage: e.stage, iteration: 0, last_error: error, ts: e.ts };
-  }
-  if (e.type !== "loop.test_gate") return null;
-  return {
-    stage: "build",
-    iteration: count(e.iteration),
-    diff_lines: count(e.insertions),
-    last_error: e.passed === true ? "" : words(e.error) || "tests failed",
-    ts: e.ts,
-  };
+/** What went wrong in a finished stage or a tested round of the build loop, or "". */
+function errorOf(e: RunEvent): string {
+  if (e.type === "stage.failed") return words(e.error) || "failed";
+  if (e.type !== "loop.test_gate" || e.passed === true) return "";
+  return words(e.error) || "tests failed";
 }
 
-/** How many rounds in a row brought nothing new, up to now. */
-function idleRounds(events: readonly RunEvent[]): number {
-  let idle = 0;
-  for (const e of events) {
-    if (isStageEnd(e)) idle = 0;
-    if (e.type !== "loop.progress") continue;
-    idle = e.kind === "stalled" || e.kind === "plateau" ? idle + 1 : 0;
-  }
-  return idle;
+/** The stage that has begun and not ended, and since when. */
+function openStage(own: readonly RunEvent[]): { readonly stage: string; readonly since: number } {
+  const last = own.findLast((e) => e.type === "stage.started" || isStageEnd(e));
+  const { stage = "unknown", ts_epoch: since = 0 } = last ?? {};
+  return { stage, since };
 }
 
 function elapsedOf(run: RunSummary, now: Date): string {
@@ -73,15 +62,16 @@ export function runProgress(
   const run = choose(events, wanted);
   if (!run) return null;
   const own = events.filter((e) => e.run_id === run.id);
-  const snapshots = own.map(snapshotOf).filter((s) => s !== null);
-  const errors = snapshots.map((s) => s.last_error ?? "").filter(Boolean);
+  const errors = own.map(errorOf).filter(Boolean);
+  const { stage, since } = openStage(own);
   return {
     issue: run.issue ?? "",
-    stage: run.lastStage ?? "unknown",
-    iteration: snapshots.findLast((s) => (s.iteration ?? 0) > 0)?.iteration ?? 0,
+    stage: run.lastStage ?? stage,
+    iteration: count(own.findLast((e) => e.type === "loop.test_gate")?.iteration),
     elapsed: elapsedOf(run, now),
     status: run.status,
-    progress: { snapshots, no_progress_count: idleRounds(own) },
+    ...(run.repo ? { repo: run.repo } : {}),
+    secondsInStage: Math.max(0, Math.round(now.getTime() / 1000) - since),
     errors: { total: errors.length, unique: new Set(errors.map(signature)).size },
   };
 }

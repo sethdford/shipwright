@@ -15,14 +15,13 @@ const dollars = (n: number): string => (Number.isFinite(n) ? `$${n.toFixed(2)}` 
 const range = (e: Estimate, show: (n: number) => string): string =>
   `${show(e.value)} (${show(e.low)} to ${show(e.high)})`;
 
-const VERDICTS: Readonly<Record<Comparison["verdict"], string>> = {
-  wins: "Shipwright solves more, and the two ranges do not overlap.",
-  ahead:
-    "Shipwright solves more task by task, but the two ranges overlap, so this is not the win we set out for.",
+const verdictOn = (name: string): Readonly<Record<Comparison["verdict"], string>> => ({
+  wins: `${name} solves more, and the two ranges do not overlap.`,
+  ahead: `${name} solves more task by task, but the two ranges overlap, so this is not the win we set out for.`,
   "no difference shown": "The runs do not show a difference in either direction.",
   behind: "Plain Claude Code solves more task by task, though the two ranges overlap.",
   loses: "Plain Claude Code solves more, and the two ranges do not overlap.",
-};
+});
 
 function row(label: string, c: Comparison, cell: (x: Contestant) => string | number): string {
   return `| ${label} | ${cell(c.ours)} | ${cell(c.theirs)} |`;
@@ -33,11 +32,11 @@ const cost = (x: Contestant): string => {
   return x.unknownCosts > 0 ? `unknown for ${x.unknownCosts} tries` : "solved none";
 };
 
-export function renderComparison(c: Comparison): string {
+export function renderComparison(c: Comparison, name = "Shipwright"): string {
   const lines = [
-    `**${VERDICTS[c.verdict]}**`,
+    `**${verdictOn(name)[c.verdict]}**`,
     "",
-    "| | Shipwright | Plain Claude Code |",
+    `| | ${name} | Plain Claude Code |`,
     "| --- | --- | --- |",
     row("Solved, with the 95% range", c, (x) => range(x.solveRate, percent)),
     row("Cost per solved issue", c, cost),
@@ -47,11 +46,14 @@ export function renderComparison(c: Comparison): string {
     row("Median minutes", c, (x) => x.medianMinutes ?? "unknown"),
     row("Broken tries, not counted", c, (x) => x.invalid),
     "",
-    `Task by task, Shipwright solves ${range(c.difference, points)} percentage points against plain Claude Code, on ${c.ours.tasks} tasks.`,
+    `Task by task, ${name} solves ${range(c.difference, points)} percentage points against plain Claude Code, on ${c.ours.tasks} tasks.`,
   ];
   if (c.leftOut.length > 0) lines.push("", `Left out for both: ${c.leftOut.join(", ")}.`);
   return lines.join("\n");
 }
+
+/** Pi has nothing of Shipwright in it, and it never says whether it is sure. */
+const nameOf = (agent: string): string => (agent === "plain-pi" ? "Pi" : "Shipwright");
 
 if (import.meta.main) {
   const trials = process.argv.slice(2).flatMap((dir) => trialsIn(dir));
@@ -66,7 +68,8 @@ if (import.meta.main) {
   const ours = [...new Set(trials.map((t) => t.agent))].filter((a) => a !== "plain-claude").sort();
   for (const agent of ours) {
     if (agent !== "shipwright") console.log(`\n## ${agent}\n`);
-    console.log(renderComparison(compare(by(agent), by("plain-claude"))));
-    if (agent !== "shipwright") console.log(`\n${renderVouching(by(agent))}`);
+    console.log(renderComparison(compare(by(agent), by("plain-claude")), nameOf(agent)));
+    if (agent !== "shipwright" && agent !== "plain-pi")
+      console.log(`\n${renderVouching(by(agent))}`);
   }
 }

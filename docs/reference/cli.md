@@ -266,10 +266,10 @@ shipwright dashboard <start|stop|status|build|feed|help>
 
 ## `db`
 
-SQLite persistence layer administration — init, migrate, status, query, backup
+The database that runs write to: what is in it and wrong with it, copies, cleanup
 
 ```text
-shipwright db <init|migrate|status|query|export|import|cleanup|health|help>
+shipwright db <init|migrate|status|query|export|import|cleanup|health|help> [--yes]
 ```
 
 ## `decompose`
@@ -735,7 +735,7 @@ Also accepts: `--demo`, `--file <path>`, `--json`
 
 ## `model-route`
 
-ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer
+The model for a stage, by what earlier runs shipped and cost with it; also cascades, AlphaEvolve and a reviewer of another family
 
 ```text
 shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
@@ -753,15 +753,15 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `optimize`
 
-Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization
+What earlier runs say about the settings, one trial at a time to prove it, and workflow crystallization
 
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|context-efficiency|crystallize|help>
+shipwright optimize <report|tune|propose|trial|quality-index|context-efficiency|crystallize|help>
 ```
 
-Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
+Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`, `--runs <n>`, `--write`
 
 ## `pause`
 
@@ -825,7 +825,7 @@ shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
 
 ## `predict`
 
-Predictive risk scoring, anomaly detection and EMA baselines
+The odds of the next run, slow stages and failures that come back, from earlier runs
 
 ```text
 shipwright predict <risk|anomaly|baseline|prevent|help>
@@ -949,7 +949,7 @@ Autonomous sprint retrospective analysis, history, and improvement actions
 shipwright retro <summary|actions|history|runs|generate|help> [options]
 ```
 
-Also accepts: `--version`
+Also accepts: `--version`, `--days <n>`
 
 ## `review-rerun`
 
@@ -1144,7 +1144,7 @@ shipwright upgrade [--repo-path <dir>] [--apply]
 
 ## `vitals`
 
-How healthy a pipeline run is, from its stages, build rounds and budget
+How likely a pipeline run is to ship, judged by earlier runs that were in the same place
 
 ```text
 USAGE
@@ -1155,17 +1155,19 @@ OPTIONS
   --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
   --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
   --json                Output raw JSON instead of dashboard
-  --score               Output only the health score (0-100)
+  --score               Output only the score: 0-100, or "unknown" or "ended"
   --verdict             Output only the verdict
   --budget              Output only budget trajectory (ok/warn/stop)
   --help                Show this help
 
-SIGNALS
-  Read from the run history: every finished stage and every tested round of the build loop.
-  Momentum       (35%)  Stage advancement, build rounds, diff growth
-  Convergence    (30%)  Whether what failed before works now
-  Budget         (20%)  Remaining budget vs burn rate
-  Error Maturity (15%)  Unique errors vs total errors
+HOW IT JUDGES
+  The score is the chance that this run ships. It counts what became of the last 20 runs of this
+  repository that had been in the same stage for as long. Below 10 ended runs it is "unknown".
+  continue   as likely to ship as usual
+  warn       less likely, or slower in this stage than nine in ten runs that shipped
+  intervene  less than half as likely as a new run
+  abort      and going on costs more time for each run that ships than starting again
+  It is advice: nothing stops a run because of it.
 ```
 
 ## `webhook`

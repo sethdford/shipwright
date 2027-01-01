@@ -4,6 +4,7 @@
  */
 import { ok } from "../../../shared/kernel/result";
 import type { MutantSpec } from "../../quality";
+import { notGenerated } from "../domain/change-size";
 import type { PipelineState } from "../domain/pipeline-types";
 import { MAX_DIFF_CHARS } from "../domain/proof-receipt";
 import { alsoSpent } from "../domain/stage-usage";
@@ -39,7 +40,8 @@ async function planRound(
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return null;
   await useUpRound(state, MARKER, ctx);
-  const gaps = await findTestGaps(base.head, base.change.touched, diff, testCmd, ctx);
+  const files = notGenerated(base.change.touched, base.change);
+  const gaps = await findTestGaps(base.head, files, diff, testCmd, ctx);
   if (gaps.length === 0) return null;
   ctx.emit(
     `  The tests miss ${gaps.length} wrong version(s); an agent gets one round to add tests`,

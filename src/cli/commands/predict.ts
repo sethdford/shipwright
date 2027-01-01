@@ -4,7 +4,7 @@ import type { Command } from "../command";
 export const predictCommand: Command = {
   name: "predict",
   aliases: [],
-  summary: "Predictive risk scoring, anomaly detection and EMA baselines",
+  summary: "The odds of the next run, slow stages and failures that come back, from earlier runs",
   usage: "shipwright predict <risk|anomaly|baseline|prevent|help>",
   needs: {
     risk: ["<text>|--issue"],

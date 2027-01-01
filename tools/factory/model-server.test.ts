@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { callOf } from "./model-server";
+import { callOf, startModel } from "./model-server";
 
 const user = (content: string | { type: string; [key: string]: unknown }[]) => ({
   role: "user",
@@ -16,4 +16,16 @@ test("a call holds the results since the last question, and names the failed one
   const refused = callOf({ messages: [...second, user([result("denied", true)])] });
   expect(refused).toMatchObject({ results: ["denied"], errors: ["denied"] });
   expect(refused.prompt).toContain("Iteration 1");
+  expect(refused.sent).toBeGreaterThan(callOf({ messages: first }).sent);
+});
+
+test("a step runs in the shell that the agent has: Bash in Claude Code, bash in Pi", async () => {
+  const model = startModel(() => ({ bash: "true" }));
+  const shell = async (name: string) => {
+    const body = JSON.stringify({ tools: [{ name: "read" }, { name }], messages: [user("go")] });
+    const said = await fetch(`${model.url}/v1/messages`, { method: "POST", body });
+    return ((await said.json()) as { content: { name: string }[] }).content[0]?.name;
+  };
+  expect([await shell("Bash"), await shell("bash")]).toEqual(["Bash", "bash"]);
+  model.stop();
 });

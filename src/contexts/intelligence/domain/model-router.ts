@@ -1,4 +1,12 @@
+import type { PastRun } from "../../../shared/kernel/past-runs";
 import { DEFAULT_MODEL_PRICING } from "./model-pricing";
+import {
+  betterThan,
+  describeRecord,
+  isProven,
+  type ModelRecord,
+  modelRecords,
+} from "./model-record";
 
 export type ModelProvider = "anthropic" | "openai" | "google" | "local";
 export type PipelineStage = "triage" | "plan" | "build" | "test" | "review" | "redteam";
@@ -14,19 +22,15 @@ export interface CatalogModel {
   readonly strengths: readonly PipelineStage[];
 }
 
-export interface ModelRoiMetric {
-  readonly model: string;
-  readonly passRatePct: number;
-  readonly avgMutationKillPct: number;
-  readonly costPerMergedPrUsd: number;
-  readonly sampleCount: number;
-}
-
 export interface StageRouteDecision {
   readonly stage: PipelineStage;
   readonly provider: ModelProvider;
   readonly model: string;
+  /** `record`: earlier runs decided. `catalog`: the default for a stage of this size, unproven here. */
+  readonly basis: "record" | "catalog";
   readonly reason: string;
+  /** What earlier runs did with each model in this stage. */
+  readonly records: readonly ModelRecord[];
   readonly estimatedCostPer1kOutUsd: number;
 }
 
@@ -162,63 +166,66 @@ function desiredTierFor(stage: PipelineStage, complexity: ComplexityTier): Catal
   return complexity === "S" ? "balanced" : "frontier";
 }
 
-function tierWeightFor(m: CatalogModel) {
-  if (m.tier === "frontier") return 90;
-  if (m.tier === "balanced") return 78;
-  return 65;
+/** The pipeline's name for a stage of the router. Triage happens before a run begins. */
+const RUN_STAGE: Readonly<Record<PipelineStage, string>> = {
+  triage: "",
+  plan: "plan",
+  build: "build",
+  test: "test",
+  review: "review",
+  redteam: "compound_quality",
+};
+
+export const recordsForStage = (past: readonly PastRun[], stage: PipelineStage) =>
+  modelRecords(past, RUN_STAGE[stage]);
+
+/** The models that fit a stage of this size, the cheapest first. */
+function defaultsFor(
+  stage: PipelineStage,
+  complexity: ComplexityTier,
+  allowed: ReadonlySet<ModelProvider>,
+): readonly CatalogModel[] {
+  const candidates = FRONTIER_MODEL_CATALOG.filter((m) => allowed.has(m.provider));
+  const fits = candidates.filter((m) => m.strengths.includes(stage));
+  const pool = fits.length > 0 ? fits : candidates;
+  const tier = desiredTierFor(stage, complexity);
+  const inTier = pool.filter((m) => m.tier === tier);
+  return (inTier.length > 0 ? inTier : pool).toSorted((a, b) => a.outputUsdPerM - b.outputUsdPerM);
 }
 
-function roiScore(m: CatalogModel, roiByModel: ReadonlyMap<string, ModelRoiMetric>): number {
-  const roi = roiByModel.get(m.id);
-  if (roi && roi.sampleCount >= 3) {
-    const quality = roi.passRatePct * 0.6 + roi.avgMutationKillPct * 0.4;
-    return quality / Math.max(0.25, roi.costPerMergedPrUsd);
-  }
-  const tierWeight = tierWeightFor(m);
-  return tierWeight / Math.max(0.5, m.outputUsdPerM);
-}
+const SONNET = FRONTIER_MODEL_CATALOG[1] as CatalogModel;
 
 /**
- * Selects the highest-ROI `(provider, model)` for a pipeline stage from the configured providers,
- * using historical pass-rate/mutation-kill ROI metrics when available.
+ * Picks the model for a pipeline stage. The default is the cheapest one of the tier that the stage and
+ * its size ask for. Another model takes its place only when earlier runs of this repository prove it
+ * (`betterThan`); without such runs the answer says that it is only the default.
  */
 export function selectModelForStage(
   stage: PipelineStage,
   complexity: ComplexityTier,
   availableProviders: readonly ModelProvider[],
-  roiHistory: readonly ModelRoiMetric[] = [],
+  past: readonly PastRun[] = [],
 ): StageRouteDecision {
   const allowed = new Set<ModelProvider>(
     availableProviders.length > 0 ? availableProviders : ["anthropic"],
   );
-  const roiMap = new Map(roiHistory.map((r) => [r.model, r]));
-  const targetTier = desiredTierFor(stage, complexity);
-  const candidates = FRONTIER_MODEL_CATALOG.filter((m) => allowed.has(m.provider));
-  const stageMatched = candidates.filter((m) => m.strengths.includes(stage));
-  const pool = stageMatched.length > 0 ? stageMatched : candidates;
-  const tierMatched = pool.filter((m) => m.tier === targetTier);
-  const finalists = tierMatched.length > 0 ? tierMatched : pool;
-  const ranked = [...finalists].sort((a, b) => roiScore(b, roiMap) - roiScore(a, roiMap));
-  const fallbackModel = FRONTIER_MODEL_CATALOG[1] ?? {
-    id: "sonnet",
-    provider: "anthropic" as const,
-    tier: "balanced" as const,
-    inputUsdPerM: 3.0,
-    outputUsdPerM: 15.0,
-    contextTokens: 1_000_000,
-    strengths: ["build" as const],
-  };
-  const chosen = ranked[0] ?? fallbackModel;
-  const roi = roiMap.get(chosen.id);
-  const reason =
-    roi && roi.sampleCount >= 3
-      ? `ROI-selected (${roi.passRatePct}% pass, ${roi.avgMutationKillPct}% mutKill, $${roi.costPerMergedPrUsd.toFixed(2)}/PR across ${roi.sampleCount} runs)`
-      : `Catalog-matched (${chosen.tier} tier for ${stage}/${complexity})`;
+  const usual = defaultsFor(stage, complexity, allowed)[0] ?? SONNET;
+  const records = recordsForStage(past, stage).filter((r) =>
+    allowed.has(inferProviderFromModel(r.model)),
+  );
+  const own = records.find((r) => r.model === usual.id);
+  const better = betterThan(own, records);
+  const chosen = FRONTIER_MODEL_CATALOG.find((m) => m.id === better?.model) ?? usual;
+  const swapped = chosen !== usual;
   return {
     stage,
     provider: chosen.provider,
     model: chosen.id,
-    reason,
+    basis: swapped || (own && isProven(own)) ? "record" : "catalog",
+    reason: swapped
+      ? `${describeRecord(better)}; the default ${usual.id}: ${describeRecord(own)}`
+      : `the default (${chosen.tier}) for ${stage}/${complexity}: ${describeRecord(own)}`,
+    records,
     estimatedCostPer1kOutUsd: chosen.outputUsdPerM / 1000,
   };
 }

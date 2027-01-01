@@ -144,6 +144,7 @@ Under **Notifications**, add the URL of a webhook and choose what it hears. It a
 | Event | When |
 | --- | --- |
 | `pipeline.completed`, `pipeline.failed` | A run ended |
+| `pipeline.stopped` | GitHub cancelled the run or its time was up |
 | `pipeline.waiting` | A run stopped and needs your answer |
 | `stage.failed` | A stage failed; the run may still repair it (only with **All**) |
 | `alert` | Something needs a look: a stage that has not moved for 30 minutes, a budget above 80%, a long queue, more than 3 failures in an hour. Each is told once until it is over |

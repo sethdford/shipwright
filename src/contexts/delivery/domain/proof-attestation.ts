@@ -2,7 +2,7 @@
 
 import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
-import type { CountedSize } from "./change-size";
+import { type CountedSize, notGenerated } from "./change-size";
 import { highRiskReasons, isHighRiskPath } from "./high-risk-paths";
 import type { ProofReceipt } from "./proof-receipt";
 import { notByThisChange } from "./test-file-of";
@@ -146,7 +146,7 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
   const old = r.verification.oldFailures ?? [];
   if (old.length > 0) reasons.push(`${old.length} test(s) that ${notByThisChange(old)} still fail`);
   if (!r.verification.reviewApproved) reasons.push("independent review not yet approved");
-  if (!isDocOrTestOnly(input.filesChanged)) {
+  if (!isDocOrTestOnly(input)) {
     if (!r.mutation) reasons.push("diff-scoped mutation score missing for code change");
     else if (r.mutation.scorePct < 80) {
       reasons.push(`mutation kill score ${r.mutation.scorePct}% < 80% auto-merge bar`);
@@ -158,7 +158,8 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
 
 export const isDocOrTest = (path: string): boolean => DOC_OR_TEST_RE.test(path);
 
-const isDocOrTestOnly = (files: readonly string[]) => files.length > 0 && files.every(isDocOrTest);
+const isDocOrTestOnly = ({ filesChanged, size }: TrustEvaluationInput) =>
+  filesChanged.length > 0 && notGenerated(filesChanged, size).every(isDocOrTest);
 
 const highRiskOf = (files: readonly string[]) => files.filter(isHighRiskPath);
 
@@ -176,7 +177,7 @@ export function mergeFacts(input: TrustEvaluationInput) {
     appProofFailed: r?.verification.appProofStatus === "fail",
     mergeRiskBlocked: r?.mergeRisk?.verdict === "block",
     reviewApproved: r?.verification.reviewApproved === true,
-    mutationOk: isDocOrTestOnly(filesChanged) || (r?.mutation?.scorePct ?? 0) >= 80,
+    mutationOk: isDocOrTestOnly(input) || (r?.mutation?.scorePct ?? 0) >= 80,
     unsigned: input.signed === false,
   };
 }

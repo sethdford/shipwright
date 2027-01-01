@@ -13,8 +13,9 @@ What Shipwright learns, it learns from every run by itself. There is nothing to 
 
 - **[Compute router](#adaptive-compute-router)**: sizes an issue and picks the team, the model and the effort
 - **[Repository world model](#repository-world-model)**: tells agents which files an issue is most likely about
-- **[Self-optimize](#self-optimization)**: learns from finished runs which template works best
-- **[Predictive analytics](#predictive-analytics)**: risk of a change, and stages that take longer than usual
+- **[Self-optimize](#self-optimization)**: learns from finished runs which template works best, and tries a cheaper model on every second run
+- **[Predictive analytics](#predictive-analytics)**: the odds that a run ships, and stages that take longer than usual
+- **[What to fix first](#what-to-fix-first)**: what stops your runs, by what it will cost next
 
 ## Adaptive Compute Router
 
@@ -111,7 +112,7 @@ With `auto_template`, the daemon chooses the template for an issue from the last
 | -------------------------------------------------------------------- | ---------------------------------------------------------- |
 | The red team broke a change in one of the last 10 runs               | Uses `enterprise`                                          |
 | The last 10 runs score under 60 (at least 5 runs)                    | Uses `full`                                                |
-| Another template shipped more often than yours (at least 3 runs each) | Uses that one                                              |
+| Another template shipped more often than yours, with 95% certainty   | Uses that one                                              |
 | Several issues met the same failure in the last 30 days              | Its patrol reports the failure, from 3 issues on by default |
 
 A run that ships at once scores 100, one that had to repair itself 50, and a failed one 0. The `template_map` always goes first.
@@ -119,11 +120,29 @@ A run that ships at once scores 100, one that had to repair itself 50, and a fai
 ### Looking at It Yourself
 
 ```bash
-shipwright optimize report   # template success rates of your runs
-shipwright optimize tune     # the same, also saved to ~/.shipwright/optimization/
+shipwright optimize report
 ```
 
-`shipwright optimize analyze-outcome <state-file>` adds a run that is not in the history, such as one from another machine.
+This compares the templates, teams and models that your runs had, and says how sure each difference is:
+
+```text
+team
+  builder-evaluator (usual): 25 of 27 runs shipped, 19 min, $3.09 for each
+  planner-builder-evaluator: 12 of 18 runs shipped, 40 min, $7.48 for each; ships less: -26 points (95% interval -49 to -3)
+```
+
+Runs did not get their settings by chance: bigger issues get bigger teams. So a difference is a reason to try something, not a proof.
+
+### Prove a Cheaper Model With a Trial
+
+```bash
+shipwright optimize propose           # the cheaper model that is most worth trying
+shipwright optimize propose --write   # writes .shipwright/trial.json
+```
+
+Commit that file and every second run uses the other model for that one stage. `shipwright optimize trial` says how it stands. There is no verdict before both sides have all their runs, 20 or more each, because an early look finds what it hopes for. Then it says **adopt**, **drop** or **keep**. Nothing changes until you change the template. Reviews and tests are never on trial. A run with `--model` takes no part.
+
+Design: [ADR-0103](https://github.com/sethdford/shipwright/blob/main/docs/adr/0103-commands-judge-by-past-runs.md).
 
 ### Model Routing
 
@@ -138,31 +157,42 @@ After each iteration of the build loop, Shipwright writes down how the agent use
 - **Cached input**: how much of the input the model had read before, which costs a tenth. `shipwright dora ai` shows the share.
 
 ```bash
-shipwright optimize tune  # Includes context efficiency analysis
+shipwright optimize context-efficiency
 ```
 
 Context efficiency events are also visible in the dashboard via the `/api/context-efficiency` endpoint.
 
 ## Predictive Analytics
 
-`shipwright predict` scores how costly a wrong change would be, and finds durations that are out of line.
+`shipwright predict` and `shipwright vitals` count what earlier runs of your repository did. They say how many runs an answer rests on, and give none before ten have ended.
 
-### Pre-Pipeline Risk Assessment
+### The Odds of the Next Run
 
 ```bash
-shipwright predict risk "Rewrite auth token storage, with a database migration"
-shipwright predict risk --issue 42
+shipwright predict risk --issue 42 --size standard
 ```
-
-Returns:
 
 ```json
 {
-  "risk_score": 90,
-  "level": "critical",
-  "factors": ["database-schema", "security-sensitive", "high-complexity"]
+  "risk_score": 16,
+  "level": "low",
+  "chance_to_ship": 84,
+  "interval": [62, 96],
+  "reasons": ["15 of the last 20 runs shipped", "13 of the 15 first tries like this one shipped"],
+  "usual_seconds": 1108,
+  "usual_cost_usd": 2.86
 }
 ```
+
+`--size` is `fast`, `standard` or `full`, as the triage says it. `impact` in the answer is another question: what a wrong change could cost, from the words of the issue. On GitHub a run whose level is `high` or `critical` gets the `autonomous` template and five more tries.
+
+### A Run at Work
+
+```bash
+shipwright vitals --issue 42
+```
+
+This looks at the earlier runs that were in the same stage for as long, and says how many of them shipped, what the stage usually takes, and what is left. `abort` means that going on costs more time for each run that ships than starting again. It is advice: nothing stops a run because of it.
 
 ### Slow Stages
 
@@ -178,7 +208,7 @@ It needs 5 earlier runs of the stage, and says nothing about a stage of under a 
 shipwright predict anomaly build 900
 ```
 
-Returns `normal`, `warning` (over twice the usual time) or `critical` (over three times). `shipwright predict baseline` keeps a baseline of your own for a metric.
+Returns `normal`, `warning` (over twice the usual time), `critical` (over three times), or `unknown` when too few runs had the stage. `shipwright predict baseline` keeps a baseline of your own for a metric.
 
 ### Failures That Come Back
 
@@ -187,6 +217,14 @@ shipwright predict prevent test
 ```
 
 Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
+
+## What to Fix First
+
+```bash
+shipwright retro actions
+```
+
+Lists what stopped your runs in the last 14 days (`--days` for more), by the time it will probably cost in the next 20 runs: how often it happened, how long those runs took, and how many runs have ended well since. Each cause comes with a next step. One that stayed away for longer than luck allows is listed as probably gone.
 
 ## Work From Your Strategy
 
@@ -209,15 +247,15 @@ The older adversarial review and developer simulation modules were retired with 
 ### Self-Optimize
 
 ```bash
-shipwright optimize analyze-outcome <state-file> # Record pipeline outcome
-shipwright optimize tune                        # Run full optimization
-shipwright optimize report                      # Show 7-day report
+shipwright optimize report                      # Compare the settings of past runs
+shipwright optimize propose [<stage> <model>]   # A trial of a cheaper model
+shipwright optimize trial                       # How the trial stands
 ```
 
 ### Predict
 
 ```bash
-shipwright predict risk <issue_json>                 # Pre-pipeline risk assessment
+shipwright predict risk --issue <n> [--size <size>]  # The odds that the next run ships
 shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 ```
 
@@ -229,7 +267,7 @@ shipwright predict anomaly <metric> <seconds>        # Detect metric anomaly
 shipwright optimize report
 ```
 
-Shows how many of your runs succeeded, how often each template did, and how the agents used their context.
+Shows how many of your runs succeeded, how each setting did, and where the time and the money went.
 
 ## Troubleshooting
 

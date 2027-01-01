@@ -2,10 +2,12 @@
  * Port of `scripts/sw-predictive.sh` (F2 — uses WorkspaceStore port only).
  */
 import { recordEvent } from "../../../shared/kernel/event-log";
+import { pastRunsHere } from "../../../shared/kernel/past-runs";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { recurringSymptoms, usualStageSeconds } from "../../learning";
 import { detectDurationAnomaly, updateEmaBaseline } from "../domain/duration-anomaly";
-import { riskOfIssue } from "../domain/issue-risk";
+import { type IssueRisk, riskOfIssue } from "../domain/issue-risk";
+import { levelOfOdds, MIN_RUNS, oddsOfNextRun, type RunOdds } from "../domain/run-odds";
 import { parseIssueText, readIssue } from "./issue-text";
 
 export interface PredictIO {
@@ -14,11 +16,12 @@ export interface PredictIO {
 }
 
 const HELP_TEXT = [
-  "shipwright predict — Predictive risk scoring, anomaly detection & EMA baselines",
+  "shipwright predict — What earlier runs say about the next one",
   "",
   "USAGE",
   "  shipwright predict <risk|anomaly|baseline|prevent|help> [args]",
-  "  shipwright predict risk <text | --issue N> [--json]   Score a change (always prints JSON)",
+  "  shipwright predict risk <text | --issue N> [--size fast|standard|full]",
+  "                                                        The odds that the next run fails (JSON; --json changes nothing)",
   "  shipwright predict anomaly <stage> <seconds> [usual]   Compare with what the stage usually takes",
   "  shipwright predict baseline <metric> <seconds>        Keep a baseline of your own for a metric",
   "  shipwright predict prevent <stage>                    Failures of a stage that several issues met",
@@ -57,7 +60,7 @@ async function handleAnomaly(
     return 1;
   }
   const baselines = await loadBaselines(ws);
-  const base = usual ?? baselines[metric] ?? usualStageSeconds(await ws.runEvents(), metric);
+  const base = usual ?? baselines[metric] ?? usualStageSeconds(await pastRunsHere(ws), metric);
   const res = detectDurationAnomaly(value, base);
   if (res.status === "critical") {
     await recordEvent(ws, "predictive.anomaly_critical", { metric, ...res });
@@ -96,20 +99,73 @@ async function handlePrevent(stage: string, ws: WorkspaceStore, io: PredictIO): 
   return 0;
 }
 
+const percent = (chance: number): number => Math.round(chance * 100);
+const optionOf = (args: readonly string[], flag: string): string | null => {
+  const at = args.indexOf(flag);
+  return at < 0 ? null : (args[at + 1] ?? "");
+};
+const SIZES = ["fast", "standard", "full"];
+
+function reasonsFor(odds: RunOdds): string[] {
+  const { alike, alikeShipped, failedTries, weakStage, runs, shipped } = odds;
+  const kind = failedTries > 0 ? "repeated tries like this one" : "first tries like this one";
+  return [
+    `${shipped} of the last ${runs} runs shipped`,
+    ...(alike > 0
+      ? [`${alikeShipped} of the ${alike} ${kind} shipped`]
+      : [`no ${kind} among them`]),
+    ...(failedTries > 0 ? [`this issue failed ${failedTries} time(s) in a row`] : []),
+    ...(weakStage
+      ? [`${weakStage.failures} of the failed runs stopped at ${weakStage.stage}`]
+      : []),
+  ];
+}
+
+/** The odds from past runs, and beside them what the words of the issue say a mistake could touch. */
+function riskReport(odds: RunOdds | null, impact: IssueRisk) {
+  const { risk_score: score, level, factors } = impact;
+  const touches = { score, level, factors };
+  if (!odds) {
+    const why = `Fewer than ${MIN_RUNS} runs of this repository have ended, so there are no odds yet.`;
+    return { risk_score: null, level: "unknown", reasons: [why], impact: touches };
+  }
+  return {
+    risk_score: percent(1 - odds.chance),
+    level: levelOfOdds(odds),
+    chance_to_ship: percent(odds.chance),
+    interval: [percent(odds.low), percent(odds.high)],
+    reasons: reasonsFor(odds),
+    usual_seconds: odds.seconds?.usual ?? null,
+    slow_seconds: odds.seconds?.slow ?? null,
+    usual_cost_usd: odds.costUsd?.usual ?? null,
+    high_cost_usd: odds.costUsd?.high ?? null,
+    impact: touches,
+  };
+}
+
+/** The issue text among the arguments: what is left without the flags. */
+function typedText(args: readonly string[]): string {
+  const size = args.indexOf("--size");
+  return args
+    .filter((arg, i) => arg !== "--json" && (size < 0 || (i !== size && i !== size + 1)))
+    .join(" ");
+}
+
 async function handleRisk(
   args: readonly string[],
   ws: WorkspaceStore,
   io: PredictIO,
 ): Promise<number> {
-  const at = args.indexOf("--issue");
-  const issue = at < 0 ? null : (args[at + 1] ?? "");
+  const [issue, size] = [optionOf(args, "--issue"), optionOf(args, "--size")];
   if (issue !== null && !/^\d+$/.test(issue)) {
     io.err(`--issue needs an issue number, not "${issue}"`);
     return 2;
   }
-  const read = issue
-    ? await readIssue(ws, issue)
-    : parseIssueText(args.filter((arg) => arg !== "--json").join(" "));
+  if (size !== null && !SIZES.includes(size)) {
+    io.err(`--size takes ${SIZES.join(", ")}, not "${size}"`);
+    return 2;
+  }
+  const read = issue ? await readIssue(ws, issue) : parseIssueText(typedText(args));
   if (!read || !(read.title + read.body).trim()) {
     io.err(
       issue
@@ -118,11 +174,10 @@ async function handleRisk(
     );
     return 1;
   }
-  const res = riskOfIssue(read);
-  await recordEvent(ws, "predictive.risk_assessed", {
-    risk_score: res.risk_score,
-    level: res.level,
-  });
+  const odds = oddsOfNextRun(await pastRunsHere(ws), { issue, size });
+  const res = riskReport(odds, riskOfIssue(read));
+  const { risk_score, level } = res;
+  await recordEvent(ws, "predictive.risk_assessed", { risk_score, level, issue });
   io.out(JSON.stringify(res));
   return 0;
 }

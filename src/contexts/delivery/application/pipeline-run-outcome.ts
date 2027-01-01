@@ -1,8 +1,9 @@
 /** What a finished run reports to the stores that learn from runs: DORA events and the router log. */
 import { claimStream } from "../../../shared/kernel/stream-lease";
-import type { PipelineState } from "../domain/pipeline-types";
+import type { PipelineStartOptions, PipelineState } from "../domain/pipeline-types";
 import { classifyRunOutcome } from "../domain/run-outcome";
 import type { PipelinePorts } from "../pipeline-ports";
+import { timelineOf } from "./pipeline-timeline";
 
 export const DORA_EVENTS_STREAM = "daemon:events";
 
@@ -31,6 +32,8 @@ export function completionEvent(
     topology: final.teamTopology || undefined,
     self_heal_cycles: final.selfHealCount,
     cost_usd: final.costUsd,
+    template: final.templateName,
+    ...(final.trial ? { trial: { id: final.trial.id, arm: final.trial.arm } } : {}),
   };
 }
 
@@ -72,6 +75,7 @@ async function writeOutcome(
 
 export async function emitDoraCompletionEvent(
   final: PipelineState,
+  opts: PipelineStartOptions,
   startedAt: string,
   ports: PipelinePorts,
   repoRoot?: string,
@@ -82,7 +86,8 @@ export async function emitDoraCompletionEvent(
   const facts = waits
     ? waitingEvent(final, startedAt, nowMs)
     : completionEvent(final, startedAt, nowMs);
-  const data = { ...facts, ...(repo ? { repo } : {}) };
+  const timeline = await timelineOf(final, opts, ports);
+  const data = { ...facts, timeline, ...(repo ? { repo } : {}) };
   const at = new Date(nowMs).toISOString();
   if (repoRoot) await writeOutcome({ final, data, at }, ports, repoRoot);
   if (waits) return;

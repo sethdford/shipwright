@@ -9,7 +9,7 @@ import type { StageContext } from "./pipeline-stage-intake";
 import { evaluatePipelineV6Governance } from "./pipeline-stage-v6";
 
 /** The agent that does a stage's work. Every other stage is Shipwright's own code, without a model. */
-const STAGE_AGENT: Readonly<Partial<Record<StageId, AgentRoleName>>> = {
+export const STAGE_AGENT: Readonly<Partial<Record<StageId, AgentRoleName>>> = {
   plan: "planner",
   design: "architect",
   build: "builder",

@@ -61,29 +61,6 @@ export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalys
   };
 }
 
-export function generateImprovementActions(analysis: SprintAnalysis): readonly string[] {
-  const actions: string[] = [];
-  if (analysis.quality_score === null)
-    return ["No finished runs in this period, so there is nothing to improve on."];
-  if (analysis.quality_score < 70 || analysis.failed > 0) {
-    actions.push(
-      `Improve pipeline success rate (currently ${analysis.quality_score}%, ${analysis.failed} failed run(s)).`,
-    );
-  }
-  if (analysis.retries >= 3) {
-    actions.push(
-      `Reduce retry count (${analysis.retries} retries observed) by tightening pre-code spec checks.`,
-    );
-  }
-  if (analysis.slowest_stage) {
-    actions.push(`Optimize slowest stage '${analysis.slowest_stage}' to reduce cycle time.`);
-  }
-  if (actions.length === 0) {
-    actions.push("Maintain current cadence — all observed sprint metrics are healthy.");
-  }
-  return actions;
-}
-
 export function renderRetroHelp(): string {
   return [
     "shipwright retro — Autonomous Sprint Retrospective Engine",
@@ -92,7 +69,7 @@ export function renderRetroHelp(): string {
     "",
     "Subcommands:",
     "  summary     Analyze recent sprint pipeline outcomes (JSON + summary)",
-    "  actions     Generate concrete improvement actions from sprint data",
+    "  actions     What to fix first: the causes that will cost the most from here on (--days N, default 14)",
     "  history     List saved retrospective reports",
     "  generate    Save a new retrospective markdown report",
     "  runs        Group the runs that did not ship by cause (--hours N, default 24); --file files an issue per fixable cause",
@@ -106,11 +83,6 @@ export function renderRetroSummary(analysis: SprintAnalysis): string {
     `▸ Sprint Summary (${analysis.total} runs, quality=${quality}, avg=${formatDuration(analysis.avg_duration_s)})`,
     JSON.stringify(analysis),
   ].join("\n");
-}
-
-export function renderRetroActions(analysis: SprintAnalysis): string {
-  const actions = generateImprovementActions(analysis);
-  return ["Improvement Actions:", ...actions.map((a) => `  - ${a}`)].join("\n");
 }
 
 export function renderRetroHistory(files: readonly string[]): string {

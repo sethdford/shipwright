@@ -1,3 +1,4 @@
+import { wilson as interval } from "../../../../shared/kernel/odds";
 import { passHatK } from "../pass-k";
 import { median, signTestP } from "../ratchet";
 import { type BenchRow, isGraded, isVoided, latestRows } from "./row";
@@ -28,12 +29,8 @@ export interface ArmStats {
 /** Wilson score interval for x successes in n trials at z = 1.96. */
 export function wilson(x: number, n: number): readonly [number, number] | null {
   if (n <= 0) return null;
-  const z = 1.96;
-  const p = x / n;
-  const denom = 1 + (z * z) / n;
-  const centre = (p + (z * z) / (2 * n)) / denom;
-  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / denom;
-  return [Math.max(0, centre - half), Math.min(1, centre + half)];
+  const { low, high } = interval(x, n);
+  return [low, high];
 }
 
 function meanPassK(graded: readonly BenchRow[], k: number): number | null {

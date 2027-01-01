@@ -22,7 +22,7 @@ import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhSplitPort } from "./github/gh-split-port";
 import { NodeGithubApp } from "./github/node-github-app";
 import { buildConnectPort } from "./integrations/fs-connect-port";
-import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
+import { RetroHistoryStore } from "./learning/retro-history-store";
 import { ArchiveRunLedger } from "./observability/archive-run-ledger";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
@@ -31,6 +31,7 @@ import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
 import { buildRemotePort } from "./orchestration/ssh-remote-port";
 import { buildFleetPort } from "./orchestration/tmux-fleet-port";
 import { resolvePaths } from "./paths";
+import { buildRunDatabase } from "./platform/build-run-database";
 import { FsCleanupPort } from "./platform/fs-cleanup-port";
 import { FsDoctorPort } from "./platform/fs-doctor-port";
 import { FsHygienePort } from "./platform/fs-hygiene-port";
@@ -164,8 +165,7 @@ function buildWaveCPorts(
     redteam: once(
       () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
-    retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
-    optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
+    retro: once(() => new RetroHistoryStore(env, new BunProcessRunner(), process.cwd())),
     hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
     a2a: once(() => new HttpA2APort({ token: env.SHIPWRIGHT_A2A_TOKEN })),
     browserProbe: once(() => new FetchBrowserHttpProbe()),
@@ -247,5 +247,6 @@ export function buildSharedPorts(
     ...buildWaveBPorts(env, durability, safety),
     ...waveC,
     workspace,
+    runDatabase: once(() => buildRunDatabase(env)),
   };
 }

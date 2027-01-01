@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { DoctorCmdResult, DoctorPort } from "../../contexts/platform";
+import type { DoctorCmdResult, DoctorPort, RunDatabase } from "../../contexts/platform";
 import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import { err, ok } from "../../shared/kernel/result";
@@ -24,6 +24,7 @@ import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { agentEnv } from "../agent/agent-sdk-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { withStateLease } from "../state/state-lease";
+import { buildRunDatabase } from "./build-run-database";
 
 const EVENTS_FILENAME = ["events", "jsonl"].join(".");
 
@@ -34,6 +35,10 @@ export class FsDoctorPort implements DoctorPort {
     private readonly envMap: Readonly<Record<string, string | undefined>> = process.env,
     private readonly durability?: Durability,
   ) {}
+
+  runDatabase(): RunDatabase {
+    return buildRunDatabase(this.envMap);
+  }
 
   home(): string {
     return this.envMap.HOME ?? process.env.HOME ?? "";

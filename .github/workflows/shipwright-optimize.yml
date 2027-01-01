@@ -43,17 +43,12 @@ jobs:
         # Merge-safe restore/persist: scripts/ci/state-sync.sh (concurrent runs no longer erase each other's costs).
         run: scripts/ci/state-sync.sh restore optimization
 
-      - name: Run self-optimization
+      - name: Compare the settings of past runs
         run: |
-          set +e
-
-          echo "--- Running self-optimization analysis ---"
-          ./scripts/sw optimize tune 2>&1 || echo "Optimization tune completed with warnings"
-
-          echo ""
-          echo "--- Generating optimization report ---"
-          REPORT=$(./scripts/sw optimize report 2>/dev/null || echo "No report generated")
-          echo "$REPORT"
+          # The last stage of a pipe decides: a command that fails must fail the job.
+          set -o pipefail
+          ./scripts/sw optimize report | tee -a "$GITHUB_STEP_SUMMARY"
+          ./scripts/sw optimize tune
 
       - name: Persist state to shipwright-data branch
         if: always()

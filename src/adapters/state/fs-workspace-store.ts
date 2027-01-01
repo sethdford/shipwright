@@ -13,6 +13,7 @@ import { dirname, resolve } from "node:path";
 import type { ProcessResult, ProcessRunner, WorkspaceStore } from "../../shared/kernel/ports";
 import type { RunEvent } from "../../shared/kernel/run-history";
 import { FileReceiptKeyring } from "../delivery/receipt-keyring";
+import { lessonRepo } from "../delivery/run-lessons";
 import { resolvePaths } from "../paths";
 import { childEnv } from "../process/child-env";
 import { NodeArtifactStore } from "./node-artifact-store";
@@ -45,6 +46,10 @@ export class FsWorkspaceStore implements WorkspaceStore {
 
   async runEvents(): Promise<readonly RunEvent[]> {
     return RunHistoryReader.fromEnv(this.env).events();
+  }
+
+  repoName(): Promise<string | undefined> {
+    return lessonRepo(this.runner, this.cwd).catch(() => undefined);
   }
 
   async readText(path: string): Promise<string | null> {
