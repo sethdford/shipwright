@@ -118,6 +118,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0102](0102-practice-on-merged-changes.md) | An agent can practise on merged changes that hidden tests judge; a lesson is kept only when it made the difference, and no run does this by itself | accepted | Learning |
 | [0103](0103-commands-judge-by-past-runs.md) | `predict`, `vitals`, `model-route`, `optimize` and `retro actions` count what earlier runs did, say when they know too little, and change a model only after a trial | accepted | Learning |
 | [0104](0104-a-test-that-fails-only-in-the-crowd.md) | A test that fails only while the whole suite runs is asked twice more by itself; when it passes, it does not block, and a person merges | accepted | Delivery |
+| [0105](0105-a-change-says-who-asked-for-it.md) | The reviewer names who asked for each part of a change; what nobody asked for goes back once, and then a person decides | accepted | Delivery |
 
 ## How the records fit together
 

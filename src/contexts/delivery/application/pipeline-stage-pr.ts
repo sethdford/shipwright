@@ -9,6 +9,7 @@ import {
   renderPrBodyWithProof,
 } from "../domain/proof-receipt";
 import { branchRejectedReason } from "../domain/push-rejection";
+import { askedForNote } from "./pipeline-asked-for";
 import { makeProofReceipt } from "./pipeline-proof-receipt";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
 import { evaluatePipelinePcc, loadPccArtifacts, reportForCommit } from "./pipeline-stage-pcc";
@@ -189,6 +190,7 @@ async function buildReceiptAndPrBody(
     receipt,
     reviewSummary: verdict?.summary ?? "Review completed.",
     appProofSection: l.proofRes.ok ? l.proofRes.value : "",
+    askedForSection: l.reviewRes.ok ? await askedForNote(state, ctx) : "",
   });
   const withPcc = `${body}\n\n**Proof-carrying change:** ${art.pccSummary}`;
   const fullBody = art.blueprintMd ? `${withPcc}\n\n${art.blueprintMd}\n` : withPcc;

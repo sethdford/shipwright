@@ -1,0 +1,2 @@
+- The audit of a change now also stops conflict markers, leftover files of a merge tool, breakpoints, and deleted assertions in the style of `assert.equal`, Go's testify and plain Python.
+- Runs that failed together, for example in an outage, no longer try again at the same moment.

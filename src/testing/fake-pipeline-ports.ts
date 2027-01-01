@@ -58,9 +58,10 @@ const fakeAgent = (opts: FakePipelineOptions, seen: Seen): AgentRunner => ({
     }),
   runTask: async ({ prompt }) => {
     seen.agentCalls += 1;
-    const summary = prompt.includes("plan")
-      ? "# Plan\n### Task Checklist\n- [ ] Build\n### Definition of Done\n- [ ] Tests pass\n"
-      : (opts.reviewSummary ?? "# Review\nLooks good.\nVERDICT: APPROVE");
+    const summary =
+      !prompt.includes("VERDICT: APPROVE") && prompt.includes("plan")
+        ? "# Plan\n### Task Checklist\n- [ ] Build\n### Definition of Done\n- [ ] Tests pass\n"
+        : (opts.reviewSummary ?? "# Review\nLooks good.\nVERDICT: APPROVE");
     return ok({
       summary,
       usage: { costUsd: 0.1, inputTokens: 500, outputTokens: 150, durationMs: 10 },

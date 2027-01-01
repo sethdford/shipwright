@@ -59,6 +59,7 @@ import {
 import { slowEngineer, steep, vitalsCountRounds } from "./slow-progress";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { fileFromStrategy, onlyTheSoundIdea, STRATEGY, strategist } from "./strategic-cycle";
+import { STRAY, strayEngineer, strayIsGone, stubbornEngineer } from "./stray-engineer";
 import { buildsAndReviews, opensPull } from "./thin";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -220,6 +221,26 @@ export const SCENARIOS: readonly Scenario[] = [
     hidden: reaches.map((f) => ({ ...f, cases: [["100, 200", 0]] })),
     expect: shipped,
     over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "unasked-part",
+    shows:
+      "a part that nobody asked for goes back to the engineer once, and the change then merges",
+    world: { respond: strayEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    beside: strayIsGone,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "unasked-part-stays",
+    shows: "an engineer who keeps a part that nobody asked for loses no work, and a person decides",
+    world: { respond: stubbornEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: (e) => [...waitsForPerson(e), ...namesInPull(STRAY)(e)],
+    over: noneInProgress,
     deadlineS: 300,
   },
   {

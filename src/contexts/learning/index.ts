@@ -80,6 +80,7 @@ export {
   type RetryDecision,
   type RetryPolicy,
 } from "./domain/retry";
+export { spreadDelay } from "./domain/retry-spread";
 export * from "./domain/run-lessons";
 export * from "./domain/run-patterns";
 export { type RetroCause, renderRetroIssue, retroIssueFacts } from "./domain/run-retro";

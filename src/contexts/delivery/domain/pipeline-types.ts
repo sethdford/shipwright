@@ -174,6 +174,8 @@ export interface PipelineState {
   readonly mergeConfirmed?: boolean;
   /** A reviewer's finding that a locked acceptance test is wrong, or a gap in them that stayed open. The PR then waits. */
   readonly lockedTestConcern?: string;
+  /** What the change does and nobody asked for, after the engineer was told once. The PR then waits. */
+  readonly unaskedChange?: string;
   /** Why the locked acceptance tests were replaced after the engineer's objection. The PR then waits too. */
   readonly lockedTestsReplaced?: string;
   /** Checks that failed, got no change, and passed when run again. The PR then waits for a person. */

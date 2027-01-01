@@ -21,6 +21,7 @@ const FACT_KEYS = [
   "appProofStatus",
   "stewardDone",
   "lockedTestConcern",
+  "unaskedChange",
   "lockedTestsReplaced",
   "passedOnRerun",
   "notRechecked",
