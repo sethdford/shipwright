@@ -32,6 +32,10 @@ test("check states", () => {
   for (const c of ["failure", "timed_out", "startup_failure"]) {
     expect(checkState(run("a", { conclusion: c }))).toBe("failed");
   }
+  // Copilot could not review, which says nothing about the code.
+  const reviewer = run("copilot-pull-request-reviewer", { conclusion: "failure" });
+  expect(checkState(reviewer)).toBe("neutral");
+  expect(checkState({ ...reviewer, status: "in_progress" })).toBe("pending");
   // Waiting for someone's approval: no fix round can do that.
   expect(checkState(run("a", { conclusion: "action_required" }))).toBe("pending");
 });

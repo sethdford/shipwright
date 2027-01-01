@@ -86,9 +86,20 @@ test("comments that ask for nothing are skipped", () => {
   for (const body of ["LGTM", "lgtm!", "Thanks.", "👍", " ", "", "No issues found in this diff."]) {
     expect(asksForSomething(body)).toBe(false);
   }
+  const limited = "Copilot was unable to review this pull request due to rate limiting.";
+  expect(asksForSomething(limited)).toBe(false);
   expect(asksForSomething("SHIPWRIGHT-VERDICT: pass")).toBe(false);
   expect(asksForSomething("<!-- shipwright-idempotency-key: x -->")).toBe(false);
   expect(asksForSomething("LGTM but please rename foo")).toBe(true);
+});
+
+test("a review overview of Copilot without open issues asks for nothing (#9456)", () => {
+  const overview = (verdict: string) =>
+    `<!-- ccr-overview-v2 -->\r\n\r\n### Approval recommended\r\n\r\n${verdict}\r\n\r\nAdds a fix.`;
+  expect(asksForSomething(overview("**No open issues** \u{1f389}"))).toBe(false);
+  expect(asksForSomething(overview("**2 open issues**"))).toBe(true);
+  expect(asksForSomething(overview("**No open issues** but rename foo"))).toBe(true);
+  expect(asksForSomething("**No open issues**\nPlease rename foo")).toBe(true);
 });
 
 test("intent: a bare question is a question; an imperative is a change", () => {

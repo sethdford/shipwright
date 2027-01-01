@@ -82,6 +82,10 @@ interface Loop {
   chance: readonly string[];
   /** People whose review comments a fix round answered. */
   askedBy: readonly string[];
+  /** Comments that were part of a round which changed the code. */
+  answered: readonly number[];
+  /** Who wrote a comment for which an agent found nothing to change. */
+  unmoved: readonly string[];
 }
 
 /** GitHub serves a job's log some time after the job ended (#357): polls to wait before going on without it. */
@@ -135,6 +139,24 @@ async function rerunUnchanged(
   return rerun(ctx, ports, report.pr, { ids, names }, loop);
 }
 
+/**
+ * The agent found nothing to change for the review comments alone. Failing the run would leave a green PR
+ * without its merge stage (#9456), so the comments are settled here, and a person looks at them unless an
+ * earlier round already changed the code for them. False when a check failed too.
+ */
+function settleComments(ctx: StageContext, report: StewardReport, loop: Loop): boolean {
+  const { fixFailures, fixComments } = report.decision;
+  if (fixFailures.length > 0 || fixComments.length === 0) return false;
+  ctx.emit(`  Steward PR #${report.pr}: nothing to change for ${fixComments.length} comment(s)`);
+  const settled = fixComments.map((c) => [String(c.id), DEFAULT_LIMITS.maxCommentAttempts]);
+  const commentAttempts = { ...loop.history.commentAttempts, ...Object.fromEntries(settled) };
+  loop.history = { ...loop.history, commentAttempts };
+  const open = fixComments.filter((c) => !loop.answered.includes(c.id));
+  loop.unmoved = [...loop.unmoved, ...open.map((c) => c.author)];
+  loop.askedBy = loop.askedBy.filter((a) => !loop.unmoved.includes(a));
+  return true;
+}
+
 /** A person who asked for a change looks at the answer; a review bot does not have to. */
 const peopleWhoAsked = (report: StewardReport): string[] =>
   report.decision.fixComments
@@ -152,7 +174,9 @@ async function changeRound(
   loop.askedBy = [...loop.askedBy, ...peopleWhoAsked(report)];
   const runRound = report.decision.action === "fix" ? runFixRound : mergeBaseRound;
   const fixed = await runRound(state, ctx, report, loop.history.rounds + 1);
-  if (!fixed.ok) {
+  if (!fixed.ok && fixed.error.nothingToRepair && settleComments(ctx, report, loop)) {
+    loop.spent = addUsage(loop.spent, fixed.error.usage ?? {});
+  } else if (!fixed.ok) {
     const again = fixed.error.nothingToRepair
       ? await rerunUnchanged(ctx, ports, report, loop)
       : null;
@@ -162,6 +186,7 @@ async function changeRound(
   } else {
     loop.spent = addUsage(loop.spent, fixed.value);
     loop.chance = [];
+    loop.answered = [...loop.answered, ...report.decision.fixComments.map((c) => c.id)];
   }
   loop.history = afterFix(loop.history, report);
   loop.restartedAt = ctx.ports.now();
@@ -193,12 +218,17 @@ async function act(
  * What the merge stage must know about this pass: a green check that was red on the same code is no full
  * proof, and a person looks at the answer to their comment.
  */
-const learnedSoFar = (loop: Loop): Learned => ({
-  passedOnRerun: loop.chance.join(", "),
-  ...(loop.askedBy.length > 0
-    ? { notRechecked: `it answers a review comment of ${[...new Set(loop.askedBy)].join(", ")}` }
-    : {}),
-});
+function learnedSoFar(loop: Loop): Learned {
+  const names = (who: readonly string[]) => [...new Set(who)].join(", ");
+  const why = [
+    loop.unmoved.length > 0
+      ? `an agent found nothing to change for a review comment of ${names(loop.unmoved)}`
+      : "",
+    loop.askedBy.length > 0 ? `it answers a review comment of ${names(loop.askedBy)}` : "",
+  ].filter(Boolean);
+  const notRechecked = why.join("; ");
+  return { passedOnRerun: loop.chance.join(", "), ...(notRechecked ? { notRechecked } : {}) };
+}
 
 const FEW_CHECKS = 3;
 const SOON_S = 10;
@@ -257,7 +287,8 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
   if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
   const loop: Loop = {
     ...{ history: EMPTY_HISTORY, spent: {}, errors: 0 },
-    ...{ logWaits: 0, chance: state.passedOnRerun?.split(", ").filter(Boolean) ?? [], askedBy: [] },
+    ...{ logWaits: 0, chance: state.passedOnRerun?.split(", ").filter(Boolean) ?? [] },
+    ...{ askedBy: [], answered: [], unmoved: [] },
   };
   const done = await watchPr(state, ctx, ports, pr, loop);
   return alsoSpent(done.ok ? done : await leaveWord(done.error, loop, ctx), loop.spent);

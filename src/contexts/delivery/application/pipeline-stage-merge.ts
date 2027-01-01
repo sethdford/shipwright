@@ -93,8 +93,7 @@ function doubtsAboutTests(state: PipelineState): string {
     return `these checks failed and then passed on the same code: ${state.passedOnRerun}`;
   if (state.lockedTestConcern)
     return `the review questions a locked acceptance test: ${state.lockedTestConcern}`;
-  if (state.notRechecked)
-    return `the PR changed after it was reviewed and was not cleared again: ${state.notRechecked}`;
+  if (state.notRechecked) return `the steward stage leaves it to a person: ${state.notRechecked}`;
   return state.lockedTestsReplaced
     ? `the acceptance tests were replaced during the run: ${state.lockedTestsReplaced}`
     : "";
