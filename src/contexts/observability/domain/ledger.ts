@@ -167,7 +167,9 @@ export function ledgerDatePartition(atIso: string): Result<string, LedgerValidat
     });
   }
   const [y, mo, d] = m[1].split("-").map(Number);
-  const dt = new Date(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1));
+  // Not Date.UTC, which reads the years 0-99 as 1900-1999.
+  const dt = new Date(0);
+  dt.setUTCFullYear(y ?? 0, (mo ?? 1) - 1, d ?? 1);
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== mo || dt.getUTCDate() !== d) {
     return err({ kind: "invalid_date", message: `Calendar date "${m[1]}" does not exist` });
   }
