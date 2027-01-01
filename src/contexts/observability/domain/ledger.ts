@@ -127,9 +127,10 @@ export interface LedgerValidationError {
 
 const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ISO_DATE_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})T/;
-// HH:MM[:SS[.fraction]] with an optional Z, ±HH, ±HHMM or ±HH:MM.
-const ISO_TIME_RE =
-  /^([01]\d|2[0-3]):[0-5]\d(:([0-5]\d|60)([.,]\d+)?)?(Z|[+-]([01]\d|2[0-3])(:?[0-5]\d)?)?$/;
+// HH:MM[:SS[.fraction]]
+const ISO_CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d(:([0-5]\d|60)([.,]\d+)?)?$/;
+// Z, ±HH, ±HHMM or ±HH:MM
+const ISO_OFFSET_RE = /^(Z|[+-]([01]\d|2[0-3])(:?[0-5]\d)?)$/;
 const LEDGER_TYPE_SET: ReadonlySet<string> = new Set(LEDGER_ENTRY_TYPES);
 
 /**
@@ -176,10 +177,17 @@ export function ledgerDatePartition(atIso: string): Result<string, LedgerValidat
   return ok(m[1]);
 }
 
+/** Returns whether `time` is an ISO clock time, alone or followed by an offset. */
+function isIsoTime(time: string): boolean {
+  const offsetAt = time.search(/[Z+-]/);
+  if (offsetAt === -1) return ISO_CLOCK_RE.test(time);
+  return ISO_CLOCK_RE.test(time.slice(0, offsetAt)) && ISO_OFFSET_RE.test(time.slice(offsetAt));
+}
+
 /** Accepts a `--since` value: a real calendar day, alone or followed by `T` and an ISO time. */
 export function validateSince(value: string): Result<string, LedgerValidationError> {
   const [day, ...time] = value.split("T");
-  const timeOk = time.length === 0 || (time.length === 1 && ISO_TIME_RE.test(time[0] ?? ""));
+  const timeOk = time.length === 0 || (time.length === 1 && isIsoTime(time[0] ?? ""));
   if (!timeOk || !ledgerDatePartition(`${day}T`).ok) {
     return err({
       kind: "invalid_date",
