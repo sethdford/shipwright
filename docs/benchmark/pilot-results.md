@@ -57,4 +57,4 @@ Shipwright, and ten tasks are few. The measured run on November's 100 tasks has 
 The runs of the workflow, in order: 52120244802, 52126851920 and 52148224867 (plain and full), 52978579345 (full again),
 53002022840 (thin 1), 53067917846 (tests first), 53130758599 (thin 2).
 
-No further paid run is planned.
+No further paid run of Shipwright is planned. [Pi](comparisons.md), a harness of another maker, is played on its own.

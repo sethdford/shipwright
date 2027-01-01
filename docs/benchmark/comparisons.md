@@ -1,6 +1,6 @@
 # Five comparisons that wait for a budget
 
-**1, 2 and 5 play on the public benchmark, and none of them is planned** since January 1, 2027, after the [pilot](pilot-results.md).
+**1 and 2 are not planned** since January 1, 2027, after the [pilot](pilot-results.md). Comparison 5 is being played.
 
 Each has its arms, its main number and its stop line written here before the first paid run. They spend money, so a
 person starts them. The costs are estimates from the July pilot: plain Claude Code about $1.10 a try, and the thin arm is
