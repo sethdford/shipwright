@@ -1,0 +1,1 @@
+- The results of the public benchmark's pilot are published: plain Claude Code solved 8 of 10 tasks, Shipwright's thin build 6 and its full pipeline 1 (`docs/benchmark/pilot-results.md`).

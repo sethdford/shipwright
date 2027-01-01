@@ -4,7 +4,8 @@
 from the same base commit, with the same model and time limit, and grades every run with tests the
 agent never saw. Design and trade-offs: [ADR-0013](../adr/0013-head-to-head-benchmark.md).
 
-The comparison on a public benchmark, with tasks and a grader that others made, has its own rules: [public.md](public.md).
+The comparison on a public benchmark, with tasks and a grader that others made, has its own rules: [public.md](public.md). Shipwright
+did not beat plain Claude Code in its pilot: [pilot-results.md](pilot-results.md).
 
 ## Quick start (holdout suite)
 
