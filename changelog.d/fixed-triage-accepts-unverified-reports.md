@@ -1,0 +1,1 @@
+- Triage no longer declines a fault report only because it cannot check the cause itself. The run that follows does that.

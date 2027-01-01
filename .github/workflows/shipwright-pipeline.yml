@@ -227,6 +227,12 @@ jobs:
           5. Duplicates existing functionality
           6. Is a support question (should be a Discussion, not Issue)
 
+          ## What you do not judge
+          Decide only whether the subject fits the criteria. You have no tools and need none: the run that
+          follows reads the code, checks the facts and stops by itself when nothing is wrong. So never reject
+          a report because you cannot verify its cause, because a fix may have merged already, or because it
+          was written by an automated check (label "retro" or "bug").
+
           ## Complexity and Strategy
           Evaluate the issue and recommend a delivery strategy:
           - fast: trivial fix, typo, config change (< 30 min, ~5 iterations)

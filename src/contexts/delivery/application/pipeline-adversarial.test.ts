@@ -25,6 +25,8 @@ interface Given {
   readonly bugs?: readonly string[];
   /** The build repairs what it was told about. */
   readonly repairs?: boolean;
+  /** What a person does once the run stopped; from then on the build repairs what it was told about. */
+  readonly afterStop?: { readonly fixed: boolean; readonly args: readonly string[] };
   readonly oldFailures?: readonly string[];
   readonly existing?: readonly string[];
   readonly diff?: string;
@@ -48,68 +50,84 @@ async function run(given: Given) {
   const goals: string[] = [];
   const asked: string[] = [];
   let suites = 0;
+  let stopped = false;
   const single: string[] = [];
   const parsed = parsePipelineArgs(["start", "--goal", "Add JWT", "--test-cmd", "bun test"]);
   if (!parsed.ok) throw new Error(parsed.error);
   const lines: string[] = [];
   const usage = { costUsd: given.spent ?? 0.1, inputTokens: 500, outputTokens: 10, durationMs: 1 };
-  const ended = await runPipelineCommand(
-    parsed.value,
-    {
-      ...ports,
-      git: { ...ports.git, diffText: async () => given.diff ?? "diff --git a/a.ts b/a.ts\n+ok" },
-      commands: {
-        run: async (_cmd, cwd) => {
-          if (cwd !== "/tmp/scratch") return ok({ passed: true, timedOut: false, tail: "ok" });
-          suites += 1;
-          const there = [...open].filter((b) => artifacts.has(`${cwd}/tests/${b}.test.ts`));
-          const failing = [...(given.oldFailures ?? []), ...there];
-          const tail = report(failing);
-          return ok({ passed: failing.length === 0, timedOut: false, tail });
-        },
-        ...(given.alone && {
-          runArgv: async (argv: readonly string[]) => {
-            single.push(argv.join(" "));
-            const tail = given.alone?.(argv.at(-1) ?? "", single.length) ?? "";
-            return ok({ passed: tail === "", timedOut: false, tail });
-          },
-        }),
+  const all: typeof ports = {
+    ...ports,
+    git: { ...ports.git, diffText: async () => given.diff ?? "diff --git a/a.ts b/a.ts\n+ok" },
+    commands: {
+      run: async (_cmd, cwd) => {
+        if (cwd !== "/tmp/scratch") return ok({ passed: true, timedOut: false, tail: "ok" });
+        suites += 1;
+        const there = [...open].filter((b) => artifacts.has(`${cwd}/tests/${b}.test.ts`));
+        const failing = [...(given.oldFailures ?? []), ...there];
+        const tail = report(failing);
+        return ok({ passed: failing.length === 0, timedOut: false, tail });
       },
-      agent: {
-        ...ports.agent,
-        runTask: async (req) => {
-          const attacks = req.prompt.includes("adversarial tester");
-          if (!attacks && !req.prompt.includes("TEST: VALID")) return ports.agent.runTask(req);
-          asked.push(attacks ? "attack" : "confirm");
-          const round = asked.filter((a) => a === "attack").length - 1;
-          const summary = attacks
-            ? given.attacker[Math.min(round, given.attacker.length - 1)]
-            : given.judge === undefined
-              ? "It is fair.\nTEST: VALID"
-              : given.judge;
-          if (summary === undefined || summary === null)
-            return err({ kind: "timeout", message: "too slow", usage });
-          return ok({ summary, usage, turns: 1, sessionId: "a" });
+      ...(given.alone && {
+        runArgv: async (argv: readonly string[]) => {
+          single.push(argv.join(" "));
+          const tail = given.alone?.(argv.at(-1) ?? "", single.length) ?? "";
+          return ok({ passed: tail === "", timedOut: false, tail });
         },
-      },
-      loopRunner: {
-        runBuildLoop: async (req) => {
-          goals.push(req.goal);
-          if (given.repairs !== false) {
-            for (const b of open) if (req.goal.includes(`${b} is wrong`)) open.delete(b);
-          }
-          return ok({ output: "LOOP_COMPLETE" });
-        },
+      }),
+    },
+    agent: {
+      ...ports.agent,
+      runTask: async (req) => {
+        const attacks = req.prompt.includes("adversarial tester");
+        if (!attacks && !req.prompt.includes("TEST: VALID")) return ports.agent.runTask(req);
+        asked.push(attacks ? "attack" : "confirm");
+        const round = asked.filter((a) => a === "attack").length - 1;
+        const summary = attacks
+          ? given.attacker[Math.min(round, given.attacker.length - 1)]
+          : given.judge === undefined
+            ? "It is fair.\nTEST: VALID"
+            : given.judge;
+        if (summary === undefined || summary === null)
+          return err({ kind: "timeout", message: "too slow", usage });
+        return ok({ summary, usage, turns: 1, sessionId: "a" });
       },
     },
-    (l) => {
-      lines.push(l);
+    loopRunner: {
+      runBuildLoop: async (req) => {
+        goals.push(req.goal);
+        if (given.repairs !== false || stopped) {
+          for (const b of open) if (req.goal.includes(`${b} is wrong`)) open.delete(b);
+        }
+        return ok({ output: "LOOP_COMPLETE" });
+      },
     },
-  );
+  };
+  const say = (l: string) => void lines.push(l);
+  let ended = await runPipelineCommand(parsed.value, all, say);
+  let stopLog = "";
+  if (given.afterStop) {
+    stopLog = lines.splice(0).join("\n");
+    stopped = true;
+    if (given.afterStop.fixed) open.clear();
+    const again = parsePipelineArgs(["resume", ...given.afterStop.args]);
+    if (!again.ok) throw new Error(again.error);
+    ended = await runPipelineCommand(again.value, all, say);
+  }
   const exitCode = ended.ok ? ended.value.exitCode : -1;
   const log = lines.join("\n");
   const kept = [...artifacts.keys()].filter((p) => p.startsWith("/tmp/scratch/"));
-  return { exitCode, goals, asked, single, suites: () => suites, log, kept, recordedCosts };
+  return {
+    exitCode,
+    goals,
+    asked,
+    single,
+    suites: () => suites,
+    log,
+    stopLog,
+    kept,
+    recordedCosts,
+  };
 }
 
 test("a test that proves a bug sends the change back, and the run goes on once it is fixed", async () => {
@@ -257,4 +275,22 @@ test("a flaky or broken test proves nothing, and one that finds no tests is left
     alone: () => "No test files found",
   });
   expect(lost.goals[1]).toContain("limit is wrong");
+});
+
+test("what a stop tells a person to do works", async () => {
+  const given = { attacker: [answer(attack("limit")), answer()], bugs: ["limit"], repairs: false };
+  for (const [fixed, args, builds] of [
+    [true, [], 3],
+    [false, ["--self-heal", "2"], 4],
+  ] as const) {
+    const r = await run({ ...given, afterStop: { fixed, args } });
+    expect(r.stopLog).toContain("no repair build is left");
+    expect(r.stopLog).toContain(["`shipwright pipeline resume", ...args].join(" "));
+    expect([r.exitCode, r.goals.length]).toEqual([0, builds]);
+    // Only the two repairs before the stop, and the one after it, are told what to fix, and as before.
+    for (const goal of r.goals.slice(1)) {
+      expect(goal).toContain("Fix the code, and add each test to the project.\n\n### tests/limit");
+      expect(goal).not.toContain("person must");
+    }
+  }
 });

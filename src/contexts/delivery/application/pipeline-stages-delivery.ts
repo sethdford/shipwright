@@ -5,6 +5,7 @@ import { auditDiffIntegrity } from "../domain/proof-receipt";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { besideAttack } from "./pipeline-attack-early";
 import { budgetBlock } from "./pipeline-budget-gate";
+import { withEarlyScore } from "./pipeline-early-score";
 import { readWholeDiff } from "./pipeline-empty-build";
 import { runEngineChecks } from "./pipeline-engines";
 import { runStewardAndRecheck } from "./pipeline-recheck";
@@ -144,7 +145,10 @@ export async function executePipelineStage(
   }
   if (stage === "proof") return runProofStage(state, ctx);
   if (stage === "pr") return runPr(state, ctx);
-  if (stage === "steward") return runStewardAndRecheck(state, ctx, executePipelineStage);
+  if (stage === "steward") {
+    const steward = () => runStewardAndRecheck(state, ctx, executePipelineStage);
+    return withEarlyScore(state, ctx, steward);
+  }
   if (stage === "merge") return runMergeStage(state, ctx);
   if (stage === "deploy") return runDeployStage(state, ctx);
   if (stage === "validate") return runValidateStage(state, ctx);

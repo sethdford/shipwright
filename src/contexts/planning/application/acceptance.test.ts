@@ -135,6 +135,15 @@ describe("acceptance workflow", () => {
     );
     expect(more.ok).toBe(false);
     expect(exec.calls.map((argv) => argv[2])).toEqual([PATH, "tests/more.test.ts"]);
+
+    // After a file that hung the answer is no, and the next one may hang too.
+    exec.calls.length = 0;
+    exec.next = () => ({ ...red, timedOut: true });
+    const hung = await verifyGreen(
+      { lockPath: "/a/lock.json", timeoutMs: 1000, integrity: "enforce", also },
+      ports,
+    );
+    expect([hung.ok, exec.calls.length]).toEqual([false, 1]);
   });
 
   test("a monorepo's own test script cannot run one file, so the writer's command does", async () => {

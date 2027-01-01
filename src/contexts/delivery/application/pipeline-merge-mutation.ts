@@ -54,6 +54,9 @@ async function planMutants(
   ).filter((m) => m !== undefined);
 }
 
+/** A wrong version may hang; three times the normal duration tells a hang from a slow run. */
+const hangLimit = (normalMs: number): number => Math.max(30_000, 3 * normalMs);
+
 /** Where the test stage keeps the lock of this run's acceptance tests (ADR-0015). */
 const lockPathOf = (repoRoot: string) =>
   `${repoRoot}/.claude/pipeline-artifacts/acceptance-lock.json`;
@@ -64,7 +67,7 @@ const lockPathOf = (repoRoot: string) =>
  * only the bash suites) would otherwise score as if the change had no tests (#9239). The same goes for
  * the other tests that the change adds, so they run too (#9399).
  */
-type LockedCheck = (timeoutMs: number) => Promise<boolean | null>;
+type LockedCheck = () => Promise<boolean | null>;
 
 async function lockedTestsIn(
   clone: string,
@@ -75,16 +78,22 @@ async function lockedTestsIn(
   const lockPath = lockPathOf(ctx.repoRoot);
   if (!acceptance.runLocked || !(await ctx.ports.artifacts.read(lockPath)).ok) return null;
   const checkWith =
-    (also: readonly string[]): LockedCheck =>
-    async (timeoutMs) => {
+    (also: readonly string[]) =>
+    async (timeoutMs: number): Promise<boolean | null> => {
       const r = await acceptance.runLocked?.(clone, lockPath, timeoutMs, also);
+      // Out of time is an answer here, as it is for the project's own tests.
+      if (r && !r.ok && r.error.kind === "transient") return false;
       return r?.ok ? r.value.passed : null;
     };
   // Only tests that pass on the change as it is can tell a wrong version from a right one.
   const own = files.filter(mayBeTestFile);
   for (const also of own.length > 0 ? [own, []] : [[]]) {
     const check = checkWith(also);
-    if ((await check(TIME_BUDGET_MS)) === true) return check;
+    const started = ctx.ports.now();
+    if ((await check(TIME_BUDGET_MS)) !== true) continue;
+    // Their own time, not that of the whole suite: a wrong version that loops for ever took 2 minutes (#9508).
+    const limitMs = hangLimit(ctx.ports.now() - started);
+    return () => check(limitMs);
   }
   return null;
 }
@@ -96,7 +105,7 @@ async function testsCatch(
   locked: LockedCheck | null,
   ctx: StageContext,
 ): Promise<boolean | null> {
-  if (locked && (await locked(timeoutMs)) === false) return true;
+  if (locked && (await locked()) === false) return true;
   const res = await ctx.ports.commands.run(testCmd, clone, timeoutMs);
   return res.ok ? !res.value.passed : null;
 }
@@ -148,12 +157,12 @@ async function tryMutants(
   const stop = (stopped: string): Tries => ({ tried, missed, stopped });
   const base = await ctx.ports.commands.run(testCmd, clone, budgetMs);
   if (!base.ok || !base.value.passed) return stop("the tests do not pass in a fresh copy");
-  // A wrong version may hang; three times the normal duration tells a hang from a slow run.
-  const timeoutMs = Math.max(30_000, 3 * (ctx.ports.now() - started));
+  const timeoutMs = hangLimit(ctx.ports.now() - started);
   const locked = await lockedTestsIn(clone, files, ctx);
   const run = (dir: string) => testsCatch(dir, testCmd, timeoutMs, locked, ctx);
   for (const m of mutants) {
     if (ctx.ports.now() - started > budgetMs) return stop("mutation tests ran out of time");
+    if (await ctx.stopMeasuring?.()) return stop("the score was no longer needed");
     const caught = await isCaught(clone, m, run, ctx);
     if (caught === null) return stop("a mutation test could not run");
     tried++;
@@ -223,11 +232,16 @@ async function withMutants<T>(
 }
 
 /**
- * What the `test` stage of this process measured, by what it measured (ADR-0092). It is never written
+ * What this process measured in the `test` stage or during the steward's wait, by what it measured (ADR-0092). It is never written
  * down: the merge rule believes only a score that the pipeline measured itself, and a file could be
  * changed. A run that goes on in another process measures again.
  */
 const measured = new WeakMap<object, Map<string, MutationEvidence>>();
+
+function remember(name: string, score: MutationEvidence, ctx: StageContext): void {
+  const all = measured.get(ctx.ports) ?? new Map<string, MutationEvidence>();
+  measured.set(ctx.ports, all.set(name, score));
+}
 
 const nameOf = (headSha: string, files: readonly string[], diff: string, testCmd: string) =>
   JSON.stringify([headSha, files, diff, testCmd]);
@@ -241,13 +255,15 @@ export async function measureMutationScore(
 ): Promise<MutationEvidence> {
   const known = measured.get(ctx.ports)?.get(nameOf(headSha, files, diff, testCmd));
   if (known) {
-    ctx.emit("  Mutation tests: this commit was already measured in the test stage");
+    ctx.emit("  Mutation tests: this commit was already measured");
     return known;
   }
   const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
     scoreMutants({ clone, files }, mutants, testCmd, ctx),
   );
-  return typeof r === "string" ? noScore(r) : r;
+  if (typeof r === "string") return noScore(r);
+  if (r.summary) remember(nameOf(headSha, files, diff, testCmd), r, ctx);
+  return r;
 }
 
 const never = () => false;
@@ -263,9 +279,8 @@ export async function findTestGaps(
   const r = await withMutants(headSha, files, diff, testCmd, ctx, async (clone, mutants) => {
     const tries = await tryMutants({ clone, files }, mutants, testCmd, GAP_BUDGET_MS, never, ctx);
     if (!tries.stopped) {
-      const all = measured.get(ctx.ports) ?? new Map<string, MutationEvidence>();
-      all.set(nameOf(headSha, files, diff, testCmd), evidenceOf(tries, mutants.length));
-      measured.set(ctx.ports, all);
+      const score = evidenceOf(tries, mutants.length);
+      remember(nameOf(headSha, files, diff, testCmd), score, ctx);
     }
     return tries;
   });

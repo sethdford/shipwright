@@ -72,13 +72,35 @@ export function parseAttacks(answer: string): readonly Attack[] | null {
 export const saysValid = (answer: string): boolean =>
   (answer.trim().split("\n").at(-1) ?? "").replace(/[*`\s]/g, "") === "TEST:VALID";
 
+const describeEach = (proven: readonly Attack[]): readonly string[] =>
+  proven.map((a) => [`### ${a.path}`, a.claim, "```", a.content.trimEnd(), "```"].join("\n"));
+
 /** What the next build gets to read. */
 export function describeAttacks(proven: readonly Attack[]): string {
-  const each = proven.map((a) =>
-    [`### ${a.path}`, a.claim, "```", a.content.trimEnd(), "```"].join("\n"),
-  );
   return [
     `Adversarial review: ${proven.length} failing test(s) show a bug in the change. Fix the code, and add each test to the project.`,
-    ...each,
+    ...describeEach(proven),
+  ].join("\n\n");
+}
+
+/**
+ * What a person gets to read when no build is left to repair the change. Notices and the event log
+ * keep only the start (300 characters), the run's log only the end, so both say what to do. More
+ * repair builds are on offer only when the run has a build stage (`canBuild`).
+ */
+export function describeStop(proven: readonly Attack[], branch: string, canBuild: boolean): string {
+  const where = branch ? `branch \`${branch}\`` : "the run's branch";
+  const why = canBuild ? "no repair build is left" : "the run has no build stage to repair it";
+  return [
+    `Adversarial review: ${proven.length} failing test(s) show a bug in the change, and ${why}. A person must fix the code by hand, add each test to the project, commit, and run \`shipwright pipeline resume\`.`,
+    ...describeEach(proven),
+    [
+      "What a person must do next, in the checkout where the run started:",
+      `- On ${where}, fix the code, add ${proven.map((a) => a.path).join(", ")} and commit. Then run \`shipwright pipeline resume\`, which runs the test(s) above again before it goes on.`,
+      ...(canBuild
+        ? ["- Or run `shipwright pipeline resume --self-heal 2` to allow 2 more repair builds."]
+        : []),
+      "- A run on GitHub Actions cannot resume from here: finish its branch by hand, or start a new run.",
+    ].join("\n"),
   ].join("\n\n");
 }

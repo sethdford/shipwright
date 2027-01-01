@@ -1,0 +1,1 @@
+- The mutation score that a merge needs is measured while the run waits for the checks of its pull request, and a wrong version of the code that never ends costs 30 seconds instead of minutes (ADR-0092).
