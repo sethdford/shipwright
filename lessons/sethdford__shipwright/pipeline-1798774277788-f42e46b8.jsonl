@@ -1,0 +1,4 @@
+{"at":"2027-01-01T03:31:21.839Z","kind":"offer","repo":"sethdford/shipwright","runId":"pipeline-1798774277788-f42e46b8","shown":true,"signatures":["cf580418"]}
+{"at":"2027-01-01T03:32:10.446Z","kind":"offer","repo":"sethdford/shipwright","runId":"pipeline-1798774277788-f42e46b8","shown":true,"signatures":["cf580418"]}
+{"at":"2027-01-01T03:38:00.753Z","issue":"9458","kind":"attempt","repo":"sethdford/shipwright","runId":"pipeline-1798774277788-f42e46b8"}
+{"at":"2027-01-01T03:38:00.754Z","costUsd":1.7706326,"kind":"result","repairs":0,"repo":"sethdford/shipwright","runId":"pipeline-1798774277788-f42e46b8","success":true}
