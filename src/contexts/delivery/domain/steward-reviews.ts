@@ -108,6 +108,7 @@ const NO_ASK = anyOf(
   [
     /^\s*(lgtm|looks good|approved?|thanks?|thank you|ship it|nice|great|👍|🚀|✅)[\s.!]*$/i,
     /no issues found/i,
+    /^\s*Copilot was unable to review this pull request/i,
     /^\s*$/i,
   ],
   "i",

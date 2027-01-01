@@ -34,6 +34,11 @@ export interface CheckFailure {
 }
 
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
+/**
+ * GitHub runs Copilot's reviewer as a check of its own. It fails when Copilot could not review, for example
+ * at its rate limit, which says nothing about the code. What Copilot finds arrives as review comments.
+ */
+const REVIEWER_CHECKS = new Set(["copilot-pull-request-reviewer"]);
 const NEUTRAL = new Set(["success", "neutral", "skipped"]);
 
 export function checkState(run: CheckRun): CheckState {
@@ -44,7 +49,7 @@ export function checkState(run: CheckRun): CheckState {
   if (NEUTRAL.has(run.conclusion)) return run.conclusion === "success" ? "passed" : "neutral";
   // cancelled and stale: superseded or stopped by someone; neither proves the code wrong.
   if (run.conclusion === "cancelled" || run.conclusion === "stale") return "neutral";
-  return FAILED.has(run.conclusion) ? "failed" : "neutral";
+  return FAILED.has(run.conclusion) && !REVIEWER_CHECKS.has(run.name) ? "failed" : "neutral";
 }
 
 /** Runner-level signals that mean the Actions runner failed, not test output or code. */

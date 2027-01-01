@@ -86,6 +86,8 @@ test("comments that ask for nothing are skipped", () => {
   for (const body of ["LGTM", "lgtm!", "Thanks.", "👍", " ", "", "No issues found in this diff."]) {
     expect(asksForSomething(body)).toBe(false);
   }
+  const limited = "Copilot was unable to review this pull request due to rate limiting.";
+  expect(asksForSomething(limited)).toBe(false);
   expect(asksForSomething("SHIPWRIGHT-VERDICT: pass")).toBe(false);
   expect(asksForSomething("<!-- shipwright-idempotency-key: x -->")).toBe(false);
   expect(asksForSomething("LGTM but please rename foo")).toBe(true);
