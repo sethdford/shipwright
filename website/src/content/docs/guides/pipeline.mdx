@@ -133,6 +133,8 @@ and avoids them where the issue can be solved as well without. A `--local` run h
 to v15.0.1 accept the flag but skip the step. See
 [How a Change Earns Its PR](/shipwright/guides/verification/) and the
 [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
+After the build, the pipeline runs your formatter on the change. It also runs the `generate` script of `package.json`
+when `.gitattributes` marks files as `linguist-generated`, and keeps what changed in those files.
 </Aside>
 
 All switches: [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).

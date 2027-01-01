@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
@@ -44,6 +45,26 @@ describe("detectFormatCmd", () => {
     expect(await ops().detectFormatCmd(repo({ "package.json": "{", "go.mod": "" }))).toBe(
       "gofmt -w .",
     );
+  });
+});
+
+describe("detectGenerateCmd", () => {
+  const pkg = '{"scripts":{"generate":"x"}}';
+  const marked = {
+    "package.json": pkg,
+    "cli.md": "",
+    ".gitattributes": "cli.md linguist-generated",
+  };
+
+  test.each([
+    ["marks what it generates", marked, "npm run generate"],
+    ["marks nothing", { ...marked, ".gitattributes": "" }, ""],
+    ["has no such script", { ...marked, "package.json": "{}" }, ""],
+  ])("for a repo that %s", async (_which, files, cmd) => {
+    const dir = repo(files);
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    execFileSync("git", ["add", "."], { cwd: dir });
+    expect(await ops().detectGenerateCmd(dir)).toBe(cmd);
   });
 });
 

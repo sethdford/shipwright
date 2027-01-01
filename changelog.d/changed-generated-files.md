@@ -1,0 +1,1 @@
+- A run writes a repository's generated files again after the build, when `package.json` has a `generate` script and `.gitattributes` marks the files as `linguist-generated`. Before, the review sent such a change back (ADR-0092).
