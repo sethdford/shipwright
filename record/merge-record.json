@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-01T01:25:15.468Z",
+  "generatedAt": "2027-01-01T02:28:16.037Z",
   "running": 0,
   "all": {
-    "tried": 61,
+    "tried": 62,
     "mergedAlone": 17,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 28,
+    "ratePercent": 27,
     "intervalPercent": [
       18,
       40
     ]
   },
   "last30Days": {
-    "tried": 53,
+    "tried": 54,
     "mergedAlone": 16,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 1,
     "stopped": 8,
     "ratePercent": 30,
     "intervalPercent": [
-      20,
-      44
+      19,
+      43
     ]
   },
   "last7Days": {
-    "tried": 37,
+    "tried": 38,
     "mergedAlone": 14,
     "mergedAfterRestart": 0,
     "mergedByPerson": 19,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 38,
+    "ratePercent": 37,
     "intervalPercent": [
-      24,
-      54
+      23,
+      53
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 25,
+    "tried": 26,
     "mergedAlone": 13,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 52,
+    "ratePercent": 50,
     "intervalPercent": [
-      33,
-      70
+      32,
+      68
     ]
   },
   "reasons": [
@@ -90,6 +90,16 @@
       ]
     },
     {
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "issues": [
+        9457,
+        9456,
+        357,
+        9205,
+        8807
+      ]
+    },
+    {
       "why": "The mutation score was too low for the merge rule",
       "issues": [
         9415,
@@ -105,15 +115,6 @@
         8800,
         8804,
         8798
-      ]
-    },
-    {
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
-      "issues": [
-        9456,
-        357,
-        9205,
-        8807
       ]
     },
     {
@@ -216,6 +217,23 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9457,
+      "title": "ledger list: a --since that is no date finds nothing",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 9503,
+      "firstRunAt": "2027-01-01T01:25:22Z",
+      "runIds": [
+        53068930072,
+        53071244333
+      ],
+      "handRestarts": 0,
+      "runMinutes": 44,
+      "costUsd": 10.96
+    },
     {
       "issue": 9501,
       "title": "retro: steward stops runs: no change",
