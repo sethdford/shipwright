@@ -11,6 +11,11 @@ const SHA = "a".repeat(40);
 const passed: CheckRun = { name: "test", status: "completed", conclusion: "success", jobId: 1 };
 const failed: CheckRun = { ...passed, conclusion: "failure" };
 
+const REVIEW = {
+  ...{ id: 7, kind: "review", author: "claude[bot]", association: "NONE", isBot: true },
+  ...{ path: null, line: null, inReplyTo: null, outdated: false, reviewState: "COMMENTED" },
+};
+
 interface Story {
   /** What the check shows at each poll; the last one repeats. */
   readonly checks: readonly CheckRun[];
@@ -20,10 +25,12 @@ interface Story {
   readonly changes?: readonly boolean[];
   /** What git says when it refuses the push; the push succeeds when absent. */
   readonly pushError?: string;
+  /** What a review bot wrote in the body of its review. */
+  readonly review?: string;
 }
 
 /** A PR whose check behaves as told, and a fixer that costs $1 a round. */
-async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
+async function play({ checks, logLate = 0, changes = [], pushError, review }: Story) {
   const seen = { polls: 0, logs: 0, goals: [] as string[], reruns: [] as number[] };
   const out: string[] = [];
   let clock = 1_700_000_000_000;
@@ -38,7 +45,8 @@ async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
       seen.logs++ < logLate
         ? err({ kind: "failed", message: "gh: Not Found (HTTP 404)" })
         : ok("(fail) a slow test\nerror: timed out"),
-    comments: async () => ok([]),
+    comments: async () =>
+      ok(review ? [{ ...REVIEW, body: review, createdAt: "2026-12-31T00:00:00Z" }] : []),
   };
   const writer = {
     rerunJob: async (_f: unknown, _k: unknown, id: number) => ok(seen.reruns.push(id)),
@@ -110,6 +118,33 @@ describe("a check that failed by chance (#357)", () => {
   test("a later fix clears the doubt, because every check then runs on new code", async () => {
     const r = await play({ checks: [failed, failed, passed], changes: [false, true] });
     expect(r.result.ok && r.result.value.updates).toEqual({ stewardDone: true, passedOnRerun: "" });
+  });
+});
+
+describe("a review comment that needs no change (#9456)", () => {
+  const review = "Consider a shorter name.";
+
+  test("does not fail the run: the green PR waits for a person, who sees why", async () => {
+    const r = await play({ checks: [passed], review });
+    expect(r.goals).toHaveLength(1);
+    expect(r.result.ok && r.result.value.costUsd).toBe(1);
+    const updates = r.result.ok ? r.result.value.updates : {};
+    const verdict = await judgeMerge({ ...r.state, ...updates }, SHA, r.ctx);
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.reasons.join()).toContain(
+      "nothing to change for a review comment of claude[bot]",
+    );
+  });
+
+  test("is settled when an earlier round changed the code for it", async () => {
+    const r = await play({ checks: [passed], review, changes: [true, false] });
+    expect(r.goals).toHaveLength(2);
+    expect(r.result.ok && r.result.value.updates).toEqual({ stewardDone: true, passedOnRerun: "" });
+  });
+
+  test("hides no failed check", async () => {
+    const r = await play({ checks: [failed], review });
+    expect(!r.result.ok && r.result.error.message).toBe("steward: no change");
   });
 });
 

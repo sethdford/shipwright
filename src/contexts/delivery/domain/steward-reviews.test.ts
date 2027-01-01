@@ -91,6 +91,15 @@ test("comments that ask for nothing are skipped", () => {
   expect(asksForSomething("LGTM but please rename foo")).toBe(true);
 });
 
+test("a review overview of Copilot without open issues asks for nothing (#9456)", () => {
+  const overview = (verdict: string) =>
+    `<!-- ccr-overview-v2 -->\r\n\r\n### Approval recommended\r\n\r\n${verdict}\r\n\r\nAdds a fix.`;
+  expect(asksForSomething(overview("**No open issues** \u{1f389}"))).toBe(false);
+  expect(asksForSomething(overview("**2 open issues**"))).toBe(true);
+  expect(asksForSomething(overview("**No open issues** but rename foo"))).toBe(true);
+  expect(asksForSomething("**No open issues**\nPlease rename foo")).toBe(true);
+});
+
 test("intent: a bare question is a question; an imperative is a change", () => {
   expect(intentOf("Why is this async?")).toBe("question");
   expect(intentOf("Should this be async?")).toBe("change");

@@ -112,10 +112,18 @@ const NO_ASK = anyOf(
   ],
   "i",
 );
+/**
+ * Copilot sums up each review in its body and puts every finding in a comment of its own. This body has
+ * none, in words that the sentence-sized rules above do not know (#9456).
+ */
+const isCleanOverview = (body: string): boolean =>
+  body.trimStart().startsWith("<!-- ccr-overview") &&
+  body.split("\n").some((l) => /^\*\*No open issues\*\*[^\w]*$/.test(l));
 const PIPELINE_MARKER = /SHIPWRIGHT-[A-Z-]+:|<!-- shipwright/i;
 
 export function asksForSomething(body: string): boolean {
-  return !NO_ASK.test(body.trim()) && !PIPELINE_MARKER.test(body);
+  const clean = NO_ASK.test(body.trim()) || isCleanOverview(body);
+  return !clean && !PIPELINE_MARKER.test(body);
 }
 
 /** A question unless it also says to change something; the fixer makes the final call. */

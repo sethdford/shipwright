@@ -1,0 +1,1 @@
+- A Copilot review without open issues no longer starts a fix round. When the steward's agent finds nothing to change for a review comment, the pull request waits for a person instead of failing the run.

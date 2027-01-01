@@ -22,6 +22,7 @@ request waited for a person, also when the fix was one sorted import. Of the 30 
    blocked leaves the pull request open, with the reason in its comment. The steward stage does not fail for it.
 4. **Some changes still always wait**, without a second check:
    - a fix round answered a review comment of a person: that person looks at the answer;
+   - an agent found nothing to change for a review comment (#9456), whoever wrote it;
    - an agent resolved a conflict with the base (ADR-0049), or a check only passed when it was run again;
    - the steward was interrupted, so nobody knows what it was asked to change;
    - the template has no `test` and `review` stage, or the budget is spent.
