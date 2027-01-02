@@ -269,3 +269,38 @@ class ShipwrightThinAttack(Shipwright):
     @override
     def name() -> str:
         return "shipwright-thin-attack"
+
+
+class CrossTests(BaseInstalledAgent):
+    """No contestant: it runs the tests of graded changes against each other (cross.ts). No model is asked."""
+
+    def __init__(self, logs_dir: Path, script: str, bun: str, patches: str, **kwargs):
+        super().__init__(logs_dir, **kwargs)
+        self._files = {"cross-run.js": Path(script), "bun": Path(bun)}
+        self._patches = Path(patches)
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "cross-tests"
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        await self.exec_as_root(environment, command=f"mkdir -p {HOME} && chmod 755 {HOME}")
+        for name, file in self._files.items():
+            await environment.upload_file(file, f"{HOME}/{name}")
+        await environment.upload_dir(self._patches, f"{HOME}/patches")
+        await self.exec_as_root(environment, command=f"chmod -R a+rX {HOME} && chmod 755 {HOME}/bun")
+        await self.exec_as_agent(environment, command=FETCH_PACKAGES)
+
+    @override
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        try:
+            await self.exec_as_agent(
+                environment,
+                command=f"{HOME}/bun {HOME}/cross-run.js {HOME}/patches /logs/agent/cross.json",
+            )
+        finally:
+            await environment.download_dir("/logs/agent", self.logs_dir)

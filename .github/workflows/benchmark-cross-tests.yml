@@ -1,0 +1,81 @@
+name: Benchmark cross-tests
+
+# Runs the tests of graded changes of the public benchmark against each other, in the tasks' own containers.
+# It asks no model and costs nothing: the changes are the saved results of earlier runs.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/finished-means-right]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        set: [pilot, learning]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        include:
+          - { set: pilot, runs: "53067917846 53130758599" }
+          - { set: learning, runs: "53202294519" }
+        exclude:
+          - { set: pilot, part: 11 }
+          - { set: pilot, part: 12 }
+          - { set: pilot, part: 13 }
+          - { set: pilot, part: 14 }
+          - { set: pilot, part: 15 }
+          - { set: pilot, part: 16 }
+          - { set: pilot, part: 17 }
+          - { set: pilot, part: 18 }
+          - { set: pilot, part: 19 }
+          - { set: pilot, part: 20 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install the tools
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.31.0
+          echo "$RUNNER_TEMP/harbor/bin" >>"$GITHUB_PATH"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      # Builds may fetch packages here, as the benchmark's own grader does.
+      - name: Get this part's tasks
+        env:
+          SET: ${{ matrix.set }}
+          PART: ${{ matrix.part }}
+        run: |
+          bash tools/benchmark/get-tasks.sh "$SET" "$PART/20" "$RUNNER_TEMP/part"
+          sed -i -e '/^network_mode = "allowlist"$/d' -e '/^allowed_hosts = /d' "$RUNNER_TEMP"/part/tasks/*/task.toml
+
+      - name: Get the graded changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ matrix.runs }}
+          PART: ${{ matrix.part }}
+        run: |
+          for run in $RUNS; do
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "results-$PART" --dir "$RUNNER_TEMP/results/$run"
+          done
+
+      - name: Run each change's tests against the others
+        run: bun tools/benchmark/cross.ts play "$RUNNER_TEMP/part/tasks" "$RUNNER_TEMP/cross" "$RUNNER_TEMP"/results/*/*/
