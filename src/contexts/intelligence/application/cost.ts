@@ -82,6 +82,12 @@ async function handleCheckOrRemaining(
   return { exitCode: 0, stdout: "", stderr: "" };
 }
 
+/** Says which price was borrowed for a model that has none; empty for a known model. */
+function unknownModelWarning(model: string): string {
+  if (knownModelTier(model)) return "";
+  return `⚠ Model '${model}' has no price of its own: used the price of ${resolveModelTier(model)}\n`;
+}
+
 async function handleRecord(
   req: Extract<CostCommandRequest, { kind: "record" }>,
   store: CostStore,
@@ -107,7 +113,9 @@ async function handleRecord(
     ...(req.repo ? { repo: req.repo } : {}),
   };
   await store.appendCostEntry(entry);
-  return { exitCode: 0, stdout: "", stderr: "" };
+  // A reported cost borrows no price, so there is nothing to warn about.
+  const stderr = req.reportedUsd === undefined ? unknownModelWarning(req.model) : "";
+  return { exitCode: 0, stdout: "", stderr };
 }
 
 async function handleShow(
@@ -195,10 +203,7 @@ async function dispatchCost(req: CostCommandRequest, store: CostStore): Promise<
   if (req.kind === "calculate") {
     const { pricing } = await store.readPricing();
     const usd = calculateTokenCost(req.inputTokens, req.outputTokens, req.model, pricing);
-    const stderr = knownModelTier(req.model)
-      ? ""
-      : `⚠ Unknown model '${req.model}': used the price of ${resolveModelTier(req.model)}\n`;
-    return { exitCode: 0, stdout: `${usd.toFixed(4)}\n`, stderr };
+    return { exitCode: 0, stdout: `${usd.toFixed(4)}\n`, stderr: unknownModelWarning(req.model) };
   }
   if (req.kind === "check-budget" || req.kind === "remaining-budget") {
     return handleCheckOrRemaining(req, store);

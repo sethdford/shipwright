@@ -70,6 +70,8 @@ These are called automatically by the pipeline:
 | `shipwright cost check-budget [estimated_usd]`              | Pre-flight budget check                                                |
 | `shipwright cost remaining-budget`                          | Return remaining daily budget as a number (used by daemon auto-scaler) |
 
+A model name that says no tier (Opus, Sonnet or Haiku) has no price of its own. `cost record` and `cost calculate` use the Sonnet price for it and warn on standard error. `cost record` still saves the entry, and does not warn when it is given the real cost.
+
 ## Budget Enforcement
 
 Set a daily budget to prevent unexpected spending:
