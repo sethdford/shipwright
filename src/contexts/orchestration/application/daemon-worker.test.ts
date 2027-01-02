@@ -217,6 +217,17 @@ describe("daemon durable worker loop and start lifecycle", () => {
     expect(earlyClaim.ok && earlyClaim.value).toBeNull();
   });
 
+  test("runDaemonStart starts nothing when the named config file is missing", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    for (const detach of [false, true]) {
+      const opts = { configPath: "/nofile", detach, noGithub: true, once: true };
+      const res = await runDaemonStart(ports, opts);
+      expect(!res.ok && res.error.message).toBe("Daemon config not found: /nofile");
+    }
+    expect(controls.detachedArgs).toHaveLength(0);
+    expect(await ports.runtime.readPid()).toBeNull();
+  });
+
   test("runDaemonStart refuses testMode, supports --detach, and runs --once cleanly", async () => {
     const { ports: testModePorts } = createFakeDaemonPorts({ testMode: true });
     const refused = await runDaemonStart(testModePorts, {
