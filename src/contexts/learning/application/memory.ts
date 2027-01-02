@@ -3,6 +3,7 @@ import { evaluateLessonTrial, renderLessonTrial } from "../domain/lesson-trial";
 import {
   decayMemoryEntries,
   type GlobalMemorySnapshot,
+  isMemoryExport,
   promoteGlobalPatterns,
   type RepoMemorySnapshot,
   recordFixOutcome,
@@ -114,7 +115,10 @@ async function handleImport(
   const raw = await port.readTextFile(file);
   if (!raw.ok) return { exitCode: 1, stdout: "", stderr: `✗ File not found: ${file}\n` };
   try {
-    const parsed = JSON.parse(raw.value) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(raw.value);
+    if (!isMemoryExport(parsed)) {
+      return { exitCode: 1, stdout: "", stderr: `✗ Not a memory export: ${file}\n` };
+    }
     const rawM = parsed.metrics as
       | ({ baselines?: Record<string, string> } & Record<string, string>)
       | undefined;
