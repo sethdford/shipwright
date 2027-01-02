@@ -32,6 +32,7 @@ export {
   type RunSummary,
   summarizeRun,
   validateRunId,
+  validateSince,
 } from "./domain/ledger";
 export { parseLogsArgs } from "./domain/logs";
 export {
