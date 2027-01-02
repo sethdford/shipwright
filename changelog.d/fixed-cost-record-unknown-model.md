@@ -1,0 +1,1 @@
+- `shipwright cost record` now warns when a model has no price of its own and the Sonnet price is used. The entry is saved as before.

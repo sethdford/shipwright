@@ -82,6 +82,12 @@ async function handleCheckOrRemaining(
   return { exitCode: 0, stdout: "", stderr: "" };
 }
 
+/** Says which price `record` borrowed for a model that has none; empty for a known model. */
+function recordPriceWarning(model: string): string {
+  if (knownModelTier(model)) return "";
+  return `⚠ Model '${model}' has no price of its own: used the price of ${resolveModelTier(model)}\n`;
+}
+
 async function handleRecord(
   req: Extract<CostCommandRequest, { kind: "record" }>,
   store: CostStore,
@@ -107,7 +113,9 @@ async function handleRecord(
     ...(req.repo ? { repo: req.repo } : {}),
   };
   await store.appendCostEntry(entry);
-  return { exitCode: 0, stdout: "", stderr: "" };
+  // A reported cost borrows no price, so there is nothing to warn about.
+  const stderr = req.reportedUsd === undefined ? recordPriceWarning(req.model) : "";
+  return { exitCode: 0, stdout: "", stderr };
 }
 
 async function handleShow(
