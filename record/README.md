@@ -1,16 +1,16 @@
 # Merge record
 
-Of 70 issues Shipwright tried in this repository since 2026-11-26, 24 merged with no help.
-Made from public GitHub data on 2027-01-02 03:26 UTC. 0 issue(s) running now are not counted yet.
+Of 71 issues Shipwright tried in this repository since 2026-11-26, 25 merged with no help.
+Made from public GitHub data on 2027-01-02 04:25 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 70 | 24 | 34% (24 to 46%) | 29 | 2 | 15 |
-| Last 30 days | 62 | 23 | 37% (26 to 50%) | 28 | 2 | 9 |
-| Last 7 days | 42 | 20 | 48% (33 to 62%) | 16 | 2 | 4 |
+| All | 71 | 25 | 35% (25 to 47%) | 29 | 2 | 15 |
+| Last 30 days | 63 | 24 | 38% (27 to 50%) | 28 | 2 | 9 |
+| Last 7 days | 43 | 21 | 49% (35 to 63%) | 16 | 2 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 33 | 19 | 58% (41 to 73%) | 12 | 2 | 0 |
+| Fresh set, picked from December 26, 2026 | 34 | 20 | 59% (42 to 74%) | 12 | 2 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -41,6 +41,7 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9466](https://github.com/sethdford/shipwright/issues/9466) daemon start: a --config file that does not exist is not mentioned (fresh set) | 2027-01-02 | Merged with no help |  | [#9525](https://github.com/sethdford/shipwright/pull/9525) | [1](https://github.com/sethdford/shipwright/actions/runs/53244407312) | 17 | $4.89 |
 | [#9465](https://github.com/sethdford/shipwright/issues/9465) mutate: limits that make no sense are accepted (fresh set) | 2027-01-02 | Merged with no help |  | [#9524](https://github.com/sethdford/shipwright/pull/9524) | [1](https://github.com/sethdford/shipwright/actions/runs/53238136324) | 30 | $6.85 |
 | [#9464](https://github.com/sethdford/shipwright/issues/9464) predict baseline: a negative number of seconds is saved (fresh set) | 2027-01-02 | Merged with no help |  | [#9523](https://github.com/sethdford/shipwright/pull/9523) | [1](https://github.com/sethdford/shipwright/actions/runs/53235830377) | 9 | $1.63 |
 | [#9463](https://github.com/sethdford/shipwright/issues/9463) memory metric: a value that is no number is saved as a baseline (fresh set) | 2027-01-02 | Merged with no help |  | [#9522](https://github.com/sethdford/shipwright/pull/9522) | [1](https://github.com/sethdford/shipwright/actions/runs/53231874776) | 10 | $2.97 |
