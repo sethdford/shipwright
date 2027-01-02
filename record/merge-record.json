@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-01T06:52:55.599Z",
-  "running": 0,
+  "generatedAt": "2027-01-02T00:39:54.499Z",
+  "running": 1,
   "all": {
     "tried": 64,
-    "mergedAlone": 19,
+    "mergedAlone": 20,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
-    "prOpen": 1,
+    "prOpen": 0,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 30,
+    "ratePercent": 31,
     "intervalPercent": [
-      20,
-      42
+      21,
+      43
     ]
   },
   "last30Days": {
     "tried": 56,
-    "mergedAlone": 18,
+    "mergedAlone": 19,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
-    "prOpen": 1,
+    "prOpen": 0,
     "declined": 1,
     "stopped": 8,
-    "ratePercent": 32,
+    "ratePercent": 34,
     "intervalPercent": [
-      21,
-      45
+      23,
+      47
     ]
   },
   "last7Days": {
-    "tried": 39,
+    "tried": 36,
     "mergedAlone": 16,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 18,
-    "prOpen": 1,
+    "mergedByPerson": 16,
+    "prOpen": 0,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 41,
+    "ratePercent": 44,
     "intervalPercent": [
-      27,
-      57
+      30,
+      60
     ]
   },
   "harder": {
@@ -62,16 +62,16 @@
   },
   "fresh": {
     "tried": 27,
-    "mergedAlone": 14,
+    "mergedAlone": 15,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
-    "prOpen": 1,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 52,
+    "ratePercent": 56,
     "intervalPercent": [
-      34,
-      69
+      37,
+      72
     ]
   },
   "reasons": [
@@ -90,16 +90,6 @@
       ]
     },
     {
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
-      "issues": [
-        9457,
-        9456,
-        357,
-        9205,
-        8807
-      ]
-    },
-    {
       "why": "The mutation score was too low for the merge rule",
       "issues": [
         9415,
@@ -115,6 +105,15 @@
         8800,
         8804,
         8798
+      ]
+    },
+    {
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "issues": [
+        9456,
+        357,
+        9205,
+        8807
       ]
     },
     {
@@ -218,6 +217,22 @@
   ],
   "issues": [
     {
+      "issue": 9460,
+      "title": "cost record: an unknown model is charged the price of another one without a word",
+      "group": "main",
+      "fresh": true,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2027-01-02T00:26:13Z",
+      "runIds": [
+        53222745393
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
       "issue": 9508,
       "title": "retro: compound_quality stops runs: Adversarial review: 2 failing test(s) show a bug in the change. Fix the code,...",
       "group": "main",
@@ -254,18 +269,19 @@
       "title": "ledger list: a --since that is no date finds nothing",
       "group": "main",
       "fresh": true,
-      "outcome": "pr_open",
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "outcome": "merged_alone",
+      "why": "",
       "pr": 9503,
       "firstRunAt": "2027-01-01T01:25:22Z",
       "runIds": [
         53068930072,
         53071244333,
-        53078112259
+        53078112259,
+        53221133789
       ],
       "handRestarts": 0,
-      "runMinutes": 47,
-      "costUsd": 11.49
+      "runMinutes": 52,
+      "costUsd": 12.37
     },
     {
       "issue": 9501,
