@@ -1,6 +1,7 @@
 /** Pure F1 domain logic for `shipwright cost` (pricing, budgets, summaries, arg parsing). */
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
+import { parseNonNegNumber, parseOutcomeArgs } from "./cost-outcome-args";
 import {
   DEFAULT_MODEL_PRICING,
   type ModelPricingTable,
@@ -165,12 +166,6 @@ export function evaluateDailyBudget(
   return { code: 0, status: "ok" };
 }
 
-function parseNonNegNumber(raw: string | undefined, fallback = 0): number {
-  if (!raw || !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw.trim())) return fallback;
-  const n = Number(raw.trim());
-  return Number.isFinite(n) && n >= 0 ? n : fallback;
-}
-
 function parseTokenCount(raw: string | undefined, label: string): Result<number, string> {
   const text = raw?.trim() ?? "";
   if (/^\d+$/.test(text)) return ok(Number.parseInt(text, 10));
@@ -275,14 +270,8 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
   if (sub === "budget") return parseBudgetArgs(rest);
   if (sub === "record") return parseRecordArgs(rest);
   if (sub === "record-outcome") {
-    return ok({
-      kind: "record-outcome",
-      pipelineId: rest[0] || "unknown",
-      costUsd: parseNonNegNumber(rest[1], 0),
-      success: rest[2] === "true",
-      model: rest[3] || "sonnet",
-      template: rest[4] || "standard",
-    });
+    const outcome = parseOutcomeArgs(rest);
+    return outcome.ok ? ok({ kind: "record-outcome", ...outcome.value }) : outcome;
   }
   if (sub === "calculate") {
     const counts = parseTokenCounts(rest);
@@ -292,7 +281,7 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
   if (sub === "remaining-budget") return ok({ kind: "remaining-budget" });
   if (sub === "check-budget") {
     const raw = rest[0] ?? "0"; // a bad value stays NaN, which `runCost` refuses
-    return ok({ kind: "check-budget", raw, estimatedUsd: parseNonNegNumber(raw, Number.NaN) });
+    return ok({ kind: "check-budget", raw, estimatedUsd: parseNonNegNumber(raw) });
   }
   if (sub === "efficiency") return ok({ kind: "efficiency", json: rest.includes("--json") });
   if (sub === "update-pricing") return parseUpdatePricingArgs(rest);

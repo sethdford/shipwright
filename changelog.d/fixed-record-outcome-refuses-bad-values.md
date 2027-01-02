@@ -1,0 +1,1 @@
+- `cost record-outcome` now refuses a cost that is not a number of 0 or more, and a success that is not `true` or `false`. It used to save them as $0.00 or as a failure.
