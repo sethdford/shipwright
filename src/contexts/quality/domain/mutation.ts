@@ -109,7 +109,7 @@ export function parseMutationArgs(args: readonly string[]): Result<MutateArgs, s
     testCmd: command.length > 0 ? command : (testCmd ?? ["bun", "test"]),
     maxMutants: maxMutants.value,
     minScorePct: minScore.value,
-    timeoutMs: timeout.value,
+    timeoutMs: Math.max(500, timeout.value),
     dryRun: flags.has("--dry-run"),
     json: flags.has("--json"),
     help: flags.has("--help", "-h", "help"),

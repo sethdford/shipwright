@@ -1,1 +1,1 @@
-- `shipwright mutate` refuses a `--max-mutants` or `--timeout-ms` that is not a whole number above 0, and a `--min-score` outside 0 to 100, instead of using another value without saying so. A `--min-score` of 0 or 50.5 now counts as given, and a `--timeout-ms` below 500 is no longer raised to 500.
+- `shipwright mutate` refuses a `--max-mutants` or `--timeout-ms` that is not a whole number above 0, and a `--min-score` outside 0 to 100, instead of using another value without saying so. A `--min-score` of 0 or 50.5 now counts as given.
