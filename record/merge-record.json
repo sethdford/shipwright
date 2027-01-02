@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-02T01:24:47.953Z",
-  "running": 1,
+  "generatedAt": "2027-01-02T02:27:29.185Z",
+  "running": 0,
   "all": {
-    "tried": 66,
-    "mergedAlone": 20,
+    "tried": 68,
+    "mergedAlone": 22,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
     "prOpen": 2,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 30,
+    "ratePercent": 32,
     "intervalPercent": [
-      21,
-      42
+      22,
+      44
     ]
   },
   "last30Days": {
-    "tried": 58,
-    "mergedAlone": 19,
+    "tried": 60,
+    "mergedAlone": 21,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
     "prOpen": 2,
     "declined": 1,
     "stopped": 8,
-    "ratePercent": 33,
+    "ratePercent": 35,
     "intervalPercent": [
-      22,
-      46
+      24,
+      48
     ]
   },
   "last7Days": {
-    "tried": 38,
-    "mergedAlone": 16,
+    "tried": 40,
+    "mergedAlone": 18,
     "mergedAfterRestart": 0,
     "mergedByPerson": 16,
     "prOpen": 2,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 42,
+    "ratePercent": 45,
     "intervalPercent": [
-      28,
-      58
+      31,
+      60
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 29,
-    "mergedAlone": 15,
+    "tried": 31,
+    "mergedAlone": 17,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
     "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 52,
+    "ratePercent": 55,
     "intervalPercent": [
-      34,
-      69
+      38,
+      71
     ]
   },
   "reasons": [
@@ -224,20 +224,36 @@
   ],
   "issues": [
     {
+      "issue": 9463,
+      "title": "memory metric: a value that is no number is saved as a baseline",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9522,
+      "firstRunAt": "2027-01-02T01:50:14Z",
+      "runIds": [
+        53231874776
+      ],
+      "handRestarts": 0,
+      "runMinutes": 10,
+      "costUsd": 2.97
+    },
+    {
       "issue": 9462,
       "title": "memory import: a file that is no memory export is reported as imported",
       "group": "main",
       "fresh": true,
-      "outcome": "running",
+      "outcome": "merged_alone",
       "why": "",
-      "pr": null,
+      "pr": 9521,
       "firstRunAt": "2027-01-02T01:21:37Z",
       "runIds": [
         53228840691
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 11,
+      "costUsd": 2.64
     },
     {
       "issue": 9461,

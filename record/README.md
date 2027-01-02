@@ -1,16 +1,16 @@
 # Merge record
 
-Of 66 issues Shipwright tried in this repository since 2026-11-26, 20 merged with no help.
-Made from public GitHub data on 2027-01-02 01:24 UTC. 1 issue(s) running now are not counted yet.
+Of 68 issues Shipwright tried in this repository since 2026-11-26, 22 merged with no help.
+Made from public GitHub data on 2027-01-02 02:27 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 66 | 20 | 30% (21 to 42%) | 29 | 2 | 15 |
-| Last 30 days | 58 | 19 | 33% (22 to 46%) | 28 | 2 | 9 |
-| Last 7 days | 38 | 16 | 42% (28 to 58%) | 16 | 2 | 4 |
+| All | 68 | 22 | 32% (22 to 44%) | 29 | 2 | 15 |
+| Last 30 days | 60 | 21 | 35% (24 to 48%) | 28 | 2 | 9 |
+| Last 7 days | 40 | 18 | 45% (31 to 60%) | 16 | 2 | 4 |
 | Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
-| Fresh set, picked from December 26, 2026 | 29 | 15 | 52% (34 to 69%) | 12 | 2 | 0 |
+| Fresh set, picked from December 26, 2026 | 31 | 17 | 55% (38 to 71%) | 12 | 2 | 0 |
 
 ## Why the rest did not merge on their own
 
@@ -41,7 +41,8 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [#9462](https://github.com/sethdford/shipwright/issues/9462) memory import: a file that is no memory export is reported as imported (fresh set) | 2027-01-02 | Running now |  |  | [1](https://github.com/sethdford/shipwright/actions/runs/53228840691) | 1 |  |
+| [#9463](https://github.com/sethdford/shipwright/issues/9463) memory metric: a value that is no number is saved as a baseline (fresh set) | 2027-01-02 | Merged with no help |  | [#9522](https://github.com/sethdford/shipwright/pull/9522) | [1](https://github.com/sethdford/shipwright/actions/runs/53231874776) | 10 | $2.97 |
+| [#9462](https://github.com/sethdford/shipwright/issues/9462) memory import: a file that is no memory export is reported as imported (fresh set) | 2027-01-02 | Merged with no help |  | [#9521](https://github.com/sethdford/shipwright/pull/9521) | [1](https://github.com/sethdford/shipwright/actions/runs/53228840691) | 11 | $2.64 |
 | [#9461](https://github.com/sethdford/shipwright/issues/9461) cost record-outcome: a cost or a result that makes no sense is saved (fresh set) | 2027-01-02 | Opened a PR; not merged | the review questions a locked acceptance test: &#91;Gap&#93;  cost record-outcome 1 "" true opus fast  (an empty cost with a valid success, as from an unset shell var | [#9520](https://github.com/sethdford/shipwright/pull/9520) | [1](https://github.com/sethdford/shipwright/actions/runs/53225941813) | 16 | $2.99 |
 | [#9460](https://github.com/sethdford/shipwright/issues/9460) cost record: an unknown model is charged the price of another one without a word (fresh set) | 2027-01-02 | Opened a PR; not merged | The merge rule had no mutation score to go by | [#9519](https://github.com/sethdford/shipwright/pull/9519) | [1](https://github.com/sethdford/shipwright/actions/runs/53222745393) | 17 | $4.13 |
 | [#9508](https://github.com/sethdford/shipwright/issues/9508) retro: compound&#95;quality stops runs: Adversarial review: 2 failing test(s) show a bug in the change. Fix the code,... | 2027-01-01 | Merged with no help |  | [#9509](https://github.com/sethdford/shipwright/pull/9509) | [1](https://github.com/sethdford/shipwright/actions/runs/53083545257) | 33 | $11.73 |
