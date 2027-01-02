@@ -43,6 +43,16 @@ function parseDecay(raw: string | undefined): Result<MemoryCommandRequest, strin
   return err(`Invalid number of days: '${raw}' (must be a whole number, 1 or more)`);
 }
 
+/** Only a number becomes a baseline. It is kept as the text that was typed. */
+function parseMetric([name, value]: readonly string[]): Result<MemoryCommandRequest, string> {
+  if (!name || value === undefined) return err("Usage: shipwright memory metric <name> <value>");
+  // The pattern refuses blanks, hex and "Infinity"; Number refuses "", "1.2.3" and "1e999".
+  if (/^[-+.\de]+$/i.test(value) && Number.isFinite(Number(value))) {
+    return ok({ kind: "metric", name, value });
+  }
+  return err(`Invalid value: '${value}' (must be a number)`);
+}
+
 const FIX_OUTCOME_USAGE = "Usage: shipwright memory fix-outcome <pattern> <applied> <resolved>";
 
 /** All three are needed, and the last two are true or false. Nothing is guessed. */
@@ -72,10 +82,7 @@ const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
   pattern: ([subType = "project", ...data]) =>
     ok({ kind: "pattern", subType, data: data.join(" ") }),
   get: ([name = ""]) => ok({ kind: "get", name }),
-  metric: ([name, value]) =>
-    name && value
-      ? ok({ kind: "metric", name, value })
-      : err("Usage: shipwright memory metric <name> <value>"),
+  metric: parseMetric,
   decision: ([type, ...summary]) =>
     type && summary[0]
       ? ok({ kind: "decision", type, summary: summary.join(" ") })

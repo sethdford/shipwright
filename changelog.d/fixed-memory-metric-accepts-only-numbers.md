@@ -1,0 +1,1 @@
+- `shipwright memory metric` accepts only a number: a value such as `abc` is refused and the earlier baseline stays.
