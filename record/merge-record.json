@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-02T02:27:29.185Z",
+  "generatedAt": "2027-01-02T03:26:29.336Z",
   "running": 0,
   "all": {
-    "tried": 68,
-    "mergedAlone": 22,
+    "tried": 70,
+    "mergedAlone": 24,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
     "prOpen": 2,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 32,
+    "ratePercent": 34,
     "intervalPercent": [
-      22,
-      44
+      24,
+      46
     ]
   },
   "last30Days": {
-    "tried": 60,
-    "mergedAlone": 21,
+    "tried": 62,
+    "mergedAlone": 23,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
     "prOpen": 2,
     "declined": 1,
     "stopped": 8,
-    "ratePercent": 35,
+    "ratePercent": 37,
     "intervalPercent": [
-      24,
-      48
+      26,
+      50
     ]
   },
   "last7Days": {
-    "tried": 40,
-    "mergedAlone": 18,
+    "tried": 42,
+    "mergedAlone": 20,
     "mergedAfterRestart": 0,
     "mergedByPerson": 16,
     "prOpen": 2,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 45,
+    "ratePercent": 48,
     "intervalPercent": [
-      31,
-      60
+      33,
+      62
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 31,
-    "mergedAlone": 17,
+    "tried": 33,
+    "mergedAlone": 19,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
     "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 55,
+    "ratePercent": 58,
     "intervalPercent": [
-      38,
-      71
+      41,
+      73
     ]
   },
   "reasons": [
@@ -223,6 +223,38 @@
     }
   ],
   "issues": [
+    {
+      "issue": 9465,
+      "title": "mutate: limits that make no sense are accepted",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9524,
+      "firstRunAt": "2027-01-02T02:50:09Z",
+      "runIds": [
+        53238136324
+      ],
+      "handRestarts": 0,
+      "runMinutes": 30,
+      "costUsd": 6.85
+    },
+    {
+      "issue": 9464,
+      "title": "predict baseline: a negative number of seconds is saved",
+      "group": "main",
+      "fresh": true,
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9523,
+      "firstRunAt": "2027-01-02T02:27:47Z",
+      "runIds": [
+        53235830377
+      ],
+      "handRestarts": 0,
+      "runMinutes": 9,
+      "costUsd": 1.63
+    },
     {
       "issue": 9463,
       "title": "memory metric: a value that is no number is saved as a baseline",
