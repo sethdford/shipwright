@@ -98,6 +98,9 @@ export async function runDaemonStart(
   }
   const loaded = await loadDaemonConfig(ports, opts.configPath);
   if (!loaded.ok) return loaded;
+  if (opts.configPath && !loaded.value.found) {
+    return err({ kind: "not_found", message: `Daemon config not found: ${opts.configPath}` });
+  }
   const config = loaded.value.config;
   const wrong = config.watchMode === "org" ? orgProblem(ports, config, opts) : null;
   if (wrong) return err({ kind: "failed", message: wrong });

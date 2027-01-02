@@ -1,0 +1,1 @@
+- `daemon start` now stops with `Daemon config not found` when the file named with `--config` does not exist, instead of running with the defaults.

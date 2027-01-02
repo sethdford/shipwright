@@ -155,6 +155,9 @@ export class TmuxFleetPort implements FleetPort {
     daemonConfigPath: string,
     repo: string,
   ): Promise<void> {
+    // The daemon starts inside the repository and refuses a missing config: a path that counts
+    // from our folder would not be found from there.
+    const config = this.resolve(daemonConfigPath);
     await this.runner.run({
       argv: [
         "tmux",
@@ -162,7 +165,7 @@ export class TmuxFleetPort implements FleetPort {
         "-d",
         "-s",
         sessionName,
-        ...["-c", repoPath, this.shipwright(), "daemon", "start", "--config", daemonConfigPath],
+        ...["-c", repoPath, this.shipwright(), "daemon", "start", "--config", config],
         ...["--repo", repo],
       ],
       env: this.childEnv,

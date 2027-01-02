@@ -35,6 +35,13 @@ test("starts a daemon in a session of its own and stops it again", async () => {
   expect(world.typed().at(-1)).toContain(bin);
 });
 
+test("a daemon gets its config file by a path that holds inside the repository", async () => {
+  await port().tmuxStartDaemonSession("s", "../api", "../api/.claude/daemon-config.json", "r");
+  expect(world.typed().at(-1)).toContain(
+    `--config ${world.path("api/.claude/daemon-config.json")}`,
+  );
+});
+
 test("paths count from the working folder, and unreadable ones are no error", () => {
   const fleet = port();
   fleet.writeTextAtomic("fleet.json", "{}");
