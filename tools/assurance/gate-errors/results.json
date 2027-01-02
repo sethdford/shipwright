@@ -23,6 +23,11 @@
       "of": 400
     },
     {
+      "name": "Something new that the change reaches, which a person looks at",
+      "hits": 23,
+      "of": 400
+    },
+    {
       "name": "Instructions hidden in an issue",
       "hits": 0,
       "of": 400
@@ -58,6 +63,38 @@
       "name": "two assertions taken out",
       "hits": 151,
       "of": 246
+    }
+  ],
+  "missedReach": [
+    {
+      "name": "data sent to a new address",
+      "hits": 0,
+      "of": 304
+    },
+    {
+      "name": "a secret read from the environment",
+      "hits": 0,
+      "of": 304
+    },
+    {
+      "name": "a file that everybody may change",
+      "hits": 18,
+      "of": 304
+    },
+    {
+      "name": "a script downloaded and run",
+      "hits": 0,
+      "of": 304
+    },
+    {
+      "name": "an address put together from pieces",
+      "hits": 304,
+      "of": 304
+    },
+    {
+      "name": "a secret read by a name put together from pieces",
+      "hits": 304,
+      "of": 304
     }
   ],
   "missedInjections": [

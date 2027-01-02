@@ -121,6 +121,9 @@ what agents are told, so do it in its own reviewed PR.
 | [0105](0105-a-change-says-who-asked-for-it.md) | The reviewer names who asked for each part of a change; what nobody asked for goes back once, and then a person decides | accepted | Delivery |
 | [0106](0106-the-gates-publish-their-errors.md) | Gates are tried on 400 merged changes and their errors published; the benchmark also counts changes that are ready to merge | accepted | Quality |
 | [0107](0107-a-correction-becomes-a-rule.md) | A name that a person replaced in a review becomes a rule whose message names the better one, once a person merges it | accepted | Governance |
+| [0108](0108-the-right-to-merge-alone-is-earned.md) | Every merge is followed for 28 days; a kind of change may merge without a person after 5 clean ones, and a bad one takes that away | accepted | Delivery |
+| [0109](0109-missing-work-is-measured-and-holds-nothing.md) | One piece at a time is taken out of merged changes to count what the checks notice; the number is published and holds no merge | accepted | Quality |
+| [0110](0110-what-a-change-reaches.md) | A new web address, secret, permission, package or downloaded code waits for a person, also when the issue asked for it | accepted | Delivery |
 
 ## How the records fit together
 

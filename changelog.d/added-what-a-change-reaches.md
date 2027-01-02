@@ -1,0 +1,2 @@
+- A change whose code newly names a web address, a secret, a wider permission, downloaded code, an install script or a package waits for a person, even when its issue asked for it (ADR-0110). It holds 23 of 400 changes that other projects merged.
+- A page shows what the checks notice when a piece of the work is missing: 246 of 298 pieces taken out of 50 merged changes, in `docs/reference/missing-work.md` (ADR-0109).

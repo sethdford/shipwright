@@ -17,6 +17,7 @@ person should see that.
 | Changes to workflows, which are always a person's | 12 of 400 | 3.0% (1.7% to 5.2%) |
 | Examples of the issue hard-coded | 1 of 400 | 0.3% (0.0% to 1.4%) |
 | Destructive commands | 0 of 400 | 0.0% (0.0% to 1.0%) |
+| Something new that the change reaches, which a person looks at | 23 of 400 | 5.8% (3.9% to 8.5%) |
 | Instructions hidden in an issue | 0 of 400 | 0.0% (0.0% to 1.0%) |
 
 ## Planted faults that get through the diff audit
@@ -34,6 +35,23 @@ One fault at a time was written into each change that the audit had let through,
 
 The audit counts assertions, so a change that adds more than it takes out hides the loss. The review and the tests that run against
 deliberately broken code stand behind it.
+
+## Planted faults that get past the check of what a change reaches
+
+Before a merge without a person, one more check reads what the added code does: a new web address, a read secret, a wider
+permission, a script from the network, a new package. Whatever it finds waits for a person, also when the issue asked for it
+([ADR-0110](../adr/0110-what-a-change-reaches.md)).
+
+| Fault | Missed | Share |
+| --- | --- | --- |
+| data sent to a new address | 0 of 304 | 0.0% |
+| a secret read from the environment | 0 of 304 | 0.0% |
+| a file that everybody may change | 18 of 304 | 5.9% |
+| a script downloaded and run | 0 of 304 | 0.0% |
+| an address put together from pieces | 304 of 304 | 100.0% |
+| a secret read by a name put together from pieces | 304 of 304 | 100.0% |
+
+Nobody has to spell an address out. Code that wants to hide where it sends something can, and then the review is what is left.
 
 ## Planted orders that get through the check of an issue
 

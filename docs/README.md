@@ -22,11 +22,12 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Doc | Purpose |
 | --- | --- |
 | [architecture.md](architecture.md) | 11 DDD bounded contexts, layers, F1–F12 fitness rules, M1–M3 durability |
-| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0107) and how they fit together |
+| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0110) and how they fit together |
 | [reference/switches.md](reference/switches.md) | Every pipeline switch and ablation arm, with defaults and where it is read |
 | [reference/cli.md](reference/cli.md) | Generated help for all 71 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [reference/gate-errors.md](reference/gate-errors.md) | How often the gates stop a good change, and what they miss |
+| [reference/missing-work.md](reference/missing-work.md) | What the checks notice when a piece of the work is missing |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
 | [benchmark/public.md](benchmark/public.md) | Rules of the public benchmark against plain Claude Code |
 | [benchmark/pilot-results.md](benchmark/pilot-results.md) | Its pilot: plain Claude Code solved 8 of 10 tasks, Shipwright at best 6 |

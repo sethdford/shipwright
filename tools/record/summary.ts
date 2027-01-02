@@ -1,4 +1,5 @@
 /** Counts the lines of the merge record and writes them as Markdown. Pure. */
+import { afterSection } from "./after-words";
 import type { IssueRecord, MergeRecord, Outcome, Tally } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -131,6 +132,7 @@ export function renderMarkdown(record: MergeRecord): string {
     "| --- | --- |",
     ...reasons.map((r) => `| ${cell(r.why)} | ${r.issues.length} |`),
     "",
+    ...afterSection(record),
     "## Every issue",
     "",
     "| Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |",

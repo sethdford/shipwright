@@ -380,6 +380,9 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0105 A change says who asked for each part](adr/0105-a-change-says-who-asked-for-it.md)
 - [0106 The gates publish their errors, and the benchmark asks whether a change is ready](adr/0106-the-gates-publish-their-errors.md)
 - [0107 A correction in a review becomes a rule that names the fix](adr/0107-a-correction-becomes-a-rule.md)
+- [0108 The right to merge alone is earned, and a bad merge takes it away](adr/0108-the-right-to-merge-alone-is-earned.md)
+- [0109 Missing work is measured, and it holds no merge](adr/0109-missing-work-is-measured-and-holds-nothing.md)
+- [0110 Something new that a change reaches waits for a person](adr/0110-what-a-change-reaches.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

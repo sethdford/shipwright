@@ -1,0 +1,2 @@
+- Shipwright follows every merge of its own runs for 28 days. A kind of change may merge without a person after 5 clean merges, and one bad merge takes that away until 5 clean ones follow. A new model starts from zero. The labels `merge:bad` and `merge:fine` give a person the last word. In other repositories nothing changes until a merge record follows them: `SHIPWRIGHT_MERGE_RIGHT` (ADR-0108).
+- The merge record shows how many merges without a person turned out bad, with the highest share that the count still allows.

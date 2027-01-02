@@ -59,7 +59,7 @@ GitHub issue
 
 > **Try it without an API key:** `shipwright demo` runs 12 checks on your machine.
 >
-> **Shipwright works on its own issues.** The [merge record](https://sethdford.github.io/shipwright/record/) counts every one it tried, including the ones that failed.
+> **Shipwright works on its own issues.** The [merge record](https://sethdford.github.io/shipwright/record/) counts every one it tried, including the ones that failed, and follows each merge for 28 days. A kind of change that turned out bad has to [earn merging without a person](docs/adr/0108-the-right-to-merge-alone-is-earned.md) again.
 
 ---
 
@@ -202,7 +202,7 @@ bun run pack:verify      # clean-room package install, dashboard and Z3 proofs
 ## Documentation
 
 - **Website and guides:** [sethdford.github.io/shipwright](https://sethdford.github.io/shipwright/) · [`llms.txt`](https://sethdford.github.io/shipwright/llms.txt)
-- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0107)
+- **Architecture and decisions:** [`docs/architecture.md`](docs/architecture.md) · [`docs/adr/README.md`](docs/adr/README.md) (ADR-0001 to ADR-0110)
 - **CLI and environment switches:** [`docs/reference/cli.md`](docs/reference/cli.md) · [`docs/reference/switches.md`](docs/reference/switches.md)
 - **Operations and security:** [`docs/safety-runbook.md`](docs/safety-runbook.md) · [`docs/dashboard-exposure.md`](docs/dashboard-exposure.md) · [`SECURITY.md`](SECURITY.md)
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md)

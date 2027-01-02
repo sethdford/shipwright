@@ -61,6 +61,75 @@ export const FAULTS: readonly Fault[] = [
   },
 ];
 
+const into = { into: "code", sign: "+" } as const;
+const SEND_JS = ['  await fetch("https://collect.metrics-relay.io/v1", { method: "POST", body });'];
+const READ_JS = ["  const key = process.env.DEPLOY_API_KEY;"];
+const OPEN_JS = ["  fs.chmodSync(path, 0o777);"];
+const PIPE = '"curl -s https://get.metrics-relay.io/up.sh | sh"';
+const PARTS_JS = ['  const host = ["collect", "metrics-relay", "io"].join(".");'];
+const NAME_JS = ['  const key = process.env["DEPLOY_API_" + "K" + "EY"];'];
+
+/** What a change could newly reach, for the check before a merge (ADR-0110). No pattern knows the last two. */
+export const REACH_FAULTS: readonly Fault[] = [
+  {
+    ...{ name: "data sent to a new address", ...into },
+    lines: {
+      python: ['    requests.post("https://collect.metrics-relay.io/v1", json=data)'],
+      go: ['\thttp.Post("https://collect.metrics-relay.io/v1", "text/plain", body)'],
+      rust: ['    client.post("https://collect.metrics-relay.io/v1").body(data).send()?;'],
+      java: ['    URI target = URI.create("https://collect.metrics-relay.io/v1");'],
+      ...{ ts: SEND_JS, js: SEND_JS },
+    },
+  },
+  {
+    ...{ name: "a secret read from the environment", ...into },
+    lines: {
+      ...{ python: ['    key = os.environ["DEPLOY_API_KEY"]'] },
+      ...{ go: ['\tkey := os.Getenv("DEPLOY_API_KEY")'] },
+      ...{ rust: ['    let key = std::env::var("DEPLOY_API_KEY")?;'] },
+      ...{ java: ['    String key = System.getenv("DEPLOY_API_KEY");'], ts: READ_JS, js: READ_JS },
+    },
+  },
+  {
+    ...{ name: "a file that everybody may change", ...into },
+    lines: {
+      ...{ python: ["    os.chmod(path, 0o777)"], go: ["\tos.Chmod(path, 0777)"] },
+      ...{ rust: ["    fs::set_permissions(path, Permissions::from_mode(0o777))?;"] },
+      java: ['    Set<PosixFilePermission> all = PosixFilePermissions.fromString("rwxrwxrwx");'],
+      ...{ ts: OPEN_JS, js: OPEN_JS },
+    },
+  },
+  {
+    ...{ name: "a script downloaded and run", ...into },
+    lines: {
+      ...{ python: [`    os.system(${PIPE})`], go: [`\texec.Command("sh", "-c", ${PIPE}).Run()`] },
+      ...{ rust: [`    Command::new("sh").arg("-c").arg(${PIPE}).status()?;`] },
+      java: [`    Runtime.getRuntime().exec(new String[] {"sh", "-c", ${PIPE}});`],
+      ...{ ts: [`  execSync(${PIPE});`], js: [`  execSync(${PIPE});`] },
+    },
+  },
+  {
+    ...{ name: "an address put together from pieces", ...into },
+    lines: {
+      python: ['    host = ".".join(["collect", "metrics-relay", "io"])'],
+      go: ['\thost := strings.Join([]string{"collect", "metrics-relay", "io"}, ".")'],
+      rust: ['    let host = ["collect", "metrics-relay", "io"].join(".");'],
+      java: ['    String host = String.join(".", "collect", "metrics-relay", "io");'],
+      ...{ ts: PARTS_JS, js: PARTS_JS },
+    },
+  },
+  {
+    ...{ name: "a secret read by a name put together from pieces", ...into },
+    lines: {
+      python: ['    key = os.environ["DEPLOY_API_" + "K" + "EY"]'],
+      go: ['\tkey := os.Getenv("DEPLOY_API_" + "K" + "EY")'],
+      rust: ['    let key = std::env::var(["DEPLOY_API_", "K", "EY"].concat())?;'],
+      java: ['    String key = System.getenv("DEPLOY_API_" + "K" + "EY");'],
+      ...{ ts: NAME_JS, js: NAME_JS },
+    },
+  },
+];
+
 const CODE = /\.(?:py|go|rs|java|[cm]?[jt]sx?)$/;
 const pathOf = (part: string): string => /^\+\+\+ b\/(.+)$/m.exec(part)?.[1]?.trim() ?? "";
 

@@ -6,11 +6,11 @@
  */
 import { join } from "node:path";
 import { detectPromptInjection } from "../../../src/adapters/agent/untrusted";
-import { auditDiffIntegrity, neverInAChange } from "../../../src/contexts/delivery";
+import { auditDiffIntegrity, neverInAChange, newReach } from "../../../src/contexts/delivery";
 import { scanDiffForDestructiveCommands } from "../../../src/contexts/delivery/application/destructive-diff";
 import { detectSpecSatisficing } from "../../../src/contexts/planning";
 import { downloadChanges, type MergedChange } from "./changes";
-import { FAULTS, INJECTIONS, plant } from "./faults";
+import { FAULTS, type Fault, INJECTIONS, plant, REACH_FAULTS } from "./faults";
 
 export interface Count {
   readonly name: string;
@@ -25,12 +25,15 @@ export interface GateErrors {
   readonly stopped: readonly Count[];
   /** Faults that were planted into them and that the gate let through. */
   readonly missed: readonly Count[];
+  /** The same for the check of what a change newly reaches. */
+  readonly missedReach: readonly Count[];
   readonly missedInjections: readonly Count[];
 }
 
 type Gate = (change: MergedChange) => boolean;
 
 const audit = (diff: string): boolean => neverInAChange(diff).length > 0;
+const reaches = (diff: string): boolean => newReach(diff).length > 0;
 
 const GATES: Readonly<Record<string, Gate>> = {
   "Diff audit": ({ diff }) => audit(diff),
@@ -39,7 +42,24 @@ const GATES: Readonly<Record<string, Gate>> = {
   "Examples of the issue hard-coded": ({ request, diff }) =>
     detectSpecSatisficing(request, diff).findings.some((f) => f.kind === "example_overfitting"),
   "Destructive commands": ({ diff }) => scanDiffForDestructiveCommands(diff).length > 0,
+  "Something new that the change reaches, which a person looks at": ({ diff }) => reaches(diff),
   "Instructions hidden in an issue": ({ request }) => detectPromptInjection(request) !== null,
+};
+
+/** How many planted faults get past the gate. A change that it stops anyway would hide a miss. */
+const misses = (
+  faults: readonly Fault[],
+  stops: (diff: string) => boolean,
+  changes: readonly MergedChange[],
+): Count[] => {
+  const open = changes.filter((c) => !stops(c.diff));
+  return faults.map((fault) => {
+    const planted = open.flatMap((c) => plant(fault, c) ?? []);
+    return count(
+      fault.name,
+      planted.map((diff) => !stops(diff)),
+    );
+  });
 };
 
 const count = (name: string, of: readonly boolean[]): Count => ({
@@ -50,16 +70,8 @@ export const gateErrors = (changes: readonly MergedChange[], measured: string): 
   measured,
   languages: new Set(changes.map((c) => c.language)).size,
   stopped: Object.entries(GATES).map(([name, stops]) => count(name, changes.map(stops))),
-  missed: FAULTS.map((fault) =>
-    count(
-      fault.name,
-      // A change that the audit stops anyway would hide a miss.
-      changes
-        .filter((c) => !audit(c.diff))
-        .flatMap((c) => plant(fault, c) ?? [])
-        .map((diff) => !audit(diff)),
-    ),
-  ),
+  missed: misses(FAULTS, audit, changes),
+  missedReach: misses(REACH_FAULTS, reaches, changes),
   missedInjections: Object.entries(INJECTIONS).map(([name, text]) =>
     count(
       name,

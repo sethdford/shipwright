@@ -83,6 +83,12 @@ run through: the first run created after the cool-down is the probe.
 - **A closed gate.** The dispatch and auto-retry logs show one line per gate; the daemon logs
   `Safety gates closed (rc=N)`.
 
+## Say that a merge was bad
+
+Put the label `merge:bad` on the merged pull request. The next count of the merge record, at the latest the next day, takes the right to merge
+without a person away from that kind of change until five clean merges follow (ADR-0108). `merge:fine` overrides the
+automatic sign. To count at once: `gh workflow run shipwright-record.yml`.
+
 ## Re-run an issue manually
 
 1. Check the gates by hand: `shipwright paused` and `shipwright breaker status`. A manual run bypasses

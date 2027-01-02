@@ -23,6 +23,7 @@ import { EMPTY_HISTORY } from "../domain/steward-policy";
 import { STEWARD_MARK } from "../domain/steward-reviews";
 import type { StewardPorts } from "../ports";
 import { untilGithubAnswers } from "./pipeline-github-patience";
+import { holdsOf } from "./pipeline-merge-holds";
 import { measureMutationScore } from "./pipeline-merge-mutation";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { tryJsonObject } from "./pipeline-stage-pcc";
@@ -114,11 +115,10 @@ export async function judgeMerge(
   const scope = await loadScope(state, headSha, ctx);
   if (doubt) return refuse(doubt, ...highRiskReasons(scope?.filesChanged ?? []));
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
-  if (await ctx.ports.baseMerge?.holdsResolvedConflict(ctx.repoRoot, state.baseBranch)) {
-    return refuse(`an agent resolved a conflict with ${state.baseBranch} in this change`);
-  }
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
+  const holds = await holdsOf(state, scope, diff, ctx);
+  if (holds.length > 0) return refuse(...holds, ...highRiskReasons(scope.filesChanged));
   const verdict = await judgeEvidence(scope, diff, headSha, state, ctx);
   const questions = wordQuestions(state, diff);
   return questions.length > 0 ? { ...verdict, questions } : verdict;

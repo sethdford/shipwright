@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { quantile, rateDifference, shrunk, wilson } from "./odds";
+import { quantile, rateDifference, shrunk, upperLimit, wilson } from "./odds";
 
 test("an interval gets smaller with more runs and never leaves 0 to 1", () => {
   expect(wilson(0, 0)).toEqual({ low: 0, high: 1 });
@@ -28,4 +28,14 @@ test("few runs stay near what is usual, and quantiles need numbers", () => {
   expect(quantile([], 0.5)).toBeNull();
   expect(quantile([5, 1, 3], 0.5)).toBe(3);
   expect(quantile([1, 2, 3], 1)).toBe(3);
+});
+
+test("the upper limit is the one of Clopper and Pearson", () => {
+  // Without a bad one it is 1 - 0.05^(1/n): 59 clean ones for 5%.
+  expect(upperLimit(0, 17)).toBeCloseTo(1 - 0.05 ** (1 / 17), 6);
+  expect(upperLimit(0, 59)).toBeLessThan(0.05);
+  expect(upperLimit(0, 58)).toBeGreaterThan(0.05);
+  expect(upperLimit(1, 10)).toBeCloseTo(0.3942, 3);
+  expect(upperLimit(3, 3)).toBe(1);
+  expect(upperLimit(0, 0)).toBe(1);
 });

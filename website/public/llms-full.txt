@@ -1503,7 +1503,7 @@ The rules that decide whether something may happen live in one small file, `src/
 | **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
 | **Data flow** | The gate before a PR | Data that is trusted less than a destination requires never gets there. |
 
-The pipeline's `merge` stage follows the auto-merge verdict once the pull request's checks are green and its review comments are handled. When the verdict is no, the pull request stays open and [waits for you](/shipwright/guides/pipeline/#when-a-merge-waits-for-you).
+The pipeline's `merge` stage follows the auto-merge verdict once the pull request's checks are green and its review comments are handled. Two checks beside it can also hold a merge: whether this kind of change has [earned the right](/shipwright/guides/pipeline/#merging-has-to-be-earned), and whether it [reaches something new](/shipwright/guides/pipeline/#something-new-that-a-change-reaches). When the answer is no, the pull request stays open and [waits for you](/shipwright/guides/pipeline/#when-a-merge-waits-for-you).
 
 CI also makes 167 small wrong versions of these rules and checks that every one breaks a theorem.
 
@@ -2586,6 +2586,31 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 - the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the review found [nothing that nobody asked for](#parts-that-nobody-asked-for), or the engineer took it out
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
+
+Two more checks stand beside the rule. They can only make a change wait: whether its kind has [earned the right](#merging-has-to-be-earned), and whether it [reaches something new](#something-new-that-a-change-reaches).
+
+### Merging has to be earned
+
+Shipwright follows its own merges for 28 days, and what it finds decides about the next ones:
+
+- A merge turned out **bad** when it was reverted, or when a change within 14 days was mostly a rewrite of its lines. Without such a sign it is **clean** after 3 days.
+- Changes come in four kinds: docs, tests, code up to 50 lines, and more code. A kind may merge without you after 5 clean merges, whoever merged them. They also count for the less risky kinds.
+- One bad merge takes the right away from its kind until 5 clean ones follow. A new model starts from zero.
+- You have the last word: put the label `merge:bad` or `merge:fine` on the merged pull request.
+
+The [merge record](/shipwright/record/) shows the count. Only Shipwright's own repository has such a record so far. In yours nothing changes, and the run says that no record follows its merges. See [ADR-0108](https://github.com/sethdford/shipwright/blob/main/docs/adr/0108-the-right-to-merge-alone-is-earned.md).
+
+### Something new that a change reaches
+
+A change waits for you when its code names something that the changed code did not name before:
+
+- a web address
+- a secret from the environment or a known file, or the whole environment passed on
+- a wider permission, such as `chmod 777`, `sudo` or a line in `CODEOWNERS`
+- code that is downloaded and run, or a script that runs at install
+- a package
+
+It waits also when the issue asked for it, because someone else may have written the issue. Docs, tests, comments and lock files don't count. On 400 changes that other projects merged, this holds [about 6%](https://github.com/sethdford/shipwright/blob/main/docs/reference/gate-errors.md). Code that hides an address by putting it together from pieces gets past it. See [ADR-0110](https://github.com/sethdford/shipwright/blob/main/docs/adr/0110-what-a-change-reaches.md).
 
 ### Parts that nobody asked for
 
@@ -3841,13 +3866,15 @@ Shipwright works on issues in its own repository. This page counts every one it 
 - **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
 - **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
 - **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.
+- **After the merge**: every merged change is followed for 28 days. It turned out bad when it was reverted, when a change within 14 days was mostly a rewrite of its lines, or when a person puts the label `merge:bad` on its pull request. A merge without such a sign counts as clean after 3 days. The stated share is the highest that the count still allows, with 95% confidence.
+- **The right to merge alone** belongs to a kind of change. Five clean merges give it, and one bad merge takes it away until five clean ones follow. A new model starts from zero. The [pipeline guide](/shipwright/guides/pipeline/#merging-has-to-be-earned) has the details.
 
 ## What it doesn't show
 
 - The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk (since December 31, 2026, [added tests and generated docs don't count](/shipwright/guides/pipeline/#what-counts-toward-the-size)), so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 - It is one repository, and Shipwright's own. It says little about yours.
 - The pipeline changed often during this time, so older rows describe an older Shipwright.
-- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.
+- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it. A fix that arrives inside a large change isn't noticed by itself, so the raw table also lists every change that later rewrote some of a merged change's lines.
 
 The raw data is on GitHub as [JSON](https://github.com/sethdford/shipwright/blob/shipwright-data/record/merge-record.json) and as [a table](https://github.com/sethdford/shipwright/tree/shipwright-data/record). The full rules are in [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
@@ -5334,6 +5361,7 @@ always builds in a disposable clone.
 | `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `SHIPWRIGHT_VERIFY` | `advisory` | `off`, `advisory`, `enforce` | | Merge verifier before the pull request |
+| `SHIPWRIGHT_MERGE_RIGHT` | `auto` | `auto`, `required`, `off` | | Whether a kind of change must have [earned the right](/shipwright/guides/pipeline/#merging-has-to-be-earned) to merge without you. `auto` asks only where a merge record follows the repository; `required` leaves merges without a record to you |
 | `SHIPWRIGHT_ROUTE_MODE` | `size` | `size`, `apply`, `shadow` | | How far a run follows the [compute router](/shipwright/guides/intelligence/#adaptive-compute-router) |
 | `SHIPWRIGHT_REPO_MODEL`          | `on`                                                             | `on`, `off`                  |                                   | Repository-model brief and MCP server                                                          |
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |

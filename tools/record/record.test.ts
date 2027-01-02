@@ -22,6 +22,8 @@ const pr = (over: Partial<RawPr> = {}): RawPr => ({
   number: 90,
   state: "closed",
   mergedAt: at(50),
+  mergeSha: "a".repeat(40),
+  labels: [],
   commitAuthors: ["shipwright[bot]", "shipwright-pipeline"],
   botComments: [],
   ...over,
