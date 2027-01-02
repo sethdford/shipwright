@@ -196,8 +196,10 @@ export function summarizeMutationRun(
   const timedOut = outcomes.filter((o) => o.status === "timeout").length;
   const survivors = outcomes.filter((o) => o.status === "survived").map((o) => o.mutant);
   const survived = survivors.length;
-  const scorePct = total === 0 ? null : Math.round(((killed + timedOut) / total) * 1000) / 10;
-  const verdict = verdictFor(scorePct, meta);
+  // The verdict reads the exact score: a rounded one can miss a threshold that the run meets.
+  const exactPct = total === 0 ? null : ((killed + timedOut) * 100) / total;
+  const scorePct = exactPct === null ? null : Math.round(exactPct * 10) / 10;
+  const verdict = verdictFor(exactPct, meta);
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
