@@ -82,4 +82,20 @@ describe("shipwright ledger CLI (W2-08 / W2-09)", () => {
     expect(rc).toBe(1);
     expect(io.errLines[0]).toContain("Invalid runId");
   });
+
+  test("append --scope bogus exits non-zero, names value, and appends nothing", async () => {
+    const fake = new FakeRunLedger("local");
+    const io = captureIO();
+    const rc = await ledgerCommand.run(
+      ["append", "--run-id", "r1", "--type", "decision", "--data", "{}", "--scope", "bogus"],
+      commandContext(io, undefined, {}, undefined, {
+        ledger: () => ({ ledger: fake, index: fake, now: () => 0 }),
+      }),
+    );
+    expect(rc).toBe(2);
+    expect(io.errLines[0]).toContain("bogus");
+    expect(io.outLines).toEqual([]);
+    const listRes = await fake.listRuns({});
+    expect(listRes.ok && listRes.value).toEqual([]);
+  });
 });
