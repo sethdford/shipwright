@@ -86,4 +86,20 @@ describe("memory domain", () => {
     expect(parseMemoryArgs(["search", "--semantic", "auth"]).ok).toBe(true);
     expect(parseMemoryArgs(["bogus"]).ok).toBe(false);
   });
+
+  test("memory metric takes only a number, and keeps the text that was typed", () => {
+    for (const value of ["12", "1.5", "0", "-3", "+4", ".5", "1e3", "007"]) {
+      expect(parseMemoryArgs(["metric", "speed", value])).toEqual({
+        ok: true,
+        value: { kind: "metric", name: "speed", value },
+      });
+    }
+    const refused = ["abc", "12abc", "", " ", " 12", "0x10", "NaN", "Infinity", "1e999", "1.2.3"];
+    for (const value of refused) {
+      expect(parseMemoryArgs(["metric", "speed", value])).toEqual({
+        ok: false,
+        error: `Invalid value: '${value}' (must be a number)`,
+      });
+    }
+  });
 });
