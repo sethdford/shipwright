@@ -62,6 +62,20 @@ test("a typed usual time wins over a stored baseline, and exactly twice it is no
   });
 });
 
+test("a negative baseline is refused before anything is read or written", async () => {
+  const lines: string[] = [];
+  const untouchable = {} as WorkspaceStore;
+  const io = { out: () => {}, err: (l: string) => lines.push(l) };
+  expect(await runPredict(["baseline", "speed", "-4"], untouchable, io)).toBe(1);
+  expect(lines).toEqual(['A baseline must be a number of seconds of 0 or more, not "-4"']);
+});
+
+test.each(["0", "12.5"])("a baseline of %s seconds is kept", async (seconds) => {
+  expect(JSON.parse(await say(["baseline", "speed", seconds]))).toEqual({
+    ...{ metric: "speed", baseline: Number(seconds) },
+  });
+});
+
 test("risk gives odds from earlier runs, and none before ten have ended", async () => {
   const few = JSON.parse(await say(["risk", "Fix a typo"]));
   expect(few).toMatchObject({ level: "unknown", risk_score: null });

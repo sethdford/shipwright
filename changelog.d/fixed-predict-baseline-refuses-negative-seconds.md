@@ -1,0 +1,1 @@
+- `shipwright predict baseline` refuses a number of seconds below 0 and leaves your baselines as they were.
