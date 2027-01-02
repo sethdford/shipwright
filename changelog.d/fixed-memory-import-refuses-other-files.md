@@ -1,0 +1,1 @@
+- `memory import` now refuses a JSON file that is no memory export, instead of saying that it was imported.

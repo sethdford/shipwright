@@ -192,6 +192,28 @@ describe("memory CLI command", () => {
   });
 });
 
+describe("memory import", () => {
+  async function importText(text: string) {
+    const io = captureIO();
+    const memory = { ...fakeMemoryPort(), readTextFile: async () => ok(text) };
+    const ctx = commandContext(io, undefined, {}, undefined, { memory });
+    const code = await memoryCommand.run(["import", "x.json"], ctx);
+    return { code, out: io.outLines, err: io.errLines };
+  }
+
+  test("refuses a file that is no memory export", async () => {
+    for (const text of ['{"a":1}', "[]", '{"repo":"a/b","lessons":[]}', "null"]) {
+      const refused = { code: 1, out: [], err: ["✗ Not a memory export: x.json"] };
+      expect(await importText(text)).toEqual(refused);
+    }
+  });
+
+  test("imports a file that has only some of the parts", async () => {
+    const got = await importText('{"metrics":{"lead_time":"120"}}');
+    expect(got).toEqual({ code: 0, out: ["✓ Imported memory from x.json"], err: [] });
+  });
+});
+
 describe("memory capture refusals", () => {
   test("names every path that could not be read, and saves nothing", async () => {
     const io = captureIO();

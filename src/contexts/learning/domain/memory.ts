@@ -51,6 +51,14 @@ export interface GlobalMemorySnapshot {
   readonly common_patterns: readonly FailureMemoryEntry[];
 }
 
+const IMPORTED_PARTS = ["patterns", "failures", "decisions", "metrics"];
+
+/** True for an object that has a part `memory import` reads; the part may be null or empty. */
+export function isMemoryExport(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return IMPORTED_PARTS.some((part) => Object.hasOwn(value, part));
+}
+
 export function emptyRepoMemory(repoHash: string, repoName: string): RepoMemorySnapshot {
   return {
     repo_hash: repoHash,

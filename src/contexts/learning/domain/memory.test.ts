@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   decayMemoryEntries,
   emptyRepoMemory,
+  isMemoryExport,
   promoteGlobalPatterns,
   recordFixOutcome,
   upsertFailureEntry,
@@ -10,6 +11,15 @@ import { detectProjectPatterns, extractArtifactsLearnings } from "./memory-analy
 import { parseMemoryArgs } from "./memory-render";
 
 describe("memory domain", () => {
+  test("knows a memory export by its parts, even empty ones", () => {
+    for (const part of ["patterns", "failures", "decisions", "metrics"]) {
+      expect(isMemoryExport({ [part]: null })).toBe(true);
+    }
+    for (const value of [{}, { a: 1 }, [], null, "patterns", 5]) {
+      expect(isMemoryExport(value)).toBe(false);
+    }
+  });
+
   test("detects node/express/jest/esm and rust/go/python project patterns", () => {
     const node = detectProjectPatterns(
       JSON.stringify({
