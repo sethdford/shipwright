@@ -50,6 +50,11 @@ describe("mutation domain", () => {
     expect(parseMutationArgs(["--timeout-ms", "100"])).toHaveProperty("value.timeoutMs", 500);
   });
 
+  test.each([500, 1000, 60_000])("applies a given test timeout of %d ms as it is", (ms) => {
+    const parsed = parseMutationArgs(["--timeout-ms", String(ms)]);
+    expect(parsed).toHaveProperty("value.timeoutMs", ms);
+  });
+
   test("filters non-source and test files from diffs and tracks added line numbers", () => {
     expect(isMutableSourceFile("src/pricing.ts")).toBe(true);
     expect(isMutableSourceFile("src/pricing.test.ts")).toBe(false);
