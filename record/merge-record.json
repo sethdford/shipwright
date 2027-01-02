@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2027-01-02T00:39:54.499Z",
+  "generatedAt": "2027-01-02T01:24:47.953Z",
   "running": 1,
   "all": {
-    "tried": 64,
+    "tried": 66,
     "mergedAlone": 20,
     "mergedAfterRestart": 0,
     "mergedByPerson": 29,
-    "prOpen": 0,
+    "prOpen": 2,
     "declined": 1,
     "stopped": 14,
-    "ratePercent": 31,
+    "ratePercent": 30,
     "intervalPercent": [
       21,
-      43
+      42
     ]
   },
   "last30Days": {
-    "tried": 56,
+    "tried": 58,
     "mergedAlone": 19,
     "mergedAfterRestart": 0,
     "mergedByPerson": 28,
-    "prOpen": 0,
+    "prOpen": 2,
     "declined": 1,
     "stopped": 8,
-    "ratePercent": 34,
+    "ratePercent": 33,
     "intervalPercent": [
-      23,
-      47
+      22,
+      46
     ]
   },
   "last7Days": {
-    "tried": 36,
+    "tried": 38,
     "mergedAlone": 16,
     "mergedAfterRestart": 0,
     "mergedByPerson": 16,
-    "prOpen": 0,
+    "prOpen": 2,
     "declined": 1,
     "stopped": 3,
-    "ratePercent": 44,
+    "ratePercent": 42,
     "intervalPercent": [
-      30,
-      60
+      28,
+      58
     ]
   },
   "harder": {
@@ -61,17 +61,17 @@
     ]
   },
   "fresh": {
-    "tried": 27,
+    "tried": 29,
     "mergedAlone": 15,
     "mergedAfterRestart": 0,
     "mergedByPerson": 12,
-    "prOpen": 0,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 56,
+    "ratePercent": 52,
     "intervalPercent": [
-      37,
-      72
+      34,
+      69
     ]
   },
   "reasons": [
@@ -87,6 +87,15 @@
         8626,
         8711,
         8759
+      ]
+    },
+    {
+      "why": "The merge rule had no mutation score to go by",
+      "issues": [
+        9460,
+        9455,
+        9452,
+        9230
       ]
     },
     {
@@ -125,14 +134,6 @@
       ]
     },
     {
-      "why": "The merge rule had no mutation score to go by",
-      "issues": [
-        9455,
-        9452,
-        9230
-      ]
-    },
-    {
       "why": "The PR changed after its review (a fix round)",
       "issues": [
         9413,
@@ -164,6 +165,12 @@
       "why": "the review questions a locked acceptance test: [Gap]  cost check-budget \"\"  (e.g. an unset shell variable in quotes) must be refused with an exit code above 2",
       "issues": [
         9412
+      ]
+    },
+    {
+      "why": "the review questions a locked acceptance test: [Gap]  cost record-outcome 1 \"\" true opus fast  (an empty cost with a valid success, as from an unset shell var",
+      "issues": [
+        9461
       ]
     },
     {
@@ -217,20 +224,52 @@
   ],
   "issues": [
     {
-      "issue": 9460,
-      "title": "cost record: an unknown model is charged the price of another one without a word",
+      "issue": 9462,
+      "title": "memory import: a file that is no memory export is reported as imported",
       "group": "main",
       "fresh": true,
       "outcome": "running",
       "why": "",
       "pr": null,
+      "firstRunAt": "2027-01-02T01:21:37Z",
+      "runIds": [
+        53228840691
+      ],
+      "handRestarts": 0,
+      "runMinutes": 1,
+      "costUsd": null
+    },
+    {
+      "issue": 9461,
+      "title": "cost record-outcome: a cost or a result that makes no sense is saved",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "the review questions a locked acceptance test: [Gap]  cost record-outcome 1 \"\" true opus fast  (an empty cost with a valid success, as from an unset shell var",
+      "pr": 9520,
+      "firstRunAt": "2027-01-02T00:55:00Z",
+      "runIds": [
+        53225941813
+      ],
+      "handRestarts": 0,
+      "runMinutes": 16,
+      "costUsd": 2.99
+    },
+    {
+      "issue": 9460,
+      "title": "cost record: an unknown model is charged the price of another one without a word",
+      "group": "main",
+      "fresh": true,
+      "outcome": "pr_open",
+      "why": "The merge rule had no mutation score to go by",
+      "pr": 9519,
       "firstRunAt": "2027-01-02T00:26:13Z",
       "runIds": [
         53222745393
       ],
       "handRestarts": 0,
-      "runMinutes": 1,
-      "costUsd": null
+      "runMinutes": 17,
+      "costUsd": 4.13
     },
     {
       "issue": 9508,
