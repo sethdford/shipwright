@@ -77,6 +77,10 @@ async function handleBaseline(
   const metric = args[1] ?? "";
   const value = Number(args[2] || Number.NaN);
   if (!metric || !Number.isFinite(value)) return refuseMetric("baseline", io);
+  if (value < 0) {
+    io.err(`A baseline must be a number of seconds of 0 or more, not "${args[2]}"`);
+    return 1;
+  }
   const baselines = await loadBaselines(ws);
   const next = updateEmaBaseline(baselines[metric] ?? null, value);
   baselines[metric] = next;
