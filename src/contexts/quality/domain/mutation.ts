@@ -1,6 +1,7 @@
 /** Pure diff-scoped mutation testing domain for `shipwright mutate` (F1: no I/O). */
 
-import { readFlags } from "../../../shared/kernel/flags";
+import { type Flags, readFlags } from "../../../shared/kernel/flags";
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import { isTestPath } from "../../../shared/kernel/test-path";
 import { type MutationOperator, mutateLine } from "./mutation-line";
 
@@ -59,27 +60,60 @@ export function isMutableSourceFile(path: string): boolean {
   return SOURCE_FILE_RE.test(path) && !TYPES_ONLY_RE.test(path) && !isTestPath(path);
 }
 
-const wholeOr = (otherwise: number, raw: string | undefined): number =>
-  Number.parseInt(raw ?? "", 10) || otherwise;
+interface Limit {
+  readonly name: string;
+  readonly otherwise: number;
+  readonly means: string;
+  readonly fits: (raw: string) => boolean;
+}
 
-export function parseMutationArgs(args: readonly string[]): MutateArgs {
+const wholeAboveZero = (raw: string): boolean =>
+  /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0;
+const percent = (raw: string): boolean =>
+  raw.trim() !== "" && Number(raw) >= 0 && Number(raw) <= 100;
+
+const WHOLE = { means: "a whole number above 0", fits: wholeAboveZero };
+const MAX_MUTANTS: Limit = { name: "--max-mutants", otherwise: 30, ...WHOLE };
+const TIMEOUT_MS: Limit = { name: "--timeout-ms", otherwise: 15_000, ...WHOLE };
+const MIN_SCORE: Limit = {
+  name: "--min-score",
+  otherwise: 70,
+  means: "a number from 0 to 100",
+  fits: percent,
+};
+
+/** An option that was not given keeps its default. One without a usable value is refused. */
+function readLimit(args: readonly string[], flags: Flags, limit: Limit): Result<number, string> {
+  if (!args.includes(limit.name)) return ok(limit.otherwise);
+  const raw = flags.value(limit.name) ?? "";
+  if (limit.fits(raw)) return ok(Number(raw));
+  return err(`${limit.name} must be ${limit.means}, not "${raw}"`);
+}
+
+export function parseMutationArgs(args: readonly string[]): Result<MutateArgs, string> {
   const dashes = args.indexOf("--");
   const own = dashes === -1 ? args : args.slice(0, dashes);
   const command = dashes === -1 ? [] : args.slice(dashes + 1).filter(Boolean);
   const valued = ["--base", "--file", "--max-mutants", "--min-score", "--timeout-ms", "--test-cmd"];
   const flags = readFlags(own, valued);
   const testCmd = flags.value("--test-cmd")?.trim().split(/\s+/).filter(Boolean);
-  return {
+  const maxMutants = readLimit(own, flags, MAX_MUTANTS);
+  if (!maxMutants.ok) return maxMutants;
+  const minScore = readLimit(own, flags, MIN_SCORE);
+  if (!minScore.ok) return minScore;
+  const timeout = readLimit(own, flags, TIMEOUT_MS);
+  if (!timeout.ok) return timeout;
+  return ok({
     baseRef: flags.value("--base") ?? "HEAD",
     files: [...flags.all("--file")],
     testCmd: command.length > 0 ? command : (testCmd ?? ["bun", "test"]),
-    maxMutants: Math.max(1, wholeOr(30, flags.value("--max-mutants"))),
-    minScorePct: Math.min(100, Math.max(0, wholeOr(70, flags.value("--min-score")))),
-    timeoutMs: Math.max(500, wholeOr(15_000, flags.value("--timeout-ms"))),
+    maxMutants: maxMutants.value,
+    minScorePct: minScore.value,
+    timeoutMs: Math.max(500, timeout.value),
     dryRun: flags.has("--dry-run"),
     json: flags.has("--json"),
     help: flags.has("--help", "-h", "help"),
-  };
+  });
 }
 
 /** Parses a unified diff and returns 1-indexed added/modified line numbers per source file. */
@@ -162,8 +196,10 @@ export function summarizeMutationRun(
   const timedOut = outcomes.filter((o) => o.status === "timeout").length;
   const survivors = outcomes.filter((o) => o.status === "survived").map((o) => o.mutant);
   const survived = survivors.length;
-  const scorePct = total === 0 ? null : Math.round(((killed + timedOut) / total) * 1000) / 10;
-  const verdict = verdictFor(scorePct, meta);
+  // The verdict reads the exact score: a rounded one can miss a threshold that the run meets.
+  const exactPct = total === 0 ? null : ((killed + timedOut) * 100) / total;
+  const scorePct = exactPct === null ? null : Math.round(exactPct * 10) / 10;
+  const verdict = verdictFor(exactPct, meta);
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
