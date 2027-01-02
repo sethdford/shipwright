@@ -25,7 +25,7 @@ describe("mutation domain", () => {
         "test",
         "src/foo.test.ts",
       ]),
-    ).toEqual({
+    ).toHaveProperty("value", {
       baseRef: "origin/main",
       files: [],
       testCmd: ["bun", "test", "src/foo.test.ts"],
@@ -36,6 +36,14 @@ describe("mutation domain", () => {
       json: true,
       help: false,
     });
+  });
+
+  test.each([
+    [["--max-mutants"], '--max-mutants must be a whole number above 0, not ""'],
+    [["--timeout-ms", "1e3"], '--timeout-ms must be a whole number above 0, not "1e3"'],
+    [["--min-score", " "], '--min-score must be a number from 0 to 100, not " "'],
+  ])("refuses the limit in %p", (args, error) => {
+    expect(parseMutationArgs(args)).toEqual({ ok: false, error });
   });
 
   test("filters non-source and test files from diffs and tracks added line numbers", () => {

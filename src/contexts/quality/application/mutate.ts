@@ -93,7 +93,12 @@ export async function runMutate(
   port: MutationPort,
   io: MutationIO,
 ): Promise<number> {
-  const parsed = parseMutationArgs(args);
+  const read = parseMutationArgs(args);
+  if (!read.ok) {
+    io.err(`✗ ${read.error}`);
+    return 1;
+  }
+  const parsed = read.value;
   if (parsed.help) {
     io.out(renderMutationHelp());
     return 0;
